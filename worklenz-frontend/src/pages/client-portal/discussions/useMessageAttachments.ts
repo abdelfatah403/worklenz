@@ -8,7 +8,7 @@ import { getUploadProblem } from '@/components/client-portal/v2/file-rules';
 
 /** The same limits as a change request's attachments. */
 export const MAX_MESSAGE_ATTACHMENTS = 5;
-export const MAX_MESSAGE_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+export const MAX_MESSAGE_ATTACHMENT_BYTES = 6 * 1024 * 1024 * 1024;
 
 export interface DraftAttachment {
   key: string;
@@ -108,7 +108,7 @@ export const useMessageAttachments = (projectId: string | undefined): MessageAtt
         } else if (problem === 'empty') {
           message.warning(t('composer.attachEmpty', { name: file.name, defaultValue: '{{name}} is empty.' }));
         } else if (problem === 'too_large' || file.size > MAX_MESSAGE_ATTACHMENT_BYTES) {
-          message.warning(t('composer.attachTooLarge', { name: file.name, defaultValue: '{{name}} is larger than 100 MB.' }));
+          message.warning(t('composer.attachTooLarge', { name: file.name, defaultValue: '{{name}} is larger than 6 GB.' }));
         } else if (slots <= 0) {
           message.warning(
             t('composer.attachTooMany', { max: MAX_MESSAGE_ATTACHMENTS, defaultValue: 'You can attach at most {{max}} files.' })

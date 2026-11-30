@@ -50,7 +50,7 @@ export const useFileUpload = (onUploadSuccess?: () => void) => {
     if (file.size > MAX_FILE_SIZE_BYTES) {
       message.error(
         t('fileTooLarge', {
-          defaultValue: '{{file}} exceeds the 100 MB limit.',
+          defaultValue: '{{file}} exceeds the 6 GB limit.',
           file: file.name,
         })
       );

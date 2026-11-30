@@ -6,10 +6,10 @@
   "contactNumber": "添加联系电话",
   "edit": "编辑",
   "fileSizeUpgradeModalHeadline": "上传任意大小的文件",
-  "fileSizeUpgradeModalBenefitFileSize": "文件上传最大 250MB",
+  "fileSizeUpgradeModalBenefitFileSize": "文件上传最大 6 GB",
   "fileSizeUpgradeModalBenefitFileTypes": "支持所有文件类型",
   "nextMonth": "下个月",
   "fileSizeUpgradeModalBenefitStorage": "扩大总存储空间",
   "previousMonth": "上个月",
-  "fileSizeUpgradeModalSubCopy": "您当前的计划支持最大 25MB 的文件。升级到企业版可上传高达 250MB 的文件，并使大型资产靠近您的项目工作。"
+  "fileSizeUpgradeModalSubCopy": "您当前的计划支持最大 25MB 的文件。升级到企业版可上传高达 6 GB 的文件，并使大型资产靠近您的项目工作。"
 }

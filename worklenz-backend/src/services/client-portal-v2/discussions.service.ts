@@ -38,7 +38,7 @@ export interface ThreadAttachmentView {
 }
 
 export const THREAD_MAX_ATTACHMENTS = 5;
-export const THREAD_MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+export const THREAD_MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024 * 1024;
 
 export interface ThreadReactionUserView {
   id: string;
@@ -604,7 +604,7 @@ async function loadMessageAttachments(
     throw badRequest("One of the attached files could not be found. Upload it again.", "INVALID_ATTACHMENTS");
   }
   if (result.rows.some(row => row.size > THREAD_MAX_ATTACHMENT_BYTES)) {
-    throw badRequest("Each attachment can be at most 100 MB", "ATTACHMENT_TOO_LARGE");
+    throw badRequest("Each attachment can be at most 6 GB", "ATTACHMENT_TOO_LARGE");
   }
   return result.rows.map(row => ({ id: row.id, name: row.name, type: String(row.type ?? "").toLowerCase(), size: row.size }));
 }

@@ -49,7 +49,7 @@ export const UploadFileModal = ({ project, replacing, onClose }: UploadFileModal
     problem === 'blocked_type'
       ? t('upload.blockedType', { defaultValue: 'This file type is not allowed.' })
       : problem === 'too_large'
-        ? t('upload.tooLarge', { defaultValue: 'This file is larger than 250 MB.' })
+        ? t('upload.tooLarge', { defaultValue: 'This file is larger than 6 GB.' })
         : problem === 'empty'
           ? t('upload.empty', { defaultValue: 'This file is empty.' })
           : null;
@@ -190,7 +190,7 @@ export const UploadFileModal = ({ project, replacing, onClose }: UploadFileModal
         </Form>
       )}
       <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
-        {t('upload.limits', { defaultValue: 'Up to 250 MB. Executable and script files are not allowed.' })}
+        {t('upload.limits', { defaultValue: 'Up to 6 GB. Executable and script files are not allowed.' })}
       </Typography.Text>
     </Modal>
   );

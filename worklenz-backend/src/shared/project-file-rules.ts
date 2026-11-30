@@ -27,12 +27,12 @@ export const CLIENT_BLOCKED_MIME_TYPES = new Set([
   "application/hta", "message/rfc822", "multipart/related",
 ]);
 
-// Maximum file size for presigned uploads (250 MB - Business plan ceiling).
-export const MAX_PRESIGN_FILE_SIZE_BYTES = 250 * 1024 * 1024;
+// Maximum file size for presigned uploads (6 GB - Business plan ceiling).
+export const MAX_PRESIGN_FILE_SIZE_BYTES = 6 * 1024 * 1024 * 1024;
 
 // How long (ms) a pending presign record is considered valid before it can be cleaned up.
-// Matches the presigned URL expiry (15 min) plus a small buffer.
-export const PRESIGN_EXPIRY_MS = 20 * 60 * 1000;
+// Matches the presigned URL expiry (60 min) plus a small buffer.
+export const PRESIGN_EXPIRY_MS = 65 * 60 * 1000;
 
 // Sanitize a filename for use as the *display name* (the `name` column shown in
 // the UI). The storage key is derived from a random fileId, never the filename,

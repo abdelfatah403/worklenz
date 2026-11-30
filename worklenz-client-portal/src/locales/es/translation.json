@@ -380,7 +380,7 @@
     "attachFailedShort": "Error",
     "attachUploading": "Subiendo…",
     "attachEmpty": "{{name}} está vacío.",
-    "attachTooLarge": "{{name}} supera los 100 MB.",
+    "attachTooLarge": "{{name}} supera los 6 GB.",
     "attachTooMany": "Puedes adjuntar como máximo {{max}} archivos.",
     "removeAttachment": "Quitar {{name}}",
     "downloadAttachment": "Descargar {{name}}",

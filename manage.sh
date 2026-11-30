@@ -230,12 +230,52 @@ setup_self_signed_ssl() {
 }
 
 setup_letsencrypt_ssl() {
-    # The Compose stack has no certbot service or ACME webroot mount. Do not
-    # claim to issue or renew certificates until those are configured.
-    print_error "Automatic certificate issuance is not available in the supplied Compose stack."
-    print_info "Provision and renew a certificate for ${DOMAIN:-your domain} externally."
-    print_info "Place the certificate at $SSL_DIR/cert.pem and the key at $SSL_DIR/key.pem."
-    return 1
+    load_env
+    local compose_cmd=$(get_compose_cmd)
+    local email="${LETSENCRYPT_EMAIL:-}"
+
+    if is_localhost; then
+        print_error "Let's Encrypt needs a real domain, not ${DOMAIN:-localhost}."
+        return 1
+    fi
+    if [ -z "$email" ]; then
+        read -p "Email for Let's Encrypt notices: " email
+        [ -z "$email" ] && { print_error "Email is required."; return 1; }
+        update_env_value "LETSENCRYPT_EMAIL" "$email"
+    fi
+
+    mkdir -p "$SCRIPT_DIR/certbot/www" "$SCRIPT_DIR/certbot/conf" "$SSL_DIR"
+
+    # Temporary certificate so nginx can start and answer the challenge.
+    if [ ! -s "$SSL_DIR/cert.pem" ] || [ ! -s "$SSL_DIR/key.pem" ]; then
+        print_info "Creating temporary certificate so nginx can start..."
+        rm -f "$SSL_DIR/cert.pem" "$SSL_DIR/key.pem"
+        docker run --rm -v "$SSL_DIR:/certs" alpine/openssl req -x509 -nodes -days 1 \
+            -newkey rsa:2048 -keyout /certs/key.pem -out /certs/cert.pem \
+            -subj "/CN=$DOMAIN" </dev/null 2>/dev/null || return 1
+    fi
+
+    print_info "Starting services..."
+    $compose_cmd up -d || return 1
+    sleep 5
+
+    print_info "Requesting certificate for $DOMAIN..."
+    $compose_cmd run --rm --entrypoint certbot certbot certonly \
+        --webroot -w /var/www/certbot --cert-name worklenz \
+        -d "$DOMAIN"  ${WWW_REDIRECT:+-d "www.$DOMAIN"} ${CLIENT_PORTAL_HOSTNAME:+-d "$CLIENT_PORTAL_HOSTNAME"} --email "$email" --agree-tos --no-eff-email \
+        --non-interactive --keep-until-expiring \
+        ${LETSENCRYPT_STAGING:+--staging} || {
+            print_error "Issuance failed. Check that $DOMAIN points to this server and port 80 is open."
+            return 1
+        }
+
+    $compose_cmd run --rm --entrypoint sh certbot -c \
+        'cp -L /etc/letsencrypt/live/worklenz/fullchain.pem /ssl/cert.pem &&
+         cp -L /etc/letsencrypt/live/worklenz/privkey.pem /ssl/key.pem' || return 1
+
+    $compose_cmd exec nginx nginx -s reload
+    $compose_cmd up -d certbot
+    print_success "Let's Encrypt certificate installed; renewal runs automatically."
 }
 
 require_domain_certificate() {
@@ -264,8 +304,13 @@ auto_setup_ssl() {
         setup_self_signed_ssl || return 1
         sed -i.bak 's/^ENABLE_SSL=.*/ENABLE_SSL=false/' "$ENV_FILE"
     else
-        print_info "Detected domain deployment: ${DOMAIN}"
-        require_domain_certificate
+	if [ -d "$SCRIPT_DIR/certbot/conf/live/worklenz" ] && \
+		{ [ -z "$CLIENT_PORTAL_HOSTNAME" ] || openssl x509 -in "$SSL_DIR/cert.pem" -noout -checkhost "$CLIENT_PORTAL_HOSTNAME" | grep -q 'does match'; };       
+	then
+            require_domain_certificate
+        else
+            setup_letsencrypt_ssl
+        fi
     fi
 }
 

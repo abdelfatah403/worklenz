@@ -5,7 +5,7 @@
     "attachEmpty": "{{name}} está vazio.",
     "attachFailed": "Não foi possível carregar {{name}}.",
     "attachFailedShort": "Falhou",
-    "attachTooLarge": "{{name}} é maior que 100 MB.",
+    "attachTooLarge": "{{name}} é maior que 6 GB.",
     "attachTooMany": "Pode anexar no máximo {{max}} ficheiros.",
     "attachments": "Anexos",
     "audienceClient": "Visível para {{names}} e sua equipe",

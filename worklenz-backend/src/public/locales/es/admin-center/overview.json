@@ -6,10 +6,10 @@
   "contactNumber": "Agregar Número de Contacto",
   "edit": "Editar",
   "fileSizeUpgradeModalHeadline": "Sube archivos de cualquier tamaño",
-  "fileSizeUpgradeModalBenefitFileSize": "Carga de archivos de hasta 250 MB",
+  "fileSizeUpgradeModalBenefitFileSize": "Carga de archivos de hasta 6 GB",
   "fileSizeUpgradeModalBenefitFileTypes": "Todos los tipos de archivos compatibles",
   "nextMonth": "El próximo mes",
   "fileSizeUpgradeModalBenefitStorage": "Almacenamiento total ampliado",
   "previousMonth": "Mes anterior",
-  "fileSizeUpgradeModalSubCopy": "Su plan actual admite archivos de hasta 25 MB. Actualice a Business para cargar archivos de hasta 250 MB y mantener grandes activos cerca del trabajo de su proyecto."
+  "fileSizeUpgradeModalSubCopy": "Su plan actual admite archivos de hasta 25 MB. Actualice a Business para cargar archivos de hasta 6 GB y mantener grandes activos cerca del trabajo de su proyecto."
 }

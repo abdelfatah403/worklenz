@@ -266,7 +266,7 @@
     "attachFailedShort": "失败",
     "attachUploading": "上传中…",
     "attachEmpty": "{{name}} 为空文件。",
-    "attachTooLarge": "{{name}} 超过 100 MB。",
+    "attachTooLarge": "{{name}} 超过 6 GB。",
     "attachTooMany": "最多可添加 {{max}} 个附件。",
     "removeAttachment": "移除 {{name}}",
     "downloadAttachment": "下载 {{name}}",

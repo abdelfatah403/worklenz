@@ -1,4 +1,4 @@
-export const MAX_FILE_SIZE_BYTES = 104_857_600; // 100 MB
+export const MAX_FILE_SIZE_BYTES = 6 * 1024 * 1024 * 1024; // 6 GB
 
 export const BLOCKED_EXTENSIONS = [
   'exe',

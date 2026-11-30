@@ -52,7 +52,7 @@ export interface SubmitChangeRequestInput {
 }
 
 export const CHANGE_REQUEST_MAX_ATTACHMENTS = 5;
-export const CHANGE_REQUEST_MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+export const CHANGE_REQUEST_MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024 * 1024;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,7 +88,7 @@ async function loadChangeRequestAttachments(
     throw badRequest("One of the attached files could not be found. Upload it again.", "INVALID_ATTACHMENTS");
   }
   if (result.rows.some(row => row.size > CHANGE_REQUEST_MAX_ATTACHMENT_BYTES)) {
-    throw badRequest("Each attachment can be at most 100 MB", "ATTACHMENT_TOO_LARGE");
+    throw badRequest("Each attachment can be at most 6 GB", "ATTACHMENT_TOO_LARGE");
   }
   return result.rows;
 }
@@ -496,7 +496,7 @@ async function loadClientAttachments(
     throw badRequest("One of the attached files could not be found. Upload it again.", "INVALID_ATTACHMENTS");
   }
   if (result.rows.some(row => row.size > THREAD_MAX_ATTACHMENT_BYTES)) {
-    throw badRequest("Each attachment can be at most 100 MB", "ATTACHMENT_TOO_LARGE");
+    throw badRequest("Each attachment can be at most 6 GB", "ATTACHMENT_TOO_LARGE");
   }
   return result.rows.map(row => ({ id: row.id, name: row.name, type: String(row.type ?? "").toLowerCase(), size: row.size }));
 }

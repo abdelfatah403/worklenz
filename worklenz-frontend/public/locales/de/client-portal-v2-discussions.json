@@ -5,7 +5,7 @@
     "attachEmpty": "{{name}} ist leer.",
     "attachFailed": "{{name}} konnte nicht hochgeladen werden.",
     "attachFailedShort": "Fehlgeschlagen",
-    "attachTooLarge": "{{name}} ist größer als 100 MB.",
+    "attachTooLarge": "{{name}} ist größer als 6 GB.",
     "attachTooMany": "Sie können höchstens {{max}} Dateien anhängen.",
     "attachments": "Anhänge",
     "audienceClient": "Sichtbar für {{names}} und Ihr Team",

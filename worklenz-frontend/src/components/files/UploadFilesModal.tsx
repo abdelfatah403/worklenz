@@ -27,7 +27,7 @@ import logger from '@/utils/errorLogger';
 
 const MB = 1024 * 1024;
 const STARTER_FILE_SIZE_LIMIT_BYTES = 25 * MB;
-const BUSINESS_FILE_SIZE_LIMIT_BYTES = 250 * MB;
+const BUSINESS_FILE_SIZE_LIMIT_BYTES = 6 * 1024 * MB;
 const BLOCKED_EXTENSIONS = [
   'exe', 'bat', 'cmd', 'com', 'pif', 'scr', 'vbs', 'js', 'jar', 'app',
   'deb', 'rpm', 'dmg', 'pkg', 'sh', 'ps1', 'dll', 'msi',
@@ -64,7 +64,7 @@ export const UploadFilesModal: React.FC<UploadFilesModalProps> = ({ open, onClos
   const authService = useAuthService();
   const hasBusinessAccess = hasBusinessFeatureAccess(authService.getCurrentSession());
   const maxFileSizeBytes = hasBusinessAccess ? BUSINESS_FILE_SIZE_LIMIT_BYTES : STARTER_FILE_SIZE_LIMIT_BYTES;
-  const maxFileSizeMb = hasBusinessAccess ? 250 : 25;
+  const maxFileSizeMb = hasBusinessAccess ? 6144 : 25;
 
   const { data: projectsData } = useGetProjectsQuery({
     index: 1,

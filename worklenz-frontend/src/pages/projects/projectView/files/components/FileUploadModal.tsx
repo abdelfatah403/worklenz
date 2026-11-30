@@ -90,7 +90,7 @@ export const FileUploadModal = ({
     >
       <Typography.Paragraph style={{ marginBottom: 16 }}>
         {t('uploadDescription', {
-          defaultValue: 'Drag & Drop files or click to browse. Max 100 MB per file.',
+          defaultValue: 'Drag & Drop files or click to browse. Max 6 GB per file.',
         })}
       </Typography.Paragraph>
 
@@ -143,7 +143,7 @@ export const FileUploadModal = ({
         </p>
         <p className="ant-upload-hint">
           {t('uploadHintLimit', {
-            defaultValue: 'PDF, images, documents, archives. Max 100 MB per file.',
+            defaultValue: 'PDF, images, documents, archives. Max 6 GB per file.',
           })}
         </p>
       </Upload.Dragger>

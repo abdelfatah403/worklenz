@@ -1025,14 +1025,14 @@ const UpgradePlans = () => {
                 <Typography.Text type="secondary">
                   {t('admin-center/overview:fileSizeUpgradeModalSubCopy', {
                     defaultValue:
-                      'Your current plan supports files up to 25MB. Upgrade to Business to upload files up to 250MB and keep large assets close to your project work.',
+                      'Your current plan supports files up to 25MB. Upgrade to Business to upload files up to 6 GB and keep large assets close to your project work.',
                   })}
                 </Typography.Text>
                 <Flex vertical gap={6}>
                   <Typography.Text>
                     •{' '}
                     {t('admin-center/overview:fileSizeUpgradeModalBenefitFileSize', {
-                      defaultValue: 'File uploads up to 250MB',
+                      defaultValue: 'File uploads up to 6 GB',
                     })}
                   </Typography.Text>
                   <Typography.Text>

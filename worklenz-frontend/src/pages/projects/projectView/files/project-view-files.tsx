@@ -61,7 +61,7 @@ import TablePagination from '@/components/TablePagination';
 
 const MB = 1024 * 1024;
 const STARTER_FILE_SIZE_LIMIT_BYTES = 25 * MB;
-const BUSINESS_FILE_SIZE_LIMIT_BYTES = 250 * MB;
+const BUSINESS_FILE_SIZE_LIMIT_BYTES = 6 * 1024 * MB;
 const STARTER_STORAGE_LIMIT_BYTES = 5 * 1024 * MB;
 const BLOCKED_EXTENSIONS = [
   'exe',
@@ -118,7 +118,7 @@ const ProjectViewFiles = () => {
   const maxFileSizeBytes = hasBusinessAccess
     ? BUSINESS_FILE_SIZE_LIMIT_BYTES
     : STARTER_FILE_SIZE_LIMIT_BYTES;
-  const maxFileSizeMb = hasBusinessAccess ? 250 : 25;
+  const maxFileSizeMb = hasBusinessAccess ? 6144 : 25;
   const { projectId, refreshTimestamp } = useAppSelector(state => state.projectReducer);
   const storageInfo = useAppSelector(state => state.adminCenterReducer.storageInfo);
   type PendingUploadFile = Omit<UploadFile, 'status'> & {

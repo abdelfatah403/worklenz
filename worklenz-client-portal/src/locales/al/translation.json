@@ -266,7 +266,7 @@
     "attachFailedShort": "Dështoi",
     "attachUploading": "Duke ngarkuar…",
     "attachEmpty": "{{name}} është bosh.",
-    "attachTooLarge": "{{name}} është më i madh se 100 MB.",
+    "attachTooLarge": "{{name}} është më i madh se 6 GB.",
     "attachTooMany": "Mund të bashkëngjitni maksimumi {{max}} skedarë.",
     "removeAttachment": "Hiq {{name}}",
     "downloadAttachment": "Shkarko {{name}}",

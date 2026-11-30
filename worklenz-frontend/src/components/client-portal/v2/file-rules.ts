@@ -5,8 +5,8 @@ export const BLOCKED_UPLOAD_EXTENSIONS: ReadonlySet<string> = new Set([
   'jar', 'app', 'deb', 'rpm', 'dmg', 'pkg', 'sh', 'ps1', 'dll', 'msi',
 ]);
 
-/** 250 MB, the Business plan ceiling. */
-export const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
+/** 6 GB, the Business plan ceiling. */
+export const MAX_UPLOAD_BYTES = 6 * 1024 * 1024 * 1024;
 
 export type UploadProblem = 'blocked_type' | 'too_large' | 'empty';
 

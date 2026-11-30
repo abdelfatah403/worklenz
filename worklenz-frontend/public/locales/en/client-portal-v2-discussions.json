@@ -5,7 +5,7 @@
     "attachEmpty": "{{name}} is empty.",
     "attachFailed": "{{name}} could not be uploaded.",
     "attachFailedShort": "Failed",
-    "attachTooLarge": "{{name}} is larger than 100 MB.",
+    "attachTooLarge": "{{name}} is larger than 6 GB.",
     "attachTooMany": "You can attach at most {{max}} files.",
     "attachments": "Attachments",
     "audienceClient": "Visible to {{names}} and your team",

@@ -380,7 +380,7 @@
     "attachFailedShort": "Fehlgeschlagen",
     "attachUploading": "Wird hochgeladen…",
     "attachEmpty": "{{name}} ist leer.",
-    "attachTooLarge": "{{name}} ist größer als 100 MB.",
+    "attachTooLarge": "{{name}} ist größer als 6 GB.",
     "attachTooMany": "Sie können höchstens {{max}} Dateien anhängen.",
     "removeAttachment": "{{name}} entfernen",
     "downloadAttachment": "{{name}} herunterladen",

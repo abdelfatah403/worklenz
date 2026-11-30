@@ -5,7 +5,7 @@
     "attachEmpty": "{{name}} 为空文件。",
     "attachFailed": "{{name}} 上传失败。",
     "attachFailedShort": "失败",
-    "attachTooLarge": "{{name}} 超过 100 MB。",
+    "attachTooLarge": "{{name}} 超过 6 GB。",
     "attachTooMany": "最多可添加 {{max}} 个文件。",
     "attachments": "附件",
     "audienceClient": "对 {{names}} 和您的团队可见",

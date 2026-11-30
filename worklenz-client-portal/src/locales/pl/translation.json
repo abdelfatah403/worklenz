@@ -407,7 +407,7 @@
     "attachFailedShort": "Niepowodzenie",
     "attachUploading": "Przesyłanie…",
     "attachEmpty": "Plik {{name}} jest pusty.",
-    "attachTooLarge": "Plik {{name}} jest większy niż 100 MB.",
+    "attachTooLarge": "Plik {{name}} jest większy niż 6 GB.",
     "attachTooMany": "Możesz dołączyć maksymalnie {{max}} plików.",
     "removeAttachment": "Usuń {{name}}",
     "downloadAttachment": "Pobierz {{name}}",

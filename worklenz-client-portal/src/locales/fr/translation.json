@@ -407,7 +407,7 @@
     "attachFailedShort": "Échec",
     "attachUploading": "Téléversement…",
     "attachEmpty": "{{name}} est vide.",
-    "attachTooLarge": "{{name}} dépasse 100 Mo.",
+    "attachTooLarge": "{{name}} dépasse 6 Go.",
     "attachTooMany": "Vous pouvez joindre au maximum {{max}} fichiers.",
     "removeAttachment": "Retirer {{name}}",
     "downloadAttachment": "Télécharger {{name}}",

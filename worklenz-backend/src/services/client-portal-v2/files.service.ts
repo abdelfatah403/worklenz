@@ -173,7 +173,7 @@ function validateUploadRequest(
       throw badRequest(`File type .${extension} is not allowed for security.`, "BLOCKED_FILE_TYPE");
     }
   }
-  if (size > MAX_PRESIGN_FILE_SIZE_BYTES) throw badRequest("Max file size is 250 MB per file.", "FILE_TOO_LARGE");
+  if (size > MAX_PRESIGN_FILE_SIZE_BYTES) throw badRequest("Max file size is 6 GB per file.", "FILE_TOO_LARGE");
   return { extension, cleanName: sanitizeDisplayName(filename, extension), size };
 }
 
@@ -291,7 +291,7 @@ export async function confirmPortalFile(input: {
   if (actualSize > MAX_PRESIGN_FILE_SIZE_BYTES) {
     void deleteObject(storageKey);
     await db.query(`DELETE FROM project_files WHERE id = $1`, [fileId]);
-    throw badRequest("Max file size is 250 MB per file.", "FILE_TOO_LARGE");
+    throw badRequest("Max file size is 6 GB per file.", "FILE_TOO_LARGE");
   }
 
   await withTransaction(async tx => {
@@ -490,7 +490,7 @@ export async function confirmFileVersion(input: {
   if (actualSize > MAX_PRESIGN_FILE_SIZE_BYTES) {
     void deleteObject(record.storage_key);
     await db.query(`DELETE FROM project_file_versions WHERE id = $1`, [versionId]);
-    throw badRequest("Max file size is 250 MB per file.", "FILE_TOO_LARGE");
+    throw badRequest("Max file size is 6 GB per file.", "FILE_TOO_LARGE");
   }
 
   await withTransaction(async tx => {

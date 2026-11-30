@@ -81,8 +81,8 @@ describe("submitChangeRequest attachments", () => {
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  it("rejects a file over 100 MB", async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [fileRow(FILE_A, 101 * 1024 * 1024)] });
+  it("rejects a file over 6 GB", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [fileRow(FILE_A, 6 * 1024 * 1024 * 1024 + 1)] });
 
     await expect(submitChangeRequest(subject, { ...base, attachment_file_ids: [FILE_A] })).rejects.toMatchObject({
       code: "ATTACHMENT_TOO_LARGE",

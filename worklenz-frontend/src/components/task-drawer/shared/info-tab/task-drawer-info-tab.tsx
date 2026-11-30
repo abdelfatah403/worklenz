@@ -54,7 +54,7 @@ interface TaskDrawerInfoTabProps {
 
 const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps) => {
   const FREE_ATTACHMENT_SIZE_LIMIT_MB = 25;
-  const BUSINESS_ATTACHMENT_SIZE_LIMIT_MB = 250;
+  const BUSINESS_ATTACHMENT_SIZE_LIMIT_MB = 6144;
   const dispatch = useAppDispatch();
   const { socket } = useSocket();
   const currentSession = useAuthService().getCurrentSession();

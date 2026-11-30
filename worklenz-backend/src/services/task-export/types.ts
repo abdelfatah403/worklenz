@@ -80,9 +80,9 @@ export interface TaskExportAttachmentRow {
 }
 
 export const TASK_EXPORT_RETENTION_DAYS = 7;
-export const TASK_EXPORT_MAX_BUNDLE_BYTES = 250 * 1024 * 1024; // 250 MB
+export const TASK_EXPORT_MAX_BUNDLE_BYTES = 6 * 1024 * 1024 * 1024; // 6 GB
 export const TASK_EXPORT_MAX_BUNDLE_ERROR =
-  "This export exceeds 250MB — exclude Files or contact support if you need a larger export.";
+  "This export exceeds 6GB — exclude Files or contact support if you need a larger export.";
 
 export const mapJobStatusToUi = (status: TaskExportJobStatus): TaskExportUiStatus => {
   switch (status) {

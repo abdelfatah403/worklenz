@@ -6,7 +6,7 @@ import { errorMessage } from '@/components/v2';
 
 /** The same limits as the team's side of a discussion. */
 export const MAX_MESSAGE_ATTACHMENTS = 5;
-export const MAX_MESSAGE_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+export const MAX_MESSAGE_ATTACHMENT_BYTES = 6 * 1024 * 1024 * 1024;
 
 export interface DraftAttachment {
   key: string;
@@ -86,7 +86,7 @@ export const useMessageAttachments = (projectId: string | undefined): MessageAtt
         if (file.size === 0) {
           void message.warning(t('discussions.attachEmpty', { name: file.name, defaultValue: '{{name}} is empty.' }));
         } else if (file.size > MAX_MESSAGE_ATTACHMENT_BYTES) {
-          void message.warning(t('discussions.attachTooLarge', { name: file.name, defaultValue: '{{name}} is larger than 100 MB.' }));
+          void message.warning(t('discussions.attachTooLarge', { name: file.name, defaultValue: '{{name}} is larger than 6 GB.' }));
         } else if (slots <= 0) {
           void message.warning(
             t('discussions.attachTooMany', { max: MAX_MESSAGE_ATTACHMENTS, defaultValue: 'You can attach at most {{max}} files.' })

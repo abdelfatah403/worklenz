@@ -413,7 +413,7 @@ export default class ProjectFilesController extends WorklenzControllerBase {
     if (size > MAX_PRESIGN_FILE_SIZE_BYTES) {
       return res
         .status(400)
-        .send(new ServerResponse(false, null, "Max file size is 250 MB per file.").withTitle("Upload failed!"));
+        .send(new ServerResponse(false, null, "Max file size is 6 GB per file.").withTitle("Upload failed!"));
     }
 
     // --- Auth & project ownership ---
@@ -561,7 +561,7 @@ export default class ProjectFilesController extends WorklenzControllerBase {
       await db.query("DELETE FROM project_files WHERE id = $1", [file_id]);
       return res
         .status(400)
-        .send(new ServerResponse(false, null, "Max file size is 250 MB per file.").withTitle("Upload failed!"));
+        .send(new ServerResponse(false, null, "Max file size is 6 GB per file.").withTitle("Upload failed!"));
     }
 
     // Mark the record as active, persisting the actual storage size (not the

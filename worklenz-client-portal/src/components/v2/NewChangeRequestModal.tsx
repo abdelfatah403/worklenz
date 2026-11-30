@@ -12,7 +12,7 @@ import type { ChangeRequestPriority } from '@/types/v2';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 
 const MAX_ATTACHMENTS = 5;
-const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024 * 1024;
 
 interface Attachment {
   fileId: string;
@@ -64,7 +64,7 @@ export const NewChangeRequestModal = ({ open, onClose }: { open: boolean; onClos
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      void message.warning(t('changeRequests.tooLarge', { defaultValue: 'Each attachment can be at most 100 MB.' }));
+      void message.warning(t('changeRequests.tooLarge', { defaultValue: 'Each attachment can be at most 6 GB.' }));
       return;
     }
     setUploading(true);

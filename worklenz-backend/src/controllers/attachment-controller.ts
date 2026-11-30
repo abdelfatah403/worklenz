@@ -46,11 +46,11 @@ const BLOCKED_EXTENSIONS = new Set([
   "msi",
 ]);
 
-// Maximum file size for presigned uploads (250 MB — Business plan ceiling)
-const MAX_PRESIGN_FILE_SIZE_BYTES = 250 * 1024 * 1024;
+// Maximum file size for presigned uploads (6 GB — Business plan ceiling)
+const MAX_PRESIGN_FILE_SIZE_BYTES = 6 * 1024 * 1024 * 1024;
 
 // How long (ms) a pending presign record is considered valid before cleanup
-const PRESIGN_EXPIRY_MS = 20 * 60 * 1000;
+const PRESIGN_EXPIRY_MS = 65 * 60 * 1000;
 
 const sanitizeFileName = (fileName: string, extension: string): string => {
   const parsed = path.parse(fileName);
@@ -196,7 +196,7 @@ export default class AttachmentController extends WorklenzControllerBase {
           new ServerResponse(
             false,
             null,
-            "Max file size is 250 MB per file.",
+            "Max file size is 6 GB per file.",
           ).withTitle("Upload failed!"),
         );
     }
@@ -371,7 +371,7 @@ export default class AttachmentController extends WorklenzControllerBase {
           new ServerResponse(
             false,
             null,
-            "Max file size is 250 MB per file.",
+            "Max file size is 6 GB per file.",
           ).withTitle("Upload failed!"),
         );
     }

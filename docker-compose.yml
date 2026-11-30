@@ -89,7 +89,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-${AWS_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY or AWS_SECRET_ACCESS_KEY}}
       S3_BUCKET: ${S3_BUCKET:-${AWS_BUCKET:-worklenz-bucket}}
     volumes:
-      - worklenz_seaweedfs_data:/data
+      - ${SEAWEEDFS_DATA_DIR:-worklenz_seaweedfs_data}:/data
     command: ["mini", "-dir=/data"]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:9333/cluster/status"]
@@ -115,9 +115,12 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        set -e
         if ! aws --endpoint-url http://seaweedfs:8333 s3api create-bucket --bucket "$${S3_BUCKET}"; then
           aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket "$${S3_BUCKET}"
         fi
+        aws --endpoint-url http://seaweedfs:8333 s3api put-bucket-policy --bucket "$${S3_BUCKET}" \
+          --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$${S3_BUCKET}/*\"]}]}"
     networks:
       - worklenz
 
@@ -135,6 +138,31 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./certbot/www:/var/www/certbot:ro
+    command: /bin/sh -c 'while :; do sleep 12h; nginx -s reload; done & exec nginx -g "daemon off;"'
+    networks:
+      - worklenz
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: worklenz_certbot
+    restart: unless-stopped
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+      - ./nginx/ssl:/ssl
+    entrypoint: /bin/sh -c
+    command:
+      - |
+        trap exit TERM
+        while :; do
+          certbot renew --webroot -w /var/www/certbot --quiet
+          if [ -d /etc/letsencrypt/live/worklenz ]; then
+            cp -L /etc/letsencrypt/live/worklenz/fullchain.pem /ssl/cert.pem
+            cp -L /etc/letsencrypt/live/worklenz/privkey.pem /ssl/key.pem
+          fi
+          sleep 12h & wait $${!}
+        done
     networks:
       - worklenz
 
@@ -158,7 +186,7 @@ services:
     networks:
       - worklenz
     volumes:
-      - worklenz_postgres_data:/var/lib/postgresql/data
+      - ${POSTGRES_DATA_DIR:-worklenz_postgres_data}:/var/lib/postgresql/data
       - type: bind
         source: ./worklenz-backend/database/sql
         target: /docker-entrypoint-initdb.d/sql
@@ -219,7 +247,6 @@ volumes:
   worklenz_postgres_data:
   worklenz_seaweedfs_data:
     name: worklenz_seaweedfs_data
-  pgdata:
 
 networks:
   worklenz:

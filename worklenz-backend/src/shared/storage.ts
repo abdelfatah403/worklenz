@@ -720,7 +720,7 @@ export async function createPresignedUrlWithClient(key: string, file: string, ex
 
 /**
  * Generate a presigned PUT URL for S3-compatible storage so the browser can upload directly.
- * Expires in 15 minutes — enough for large files on slow connections.
+ * Expires in 60 minutes — enough for large files (up to 6 GB) on slower connections.
  * ContentType is intentionally NOT signed — S3 would reject the PUT if the
  * browser sends a slightly different Content-Type header (e.g. "application/pdf"
  * vs "application/pdf; charset=utf-8"), causing a silent 403 that looks like
@@ -733,12 +733,12 @@ async function createPresignedUploadUrlS3(
     Bucket: BUCKET,
     Key: key,
   });
-  return getSignedUrl(presignS3Client, command, { expiresIn: 900 }); // 15 min
+  return getSignedUrl(presignS3Client, command, { expiresIn: 3600 }); // 60 min
 }
 
 /**
  * Generate a write-SAS URL for Azure Blob Storage so the browser can upload directly.
- * Expires in 15 minutes.
+ * Expires in 60 minutes.
  */
 async function createPresignedUploadUrlAzure(
   key: string,
@@ -758,7 +758,7 @@ async function createPresignedUploadUrlAzure(
     );
 
     const containerName = AZURE_STORAGE_CONTAINER || "worklenz";
-    const expiresOn = new Date(Date.now() + 15 * 60 * 1000); // 15 min
+    const expiresOn = new Date(Date.now() + 60 * 60 * 1000); // 60 min
 
     const sasOptions = {
       containerName,

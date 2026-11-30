@@ -5,7 +5,7 @@
     "attachEmpty": "{{name}} est vide.",
     "attachFailed": "{{name}} n’a pas pu être téléversé.",
     "attachFailedShort": "Échec",
-    "attachTooLarge": "{{name}} dépasse 100 Mo.",
+    "attachTooLarge": "{{name}} dépasse 6 Go.",
     "attachTooMany": "Vous pouvez joindre au maximum {{max}} fichiers.",
     "attachments": "Pièces jointes",
     "audienceClient": "Visible par {{names}} et votre équipe",

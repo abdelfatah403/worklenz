@@ -5,7 +5,7 @@
     "attachEmpty": "Plik {{name}} jest pusty.",
     "attachFailed": "Nie udało się przesłać pliku {{name}}.",
     "attachFailedShort": "Niepowodzenie",
-    "attachTooLarge": "Plik {{name}} jest większy niż 100 MB.",
+    "attachTooLarge": "Plik {{name}} jest większy niż 6 GB.",
     "attachTooMany": "Możesz dołączyć maksymalnie {{max}} plików.",
     "attachments": "Załączniki",
     "audienceClient": "Widoczne dla {{names}} i Twojego zespołu",

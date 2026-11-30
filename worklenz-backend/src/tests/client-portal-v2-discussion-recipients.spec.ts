@@ -268,8 +268,8 @@ describe("attaching files to a message", () => {
     expect(mockTxQuery).not.toHaveBeenCalled();
   });
 
-  it("rejects a file over 100 MB", async () => {
-    stubFiles([fileRow(FILE_A, 101 * 1024 * 1024)]);
+  it("rejects a file over 6 GB", async () => {
+    stubFiles([fileRow(FILE_A, 6 * 1024 * 1024 * 1024 + 1)]);
     await expect(post({ attachment_file_ids: [FILE_A] })).rejects.toMatchObject({ code: "ATTACHMENT_TOO_LARGE" });
   });
 
