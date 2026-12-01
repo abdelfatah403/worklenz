@@ -37,6 +37,9 @@ const HomeMyTasksView = lazy(
 const HomeCalendarView = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/home/task-list/CalendarView'), 'CalendarView')
 );
+const HomeMeetingsView = lazy(
+  ChunkErrorHandler.wrapLazyImport(() => import('@/pages/home/meetings/HomeMeetingsView'), 'HomeMeetingsView')
+);
 const HomeInboxView = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/home/home-inbox/HomeInboxView'), 'HomeInboxView')
 );
@@ -351,6 +354,26 @@ const mainRoutes: RouteObject[] = [
                   <Suspense fallback={<Skeleton active />}>
                     <HomeCalendarView />
                   </Suspense>
+                </div>
+              </Suspense>
+            ),
+          },
+          {
+            path: 'meetings',
+            element: (
+              <Suspense fallback={<SuspenseFallback />}>
+                <div style={{ height: '100%' }}>
+                  <HomeMeetingsView />
+                </div>
+              </Suspense>
+            ),
+          },
+          {
+            path: 'meetings/:meetingId',
+            element: (
+              <Suspense fallback={<SuspenseFallback />}>
+                <div style={{ height: '100%' }}>
+                  <HomeMeetingsView />
                 </div>
               </Suspense>
             ),

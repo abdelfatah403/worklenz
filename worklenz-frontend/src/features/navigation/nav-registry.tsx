@@ -32,10 +32,12 @@ import {
   SwapOutlined,
   MessageOutlined,
   HistoryOutlined,
+  VideoCameraOutlined,
 } from '@ant-design/icons';
 import type { NavSurface, SurfaceKey } from './nav-registry.types';
 import type { RootState } from '@/app/store';
 import { portalCountsApi } from '@/api/client-portal/portal-counts-api';
+import { meetingsApi } from '@/api/meetings/meetings.api.service';
 import type { PortalCounts } from '@/types/client-portal/v2';
 
 // ─── Home ───────────────────────────────────────────────────────────────────
@@ -63,6 +65,16 @@ export const HOME_NAV_SURFACE: NavSurface = {
           key: 'calendar',
           label: { i18nNs: 'home-sidebar', i18nKey: 'calendar', defaultValue: 'Calendar' },
           icon: <CalendarOutlined />,
+        },
+        {
+          key: 'meetings',
+          label: { i18nNs: 'home-sidebar', i18nKey: 'meetings', defaultValue: 'Meeting' },
+          icon: <VideoCameraOutlined />,
+          badgeSelector: (state: RootState) => {
+            const list = meetingsApi.endpoints.getMeetings.select()(state)?.data?.body?.meetings;
+            if (!list) return 0;
+            return list.reduce((sum, item) => sum + (item.is_admin ? item.pending_count : 0), 0);
+          },
         },
         {
           key: 'inbox',

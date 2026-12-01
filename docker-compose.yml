@@ -1,7 +1,10 @@
 services:
   frontend:
-    image: chamikajaycey/worklenz-frontend:3.4.4
-    container_name: worklenz_frontend
+    build:
+      context: ./worklenz-frontend
+      dockerfile: Dockerfile
+    image: worklenz-frontend:local
+    container_name: worklenz_test_frontend
     ports:
       - "5000:5000"
     depends_on:
@@ -13,8 +16,11 @@ services:
       - worklenz
 
   backend:
-    image: ${WORKLENZ_BACKEND_IMAGE:-chamikajaycey/worklenz-backend:3.4.4}
-    container_name: worklenz_backend
+    build:
+      context: ./worklenz-backend
+      dockerfile: Dockerfile
+    image: ${WORKLENZ_BACKEND_IMAGE:-worklenz-backend:local}
+    container_name: worklenz_test_backend
     ports:
       - "3000:3000"
     depends_on:
@@ -40,11 +46,15 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-disabled}
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-https://localhost/api/auth/google/verify}
       WORKLENZ_DEPLOYMENT_MODE: ${WORKLENZ_DEPLOYMENT_MODE:-self_hosted}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
     networks:
       - worklenz
 
   migrate:
-    image: ${WORKLENZ_BACKEND_IMAGE:-chamikajaycey/worklenz-backend:3.4.4}
+    image: ${WORKLENZ_BACKEND_IMAGE:-worklenz-backend:local}
+    pull_policy: never
     command: ["node", "scripts/compose-migrate.js"]
     env_file:
       - ./.env
@@ -68,7 +78,7 @@ services:
 
   client-portal:
     image: chamikajaycey/worklenz-client-portal:3.4.4
-    container_name: worklenz_client_portal
+    container_name: worklenz_test_client_portal
     ports:
       - "5174:5174"
     depends_on:
@@ -79,7 +89,7 @@ services:
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.41
-    container_name: worklenz_seaweedfs
+    container_name: worklenz_test_seaweedfs
 
     ports:
       - "${SEAWEEDFS_S3_PORT:-8333}:8333"
@@ -102,7 +112,7 @@ services:
 
   configure-seaweedfs:
     image: amazon/aws-cli:2.27.49
-    container_name: worklenz_configure_seaweedfs
+    container_name: worklenz_test_configure_seaweedfs
     depends_on:
       seaweedfs:
         condition: service_healthy
@@ -126,7 +136,7 @@ services:
 
   nginx:
     image: nginx:alpine
-    container_name: worklenz_nginx
+    container_name: worklenz_test_nginx
     ports:
       - "80:80"
       - "443:443"
@@ -145,7 +155,7 @@ services:
 
   certbot:
     image: certbot/certbot:latest
-    container_name: worklenz_certbot
+    container_name: worklenz_test_certbot
     restart: unless-stopped
     volumes:
       - ./certbot/conf:/etc/letsencrypt
@@ -168,7 +178,7 @@ services:
 
   db:
     image: postgres:15
-    container_name: worklenz_db
+    container_name: worklenz_test_db
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_DB: ${DB_NAME:-worklenz_db}
@@ -181,7 +191,8 @@ services:
         ]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
+      start_period: 60s
     restart: unless-stopped
     networks:
       - worklenz
@@ -217,7 +228,7 @@ services:
         '
   db-backup:
     image: postgres:15
-    container_name: worklenz_db_backup
+    container_name: worklenz_test_db_backup
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_DB: ${DB_NAME:-worklenz_db}
@@ -232,7 +243,7 @@ services:
            bash -c 'while true; do
               sleep 86400;
               backup_file=/pg_backups/worklenz_db_$$(date +%Y-%m-%d_%H-%M-%S).sql;
-              if PGPASSWORD="$$POSTGRES_PASSWORD" pg_dump -h worklenz_db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" > "$$backup_file.tmp" && mv "$$backup_file.tmp" "$$backup_file"; then
+              if PGPASSWORD="$$POSTGRES_PASSWORD" pg_dump -h db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" > "$$backup_file.tmp" && mv "$$backup_file.tmp" "$$backup_file"; then
                 find /pg_backups -type f -name "*.sql" -mtime +30 -delete;
               else
                 rm -f "$$backup_file.tmp";
@@ -246,7 +257,7 @@ services:
 volumes:
   worklenz_postgres_data:
   worklenz_seaweedfs_data:
-    name: worklenz_seaweedfs_data
+    name: worklenz_test_seaweedfs_data
 
 networks:
   worklenz:

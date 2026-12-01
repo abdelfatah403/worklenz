@@ -11,6 +11,7 @@ import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useNavPreferences } from '@/features/navigation/useNavPreferences';
 import { useTaskSocketHandlers } from '@/hooks/useTaskSocketHandlers';
+import { useGetMeetingsQuery } from '@/api/meetings/meetings.api.service';
 import {
   NAV_RAIL_BG_DARK,
   NAV_RAIL_BG_LIGHT,
@@ -80,12 +81,13 @@ const HomeLayout = memo(() => {
 
   const activeView = useMemo(() => {
     const rest = location.pathname.startsWith(HOME_BASE_PATH)
-      ? location.pathname.slice(HOME_BASE_PATH.length).replace(/^\//, '')
+      ? location.pathname.slice(HOME_BASE_PATH.length).replace(/^\//, '').split('/')[0]
       : '';
     return (rest || homeNavResolved.activeDefaultKey) as HomeView;
   }, [location.pathname, homeNavResolved.activeDefaultKey]);
 
   useTaskSocketHandlers();
+  useGetMeetingsQuery();
 
   const handleViewChange = useCallback(
     (view: HomeView) => {

@@ -28,6 +28,7 @@ const policies = {
   ],
   "media-src": [
     "'self'",
+    "blob:",
     "https://s3.us-west-2.amazonaws.com"
   ],
   "style-src": [
@@ -144,24 +145,46 @@ const policies = {
   "report-to": [`https://${process.env.HOSTNAME}/-/csp`]
 };
 
+const getLiveKitCspOrigins = (): string[] => {
+  const rawUrl = process.env.LIVEKIT_URL?.trim();
+  if (!rawUrl) return [];
+  try {
+    const parsed = new URL(rawUrl);
+    const httpProtocol = parsed.protocol === "wss:" || parsed.protocol === "https:" ? "https:" : "http:";
+    const wsProtocol = parsed.protocol === "wss:" || parsed.protocol === "https:" ? "wss:" : "ws:";
+    return [`${httpProtocol}//${parsed.host}`, `${wsProtocol}//${parsed.host}`];
+  } catch {
+    return [];
+  }
+};
+
+const liveKitOrigins = getLiveKitCspOrigins();
+
 // Helper function to conditionally add development-specific policies
 const addDevPolicies = (currentPolicies: typeof policies) => {
+  const withLiveKit = liveKitOrigins.length > 0
+    ? {
+      ...currentPolicies,
+      "connect-src": [...(currentPolicies["connect-src"] || []), ...liveKitOrigins],
+    }
+    : currentPolicies;
+
   if (process.env.NODE_ENV !== "production") {
     return {
-      ...currentPolicies,
+      ...withLiveKit,
       "script-src": [
-        ...(currentPolicies["script-src"] || []),
+        ...(withLiveKit["script-src"] || []),
         "'unsafe-eval'", // Required for React development tools
         "localhost:*"
       ],
       "connect-src": [
-        ...(currentPolicies["connect-src"] || []),
+        ...(withLiveKit["connect-src"] || []),
         "ws://localhost:*", // For webpack-dev-server HMR
         "http://localhost:*" // For local development
       ]
     };
   }
-  return currentPolicies;
+  return withLiveKit;
 };
 
 const finalPolicies = addDevPolicies(policies);

@@ -99,6 +99,7 @@ import importsApiRouter from "./imports-api-router";
 import digestApiRouter from "./digest-api-router";
 import DigestPreferencesController from "../../controllers/digest-preferences-controller";
 import financeOverviewApiRouter from "./finance-overview-api-router";
+import meetingsApiRouter from "./meetings-api-router";
 
 const api = express.Router();
 
@@ -234,5 +235,8 @@ api.use("/github", githubApiRouter);
 
 // Digest preferences (auth required)
 api.use("/digest", digestApiRouter);
+
+// LiveKit Meetings APIs
+api.use("/meetings", meetingsApiRouter);
 
 export default api;

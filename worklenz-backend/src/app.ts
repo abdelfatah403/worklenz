@@ -130,10 +130,10 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
   // Control referrer information
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
 
-  // Restrict browser features and APIs
+  // Restrict browser features and APIs while allowing camera/microphone on same-origin meetings
   res.setHeader(
     "Permissions-Policy",
-    "geolocation=(), microphone=(), camera=()",
+    "geolocation=(), microphone=(self), camera=(self)",
   );
 
   next();

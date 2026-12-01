@@ -88,7 +88,7 @@ describe('client portal navigation', () => {
       order: { 'client-portal': { '': ['invoices', 'clients'] } },
       // Include every surface with an ORDER_VERSIONS entry so a new surface bump
       // elsewhere does not fail this regression.
-      orderVersions: { 'client-portal': 3, reporting: 1 },
+      orderVersions: { 'client-portal': 3, reporting: 1, home: 1 },
     };
 
     const { state, changed } = applyOrderResets(saved);
