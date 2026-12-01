@@ -1,6 +1,8 @@
 services:
   frontend:
-    image: chamikajaycey/worklenz-frontend:3.4.4
+    build:
+      context: ./worklenz-frontend
+    image: worklenz-frontend:local
     container_name: worklenz_frontend
     ports:
       - "5000:5000"
@@ -13,7 +15,9 @@ services:
       - worklenz
 
   backend:
-    image: ${WORKLENZ_BACKEND_IMAGE:-chamikajaycey/worklenz-backend:3.4.4}
+    build:
+      context: ./worklenz-backend
+    image: ${WORKLENZ_BACKEND_IMAGE:-worklenz-backend:local}
     container_name: worklenz_backend
     ports:
       - "3000:3000"
@@ -44,7 +48,9 @@ services:
       - worklenz
 
   migrate:
-    image: ${WORKLENZ_BACKEND_IMAGE:-chamikajaycey/worklenz-backend:3.4.4}
+    build:
+      context: ./worklenz-backend
+    image: ${WORKLENZ_BACKEND_IMAGE:-worklenz-backend:local}
     command: ["node", "scripts/compose-migrate.js"]
     env_file:
       - ./.env
@@ -67,7 +73,11 @@ services:
       - worklenz
 
   client-portal:
-    image: chamikajaycey/worklenz-client-portal:3.4.4
+    build:
+      context: ./worklenz-client-portal
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-https://client.voomteam.com/api/client-portal}
+    image: worklenz-client-portal:local
     container_name: worklenz_client_portal
     ports:
       - "5174:5174"
