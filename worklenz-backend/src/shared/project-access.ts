@@ -134,8 +134,8 @@ const projectManagerPermissions = (
 });
 
 /**
- * Team Lead baseline (today): project management without finance,
- * save-as-template, or lifecycle / PM delegation.
+ * Team Lead baseline: project management including archiving, without finance,
+ * save-as-template, delete/move, or PM delegation.
  */
 const teamLeadPermissions = (): IProjectPermissions => ({
   settings: true,
@@ -150,7 +150,7 @@ const teamLeadPermissions = (): IProjectPermissions => ({
   tasks: true,
   saveAsTemplate: false,
   finance: false,
-  archive: false,
+  archive: true,
   delete: false,
   move: false,
   assignPm: false,
@@ -245,6 +245,7 @@ export const buildProjectAccess = (
       return {
         ...base,
         isProjectMember: true,
+        canCreateProjectsFromTemplates: !isGuest,
         permissions: teamLeadPermissions(),
       };
     }
@@ -289,6 +290,8 @@ export const buildProjectAccess = (
   return {
     ...base,
     financeAccess,
+    canCreateProjectsFromTemplates:
+      base.canCreateProjectsFromTemplates || teamRole === TEAM_ROLE_NAMES.TEAM_LEAD,
     permissions,
   };
 };

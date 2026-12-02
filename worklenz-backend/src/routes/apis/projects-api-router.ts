@@ -6,7 +6,7 @@ import ProjectStatusCategoryOrderController from "../../controllers/project-stat
 
 import idParamValidator from "../../middlewares/validators/id-param-validator";
 import projectsBodyValidator from "../../middlewares/validators/projects-body-validator";
-import teamOwnerOrAdminValidator from "../../middlewares/validators/team-owner-or-admin-validator";
+import { createProjectsValidator } from "../../middlewares/validators/organization-permission-validator";
 import safeControllerFunction from "../../shared/safe-controller-function";
 import { requireProjectPermission } from "../../middlewares/validators/require-project-permission";
 import projectMemberValidator from "../../middlewares/validators/project-member-validator";
@@ -30,7 +30,7 @@ projectsApiRouter.get(
 
 projectsApiRouter.post(
   "/",
-  teamOwnerOrAdminValidator,
+  createProjectsValidator,
   projectsBodyValidator,
   safeControllerFunction(ProjectsController.create),
 );

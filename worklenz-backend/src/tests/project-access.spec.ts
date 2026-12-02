@@ -169,7 +169,7 @@ describe("buildProjectAccess (Phase 1)", () => {
     expect(withFinance.permissions.assignPm).toBe(false);
   });
 
-  it("Team Lead without PM does not get finance or saveAsTemplate", () => {
+  it("Team Lead without PM gets archive and create-from-templates, not finance or saveAsTemplate", () => {
     const access = buildProjectAccess(
       memberCtx({
         teamRole: TEAM_ROLE_NAMES.TEAM_LEAD,
@@ -178,8 +178,13 @@ describe("buildProjectAccess (Phase 1)", () => {
     );
 
     expect(access.permissions.settings).toBe(true);
+    expect(access.permissions.archive).toBe(true);
+    expect(access.permissions.delete).toBe(false);
+    expect(access.permissions.move).toBe(false);
+    expect(access.permissions.assignPm).toBe(false);
     expect(access.permissions.finance).toBe(false);
     expect(access.permissions.saveAsTemplate).toBe(false);
+    expect(access.canCreateProjectsFromTemplates).toBe(true);
   });
 
   it("inactive membership denies access", () => {

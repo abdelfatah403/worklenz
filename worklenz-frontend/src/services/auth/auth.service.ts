@@ -41,9 +41,14 @@ class AuthService {
     return currentRole === ROLE_NAMES.OWNER || currentRole === ROLE_NAMES.ADMIN;
   }
 
-  /** Only Owner/Admin may create projects from templates. */
+  public isTeamLead(): boolean {
+    const currentRole = getSessionRoleName(this.getCurrentSession());
+    return currentRole === ROLE_NAMES.TEAM_LEAD;
+  }
+
+  /** Owner, Admin, and Team Lead may create projects from templates. */
   public canCreateProjectsFromTemplates(): boolean {
-    return this.isOwnerOrAdmin();
+    return this.isOwnerOrAdmin() || this.isTeamLead();
   }
 
   // Sign out methods

@@ -25,6 +25,8 @@ import type { InputRef } from '@/shared/antd-imports';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAuthService } from '@/hooks/useAuth';
+import { useOrganizationPermission } from '@/hooks/useOrganizationPermission';
+import { ORGANIZATION_PERMISSIONS } from '@/types/admin-center/permission-schemes.types';
 import { projectColors } from '@/lib/project/project-constants';
 import {
   projectsApi,
@@ -215,8 +217,11 @@ export const CreateProjectModal = ({
   const navigate = useNavigate();
   const authService = useAuthService();
   const isOwnerOrAdmin = authService.isOwnerOrAdmin();
-  // Phase 5: Members with the flag may only create from templates (D5).
-  const canCreateBlankOrCsv = isOwnerOrAdmin;
+  const { hasPermission: hasCreateProjectsPermission } = useOrganizationPermission(
+    ORGANIZATION_PERMISSIONS.CREATE_PROJECTS
+  );
+  // Owner/Admin and roles granted "Create projects" (including Team Lead by default) may create blank/CSV projects.
+  const canCreateBlankOrCsv = isOwnerOrAdmin || hasCreateProjectsPermission;
   const { trackMixpanelEvent } = useMixpanelTracking();
   const [form] = Form.useForm();
 

@@ -7,8 +7,10 @@ import {
 import { openProjectSettingsModal } from '@/features/project/project-settings-modal.slice';
 import { fetchProjects } from '@/features/projects/projectsSlice';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useAuthService } from '@/hooks/useAuth';
 import useIsProjectManager from '@/hooks/useIsProjectManager';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
+import { isTeamLeadRole } from '@/types/roles/role.types';
 import logger from '@/utils/errorLogger';
 import { SettingOutlined, InboxOutlined } from '@/shared/antd-imports';
 import { Tooltip, Button, Popconfirm, Space } from '@/shared/antd-imports';
@@ -36,8 +38,11 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
   dispatch,
   isOwnerOrAdmin,
 }) => {
+  const authService = useAuthService();
+  const isTeamLead = isTeamLeadRole(authService.role ?? '');
   const isProjectManager = useIsProjectManager();
-  const isEditable = isOwnerOrAdmin;
+  const canArchiveProject = record.permissions?.archive ?? (isOwnerOrAdmin || isTeamLead);
+  const isEditable = canArchiveProject;
   const { trackMixpanelEvent } = useMixpanelTracking();
 
   const { requestParams } = useAppSelector(state => state.projectsReducer);
@@ -75,7 +80,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
   const handleArchiveClick = async () => {
     if (!record.id) return;
     try {
-      if (isOwnerOrAdmin) {
+      if (canArchiveProject) {
         trackMixpanelEvent(evt_projects_archive_all);
         // ✅ Use RTK Query mutation instead of thunk
         await toggleArchiveForAll(record.id).unwrap();

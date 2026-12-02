@@ -23,6 +23,12 @@ describe("template-create-access", () => {
     ).toBe(true);
   });
 
+  it("allows Team Lead", () => {
+    expect(
+      userCanCreateProjectsFromTemplates(session({ role_name: "Team Lead" }))
+    ).toBe(true);
+  });
+
   it("denies Member even when the legacy flag is set", () => {
     expect(
       userCanCreateProjectsFromTemplates(

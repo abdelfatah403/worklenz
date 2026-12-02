@@ -23,6 +23,8 @@ import {
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAuthService } from '@/hooks/useAuth';
+import { useOrganizationPermission } from '@/hooks/useOrganizationPermission';
+import { ORGANIZATION_PERMISSIONS } from '@/types/admin-center/permission-schemes.types';
 import { useDocumentTitle } from '@/hooks/useDoumentTItle';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
@@ -119,7 +121,10 @@ const ProjectList: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const isOwnerOrAdmin = useAuthService().isOwnerOrAdmin();
-  const canCreateFromTemplates = useAuthService().canCreateProjectsFromTemplates();
+  const { hasPermission: hasCreateProjectsPermission } = useOrganizationPermission(
+    ORGANIZATION_PERMISSIONS.CREATE_PROJECTS
+  );
+  const canCreateFromTemplates = isOwnerOrAdmin || hasCreateProjectsPermission;
   const { trackMixpanelEvent } = useMixpanelTracking();
   const { token } = theme.useToken();
 

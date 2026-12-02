@@ -1,14 +1,16 @@
 /**
- * Only Owner/Admin may create projects from templates.
+ * Owner, Admin, and Team Lead may create projects from templates.
  */
 
 import { IPassportSession } from "../interfaces/passport-session";
-import { hasTeamAdminPrivileges } from "./team-permissions";
+import { hasTeamAdminPrivileges, isTeamLeadFromSession } from "./team-permissions";
 
 export const userCanCreateProjectsFromTemplates = (
   user: IPassportSession | undefined | null
 ): boolean => {
-  return Boolean(user && hasTeamAdminPrivileges(user));
+  return Boolean(
+    user && (hasTeamAdminPrivileges(user) || isTeamLeadFromSession(user))
+  );
 };
 
 /**
@@ -18,5 +20,5 @@ export const userCanCreateProjectsFromTemplates = (
 export const enrichSessionWithTemplateCreateAccess = async (
   user: IPassportSession
 ): Promise<void> => {
-  user.can_create_projects_from_templates = hasTeamAdminPrivileges(user);
+  user.can_create_projects_from_templates = userCanCreateProjectsFromTemplates(user);
 };

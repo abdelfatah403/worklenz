@@ -13,6 +13,8 @@ import {
 import { theme } from '@/shared/antd-imports';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAuthService } from '@/hooks/useAuth';
+import { useOrganizationPermission } from '@/hooks/useOrganizationPermission';
+import { ORGANIZATION_PERMISSIONS } from '@/types/admin-center/permission-schemes.types';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { useTranslation } from 'react-i18next';
 import { toggleInviteMemberDrawer } from '../../settings/member/memberSlice';
@@ -58,6 +60,9 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
   const authService = useAuthService();
   const { trackMixpanelEvent } = useMixpanelTracking();
   const isOwnerOrAdmin = authService.isOwnerOrAdmin();
+  const { hasPermission: hasCreateProjectsPermission } = useOrganizationPermission(
+    ORGANIZATION_PERMISSIONS.CREATE_PROJECTS
+  );
   const isProjectManager = useIsProjectManager();
   const { token } = useToken();
 
@@ -155,7 +160,18 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
     dispatch(setShowTaskDrawer(true));
   };
 
-  const items = isOwnerOrAdmin ? ALL_ITEMS : isProjectManager ? PM_ITEMS : MEMBER_ITEMS;
+  const baseItems = isOwnerOrAdmin ? ALL_ITEMS : isProjectManager ? PM_ITEMS : MEMBER_ITEMS;
+  const items =
+    !isOwnerOrAdmin && hasCreateProjectsPermission
+      ? [
+          ...baseItems,
+          {
+            key: 'new-project',
+            label: t('quickActions.project', { defaultValue: 'New Project' }),
+            icon: <ProjectOutlined />,
+          },
+        ]
+      : baseItems;
   const allItems = canInviteMembers
     ? [
         ...items,

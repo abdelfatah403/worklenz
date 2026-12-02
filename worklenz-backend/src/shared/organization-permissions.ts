@@ -96,7 +96,7 @@ export const DEFAULT_GRANTS: Record<string, Record<string, boolean>> = {
   "Manage custom columns":   { Owner: true, Admin: true, "Team Lead": true,  Member: true,  Guest: false },
   "View project finance":    { Owner: true, Admin: true, "Team Lead": false, Member: false, Guest: false },
   "Save as template":        { Owner: true, Admin: true, "Team Lead": false, Member: false, Guest: false },
-  "Archive project":         { Owner: true, Admin: true, "Team Lead": false, Member: false, Guest: false },
+  "Archive project":         { Owner: true, Admin: true, "Team Lead": true,  Member: false, Guest: false },
   "Delete project":          { Owner: true, Admin: true, "Team Lead": false, Member: false, Guest: false },
 };
 

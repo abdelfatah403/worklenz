@@ -44,6 +44,7 @@ import {
 } from '@/features/projects/projectsSlice';
 
 import { useAuthService } from '@/hooks/useAuth';
+import { isTeamLeadRole } from '@/types/roles/role.types';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 
 import {
@@ -124,7 +125,10 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
   const { token } = theme.useToken();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const dispatch = useAppDispatch();
-  const isOwnerOrAdmin = useAuthService().isOwnerOrAdmin();
+  const authService = useAuthService();
+  const isOwnerOrAdmin = authService.isOwnerOrAdmin();
+  const isTeamLead = isTeamLeadRole(authService.role ?? '');
+  const canArchiveProjects = isOwnerOrAdmin || isTeamLead;
   const { trackMixpanelEvent } = useMixpanelTracking();
 
   // Track which groups are collapsed. Default: only the first group expanded.
@@ -265,9 +269,9 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
       });
   };
 
-  const handleArchiveClick = async (projectId: string) => {
+  const handleArchiveClick = async (projectId: string, canArchiveAll: boolean) => {
     try {
-      if (isOwnerOrAdmin) {
+      if (canArchiveAll) {
         trackMixpanelEvent(evt_projects_archive_all);
         await dispatch(toggleArchiveProjectForAll(projectId)).unwrap();
       } else {
@@ -538,7 +542,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
               </Tooltip>
               <Tooltip
                 title={
-                  isOwnerOrAdmin
+                  (record.permissions?.archive ?? canArchiveProjects)
                     ? record.archived
                       ? t('unarchive', { defaultValue: 'Unarchive' })
                       : t('archive', { defaultValue: 'Archive' })
@@ -549,8 +553,8 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
                   style={{
                     background: 'none',
                     border: 'none',
-                    cursor: isOwnerOrAdmin ? 'pointer' : 'not-allowed',
-                    opacity: isOwnerOrAdmin ? 1 : 0.5,
+                    cursor: (record.permissions?.archive ?? canArchiveProjects) ? 'pointer' : 'not-allowed',
+                    opacity: (record.permissions?.archive ?? canArchiveProjects) ? 1 : 0.5,
                     padding: '2px 6px',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -561,11 +565,12 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (isOwnerOrAdmin && record.id) {
-                      handleArchiveClick(record.id);
+                    const canArchive = record.permissions?.archive ?? canArchiveProjects;
+                    if (canArchive && record.id) {
+                      handleArchiveClick(record.id, canArchive);
                     }
                   }}
-                  disabled={!isOwnerOrAdmin}
+                  disabled={!(record.permissions?.archive ?? canArchiveProjects)}
                   type="button"
                 >
                   <InboxOutlined />
@@ -576,7 +581,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         },
       },
     ],
-    [token, t, themeMode, isOwnerOrAdmin]
+    [token, t, themeMode, canArchiveProjects]
   );
 
   // Filter columns based on field visibility
