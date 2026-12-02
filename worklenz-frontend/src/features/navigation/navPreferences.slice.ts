@@ -75,6 +75,8 @@ const ORDER_VERSIONS: Partial<Record<SurfaceKey, number>> = {
   'client-portal': 3,
   // v1: Adds Reporting & Analytics group under Time Reports
   reporting: 1,
+  // v1: Adds Meeting under Calendar in Home sidebar
+  home: 1,
 };
 
 /** Drops the saved order of any surface whose default order was changed since it was saved. */

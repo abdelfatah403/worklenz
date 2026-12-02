@@ -38,6 +38,7 @@ export type HomeView =
   | 'overview'
   | 'my-tasks'
   | 'calendar'
+  | 'meetings'
   | 'inbox'
   | 'log-time'
   | 'todo'

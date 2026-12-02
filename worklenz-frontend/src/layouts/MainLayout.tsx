@@ -6,6 +6,7 @@ import GlobalUpgradeModal from '@/components/upgrade/GlobalUpgradeModal';
 import { PROJECTS_RAIL_SUB_ROUTES, FINANCE_RAIL_SUB_ROUTES } from '@/features/navigation/nav-registry';
 import { useHomeDashboardSocketSync } from '@/hooks/useHomeDashboardSocketSync';
 import { useScheduleSocketHandlers } from '@/hooks/useScheduleSocketHandlers';
+import { useMeetingsSocketSync } from '@/hooks/useMeetingsSocketSync';
 
 const MainLayout = memo(() => {
   const location = useLocation();
@@ -20,6 +21,7 @@ const MainLayout = memo(() => {
   // is kept fresh when tasks are created, assigned, or modified from any project view
   // or task drawer — PlannerLayout unmounts when navigating away to Projects.
   useScheduleSocketHandlers();
+  useMeetingsSocketSync();
 
   const isProjectView = useMemo(
     () =>
