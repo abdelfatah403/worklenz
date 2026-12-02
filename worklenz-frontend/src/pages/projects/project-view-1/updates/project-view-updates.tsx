@@ -172,6 +172,11 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
   >([]);
 
   const [replyTo, setReplyTo] = useState<IProjectUpdateCommentViewModel | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<
+    { id: string; name: string; data: string; type: string; size: number }[]
+  >([]);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Plain-text version of a comment (mentions substituted, tags stripped) —
   // used for reply snippets and convert-to-task titles.
@@ -188,6 +193,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
   }, []);
 
   useEffect(() => {
+    setPendingFiles([]);
     if (projectId) {
       dispatch(getProjectComments(projectId));
       dispatch(getAllProjectMembers(projectId));
@@ -308,17 +314,96 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
     setCommentValue(value);
   }, []);
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const maxSizeBytes = 10 * 1024 * 1024;
+    files.forEach(file => {
+      if (file.size > maxSizeBytes) {
+        message.error(
+          t('attachmentUploadError', {
+            defaultValue: 'Failed to upload attachment',
+          })
+        );
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const dataUrl = ev.target?.result as string;
+        if (!dataUrl) return;
+        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        setPendingFiles(prev => [
+          ...prev,
+          {
+            id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            data: base64,
+            type: file.type,
+            size: file.size,
+          },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Reset so the same file can be selected again
+    e.target.value = '';
+  };
+
+  const handleRemovePendingFile = (fileId: string) => {
+    setPendingFiles(prev => prev.filter(file => file.id !== fileId));
+  };
+
   const isSubmittingRef = useRef(false);
 
   const onFinish = async () => {
-    if (!projectId || !commentValue?.trim()) return;
+    if (!projectId || (!commentValue?.trim() && pendingFiles.length === 0)) return;
     if (isSubmittingRef.current) return; // ← prevents double fire
     isSubmittingRef.current = true;
-
 
     setSubmitting(true);
 
     try {
+      const uploadedAttachments: {
+        name: string;
+        url: string;
+        key: string;
+        type?: string;
+        size?: number;
+      }[] = [];
+
+      if (pendingFiles.length > 0) {
+        setUploadingAttachment(true);
+        try {
+          for (const file of pendingFiles) {
+            const uploadRes = await projectCommentsApiService.uploadCommentAttachment(
+              projectId,
+              file.data,
+              file.name,
+              file.type
+            );
+            if (!uploadRes.done || !uploadRes.body) {
+              message.error(
+                uploadRes.message ||
+                  t('attachmentUploadError', { defaultValue: 'Failed to upload attachment' })
+              );
+              return;
+            }
+            uploadedAttachments.push(uploadRes.body);
+          }
+        } catch (uploadError: any) {
+          message.error(
+            uploadError?.response?.data?.message ||
+              t('attachmentUploadError', { defaultValue: 'Failed to upload attachment' })
+          );
+          return;
+        } finally {
+          setUploadingAttachment(false);
+        }
+      }
+
       const uniqueMentions = Array.from(
         new Map(selectedMembers.map(member => [member.id, member])).values()
       );
@@ -343,6 +428,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
           project_id: projectId,
           content: commentValue.trim(),
           mentions: mentionsWithValidUUIDs,
+          attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
           reply_to_id: replyTo?.id,
           reply_to_preview: replyTo
             ? {
@@ -358,6 +444,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
       setCommentValue('');
       setSelectedMembers([]);
       setReplyTo(null);
+      setPendingFiles([]);
 
       setTimeout(() => {
         if (listRef.current) {
@@ -1045,8 +1132,55 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
           </div>
         )}
 
+        {pendingFiles.length > 0 && (
+          <Flex
+            vertical
+            gap={4}
+            style={{
+              maxWidth: '900px',
+              margin: '0 auto 8px',
+              width: '100%',
+            }}
+          >
+            {pendingFiles.map(file => (
+              <Flex
+                key={file.id}
+                align="center"
+                gap={8}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  background: token.colorFillTertiary,
+                  fontSize: 12,
+                }}
+              >
+                <PaperClipOutlined style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
+                <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
+                  {file.name}
+                </Typography.Text>
+                <button
+                  type="button"
+                  onClick={() => handleRemovePendingFile(file.id)}
+                  aria-label={t('cancelButton', { defaultValue: 'Cancel' })}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    color: token.colorTextSecondary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <CloseOutlined style={{ fontSize: 11 }} />
+                </button>
+              </Flex>
+            ))}
+          </Flex>
+        )}
+
         <Flex
-          align={commentValue.trim() ? 'flex-end' : 'center'}
+          align={commentValue.trim() || pendingFiles.length > 0 ? 'flex-end' : 'center'}
           gap={10}
           style={{
             maxWidth: '900px',
@@ -1054,6 +1188,27 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
             width: '100%',
           }}
         >
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            style={{ display: 'none' }}
+            onChange={handleFileSelect}
+            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
+          />
+          <Tooltip title={t('attachFile', { defaultValue: 'Attach a file' })}>
+            <button
+              type="button"
+              className="chat-attach-btn"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={submitting || uploadingAttachment}
+              aria-label={t('attachFile', { defaultValue: 'Attach a file' })}
+              style={{ flexShrink: 0 }}
+            >
+              <PaperClipOutlined style={{ fontSize: 18 }} />
+            </button>
+          </Tooltip>
+
           <div style={{ flex: 1, minWidth: 0 }}>
             <RichCommentEditor
               placeholder={t('inputPlaceholder', { defaultValue: 'Write an update...' })}
@@ -1085,8 +1240,12 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
             type="primary"
             shape="round"
             onClick={onFinish}
-            loading={submitting}
-            disabled={submitting || !commentValue.trim()}
+            loading={submitting || uploadingAttachment}
+            disabled={
+              submitting ||
+              uploadingAttachment ||
+              (!commentValue.trim() && pendingFiles.length === 0)
+            }
             className="send-button"
             style={{
               height: 40,

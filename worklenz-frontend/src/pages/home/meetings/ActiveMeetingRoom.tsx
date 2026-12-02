@@ -57,6 +57,14 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const hasConnectedRef = React.useRef(false);
+  const hasLeftRef = React.useRef(false);
+
+  const triggerLeave = React.useCallback(() => {
+    if (hasLeftRef.current) return;
+    hasLeftRef.current = true;
+    hasConnectedRef.current = false;
+    onLeave();
+  }, [onLeave]);
 
   const { data: requestsRes, isLoading: isRequestsLoading } = useGetJoinRequestsQuery(meeting.id, {
     skip: !tokenData.isAdmin,
@@ -76,9 +84,9 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
           defaultValue: 'Meeting duration ended and the room was closed.',
         })
       );
-      onLeave();
+      triggerLeave();
     }
-  }, [countdown.isExpired, onLeave, t]);
+  }, [countdown.isExpired, triggerLeave, t]);
 
   useEffect(() => {
     if (!socket) return;
@@ -90,7 +98,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
             defaultValue: 'This meeting room has ended.',
           })
         );
-        onLeave();
+        triggerLeave();
       }
     };
 
@@ -101,7 +109,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
       socket.removeListener('meetings:expired', handleRoomClosed);
       socket.removeListener('meetings:deleted', handleRoomClosed);
     };
-  }, [socket, meeting.id, onLeave, t]);
+  }, [socket, meeting.id, triggerLeave, t]);
 
   const handleCopyInviteLink = async () => {
     const shareUrl = `${window.location.origin}/worklenz/home/meetings/${meeting.id}`;
@@ -137,7 +145,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
     try {
       await deleteMeeting(meeting.id).unwrap();
       message.success(t('roomDeletedToast', { defaultValue: 'Meeting room ended and deleted' }));
-      onLeave();
+      triggerLeave();
     } catch {
       message.error(t('roomDeleteErrorToast', { defaultValue: 'Failed to delete meeting room' }));
     }
@@ -170,7 +178,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
           <Button
             size="small"
             icon={<ArrowLeftOutlined />}
-            onClick={onLeave}
+            onClick={triggerLeave}
             aria-label={t('leaveRoomButton', { defaultValue: 'Leave Room' })}
           >
             {t('leaveRoomButton', { defaultValue: 'Leave Room' })}
@@ -313,8 +321,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
           }}
           onDisconnected={() => {
             if (hasConnectedRef.current) {
-              hasConnectedRef.current = false;
-              onLeave();
+              triggerLeave();
             }
           }}
           onError={err => {

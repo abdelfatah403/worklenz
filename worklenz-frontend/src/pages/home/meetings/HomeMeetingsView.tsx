@@ -73,6 +73,7 @@ export const HomeMeetingsView: React.FC = () => {
   const clientInstanceId = useMemo(() => Math.random().toString(36).slice(2, 10), []);
   const isFetchingTokenRef = useRef(false);
   const autoHandledRouteIdRef = useRef<string | null>(null);
+  const isLeavingRef = useRef(false);
 
   const {
     data: meetingsRes,
@@ -111,6 +112,7 @@ export const HomeMeetingsView: React.FC = () => {
   const enterMeetingWithToken = useCallback(
     async (meeting: IMeetingSummary) => {
       if (isFetchingTokenRef.current) return;
+      isLeavingRef.current = false;
       isFetchingTokenRef.current = true;
       try {
         setJoiningId(meeting.id);
@@ -198,6 +200,7 @@ export const HomeMeetingsView: React.FC = () => {
   useEffect(() => {
     if (!routeMeetingId) {
       autoHandledRouteIdRef.current = null;
+      isLeavingRef.current = false;
     }
   }, [routeMeetingId]);
 
@@ -205,6 +208,7 @@ export const HomeMeetingsView: React.FC = () => {
   useEffect(() => {
     if (
       !routeMeetingId ||
+      isLeavingRef.current ||
       isLoading ||
       isLoadingDirectMeeting ||
       activeTokenData ||
@@ -284,14 +288,18 @@ export const HomeMeetingsView: React.FC = () => {
   }, [socket, waitingMeetingId, refetch, t]);
 
   const handleLeaveRoom = useCallback(() => {
-    autoHandledRouteIdRef.current = null;
+    isLeavingRef.current = true;
+    const leavingId = routeMeetingId ?? activeMeetingId;
+    if (leavingId) {
+      autoHandledRouteIdRef.current = leavingId;
+    }
     setActiveTokenData(null);
     setActiveMeetingId(null);
     setActiveMeetingSnapshot(null);
     setWaitingMeetingId(null);
     navigate('/worklenz/home/meetings', { replace: true });
     void refetch();
-  }, [navigate, refetch]);
+  }, [activeMeetingId, navigate, refetch, routeMeetingId]);
 
   const handleCreateMeeting = async (values: ICreateMeetingRequest) => {
     try {
