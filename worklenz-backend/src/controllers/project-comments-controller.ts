@@ -114,7 +114,8 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "File data, filename and project are required"));
     }
 
-    const fileSizeBytes = Math.floor((fileData.length * 3) / 4);
+    const rawBase64 = fileData.includes(",") ? fileData.split(",")[1] : fileData;
+    const fileSizeBytes = Math.floor((rawBase64.length * 3) / 4);
     const maxSizeBytes = 10 * 1024 * 1024; // 10MB limit, matching client-portal chat uploads
     if (fileSizeBytes > maxSizeBytes) {
       return res.status(400).send(new ServerResponse(false, null, "File size exceeds 10MB limit"));
@@ -135,7 +136,10 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     const attachmentId = randomUUID();
     const ext = fileName.includes(".") ? fileName.split(".").pop() : "bin";
     const key = getProjectCommentAttachmentKey(teamId as string, project_id, attachmentId, ext);
-    const url = await uploadBase64(fileData, key);
+    const dataUrl = fileData.startsWith("data:")
+      ? fileData
+      : `data:${fileType || "application/octet-stream"};base64,${fileData}`;
+    const url = await uploadBase64(dataUrl, key);
 
     if (!url) {
       return res.status(500).send(new ServerResponse(false, null, "Attachment upload failed"));

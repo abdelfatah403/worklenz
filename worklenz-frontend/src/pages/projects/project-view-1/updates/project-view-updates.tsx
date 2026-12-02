@@ -333,13 +333,12 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
       reader.onload = ev => {
         const dataUrl = ev.target?.result as string;
         if (!dataUrl) return;
-        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
         setPendingFiles(prev => [
           ...prev,
           {
             id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             name: file.name,
-            data: base64,
+            data: dataUrl,
             type: file.type,
             size: file.size,
           },
