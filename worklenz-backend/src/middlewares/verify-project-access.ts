@@ -149,7 +149,7 @@ export default function verifyProjectAccess(
         return next();
       }
 
-      // Check if user is a Team Lead (admin_role = true)
+      // Check if user is a Team Lead (by role name or legacy admin_role flag)
       const teamLeadQuery = `
         SELECT 1
         FROM team_members tm
@@ -157,7 +157,7 @@ export default function verifyProjectAccess(
         WHERE tm.user_id = $1
           AND tm.team_id = $2
           AND tm.active = TRUE
-          AND r.admin_role = TRUE
+          AND (r.admin_role = TRUE OR r.name = 'Team Lead')
         LIMIT 1;
       `;
       const teamLeadResult = await db.query(teamLeadQuery, [userId, teamId]);
@@ -292,7 +292,7 @@ export async function userHasProjectAccessInTeam(
       return true;
     }
 
-    // Check if user is a Team Lead in that team (admin_role = true)
+    // Check if user is a Team Lead in that team (by role name or legacy admin_role flag)
     const teamLeadQuery = `
       SELECT 1
       FROM team_members tm
@@ -300,7 +300,7 @@ export async function userHasProjectAccessInTeam(
       WHERE tm.user_id = $1
         AND tm.team_id = $2
         AND tm.active = TRUE
-        AND r.admin_role = TRUE
+        AND (r.admin_role = TRUE OR r.name = 'Team Lead')
       LIMIT 1;
     `;
     const teamLeadResult = await db.query(teamLeadQuery, [userId, teamId]);

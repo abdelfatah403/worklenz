@@ -19,6 +19,7 @@ import { ActivityLoggingService } from "../services/activity-logging.service";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { getProjectRolePermissionFlags, getVisibleProjectIds } from "../shared/project-role-permissions";
+import { isTeamLeadFromSession } from "../shared/team-permissions";
 import { stripProjectFinanceFields } from "../shared/strip-finance-fields";
 import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
 import { captureProjectSettings, logProjectSettingChanges } from "../services/project-settings-audit.service";
@@ -1499,8 +1500,19 @@ export default class ProjectsController extends WorklenzControllerBase {
     const {searchQuery, searchParams = [], size, offset} = this.toPaginationOptions(req.query, ["tasks.name"], false, 2);
     const userId = req.user?.id;
     // Use parameterized query for user ID
-    const filterByMember = !req.user?.owner && !req.user?.is_admin ?
-      ` AND is_member_of_project(p.id, $${searchParams.length + 1}, $1) ` : "";
+    const filterByMember = !req.user?.owner && !req.user?.is_admin
+      ? isTeamLeadFromSession(req.user)
+        ? ` AND (is_member_of_project(p.id, $${searchParams.length + 1}, $1)
+              OR tasks.id IN (
+                SELECT ta.task_id
+                FROM tasks_assignees ta
+                INNER JOIN team_lead_managed_members tlmm ON tlmm.managed_member_id = ta.team_member_id
+                WHERE tlmm.manager_id = (
+                  SELECT id FROM team_members WHERE user_id = $${searchParams.length + 1} AND team_id = $1 AND active = TRUE LIMIT 1
+                )
+              )) `
+        : ` AND is_member_of_project(p.id, $${searchParams.length + 1}, $1) `
+      : "";
 
     const isDueSoon = req.query.filter == "1";
 

@@ -24,6 +24,7 @@ import {
   buildMultiProjectAssigneeScopeClause,
   isAssigneeScopeSessionExempt,
 } from "../shared/assignee-task-scope";
+import { isTeamLeadFromSession } from "../shared/team-permissions";
 
 export default class HomePageController extends WorklenzControllerBase {
 
@@ -112,7 +113,29 @@ export default class HomePageController extends WorklenzControllerBase {
     return res.status(200).send(new ServerResponse(true, data));
   }
 
-  private static getTasksByGroupClosure(groupBy: string) {
+  private static getTasksByGroupClosure(groupBy: string, user?: IWorkLenzRequest["user"]) {
+    const isTeamLead = isTeamLeadFromSession(user);
+
+    // Team Lead visibility: tasks assigned to them, all tasks in projects they belong to,
+    // and all tasks assigned to any member managed under them (via team_lead_managed_members).
+    const teamLeadExpandedPredicate = `
+                    t.id IN (
+                        SELECT task_id
+                        FROM tasks_assignees
+                        WHERE team_member_id = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1 AND active = TRUE LIMIT 1))
+                  OR p.id IN (
+                        SELECT pm.project_id
+                        FROM project_members pm
+                        INNER JOIN team_members tm ON tm.id = pm.team_member_id
+                        WHERE tm.user_id = $2
+                          AND tm.team_id = $1
+                          AND tm.active = TRUE)
+                  OR t.id IN (
+                        SELECT ta.task_id
+                        FROM tasks_assignees ta
+                        INNER JOIN team_lead_managed_members tlmm ON tlmm.managed_member_id = ta.team_member_id
+                        WHERE tlmm.manager_id = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1 AND active = TRUE LIMIT 1))`;
+
     switch (groupBy) {
       // tasks_assignees has no team_id column — team scoping for this branch
       // comes from the caller's own `p.team_id = $1` predicate instead.
@@ -122,8 +145,16 @@ export default class HomePageController extends WorklenzControllerBase {
                     FROM tasks_assignees
                     WHERE assigned_by = $2)`;
 
-      // "All" = tasks assigned to me OR tasks I assigned to someone else.
+      // "All" = tasks assigned to me OR tasks I assigned to someone else
+      // (plus project tasks & managed team tasks for Team Leads).
       case this.GROUP_BY_ALL:
+        if (isTeamLead) {
+          return `AND (${teamLeadExpandedPredicate}
+                  OR t.id IN (
+                        SELECT task_id
+                        FROM tasks_assignees
+                        WHERE assigned_by = $2))`;
+        }
         return `AND (t.id IN (
                         SELECT task_id
                         FROM tasks_assignees
@@ -135,6 +166,9 @@ export default class HomePageController extends WorklenzControllerBase {
 
       case this.GROUP_BY_ASSIGNED_TO_ME:
       default:
+        if (isTeamLead) {
+          return `AND (${teamLeadExpandedPredicate})`;
+        }
         return `AND t.id IN (
                     SELECT task_id
                     FROM tasks_assignees
@@ -361,7 +395,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const userId = req.user?.id as string;
 
     const currentGroup = this.isValidGroup(req.query.group_by as string) ? req.query.group_by : this.GROUP_BY_ASSIGNED_TO_ME;
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string);
+    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
 
     const baseWhere = `
       t.archived IS FALSE
@@ -438,7 +472,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const timeZone = (req.query.time_zone as string) || "UTC";
 
     const currentGroup = this.isValidGroup(req.query.group_by as string) ? req.query.group_by : this.GROUP_BY_ASSIGNED_TO_ME;
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string);
+    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
 
     // Same status-category method the reporting module uses for its project
     // task-progress stats (is_todo/is_doing/is_completed SQL functions), but
@@ -552,7 +586,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const today = new Date();
 
     const currentGroup = this.isValidGroup(req.query.group_by as string) ? req.query.group_by : this.GROUP_BY_ASSIGNED_TO_ME;
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string);
+    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
     const params = [teamId, userId];
 
     const [openTasks, completedTasks] = await Promise.all([
@@ -639,7 +673,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const currentGroup = this.isValidGroup(req.query.group_by as string) ? req.query.group_by : this.GROUP_BY_ASSIGNED_TO_ME;
     const currentTab = this.isValidView(req.query.current_tab as string) ? req.query.current_tab : this.ALL_TAB;
 
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string);
+    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
     const assigneeScopeClause = this.getAssigneeScopeClauseForUser(req.user);
 
     const isCalendarView = req.query.is_calendar_view;
@@ -753,7 +787,7 @@ export default class HomePageController extends WorklenzControllerBase {
     }
 
     const visibleTaskWhere = `${this.VISIBLE_TASK_BASE_WHERE}
-        ${this.getTasksByGroupClosure(this.GROUP_BY_ALL)}
+        ${this.getTasksByGroupClosure(this.GROUP_BY_ALL, req.user)}
         ${this.getAssigneeScopeClauseForUser(req.user)}`;
 
     const client = await db.pool.connect();
@@ -932,7 +966,7 @@ export default class HomePageController extends WorklenzControllerBase {
       ? req.query.group_by
       : this.GROUP_BY_ASSIGNED_TO_ME;
 
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string);
+    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
 
     // Get first and last day of month
     const startDate = `${month}-01`;
@@ -977,7 +1011,7 @@ export default class HomePageController extends WorklenzControllerBase {
       ? req.query.group_by
       : this.GROUP_BY_ASSIGNED_TO_ME;
 
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string);
+    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
     const assigneeScopeClause = this.getAssigneeScopeClauseForUser(req.user);
 
     const q = `
