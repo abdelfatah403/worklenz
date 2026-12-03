@@ -394,7 +394,7 @@ export default class WorklenzReportController extends WorklenzControllerBase {
         ), 0) AS total_time_minutes
       FROM project_members pm
       INNER JOIN projects p ON p.id = pm.project_id
-      LEFT JOIN project_statuses ps ON ps.id = p.status_id
+      LEFT JOIN sys_project_statuses ps ON ps.id = p.status_id
       WHERE pm.team_member_id = $1::UUID
         AND p.team_id = $2::UUID
       ORDER BY p.name ASC
