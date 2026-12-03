@@ -22,6 +22,7 @@ import {
   PushpinFilled,
   CloseOutlined,
   PaperClipOutlined,
+  VideoCameraOutlined,
 } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -55,6 +56,11 @@ import { getAllProjectMembers } from '@/features/projects/singleProject/members/
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
 import { useAuthService } from '@/hooks/useAuth';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
+import {
+  ChatMediaAttachment,
+  isImageAttachment,
+  isVideoAttachment,
+} from '@/components/common/chat-media-attachment/ChatMediaAttachment';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
 import { formatDateForSeparator, isDifferentDay } from '@/utils/chatDateFormat';
@@ -318,8 +324,9 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
-    const maxSizeBytes = 10 * 1024 * 1024;
     files.forEach(file => {
+      const isVideo = isVideoAttachment(file.type, file.name);
+      const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
       if (file.size > maxSizeBytes) {
         message.error(
           t('attachmentUploadError', {
@@ -984,18 +991,13 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                             )}
                             {renderCommentContent(item.content || '', item.mentions)}
                             {item.attachments?.map(attachment => (
-                              <a
+                              <ChatMediaAttachment
                                 key={attachment.id || attachment.url}
-                                href={attachment.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="chat-msg-attachment"
-                              >
-                                <PaperClipOutlined />
-                                <span className="chat-msg-attachment-name">
-                                  {attachment.name || t('attachment', { defaultValue: 'Attachment' })}
-                                </span>
-                              </a>
+                                url={attachment.url}
+                                name={attachment.name}
+                                type={attachment.type}
+                                fallbackLabel={t('attachment', { defaultValue: 'Attachment' })}
+                              />
                             ))}
                             {item.edited && (
                               <Tooltip
@@ -1153,7 +1155,13 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                   fontSize: 12,
                 }}
               >
-                <PaperClipOutlined style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
+                {isImageAttachment(file.type, file.name) ? (
+                  <img src={file.data} alt={file.name} className="chat-pending-thumb" />
+                ) : isVideoAttachment(file.type, file.name) ? (
+                  <VideoCameraOutlined style={{ color: token.colorPrimary, flexShrink: 0, fontSize: 16 }} />
+                ) : (
+                  <PaperClipOutlined style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
+                )}
                 <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
                   {file.name}
                 </Typography.Text>
@@ -1193,7 +1201,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
             multiple
             style={{ display: 'none' }}
             onChange={handleFileSelect}
-            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
+            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
           />
           <Tooltip title={t('attachFile', { defaultValue: 'Attach a file' })}>
             <button

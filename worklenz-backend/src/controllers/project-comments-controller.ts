@@ -21,7 +21,8 @@ import { uploadBase64, getProjectCommentAttachmentKey, getPublicUrl } from "../s
 import { getFreePlanSettings, getUsedStorage } from "../shared/paddle-utils";
 
 const ALLOWED_ATTACHMENT_TYPES = [
-  "image/jpeg", "image/png", "image/gif", "image/webp",
+  "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/heic", "image/heif",
+  "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska", "video/3gpp", "video/mpeg",
   "application/pdf", "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.ms-excel",
@@ -116,9 +117,11 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     const rawBase64 = fileData.includes(",") ? fileData.split(",")[1] : fileData;
     const fileSizeBytes = Math.floor((rawBase64.length * 3) / 4);
-    const maxSizeBytes = 10 * 1024 * 1024; // 10MB limit, matching client-portal chat uploads
+    const isVideo = typeof fileType === "string" && fileType.startsWith("video/");
+    const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
     if (fileSizeBytes > maxSizeBytes) {
-      return res.status(400).send(new ServerResponse(false, null, "File size exceeds 10MB limit"));
+      const limitMb = isVideo ? 35 : 10;
+      return res.status(400).send(new ServerResponse(false, null, `File size exceeds ${limitMb}MB limit`));
     }
 
     if (fileType && !ALLOWED_ATTACHMENT_TYPES.includes(fileType)) {

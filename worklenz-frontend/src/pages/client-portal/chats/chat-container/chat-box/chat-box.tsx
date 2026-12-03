@@ -11,7 +11,7 @@ import {
 } from '@/shared/antd-imports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { ArrowLeftOutlined, CheckSquareOutlined, PaperClipOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckSquareOutlined, PaperClipOutlined, ReloadOutlined, RollbackOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { TempChatsType } from './chat-box-wrapper';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -38,6 +38,11 @@ import {
 import '@/styles/chat-thread.css';
 import { PortalLoader } from '@/components/client-portal/v2';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import {
+  ChatMediaAttachment,
+  isImageAttachment,
+  isVideoAttachment,
+} from '@/components/common/chat-media-attachment/ChatMediaAttachment';
 
 type ChatBoxProps = {
   openedChat: TempChatsType;
@@ -52,6 +57,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
   const [pendingFile, setPendingFile] = useState<{
     name: string;
     data: string;
+    previewUrl: string;
     type: string;
   } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -176,12 +182,19 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const isVideo = isVideoAttachment(file.type, file.name);
+    const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      antMessage.error(t('errorSendingMessage', { defaultValue: 'Failed to send message' }));
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = ev => {
       const dataUrl = ev.target?.result as string;
-      // Strip base64 header (e.g. "data:image/png;base64,")
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-      setPendingFile({ name: file.name, data: base64, type: file.type });
+      if (!dataUrl) return;
+      setPendingFile({ name: file.name, data: dataUrl, previewUrl: dataUrl, type: file.type });
     };
     reader.readAsDataURL(file);
     // Reset so the same file can be selected again
@@ -522,17 +535,11 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
                       )}
 
                       {chatMessage.file_url && (
-                        <a
-                          href={chatMessage.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="chat-msg-attachment"
-                        >
-                          <PaperClipOutlined />
-                          <span className="chat-msg-attachment-name">
-                            {chatMessage.file_name || 'Attachment'}
-                          </span>
-                        </a>
+                        <ChatMediaAttachment
+                          url={chatMessage.file_url}
+                          name={chatMessage.file_name}
+                          fallbackLabel={t('attachFile', { defaultValue: 'Attachment' })}
+                        />
                       )}
 
                       <div className="chat-msg-time">{dayjs(chatMessage.time).format('HH:mm')}</div>
@@ -576,7 +583,13 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
               fontSize: 12,
             }}
           >
-            <PaperClipOutlined />
+            {isImageAttachment(pendingFile.type, pendingFile.name) ? (
+              <img src={pendingFile.previewUrl} alt={pendingFile.name} className="chat-pending-thumb" />
+            ) : isVideoAttachment(pendingFile.type, pendingFile.name) ? (
+              <VideoCameraOutlined style={{ color: token.colorPrimary, fontSize: 16 }} />
+            ) : (
+              <PaperClipOutlined />
+            )}
             <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
               {pendingFile.name}
             </Typography.Text>
@@ -600,7 +613,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
             type="file"
             style={{ display: 'none' }}
             onChange={handleFileSelect}
-            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
+            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
           />
           <Tooltip title={t('attachFile')}>
             <button

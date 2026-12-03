@@ -2788,14 +2788,18 @@ export default class ClientsController extends WorklenzControllerBase {
         return res.status(400).json(new ServerResponse(false, null, "File data and filename are required"));
       }
 
-      const fileSizeBytes = Math.floor((fileData.length * 3) / 4);
-      const maxSizeBytes = 10 * 1024 * 1024; // 10MB limit
+      const rawBase64 = fileData.includes(",") ? fileData.split(",")[1] : fileData;
+      const fileSizeBytes = Math.floor((rawBase64.length * 3) / 4);
+      const isVideo = typeof fileType === "string" && fileType.startsWith("video/");
+      const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
       if (fileSizeBytes > maxSizeBytes) {
-        return res.status(400).json(new ServerResponse(false, null, "File size exceeds 10MB limit"));
+        const limitMb = isVideo ? 35 : 10;
+        return res.status(400).json(new ServerResponse(false, null, `File size exceeds ${limitMb}MB limit`));
       }
 
       const allowedTypes = [
-        "image/jpeg", "image/png", "image/gif", "image/webp",
+        "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/heic", "image/heif",
+        "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska", "video/3gpp", "video/mpeg",
         "application/pdf", "application/msword",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.ms-excel",
@@ -2815,7 +2819,10 @@ export default class ClientsController extends WorklenzControllerBase {
         uniqueFileName
       );
 
-      const fileUrl = await uploadBase64(fileData, storageKey);
+      const dataUrl = fileData.startsWith("data:")
+        ? fileData
+        : `data:${fileType || "application/octet-stream"};base64,${rawBase64}`;
+      const fileUrl = await uploadBase64(dataUrl, storageKey);
       if (!fileUrl) {
         return res.status(500).json(new ServerResponse(false, null, "Failed to upload file"));
       }
