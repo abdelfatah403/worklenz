@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Ngarkimi dështoi për {{member}}",
   "bulk_assignment_role_verify_failed": "Verifikimi i rolit dështoi për {{member}}",
   "bulk_assignment_member_update_failed": "Përditësimi dështoi për {{member}}",
-  "member": "anëtar"
+  "member": "anëtar",
+  "memberIdLabel": "ID e anëtarit",
+  "copyMemberIdTooltip": "Kopjo ID",
+  "memberIdCopied": "ID e anëtarit u kopjua",
+  "memberIdCopyFailed": "Kopjimi i ID së anëtarit dështoi"
 }

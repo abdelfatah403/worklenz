@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Teammitglied konnte nicht geladen werden: {{member}}",
   "bulk_assignment_role_verify_failed": "Rolle konnte nicht überprüft werden: {{member}}",
   "bulk_assignment_member_update_failed": "Teammitglied konnte nicht aktualisiert werden: {{member}}",
-  "member": "Mitglied"
+  "member": "Mitglied",
+  "memberIdLabel": "Mitglieds-ID",
+  "copyMemberIdTooltip": "ID kopieren",
+  "memberIdCopied": "Mitglieds-ID in die Zwischenablage kopiert",
+  "memberIdCopyFailed": "Mitglieds-ID konnte nicht kopiert werden"
 }

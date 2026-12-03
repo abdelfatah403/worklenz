@@ -7,5 +7,6 @@
   "logTime": "Heure de journalisation",
   "todo": "Liste de tâches",
   "myTeam": "Mon équipe",
-  "addClient": "Ajouter\nClient"
+  "addClient": "Ajouter\nClient",
+  "worklenzReport": "Rapport Worklenz"
 }

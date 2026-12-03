@@ -77,6 +77,16 @@ export const HOME_NAV_SURFACE: NavSurface = {
           },
         },
         {
+          key: 'worklenz-report',
+          label: {
+            i18nNs: 'home-sidebar',
+            i18nKey: 'worklenzReport',
+            defaultValue: 'Worklenz Report',
+          },
+          icon: <FileTextOutlined />,
+          adminOnly: true,
+        },
+        {
           key: 'inbox',
           label: { i18nNs: 'home-sidebar', i18nKey: 'inbox', defaultValue: 'Inbox' },
           icon: <InboxOutlined />,

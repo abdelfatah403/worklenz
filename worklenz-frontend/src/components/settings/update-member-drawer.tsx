@@ -17,6 +17,7 @@ import {
   Tooltip,
   Typography,
 } from '@/shared/antd-imports';
+import { CopyOutlined } from '@ant-design/icons';
 import CreateJobTitleModal from '@/components/common/create-job-title-modal/CreateJobTitleModal';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -109,6 +110,21 @@ const UpdateMemberDrawer = ({
   const isDrawerOpen = useAppSelector(state => state.memberReducer.isUpdateMemberDrawerOpen);
 
   const displayName = teamMember?.name ?? selectedMemberName ?? '';
+  const memberDatabaseId = teamMember?.id ?? selectedMemberId ?? '';
+
+  const handleCopyMemberId = async () => {
+    if (!memberDatabaseId) return;
+    try {
+      await navigator.clipboard.writeText(memberDatabaseId);
+      message.success(
+        t('memberIdCopied', { defaultValue: 'Member ID copied to clipboard' })
+      );
+    } catch {
+      message.error(
+        t('memberIdCopyFailed', { defaultValue: 'Failed to copy Member ID' })
+      );
+    }
+  };
 
   const currentUser = auth.getCurrentSession();
   const currentUserRole = getSessionRoleName(currentUser);
@@ -498,6 +514,34 @@ const UpdateMemberDrawer = ({
       destroyOnHidden
     >
       <Form form={form} onFinish={handleFormSubmit} layout="vertical">
+        {isOwnerOrAdmin && memberDatabaseId && (
+          <Form.Item label={t('memberIdLabel', { defaultValue: 'Member ID' })}>
+            <Flex gap={8} align="center">
+              <Input
+                value={memberDatabaseId}
+                readOnly
+                disabled
+                aria-label={t('memberIdLabel', { defaultValue: 'Member ID' })}
+                style={{
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  color: token.colorTextSecondary,
+                }}
+              />
+              <Tooltip
+                title={t('copyMemberIdTooltip', { defaultValue: 'Copy ID' })}
+              >
+                <Button
+                  type="default"
+                  icon={<CopyOutlined />}
+                  onClick={handleCopyMemberId}
+                  aria-label={t('copyMemberIdTooltip', { defaultValue: 'Copy ID' })}
+                />
+              </Tooltip>
+            </Flex>
+          </Form.Item>
+        )}
+
         <Form.Item
           label={t('nameColumn', { defaultValue: 'Name' })}
           name="name"

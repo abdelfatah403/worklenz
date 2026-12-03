@@ -121,6 +121,7 @@ import { clientPortalApi } from '@/api/client-portal/client-portal-api';
 // Schedule API
 import { scheduleApi } from '@/api/schedule/scheduleApi';
 import { meetingsApi } from '@/api/meetings/meetings.api.service';
+import { worklenzReportApi } from '@/api/worklenz-report/worklenz-report.api.service';
 
 import projectFinanceRateCardReducer from '@/features/finance/project-finance-slice';
 import projectFinancesReducer from '@/features/projects/finance/project-finance.slice';
@@ -155,6 +156,7 @@ const coreReducers = {
   [projectWorkloadApi.reducerPath]: projectWorkloadApi.reducer,
   [scheduleApi.reducerPath]: scheduleApi.reducer,
   [meetingsApi.reducerPath]: meetingsApi.reducer,
+  [worklenzReportApi.reducerPath]: worklenzReportApi.reducer,
   userActivityReducer: userActivityReducer,
   [userActivityApiService.reducerPath]: userActivityApiService.reducer,
 
@@ -297,6 +299,7 @@ export const store = configureStore({
       auditLogApi.middleware,
       permissionSchemesApi.middleware,
       meetingsApi.middleware,
+      worklenzReportApi.middleware,
       ...addonMiddlewares
     ),
   reducer: {

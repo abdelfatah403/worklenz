@@ -100,6 +100,7 @@ import digestApiRouter from "./digest-api-router";
 import DigestPreferencesController from "../../controllers/digest-preferences-controller";
 import financeOverviewApiRouter from "./finance-overview-api-router";
 import meetingsApiRouter from "./meetings-api-router";
+import worklenzReportApiRouter from "./worklenz-report-api-router";
 
 const api = express.Router();
 
@@ -238,5 +239,8 @@ api.use("/digest", digestApiRouter);
 
 // LiveKit Meetings APIs
 api.use("/meetings", meetingsApiRouter);
+
+// Worklenz Report APIs (all teams, members, member tasks & time logs)
+api.use("/worklenz-report", worklenzReportApiRouter);
 
 export default api;

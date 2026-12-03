@@ -40,6 +40,12 @@ const HomeCalendarView = lazy(
 const HomeMeetingsView = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/home/meetings/HomeMeetingsView'), 'HomeMeetingsView')
 );
+const WorklenzReportView = lazy(
+  ChunkErrorHandler.wrapLazyImport(
+    () => import('@/pages/home/worklenz-report/WorklenzReportView'),
+    'WorklenzReportView'
+  )
+);
 const HomeInboxView = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/home/home-inbox/HomeInboxView'), 'HomeInboxView')
 );
@@ -376,6 +382,18 @@ const mainRoutes: RouteObject[] = [
                   <HomeMeetingsView />
                 </div>
               </Suspense>
+            ),
+          },
+          {
+            path: 'worklenz-report',
+            element: (
+              <AdminGuard>
+                <Suspense fallback={<SuspenseFallback />}>
+                  <div style={{ height: '100%' }}>
+                    <WorklenzReportView />
+                  </div>
+                </Suspense>
+              </AdminGuard>
             ),
           },
           {

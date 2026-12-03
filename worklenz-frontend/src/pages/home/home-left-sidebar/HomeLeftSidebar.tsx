@@ -37,6 +37,7 @@ export type HomeView =
   | 'my-tasks'
   | 'calendar'
   | 'meetings'
+  | 'worklenz-report'
   | 'inbox'
   | 'log-time'
   | 'todo'
