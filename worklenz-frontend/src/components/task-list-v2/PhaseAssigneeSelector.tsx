@@ -36,11 +36,21 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   onClose,
   triggerRef,
 }) => {
+  const initialAssigneeIds = useMemo(
+    () =>
+      phase.default_assignee_ids && phase.default_assignee_ids.length > 0
+        ? phase.default_assignee_ids
+        : phase.default_assignee_id
+          ? [phase.default_assignee_id]
+          : [],
+    [phase.default_assignee_ids, phase.default_assignee_id]
+  );
+
   const [searchQuery, setSearchQuery] = useState('');
   const [teamMembers, setTeamMembers] = useState<ITeamMembersViewModel>({ data: [], total: 0 });
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const [openUpward, setOpenUpward] = useState(false);
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(phase.default_assignee_id || null);
+  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -113,30 +123,23 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   const handleMemberToggle = async (memberId: string) => {
     if (!memberId || !projectId) return;
 
+    const prevIds = selectedAssigneeIds;
+    const nextIds = prevIds.includes(memberId)
+      ? prevIds.filter(id => id !== memberId)
+      : [...prevIds, memberId];
+
     try {
-      let assigneeId: string | null = memberId;
+      setSelectedAssigneeIds(nextIds);
 
-      // If the same member is selected, deselect them
-      if (selectedAssigneeId === memberId) {
-        assigneeId = null;
-      }
-
-      setSelectedAssigneeId(assigneeId);
-
-      // Call API to update phase default assignee
-      await phasesApiService.updateDefaultAssignee(phase.id, projectId, assigneeId);
+      // Call API to update phase default assignees
+      await phasesApiService.updateDefaultAssignee(phase.id, projectId, nextIds);
 
       // Refresh phase data from backend
       dispatch(fetchPhasesByProjectId(projectId));
-
-      // Close dropdown after a short delay to allow state update
-      setTimeout(() => {
-        onClose();
-      }, 300);
     } catch (error) {
-      console.error('Error updating phase assignee:', error);
+      console.error('Error updating phase assignees:', error);
       // Reset state on error
-      setSelectedAssigneeId(phase.default_assignee_id || null);
+      setSelectedAssigneeIds(prevIds);
     }
   };
 
@@ -149,15 +152,16 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   // Initialize/update team members when dropdown opens or phase/members change
   useEffect(() => {
     if (isOpen && members?.data && members.data.length > 0) {
+      const selectedSet = new Set(initialAssigneeIds);
       const membersData = members.data.map(member => ({
         ...member,
-        selected: member.id === phase.default_assignee_id,
+        selected: Boolean(member.id && selectedSet.has(member.id)),
       }));
       const sortedMembers = sortTeamMembers(membersData);
       setTeamMembers({ data: sortedMembers });
-      setSelectedAssigneeId(phase.default_assignee_id || null);
+      setSelectedAssigneeIds(initialAssigneeIds);
     }
-  }, [isOpen, members, phase.default_assignee_id]);
+  }, [isOpen, members, initialAssigneeIds]);
 
   if (!isOpen) return null;
 
@@ -218,7 +222,7 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
             >
               <div className="flex-shrink-0" onClick={e => e.stopPropagation()}>
                 <Checkbox
-                  checked={selectedAssigneeId === member.id}
+                  checked={Boolean(member.id && selectedAssigneeIds.includes(member.id))}
                   onChange={() => handleMemberToggle(member.id || '')}
                   disabled={member.pending_invitation}
                   isDarkMode={isDarkMode}

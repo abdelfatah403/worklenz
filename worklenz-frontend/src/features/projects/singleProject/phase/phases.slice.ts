@@ -194,15 +194,19 @@ export const updatePhaseDefaultAssignee = createAsyncThunk(
       phaseId,
       projectId,
       defaultAssigneeId,
-    }: { phaseId: string; projectId: string; defaultAssigneeId: string | null },
+      defaultAssigneeIds,
+    }: {
+      phaseId: string;
+      projectId: string;
+      defaultAssigneeId?: string | null;
+      defaultAssigneeIds?: string[];
+    },
     { rejectWithValue }
   ) => {
     try {
-      const response = await phasesApiService.updateDefaultAssignee(
-        phaseId,
-        projectId,
-        defaultAssigneeId
-      );
+      const target =
+        defaultAssigneeIds !== undefined ? defaultAssigneeIds : (defaultAssigneeId ?? null);
+      const response = await phasesApiService.updateDefaultAssignee(phaseId, projectId, target);
       return response;
     } catch (error) {
       return rejectWithValue(error);
@@ -323,6 +327,8 @@ const phaseSlice = createSlice({
             default_assignee_id: updated.default_assignee_id,
             default_assignee_name: updated.default_assignee_name,
             default_assignee_avatar_url: updated.default_assignee_avatar_url,
+            default_assignee_ids: updated.default_assignee_ids,
+            default_assignees: updated.default_assignees,
           };
         }
       }

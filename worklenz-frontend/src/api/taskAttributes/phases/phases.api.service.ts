@@ -79,12 +79,21 @@ export const phasesApiService = {
   updateDefaultAssignee: async (
     phaseId: string,
     projectId: string,
-    defaultAssigneeId: string | null
+    defaultAssigneeIdsOrId: string[] | string | null
   ) => {
     const q = toQueryString({ id: projectId, current_project_id: projectId });
+    const payload = Array.isArray(defaultAssigneeIdsOrId)
+      ? {
+          default_assignee_ids: defaultAssigneeIdsOrId,
+          default_assignee_id: defaultAssigneeIdsOrId[0] ?? null,
+        }
+      : {
+          default_assignee_ids: defaultAssigneeIdsOrId ? [defaultAssigneeIdsOrId] : [],
+          default_assignee_id: defaultAssigneeIdsOrId,
+        };
     const response = await apiClient.patch<IServerResponse<ITaskPhase>>(
       `${rootUrl}/${phaseId}/default-assignee${q}`,
-      { default_assignee_id: defaultAssigneeId }
+      payload
     );
     return response.data;
   },

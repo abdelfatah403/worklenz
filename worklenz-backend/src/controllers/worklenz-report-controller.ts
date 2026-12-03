@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import db from "../config/db";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
@@ -474,5 +475,111 @@ export default class WorklenzReportController extends WorklenzControllerBase {
         time_logs: timeLogs,
       })
     );
+  }
+
+  /**
+   * GET /api/v1/worklenz-report/export-employees
+   * Owner/Admin only (enforced by router middleware).
+   * Exports all employees across all teams in the organization along with
+   * their database IDs as an Excel (.xlsx) file.
+   */
+  @HandleExceptions()
+  public static async exportEmployeesExcel(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse
+  ): Promise<IWorkLenzResponse | void> {
+    const ownerId = req.user?.owner_id || req.user?.id;
+    const activeTeamId = req.user?.team_id;
+
+    if (!ownerId && !activeTeamId) {
+      return res
+        .status(401)
+        .send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    const q = `
+      SELECT
+        tm.id AS team_member_id,
+        tm.user_id,
+        COALESCE(
+          u.name,
+          (SELECT ei.name FROM email_invitations ei WHERE ei.team_member_id = tm.id LIMIT 1),
+          u.email,
+          'Unnamed Member'
+        ) AS name,
+        COALESCE(
+          u.email,
+          (SELECT ei.email FROM email_invitations ei WHERE ei.team_member_id = tm.id LIMIT 1),
+          ''
+        ) AS email,
+        t.name AS team_name,
+        t.id AS team_id,
+        COALESCE(r.name, 'Member') AS role_name,
+        COALESCE(jt.name, '') AS job_title,
+        COALESCE(tm.active, TRUE) AS active,
+        tm.created_at
+      FROM team_members tm
+      INNER JOIN teams t ON t.id = tm.team_id
+      LEFT JOIN users u ON u.id = tm.user_id
+      LEFT JOIN roles r ON r.id = tm.role_id
+      LEFT JOIN job_titles jt ON jt.id = tm.job_title_id
+      WHERE ($1::UUID IS NOT NULL AND t.user_id = $1::UUID)
+         OR ($1::UUID IS NULL AND t.id = $2::UUID)
+      ORDER BY t.name ASC, name ASC;
+    `;
+
+    const result = await db.query(q, [ownerId || null, activeTeamId || null]);
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Worklenz Employees");
+
+    worksheet.columns = [
+      { header: "Member ID (team_members.id)", key: "team_member_id", width: 38 },
+      { header: "User ID (users.id)", key: "user_id", width: 38 },
+      { header: "Name", key: "name", width: 26 },
+      { header: "Email", key: "email", width: 32 },
+      { header: "Team", key: "team_name", width: 24 },
+      { header: "Team ID", key: "team_id", width: 38 },
+      { header: "Role", key: "role_name", width: 16 },
+      { header: "Job Title", key: "job_title", width: 22 },
+      { header: "Active", key: "active", width: 10 },
+      { header: "Created At", key: "created_at", width: 22 },
+    ];
+
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getRow(1).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFE6F4FF" },
+    };
+    worksheet.views = [{ state: "frozen", ySplit: 1 }];
+
+    for (const row of result.rows) {
+      worksheet.addRow({
+        team_member_id: row.team_member_id,
+        user_id: row.user_id || "",
+        name: row.name,
+        email: row.email,
+        team_name: row.team_name,
+        team_id: row.team_id,
+        role_name: row.role_name,
+        job_title: row.job_title,
+        active: row.active ? "Yes" : "No",
+        created_at: row.created_at
+          ? new Date(row.created_at).toISOString().slice(0, 19).replace("T", " ")
+          : "",
+      });
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="worklenz_employees.xlsx"'
+    );
+    return res.status(200).send(Buffer.from(buffer));
   }
 }

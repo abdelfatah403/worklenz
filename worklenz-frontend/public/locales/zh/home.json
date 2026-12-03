@@ -347,7 +347,9 @@
     "noTeamLead": "未分配",
     "rowsPerPage": "每页行数：",
     "updateStatusError": "无法更新成员状态。",
-    "deleteError": "无法移除成员。"
+    "deleteError": "无法移除成员。",
+    "exportEmployees": "导出员工",
+    "exportEmployeesError": "导出员工失败"
   },
   "greeting": {
     "attentionToday": "以下是您今天需要关注的内容。",

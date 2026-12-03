@@ -347,7 +347,9 @@
     "noTeamLead": "Nieprzypisany",
     "rowsPerPage": "Wiersze na stronę:",
     "updateStatusError": "Nie można zaktualizować statusu członka.",
-    "deleteError": "Nie można usunąć członka."
+    "deleteError": "Nie można usunąć członka.",
+    "exportEmployees": "Eksportuj pracowników",
+    "exportEmployeesError": "Nie udało się wyeksportować pracowników"
   },
   "greeting": {
     "attentionToday": "Oto, co wymaga dzisiaj Twojej uwagi.",

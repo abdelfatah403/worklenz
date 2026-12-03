@@ -347,7 +347,9 @@
     "noTeamLead": "I pakufizuar",
     "rowsPerPage": "Rreshtat për faqe:",
     "updateStatusError": "Nuk mund të përditësohet statusi i anëtarit.",
-    "deleteError": "Nuk mund të hiqet anëtari."
+    "deleteError": "Nuk mund të hiqet anëtari.",
+    "exportEmployees": "Eksporto punonjësit",
+    "exportEmployeesError": "Eksportimi i punonjësve dështoi"
   },
   "greeting": {
     "attentionToday": "Ja çfarë ka nevojë për vëmendjen tuaj sot.",

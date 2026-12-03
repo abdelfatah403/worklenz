@@ -16,6 +16,12 @@ worklenzReportApiRouter.get(
   safeControllerFunction(WorklenzReportController.getTeamsWithMembers)
 );
 
+// Export all employees with their database IDs to Excel (Owner/Admin only)
+worklenzReportApiRouter.get(
+  "/export-employees",
+  safeControllerFunction(WorklenzReportController.exportEmployeesExcel)
+);
+
 // Get complete report for a specific employee (tasks, time logs, projects, summary)
 worklenzReportApiRouter.get(
   "/members/:teamMemberId",

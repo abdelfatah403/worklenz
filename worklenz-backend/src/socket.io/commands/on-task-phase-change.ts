@@ -37,74 +37,84 @@ async function autoAssignPhaseAssignee(
 
     const { project_id, team_id } = projectResult.rows[0];
 
-    // Step 1: If there's a previous phase with a default assignee, remove it
+    // Fetch new phase assignees first so we don't remove anyone who is also assigned to the new phase
+    const newAssigneesQ = `
+      SELECT DISTINCT
+        pm.team_member_id AS team_member_id,
+        tm.user_id        AS reporter_user_id
+      FROM project_phases pp
+      JOIN project_phase_assignees ppa ON ppa.phase_id = pp.id
+      JOIN project_members pm
+        ON pm.project_id = pp.project_id
+       AND pm.team_member_id = ppa.team_member_id
+      JOIN team_members tm ON tm.id = pm.team_member_id
+      WHERE pp.id = $1
+        AND pp.project_id = $2;
+    `;
+    const newAssigneesResult = await db.query(newAssigneesQ, [phaseId, project_id]);
+    const newAssignees = newAssigneesResult.rows as Array<{
+      team_member_id: string;
+      reporter_user_id: string | null;
+    }>;
+    const newAssigneeIdSet = new Set(newAssignees.map(a => a.team_member_id));
+
+    // Step 1: Remove previous phase's default assignees (except anyone also in the new phase)
+    let changedAssignees = false;
     if (previousPhaseId) {
       const prevPhaseQ = `
-        SELECT pp.default_assignee_id
+        SELECT DISTINCT pm.team_member_id
         FROM project_phases pp
+        JOIN project_phase_assignees ppa ON ppa.phase_id = pp.id
         JOIN project_members pm
           ON pm.project_id = pp.project_id
-         AND pm.team_member_id = pp.default_assignee_id
+         AND pm.team_member_id = ppa.team_member_id
         WHERE pp.id = $1
           AND pp.project_id = $2;
       `;
       const prevPhaseResult = await db.query(prevPhaseQ, [previousPhaseId, project_id]);
-      
-      if (prevPhaseResult.rows.length > 0 && prevPhaseResult.rows[0].default_assignee_id) {
-        const prevAssigneeId = prevPhaseResult.rows[0].default_assignee_id;
-        
-        // Check if the task currently has this assignee
-        const hasAssigneeQ = `
-          SELECT 1
-          FROM task_assignees
-          WHERE task_id = $1 AND team_member_id = $2
-          LIMIT 1;
-        `;
-        const hasAssigneeResult = await db.query(hasAssigneeQ, [taskId, prevAssigneeId]);
-        
-        if (hasAssigneeResult.rows.length > 0) {
-          // Remove the previous phase's default assignee
-          const removeData = {
-            task_id: taskId,
-            team_member_id: prevAssigneeId,
-            project_id,
-          };
-          await runAssignOrRemove(removeData, false);
+
+      for (const row of prevPhaseResult.rows as Array<{ team_member_id: string }>) {
+        const prevAssigneeId = row.team_member_id;
+        if (!prevAssigneeId || newAssigneeIdSet.has(prevAssigneeId)) continue;
+
+        const hasAssigneeRes = await db.query(
+          `SELECT 1 FROM tasks_assignees WHERE task_id = $1 AND team_member_id = $2 LIMIT 1;`,
+          [taskId, prevAssigneeId]
+        );
+        if (hasAssigneeRes.rows.length > 0) {
+          await runAssignOrRemove(
+            {
+              task_id: taskId,
+              team_member_id: prevAssigneeId,
+              project_id,
+            },
+            false
+          );
+          changedAssignees = true;
           console.log(`[Phase Auto-Assign] Removed previous phase assignee ${prevAssigneeId} from task ${taskId}`);
         }
       }
     }
 
-    // Step 2: Assign the new phase's default assignee
-    const q = `
-      SELECT
-        pp.default_assignee_id AS team_member_id,
-        tm.user_id              AS reporter_user_id
-      FROM project_phases pp
-      JOIN project_members pm
-        ON pm.project_id = pp.project_id
-       AND pm.team_member_id = pp.default_assignee_id
-      JOIN team_members tm ON tm.id = pm.team_member_id
-      WHERE pp.id = $1
-        AND pp.project_id = $2
-        AND pp.default_assignee_id IS NOT NULL;
-    `;
-    const result = await db.query(q, [phaseId, project_id]);
-    if (result.rows.length === 0) return; // phase has no default assignee
+    // Step 2: Assign all of the new phase's default assignees
+    for (const assignee of newAssignees) {
+      if (!assignee.team_member_id) continue;
+      await runAssignOrRemove(
+        {
+          team_member_id: assignee.team_member_id,
+          project_id,
+          task_id: taskId,
+          reporter_id: assignee.reporter_user_id || getLoggedInUserIdFromSocket(socket),
+        },
+        true
+      );
+      changedAssignees = true;
+      console.log(`[Phase Auto-Assign] Assigned new phase assignee ${assignee.team_member_id} to task ${taskId}`);
+    }
 
-    const { team_member_id, reporter_user_id } = result.rows[0];
-    if (!team_member_id) return;
+    if (!changedAssignees) return;
 
-    // Assign the phase default assignee to this task
-    const assignmentData = {
-      team_member_id,
-      project_id,
-      task_id: taskId,
-      reporter_id: reporter_user_id || getLoggedInUserIdFromSocket(socket),
-    };
-
-    await runAssignOrRemove(assignmentData, true);
-    console.log(`[Phase Auto-Assign] Assigned new phase assignee ${team_member_id} to task ${taskId}`);
+    const primaryTeamMemberId = newAssignees[0]?.team_member_id || null;
 
     // Bump task updated_at
     await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1;`, [taskId]);
@@ -120,7 +130,7 @@ async function autoAssignPhaseAssignee(
       assignees,
       names,
       mode: 0, // assign
-      team_member_id,
+      team_member_id: primaryTeamMemberId,
     });
 
     // Also broadcast to other clients in the project room who can see this task
@@ -135,7 +145,7 @@ async function autoAssignPhaseAssignee(
         assignees,
         names,
         mode: 0,
-        team_member_id,
+        team_member_id: primaryTeamMemberId,
       },
       { excludeSocketId: socket.id }
     );  } catch (err) {

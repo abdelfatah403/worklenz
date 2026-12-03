@@ -40,11 +40,30 @@ export async function checkPhaseCompletionGuard(
         -- Does the project have phase_assignees_enabled = TRUE?
         COALESCE(p.phase_assignees_enabled, FALSE)     AS phase_assignees_enabled,
 
-        -- Team member ID of the phase's default assignee (null if not set)
-        phase_pm.team_member_id                        AS phase_assignee_team_member_id,
+        -- All team member IDs assigned to the phase (empty array if none)
+        COALESCE(
+          (
+            SELECT ARRAY_AGG(DISTINCT phase_pm.team_member_id)
+            FROM project_phase_assignees ppa
+            JOIN project_members phase_pm
+              ON phase_pm.project_id = p.id
+             AND phase_pm.team_member_id = ppa.team_member_id
+            WHERE ppa.phase_id = pp.id
+          ),
+          ARRAY[]::UUID[]
+        )                                              AS phase_assignee_team_member_ids,
 
-        -- Display name of the phase assignee
-        phase_u.name                                   AS phase_assignee_name,
+        -- Display names of the phase assignees
+        (
+          SELECT STRING_AGG(phase_u.name, ', ' ORDER BY phase_u.name)
+          FROM project_phase_assignees ppa
+          JOIN project_members phase_pm
+            ON phase_pm.project_id = p.id
+           AND phase_pm.team_member_id = ppa.team_member_id
+          JOIN team_members phase_tm ON phase_tm.id = phase_pm.team_member_id
+          JOIN users phase_u ON phase_u.id = phase_tm.user_id
+          WHERE ppa.phase_id = pp.id
+        )                                              AS phase_assignee_names,
 
         -- Team member ID of the current user (in this project's team)
         (SELECT tm.id
@@ -72,11 +91,6 @@ export async function checkPhaseCompletionGuard(
       -- Left-join to phase: task may not be in any phase
       LEFT JOIN task_phase tp  ON tp.task_id = t.id
       LEFT JOIN project_phases pp ON pp.id = tp.phase_id AND pp.project_id = p.id
-      LEFT JOIN project_members phase_pm
-        ON phase_pm.project_id = p.id
-       AND phase_pm.team_member_id = pp.default_assignee_id
-      LEFT JOIN team_members phase_tm ON phase_tm.id = phase_pm.team_member_id
-      LEFT JOIN users phase_u ON phase_u.id = phase_tm.user_id
 
       WHERE t.id = $2
       LIMIT 1;
@@ -93,24 +107,28 @@ export async function checkPhaseCompletionGuard(
     // Feature must be enabled for this project
     if (!row.phase_assignees_enabled) return allowed;
 
-    // If the task is not in a phase, or the phase has no default assignee → allow
-    if (!row.phase_assignee_team_member_id) return allowed;
+    const phaseAssigneeIds: string[] = Array.isArray(row.phase_assignee_team_member_ids)
+      ? row.phase_assignee_team_member_ids
+      : [];
+
+    // If the task is not in a phase, or the phase has no default assignees → allow
+    if (phaseAssigneeIds.length === 0) return allowed;
 
     // Admins and owners can always proceed
     if (row.is_admin_or_owner) return allowed;
 
-    // Allow if the current user IS the phase assignee
+    // Allow if the current user IS one of the phase assignees
     if (
       row.current_user_team_member_id &&
-      row.current_user_team_member_id === row.phase_assignee_team_member_id
+      phaseAssigneeIds.includes(row.current_user_team_member_id)
     ) {
       return allowed;
     }
 
-    // Blocked — return the assignee's name so the frontend can show a helpful message
+    // Blocked — return the assignee name(s) so the frontend can show a helpful message
     return {
       blocked: true,
-      blockerName: row.phase_assignee_name || null,
+      blockerName: row.phase_assignee_names || null,
     };
   } catch {
     // Fail open — a DB error must never prevent a status change

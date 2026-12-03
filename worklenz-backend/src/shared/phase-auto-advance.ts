@@ -42,10 +42,17 @@ import { getLoggedInUserIdFromSocket } from "../socket.io/util";
  * - Includes user who made the change and exact timestamp
  */
 
+interface PhaseAssigneeTarget {
+  teamMemberId: string;
+  userId: string | null;
+  name: string | null;
+}
+
 interface NextPhaseInfo {
   nextPhaseId: string;
   nextPhaseName: string;
   nextPhaseColor: string;
+  nextPhaseAssignees: PhaseAssigneeTarget[];
   nextPhaseAssigneeTeamMemberId: string | null;
   nextPhaseAssigneeUserId: string | null;
   nextPhaseAssigneeName: string | null;
@@ -152,16 +159,8 @@ async function resolveNextPhase(taskId: string): Promise<NextPhaseInfo | null> {
     SELECT
       pp.id,
       pp.name,
-      pp.color_code,
-      pm.team_member_id AS default_assignee_id,
-      tm.user_id        AS assignee_user_id,
-      u.name            AS assignee_name
+      pp.color_code
     FROM project_phases pp
-    LEFT JOIN project_members pm
-      ON pm.project_id = pp.project_id
-     AND pm.team_member_id = pp.default_assignee_id
-    LEFT JOIN team_members tm ON tm.id = pm.team_member_id
-    LEFT JOIN users u ON u.id = tm.user_id
     WHERE pp.id = $1
       AND pp.project_id = $2
     LIMIT 1;
@@ -175,13 +174,38 @@ async function resolveNextPhase(taskId: string): Promise<NextPhaseInfo | null> {
 
   const next = nextDetailsResult.rows[0];
 
+  const assigneesRes = await db.query(
+    `SELECT DISTINCT
+       pm.team_member_id,
+       tm.user_id,
+       u.name
+     FROM project_phase_assignees ppa
+     JOIN project_members pm
+       ON pm.project_id = $2
+      AND pm.team_member_id = ppa.team_member_id
+     JOIN team_members tm ON tm.id = pm.team_member_id
+     LEFT JOIN users u ON u.id = tm.user_id
+     WHERE ppa.phase_id = $1`,
+    [nextPhaseId, d.project_id]
+  );
+
+  const nextPhaseAssignees: PhaseAssigneeTarget[] = assigneesRes.rows.map(
+    (row: { team_member_id: string; user_id: string | null; name: string | null }) => ({
+      teamMemberId: row.team_member_id,
+      userId: row.user_id,
+      name: row.name,
+    })
+  );
+  const firstAssignee = nextPhaseAssignees[0] || null;
+
   return {
     nextPhaseId:                       next.id,
     nextPhaseName:                     next.name,
     nextPhaseColor:                    next.color_code,
-    nextPhaseAssigneeTeamMemberId:     next.default_assignee_id,
-    nextPhaseAssigneeUserId:           next.assignee_user_id,
-    nextPhaseAssigneeName:             next.assignee_name,
+    nextPhaseAssignees,
+    nextPhaseAssigneeTeamMemberId:     firstAssignee?.teamMemberId ?? null,
+    nextPhaseAssigneeUserId:           firstAssignee?.userId ?? null,
+    nextPhaseAssigneeName:             firstAssignee?.name ?? null,
     projectId:                         d.project_id,
     teamId:                            d.team_id,
   };
@@ -239,22 +263,21 @@ async function moveTaskToNextPhaseAndAssign(
       );
     }
 
-    // Assign next phase's default assignee
-    if (next.nextPhaseAssigneeTeamMemberId) {
-      // ST-3: Verify assignee still belongs to the project before assigning
+    // Assign all of the next phase's default assignees
+    for (const assignee of next.nextPhaseAssignees) {
       const assigneeVerifyResult = await client.query(
         `SELECT 1
          FROM project_members
          WHERE project_id = $1
            AND team_member_id = $2
          LIMIT 1;`,
-        [next.projectId, next.nextPhaseAssigneeTeamMemberId]
+        [next.projectId, assignee.teamMemberId]
       );
-      
+
       if (assigneeVerifyResult.rows.length > 0) {
         await client.query(
           `SELECT create_task_assignee($1, $2, $3, $4);`,
-          [next.nextPhaseAssigneeTeamMemberId, next.projectId, taskId, reporterUserId]
+          [assignee.teamMemberId, next.projectId, taskId, reporterUserId]
         );
       }
     }
@@ -362,8 +385,8 @@ export async function autoAdvanceToNextPhase(
       socket.to(next.projectId).emit(SocketEvents.TASK_STATUS_CHANGE.toString(), statusChangePayload);
     }
 
-    // Emit QUICK_ASSIGNEES_UPDATE if the next phase has a default assignee
-    if (next.nextPhaseAssigneeTeamMemberId) {
+    // Emit QUICK_ASSIGNEES_UPDATE if the next phase has default assignees
+    if (next.nextPhaseAssignees.length > 0) {
       const assignees = await getAssignees(taskId);
       const names = WorklenzControllerBase.createTagList(assignees);
       const assignPayload = {
@@ -377,25 +400,24 @@ export async function autoAdvanceToNextPhase(
       socket.emit(SocketEvents.QUICK_ASSIGNEES_UPDATE.toString(), assignPayload);
       socket.to(next.projectId).emit(SocketEvents.QUICK_ASSIGNEES_UPDATE.toString(), assignPayload);
 
-      if (next.nextPhaseAssigneeUserId && next.nextPhaseAssigneeUserId !== reporterUserId) {
-        // Fetch task name for the phase-specific notification message
-        const taskNameResult = await db.query(`SELECT name FROM tasks WHERE id = $1;`, [taskId]);
-        const taskName = taskNameResult.rows[0]?.name || "";
+      const taskNameResult = await db.query(`SELECT name FROM tasks WHERE id = $1;`, [taskId]);
+      const taskName = taskNameResult.rows[0]?.name || "";
 
-        // ST-3: Gracefully handle notification service failure
-        try {
-          await NotificationsService.sendPhaseTaskAssignedNotification({
-            reporterUserId: reporterUserId || next.nextPhaseAssigneeUserId,
-            assigneeUserId: next.nextPhaseAssigneeUserId,
-            taskId,
-            taskName,
-            phaseName: next.nextPhaseName,
-            projectId: next.projectId,
-            teamId: next.teamId,
-          });
-        } catch (notifErr) {
-          log_error(`Phase auto-advance notification failed: ${notifErr}`);
-          // Continue anyway - don't fail the whole auto-advance
+      for (const assignee of next.nextPhaseAssignees) {
+        if (assignee.userId && assignee.userId !== reporterUserId) {
+          try {
+            await NotificationsService.sendPhaseTaskAssignedNotification({
+              reporterUserId: reporterUserId || assignee.userId,
+              assigneeUserId: assignee.userId,
+              taskId,
+              taskName,
+              phaseName: next.nextPhaseName,
+              projectId: next.projectId,
+              teamId: next.teamId,
+            });
+          } catch (notifErr) {
+            log_error(`Phase auto-advance notification failed: ${notifErr}`);
+          }
         }
       }
     }

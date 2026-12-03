@@ -347,7 +347,9 @@
     "noTeamLead": "Non attribué",
     "rowsPerPage": "Lignes par page :",
     "updateStatusError": "Impossible de mettre à jour le statut de membre.",
-    "deleteError": "Impossible de supprimer le membre."
+    "deleteError": "Impossible de supprimer le membre.",
+    "exportEmployees": "Exporter les employés",
+    "exportEmployeesError": "Échec de l exportation des employés"
   },
   "greeting": {
     "attentionToday": "Voici ce qui requiert votre attention aujourd'hui.",

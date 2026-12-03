@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { Modal, Input, Button, Typography, ColorPicker, Tooltip, Avatar, Checkbox, Spin, DatePicker, Tag, Switch, message, theme } from '@/shared/antd-imports';
 import { PlusOutlined, HolderOutlined, EditOutlined, DeleteOutlined, UserOutlined, PlayCircleOutlined, CheckCircleOutlined } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
@@ -47,7 +47,7 @@ interface PhaseItemProps {
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onColorChange: (id: string, color: string) => void;
-  onAssigneeChange: (id: string, assigneeId: string | null) => void;
+  onAssigneeChange: (id: string, assigneeIds: string[]) => void;
   onDatesChange?: (id: string, startDate: Dayjs | null, endDate: Dayjs | null) => void;
   onStartSprint?: (id: string) => void;
   onCompleteSprint?: (id: string) => void;
@@ -69,7 +69,7 @@ interface PhaseAssigneeDropdownProps {
   members: IProjectMemberViewModel[];
   isOpen: boolean;
   onClose: () => void;
-  onAssigneeSelect: (assigneeId: string | null) => void;
+  onAssigneeSelect: (assigneeIds: string[]) => void;
   triggerRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -85,9 +85,24 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   const { token } = theme.useToken();
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(phase.default_assignee_id || null);
+  const initialAssigneeIds = useMemo(
+    () =>
+      phase.default_assignee_ids && phase.default_assignee_ids.length > 0
+        ? phase.default_assignee_ids
+        : phase.default_assignee_id
+          ? [phase.default_assignee_id]
+          : [],
+    [phase.default_assignee_ids, phase.default_assignee_id]
+  );
+  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedAssigneeIds(initialAssigneeIds);
+    }
+  }, [isOpen, initialAssigneeIds]);
 
   const filteredMembers = members.filter(member =>
     (member.name || '').toLowerCase().includes(searchQuery.toLowerCase())
@@ -146,11 +161,12 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   }, [isOpen, updateDropdownPosition, onClose, triggerRef]);
 
   const handleMemberToggle = (memberId: string) => {
-    // Toggle: if same member selected, deselect
-    const newId = selectedAssigneeId === memberId ? null : memberId;
-    setSelectedAssigneeId(newId);
-    onAssigneeSelect(newId);
-    onClose();
+    if (!memberId) return;
+    const nextIds = selectedAssigneeIds.includes(memberId)
+      ? selectedAssigneeIds.filter(id => id !== memberId)
+      : [...selectedAssigneeIds, memberId];
+    setSelectedAssigneeIds(nextIds);
+    onAssigneeSelect(nextIds);
   };
 
   if (!isOpen) return null;
@@ -201,8 +217,9 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
               }}
             >
               <Checkbox
-                checked={selectedAssigneeId === (member.team_member_id || member.id)}
+                checked={selectedAssigneeIds.includes(member.team_member_id || member.id || '')}
                 disabled={member.pending_invitation}
+                onClick={e => e.stopPropagation()}
                 onChange={() => {
                   if (!member.pending_invitation) {
                     handleMemberToggle(member.team_member_id || member.id || '');
@@ -330,10 +347,32 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
     setColor(phase.color_code || PhaseColorCodes[0]);
   }, [phase.color_code]);
 
-  // Get the default assignee member
-  const defaultAssigneeMember = phase.default_assignee_id
-    ? members.find(m => (m.team_member_id || m.id) === phase.default_assignee_id)
-    : null;
+  // Get all default assignee members for this phase
+  const defaultAssigneeMembers = useMemo(() => {
+    const ids =
+      phase.default_assignee_ids && phase.default_assignee_ids.length > 0
+        ? phase.default_assignee_ids
+        : phase.default_assignee_id
+          ? [phase.default_assignee_id]
+          : [];
+    if (ids.length === 0) return [];
+    return ids.map(assigneeId => {
+      const fromMembers = members.find(m => (m.team_member_id || m.id) === assigneeId);
+      if (fromMembers) {
+        return {
+          id: fromMembers.team_member_id || fromMembers.id,
+          name: fromMembers.name || '',
+          avatar_url: fromMembers.avatar_url,
+        };
+      }
+      const fromPhase = phase.default_assignees?.find(a => a.id === assigneeId);
+      return {
+        id: assigneeId,
+        name: fromPhase?.name || phase.default_assignee_name || '',
+        avatar_url: fromPhase?.avatar_url || undefined,
+      };
+    });
+  }, [phase.default_assignee_ids, phase.default_assignee_id, phase.default_assignees, phase.default_assignee_name, members]);
 
   return (
     <>
@@ -470,7 +509,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
 
             {phaseAssigneesEnabled && (
               <div ref={assigneeButtonRef} style={{ display: 'flex', alignItems: 'center' }}>
-                {defaultAssigneeMember ? (
+                {defaultAssigneeMembers.length > 0 ? (
                   <button
                     onClick={e => {
                       e.preventDefault();
@@ -491,13 +530,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
                     }}
                   >
                     <AvatarGroup
-                      members={[
-                        {
-                          id: defaultAssigneeMember.team_member_id || defaultAssigneeMember.id,
-                          name: defaultAssigneeMember.name || '',
-                          avatar_url: defaultAssigneeMember.avatar_url,
-                        },
-                      ]}
+                      members={defaultAssigneeMembers}
                       size={22}
                       maxCount={3}
                       isDarkMode={isDarkMode}
@@ -590,8 +623,8 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
           members={members}
           isOpen={isPhaseAssigneeDropdownOpen}
           onClose={() => setIsPhaseAssigneeDropdownOpen(false)}
-          onAssigneeSelect={(assigneeId: string | null) => {
-            onAssigneeChange(id, assigneeId);
+          onAssigneeSelect={(assigneeIds: string[]) => {
+            onAssigneeChange(id, assigneeIds);
           }}
           triggerRef={assigneeButtonRef}
         />
@@ -862,7 +895,7 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
   );
 
   const handleAssigneeChange = useCallback(
-    async (phaseId: string, assigneeId: string | null) => {
+    async (phaseId: string, assigneeIds: string[]) => {
       if (disabled || !finalProjectId) return;
 
       try {
@@ -870,7 +903,7 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
           updatePhaseDefaultAssignee({
             phaseId,
             projectId: finalProjectId,
-            defaultAssigneeId: assigneeId,
+            defaultAssigneeIds: assigneeIds,
           })
         ).unwrap();
       } catch (error) {

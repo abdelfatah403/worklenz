@@ -347,7 +347,9 @@
     "noTeamLead": "Unassigned",
     "rowsPerPage": "Rows per page:",
     "updateStatusError": "Unable to update member status.",
-    "deleteError": "Unable to remove member."
+    "deleteError": "Unable to remove member.",
+    "exportEmployees": "Export Employees",
+    "exportEmployeesError": "Failed to export employees"
   },
   "greeting": {
     "attentionToday": "Here's what needs your attention today.",

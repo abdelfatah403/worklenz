@@ -440,11 +440,32 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     t,
   ]);
 
+  const phaseAssignees = useMemo(() => {
+    if (!currentPhaseData) return [];
+    if (currentPhaseData.default_assignees && currentPhaseData.default_assignees.length > 0) {
+      return currentPhaseData.default_assignees.map(a => ({
+        id: a.id,
+        name: a.name || '',
+        avatar_url: a.avatar_url || undefined,
+      }));
+    }
+    if (currentPhaseData.default_assignee_id) {
+      return [
+        {
+          id: currentPhaseData.default_assignee_id,
+          name: currentPhaseData.default_assignee_name || '',
+          avatar_url: currentPhaseData.default_assignee_avatar_url || undefined,
+        },
+      ];
+    }
+    return [];
+  }, [currentPhaseData]);
+
   const phaseAssigneeControl =
     currentGrouping === 'phase' && currentPhaseData && phaseAssigneesEnabled ? (
       <div ref={assigneeButtonRef} className="flex items-center ml-2">
-        {currentPhaseData.default_assignee_id ? (
-          // When assignee exists: show avatar, clicking opens dropdown
+        {phaseAssignees.length > 0 ? (
+          // When assignees exist: show avatar group, clicking opens multi-select dropdown
           <button
             className="flex items-center hover:opacity-80 transition-opacity focus:outline-none cursor-pointer"
             onClick={e => {
@@ -452,17 +473,11 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
               e.stopPropagation();
               setIsPhaseAssigneeSelectorOpen(true);
             }}
-            title="Manage phase assignee"
+            title={t('phases-drawer:manageAssignee', { defaultValue: 'Manage phase assignees' })}
           >
             <div style={{ pointerEvents: 'none' }}>
               <AvatarGroup
-                members={[
-                  {
-                    id: currentPhaseData.default_assignee_id,
-                    name: currentPhaseData.default_assignee_name || '',
-                    avatar_url: currentPhaseData.default_assignee_avatar_url || undefined,
-                  },
-                ]}
+                members={phaseAssignees}
                 maxCount={3}
                 size={24}
                 isDarkMode={false}

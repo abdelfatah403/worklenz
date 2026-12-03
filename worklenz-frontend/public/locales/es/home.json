@@ -347,7 +347,9 @@
     "noTeamLead": "Sin asignar",
     "rowsPerPage": "Filas por página:",
     "updateStatusError": "No se pudo actualizar el estado del miembro.",
-    "deleteError": "No se pudo eliminar el miembro."
+    "deleteError": "No se pudo eliminar el miembro.",
+    "exportEmployees": "Exportar empleados",
+    "exportEmployeesError": "Error al exportar empleados"
   },
   "greeting": {
     "attentionToday": "Aquí tienes lo que necesita tu atención hoy.",

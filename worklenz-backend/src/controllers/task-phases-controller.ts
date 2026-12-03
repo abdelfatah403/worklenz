@@ -126,7 +126,45 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         (SELECT tmiv.avatar_url
            FROM team_member_info_view tmiv
           WHERE tmiv.team_member_id = pp.default_assignee_id
-          LIMIT 1) AS default_assignee_avatar_url
+          LIMIT 1) AS default_assignee_avatar_url,
+        COALESCE(
+          (
+            SELECT ARRAY_AGG(ppa.team_member_id ORDER BY ppa.created_at ASC)
+            FROM project_phase_assignees ppa
+            WHERE ppa.phase_id = pp.id
+          ),
+          CASE WHEN pp.default_assignee_id IS NOT NULL THEN ARRAY[pp.default_assignee_id] ELSE ARRAY[]::UUID[] END
+        ) AS default_assignee_ids,
+        COALESCE(
+          (
+            SELECT JSON_AGG(
+              JSON_BUILD_OBJECT(
+                'id', ppa.team_member_id,
+                'name', COALESCE(tmiv.name, ''),
+                'avatar_url', tmiv.avatar_url
+              )
+              ORDER BY ppa.created_at ASC
+            )
+            FROM project_phase_assignees ppa
+            LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = ppa.team_member_id
+            WHERE ppa.phase_id = pp.id
+          ),
+          CASE
+            WHEN pp.default_assignee_id IS NOT NULL THEN (
+              SELECT JSON_BUILD_ARRAY(
+                JSON_BUILD_OBJECT(
+                  'id', pp.default_assignee_id,
+                  'name', COALESCE(tmiv.name, ''),
+                  'avatar_url', tmiv.avatar_url
+                )
+              )
+              FROM team_member_info_view tmiv
+              WHERE tmiv.team_member_id = pp.default_assignee_id
+              LIMIT 1
+            )
+            ELSE '[]'::JSON
+          END
+        ) AS default_assignees
       FROM project_phases pp
       -- Active sprint health metrics. "Blocked" is the status seeded for software projects;
       -- high priority means task_priorities.value >= 2 (High, Critical).
@@ -166,61 +204,151 @@ export default class TaskPhasesController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async updateDefaultAssignee(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    // default_assignee_id can be null to clear the assignee
-    const defaultAssigneeId = typeof req.body.default_assignee_id === "string"
-      ? req.body.default_assignee_id.trim() || null
-      : req.body.default_assignee_id || null;
+    const phaseId = req.params.id;
+    const projectId = req.query.id as string;
 
-    if (defaultAssigneeId && !isValidUuid(defaultAssigneeId)) {
-      return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+    // Support both multi-assignee `default_assignee_ids: string[]` and legacy `default_assignee_id: string | null`
+    let assigneeIds: string[] = [];
+    if (Array.isArray(req.body.default_assignee_ids)) {
+      const seen = new Set<string>();
+      for (const rawId of req.body.default_assignee_ids) {
+        if (typeof rawId !== "string" || !rawId.trim() || !isValidUuid(rawId.trim())) {
+          return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+        }
+        const trimmed = rawId.trim();
+        if (!seen.has(trimmed)) {
+          seen.add(trimmed);
+          assigneeIds.push(trimmed);
+        }
+      }
+    } else {
+      const defaultAssigneeId = typeof req.body.default_assignee_id === "string"
+        ? req.body.default_assignee_id.trim() || null
+        : req.body.default_assignee_id || null;
+
+      if (defaultAssigneeId && !isValidUuid(defaultAssigneeId)) {
+        return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+      }
+      if (defaultAssigneeId) {
+        assigneeIds = [defaultAssigneeId];
+      }
     }
 
-    const q = `
-      UPDATE project_phases
-      SET default_assignee_id = $3
-      FROM projects p
-      WHERE project_phases.id = $1
-        AND project_phases.project_id = $2
-        AND p.id = project_phases.project_id
+    const primaryAssigneeId = assigneeIds[0] || null;
+
+    // Validate phase belongs to project, phase_assignees_enabled is ON, and all assignees are project members
+    const validateQ = `
+      SELECT pp.id, p.team_id
+      FROM project_phases pp
+      JOIN projects p ON p.id = pp.project_id
+      WHERE pp.id = $1
+        AND pp.project_id = $2
         AND p.phase_assignees_enabled IS TRUE
-        AND (
-          $3::UUID IS NULL
-          OR EXISTS (
-            SELECT 1
-            FROM project_members pm
-            JOIN team_members tm ON tm.id = pm.team_member_id
-            WHERE pm.project_id = project_phases.project_id
-              AND pm.team_member_id = $3::UUID
-              AND tm.team_id = p.team_id
-          )
-        )
-      RETURNING
-        project_phases.id,
-        project_phases.name,
-        project_phases.color_code,
-        project_phases.default_assignee_id,
-        (SELECT tmiv.name
-           FROM team_member_info_view tmiv
-          WHERE tmiv.team_member_id = project_phases.default_assignee_id
-          LIMIT 1) AS default_assignee_name,
-        (SELECT tmiv.avatar_url
-           FROM team_member_info_view tmiv
-          WHERE tmiv.team_member_id = project_phases.default_assignee_id
-          LIMIT 1) AS default_assignee_avatar_url;
+      LIMIT 1;
     `;
-
-    const result = await db.query(q, [req.params.id, req.query.id, defaultAssigneeId]);
-    const [data] = result.rows;
-
-    if (!data) {
+    const validateRes = await db.query(validateQ, [phaseId, projectId]);
+    if (validateRes.rows.length === 0) {
       return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
     }
 
-    if (data?.color_code) {
-      data.color_code = data.color_code + TASK_STATUS_COLOR_ALPHA;
+    const teamId = validateRes.rows[0].team_id;
+
+    if (assigneeIds.length > 0) {
+      const validMembersRes = await db.query(
+        `SELECT pm.team_member_id
+         FROM project_members pm
+         JOIN team_members tm ON tm.id = pm.team_member_id
+         WHERE pm.project_id = $1
+           AND tm.team_id = $2
+           AND pm.team_member_id = ANY($3::UUID[])`,
+        [projectId, teamId, assigneeIds]
+      );
+      if (validMembersRes.rows.length !== assigneeIds.length) {
+        return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+      }
     }
 
-    return res.status(200).send(new ServerResponse(true, data));
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+
+      await client.query(
+        `DELETE FROM project_phase_assignees WHERE phase_id = $1;`,
+        [phaseId]
+      );
+
+      for (const memberId of assigneeIds) {
+        await client.query(
+          `INSERT INTO project_phase_assignees (phase_id, team_member_id)
+           VALUES ($1, $2)
+           ON CONFLICT (phase_id, team_member_id) DO NOTHING;`,
+          [phaseId, memberId]
+        );
+      }
+
+      const updateQ = `
+        UPDATE project_phases
+        SET default_assignee_id = $3
+        WHERE id = $1
+          AND project_id = $2
+        RETURNING
+          project_phases.id,
+          project_phases.name,
+          project_phases.color_code,
+          project_phases.default_assignee_id,
+          (SELECT tmiv.name
+             FROM team_member_info_view tmiv
+            WHERE tmiv.team_member_id = project_phases.default_assignee_id
+            LIMIT 1) AS default_assignee_name,
+          (SELECT tmiv.avatar_url
+             FROM team_member_info_view tmiv
+            WHERE tmiv.team_member_id = project_phases.default_assignee_id
+            LIMIT 1) AS default_assignee_avatar_url,
+          COALESCE(
+            (
+              SELECT ARRAY_AGG(ppa.team_member_id ORDER BY ppa.created_at ASC)
+              FROM project_phase_assignees ppa
+              WHERE ppa.phase_id = project_phases.id
+            ),
+            ARRAY[]::UUID[]
+          ) AS default_assignee_ids,
+          COALESCE(
+            (
+              SELECT JSON_AGG(
+                JSON_BUILD_OBJECT(
+                  'id', ppa.team_member_id,
+                  'name', COALESCE(tmiv.name, ''),
+                  'avatar_url', tmiv.avatar_url
+                )
+                ORDER BY ppa.created_at ASC
+              )
+              FROM project_phase_assignees ppa
+              LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = ppa.team_member_id
+              WHERE ppa.phase_id = project_phases.id
+            ),
+            '[]'::JSON
+          ) AS default_assignees;
+      `;
+
+      const result = await client.query(updateQ, [phaseId, projectId, primaryAssigneeId]);
+      await client.query("COMMIT");
+
+      const [data] = result.rows;
+      if (!data) {
+        return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+      }
+
+      if (data?.color_code) {
+        data.color_code = data.color_code + TASK_STATUS_COLOR_ALPHA;
+      }
+
+      return res.status(200).send(new ServerResponse(true, data));
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   @HandleExceptions()

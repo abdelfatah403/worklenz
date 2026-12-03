@@ -14,6 +14,9 @@ import {
   UserSwitchOutlined,
   ExclamationCircleFilled,
 } from '@/shared/antd-imports';
+import { DownloadOutlined } from '@ant-design/icons';
+import apiClient from '@/api/api-client';
+import { API_BASE_URL } from '@/shared/constants';
 import { teamMembersApiService } from '@/api/team-members/teamMembers.api.service';
 import { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse.types';
 import CustomAvatar from '@/components/CustomAvatar';
@@ -39,6 +42,7 @@ const HomeMyTeam: React.FC = () => {
   const [members, setMembers] = useState<ITeamMemberViewModel[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -76,6 +80,35 @@ const HomeMyTeam: React.FC = () => {
     },
     [effectiveRole, currentUser?.owner]
   );
+
+  const handleExportEmployees = async () => {
+    if (!isPrivilegedUser || exporting) return;
+    setExporting(true);
+    try {
+      const response = await apiClient.get(`${API_BASE_URL}/worklenz-report/export-employees`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'worklenz_employees.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      message.error(
+        t('myTeam.exportEmployeesError', {
+          defaultValue: 'Failed to export employees',
+        })
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleStatusChange = async (record: ITeamMemberViewModel) => {
     try {
@@ -249,9 +282,20 @@ const HomeMyTeam: React.FC = () => {
           <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{t('myTeam.pageTitle', { defaultValue: 'My Team' })}</h1>
           <p style={{ opacity: 0.5, fontSize: 13, margin: '4px 0 0' }}>{t('myTeam.pageSubtitle', { defaultValue: 'Manage your team members and their roles.' })}</p>
         </div>
-        <Button type="primary" onClick={() => dispatch(toggleInviteMemberDrawer())}>
-          {t('myTeam.inviteMember', { defaultValue: 'Invite Member' })}
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {isPrivilegedUser && (
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={handleExportEmployees}
+            >
+              {t('myTeam.exportEmployees', { defaultValue: 'Export Employees' })}
+            </Button>
+          )}
+          <Button type="primary" onClick={() => dispatch(toggleInviteMemberDrawer())}>
+            {t('myTeam.inviteMember', { defaultValue: 'Invite Member' })}
+          </Button>
+        </div>
       </div>
 
       <div style={cardStyle}>
