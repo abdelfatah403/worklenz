@@ -33,11 +33,19 @@ import {
   useGetOrganizationMessagesQuery,
   useSendOrganizationMessageMutation,
   useUploadOrganizationChatFileMutation,
+  usePresignOrganizationChatFileMutation,
+  useConfirmOrganizationChatFileMutation,
   useGetClientProjectsQuery,
 } from '../../../../../api/client-portal/client-portal-api';
 import '@/styles/chat-thread.css';
 import { PortalLoader } from '@/components/client-portal/v2';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import {
+  CHAT_MAX_UPLOAD_BYTES,
+  formatFileSize,
+  readFileAsDataUrl,
+  uploadChatAttachment,
+} from '@/utils/chat-attachment-upload';
 import {
   ChatMediaAttachment,
   isImageAttachment,
@@ -54,12 +62,15 @@ type ChatBoxProps = {
 
 const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
   const [message, setMessage] = useState<string>('');
+  // Kept as a File handle and streamed straight to storage on send (no base64).
   const [pendingFile, setPendingFile] = useState<{
+    file: File;
     name: string;
-    data: string;
-    previewUrl: string;
+    previewUrl?: string;
     type: string;
+    size: number;
   } | null>(null);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -110,7 +121,10 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
     }
   );
   const [sendMessageMutation, { isLoading: isSending }] = useSendOrganizationMessageMutation();
-  const [uploadFile, { isLoading: isUploading }] = useUploadOrganizationChatFileMutation();
+  const [uploadFile, { isLoading: isLegacyUploading }] = useUploadOrganizationChatFileMutation();
+  const isUploading = isLegacyUploading || uploadPercent !== null;
+  const [presignFile] = usePresignOrganizationChatFileMutation();
+  const [confirmFile] = useConfirmOrganizationChatFileMutation();
 
   // Convert-to-task needs a project the CLIENT has access to, not one the
   // current staff member is necessarily a member of.
@@ -182,40 +196,59 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const isVideo = isVideoAttachment(file.type, file.name);
-    const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > maxSizeBytes) {
-      antMessage.error(t('errorSendingMessage', { defaultValue: 'Failed to send message' }));
+    if (file.size > CHAT_MAX_UPLOAD_BYTES) {
+      antMessage.error(
+        t('attachmentTooLarge', {
+          defaultValue: 'File is too large. The maximum size is {{max}}.',
+          max: formatFileSize(CHAT_MAX_UPLOAD_BYTES),
+        })
+      );
       e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const dataUrl = ev.target?.result as string;
-      if (!dataUrl) return;
-      setPendingFile({ name: file.name, data: dataUrl, previewUrl: dataUrl, type: file.type });
-    };
-    reader.readAsDataURL(file);
+    if (pendingFile?.previewUrl) URL.revokeObjectURL(pendingFile.previewUrl);
+    setPendingFile({
+      file,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      previewUrl: isImageAttachment(file.type, file.name) ? URL.createObjectURL(file) : undefined,
+    });
     // Reset so the same file can be selected again
     e.target.value = '';
   };
 
   const handleSendMessage = async () => {
-    if ((!message.trim() && !pendingFile) || !clientId) return;
+    if ((!message.trim() && !pendingFile) || !clientId || isUploading) return;
     try {
       let fileUrl: string | undefined;
       let fileName: string | undefined;
 
       if (pendingFile) {
-        const uploadResult = await uploadFile({
-          fileData: pendingFile.data,
-          fileName: pendingFile.name,
-          fileType: pendingFile.type,
-          clientId: clientId || undefined,
-        }).unwrap();
+        const { file } = pendingFile;
+        setUploadPercent(0);
+        const uploadResult = await uploadChatAttachment<{ url: string; fileName: string }>({
+          file,
+          presign: () =>
+            presignFile({
+              fileName: pendingFile.name,
+              size: pendingFile.size,
+              clientId: clientId || undefined,
+            }).unwrap(),
+          confirm: key => confirmFile({ key, fileName: pendingFile.name }).unwrap(),
+          legacyUpload: async () =>
+            uploadFile({
+              fileData: await readFileAsDataUrl(file),
+              fileName: pendingFile.name,
+              fileType: pendingFile.type,
+              clientId: clientId || undefined,
+            }).unwrap(),
+          onProgress: setUploadPercent,
+        });
         fileUrl = uploadResult.url;
         fileName = uploadResult.fileName;
+        if (pendingFile.previewUrl) URL.revokeObjectURL(pendingFile.previewUrl);
         setPendingFile(null);
       }
 
@@ -234,6 +267,8 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
       antMessage.error(t('errorSendingMessage') || 'Failed to send message');
       dispatch(sendMessage({ chatId: openedChat.id, message }));
       setMessage('');
+    } finally {
+      setUploadPercent(null);
     }
   };
 
@@ -593,10 +628,18 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
             <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
               {pendingFile.name}
             </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>
+              {uploadPercent !== null ? `${uploadPercent}%` : formatFileSize(pendingFile.size)}
+            </Typography.Text>
             <Button
               type="text"
               size="small"
-              onClick={() => setPendingFile(null)}
+              disabled={isUploading}
+              aria-label={t('removeAttachment', { defaultValue: 'Remove attachment' })}
+              onClick={() => {
+                if (pendingFile.previewUrl) URL.revokeObjectURL(pendingFile.previewUrl);
+                setPendingFile(null);
+              }}
               style={{ fontSize: 11, height: 20, padding: '0 4px' }}
             >
               ✕
@@ -613,7 +656,6 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
             type="file"
             style={{ display: 'none' }}
             onChange={handleFileSelect}
-            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
           />
           <Tooltip title={t('attachFile')}>
             <button

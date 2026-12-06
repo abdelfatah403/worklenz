@@ -16,7 +16,10 @@ import ClientPortalInvoicesController from "../controllers/client-portal/client-
 import ClientPortalChatController from "../controllers/client-portal/client-portal-chat-controller";
 import ClientPortalDashboardController from "../controllers/client-portal/client-portal-dashboard-controller";
 import ClientPortalAuthController from "../controllers/client-portal/client-portal-auth-controller";
-import {uploadBase64, deleteObject, getClientPortalStorageKey} from "../shared/storage";
+import {uploadBase64, deleteObject, getClientPortalStorageKey, createPresignedUploadUrl, getObjectSize, getPublicUrl} from "../shared/storage";
+import {MAX_CHAT_UPLOAD_BYTES, MAX_CHAT_UPLOAD_LABEL, validateChatUploadMeta} from "../shared/direct-chat-upload";
+import {randomUUID} from "crypto";
+import {isValidUuid} from "../shared/validation-helpers";
 import {sendClientPortalRequestCommentNotification} from "../shared/email-notifications";
 import {getClientPortalBaseUrl} from "../cron_jobs/helpers";
 import { IO } from "../shared/io";
@@ -2776,6 +2779,63 @@ export default class ClientsController extends WorklenzControllerBase {
     }
 
     return res.status(200).send(new ServerResponse(true, newComment, "Comment added successfully"));
+  }
+
+  /**
+   * Direct-to-storage upload for client chat attachments (step 1): returns a
+   * presigned PUT URL so large files never pass through Node.
+   */
+  @HandleExceptions()
+  public static async presignPortalChatFile(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const organizationId = req.user?.team_id;
+    const { fileName, size, clientId } = req.body;
+
+    if (!organizationId) {
+      return res.status(400).json(new ServerResponse(false, null, "Team not found"));
+    }
+    // clientId becomes a storage path segment, so it must be a UUID (or the "admin" fallback).
+    const clientSegment = clientId || "admin";
+    if (clientSegment !== "admin" && !isValidUuid(clientSegment)) {
+      return res.status(400).json(new ServerResponse(false, null, "Invalid client"));
+    }
+
+    const meta = validateChatUploadMeta(fileName, size);
+    if (meta.error) {
+      return res.status(400).json(new ServerResponse(false, null, meta.error));
+    }
+
+    const key = getClientPortalStorageKey("chat-files", organizationId, clientSegment, `${randomUUID()}.${meta.extension}`);
+    const uploadUrl = await createPresignedUploadUrl(key);
+    if (!uploadUrl) {
+      return res.status(500).json(new ServerResponse(false, null, "Failed to generate upload URL. Please try again."));
+    }
+
+    return res.json(new ServerResponse(true, {upload_url: uploadUrl, key, expires_in: 3600}));
+  }
+
+  /** Step 3: verify the direct upload landed in storage and return its public URL. */
+  @HandleExceptions()
+  public static async confirmPortalChatFile(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const organizationId = req.user?.team_id;
+    const {key, fileName} = req.body;
+
+    const keyPrefix = organizationId ? `${getClientPortalStorageKey("chat-files", organizationId)}/` : null;
+    const isOwnKey = typeof key === "string" && !!keyPrefix && key.startsWith(keyPrefix)
+      && /^[0-9a-zA-Z-]+\/[0-9a-f-]{36}\.[a-z0-9]{1,16}$/i.test(key.slice(keyPrefix.length));
+    if (!isOwnKey || typeof fileName !== "string") {
+      return res.status(400).json(new ServerResponse(false, null, "Invalid attachment"));
+    }
+
+    const actualSize = await getObjectSize(key);
+    if (actualSize === null) {
+      return res.status(400).json(new ServerResponse(false, null, "Upload verification failed. File not found in storage."));
+    }
+    if (actualSize > MAX_CHAT_UPLOAD_BYTES) {
+      await deleteObject(key);
+      return res.status(400).json(new ServerResponse(false, null, `Max file size is ${MAX_CHAT_UPLOAD_LABEL} per file.`));
+    }
+
+    return res.json(new ServerResponse(true, {url: getPublicUrl(key), fileName, size: actualSize}, "File uploaded successfully"));
   }
 
   @HandleExceptions()

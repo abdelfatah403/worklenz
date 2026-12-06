@@ -67,9 +67,20 @@
   "linksPaginationSummary": "{{start}}–{{end}} sur {{count}} liens",
   "uploadExpired": "La session de téléchargement a expiré. Veuillez réessayer.",
   "fileTooLargePopoverTitle": "Fichier trop volumineux",
-  "fileTooLargePopoverBody": "Les fichiers de plus de 25 Mo nécessitent le forfait Business. Ce fichier fait {{sizeMb}} Mo. Mettez à niveau pour télécharger des fichiers plus volumineux."
-,
+  "fileTooLargePopoverBody": "Les fichiers de plus de 25 Mo nécessitent le forfait Business. Ce fichier fait {{sizeMb}} Mo. Mettez à niveau pour télécharger des fichiers plus volumineux.",
   "myTasksView": {
     "rowsPerPage": "Lignes par page :"
-  }
+  },
+  "uploadingFiles": "Téléversement de {{count}} fichier(s)",
+  "uploadsComplete": "Téléversements terminés",
+  "uploadsFinishedWithErrors": "Certains téléversements ont échoué",
+  "uploadQueued": "En attente…",
+  "uploadCancelled": "Annulé",
+  "retryUpload": "Réessayer",
+  "cancelUpload": "Annuler le téléversement",
+  "minimizeUploads": "Réduire",
+  "expandUploads": "Agrandir",
+  "dismissUploads": "Fermer",
+  "uploadsPanelLabel": "Téléversement de fichiers",
+  "removeFile": "Retirer le fichier"
 }

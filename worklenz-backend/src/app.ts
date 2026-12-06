@@ -19,6 +19,7 @@ import authRouter from "./routes/auth";
 import emailTemplatesRouter from "./routes/email-templates";
 import public_router from "./routes/public";
 import clientPortalApiRouter from "./routes/apis/client-portal-api-router";
+import { worklenzReportExternalApiRouter } from "./routes/apis/worklenz-report-api-router";
 import { loadAddonRouters } from "./addons/load-addons";
 import { isInternalServer, isProduction, log_error } from "./shared/utils";
 import { STORAGE_PROVIDER } from "./shared/constants";
@@ -672,6 +673,8 @@ const csrfRotation = createCsrfRotation(generateToken);
 app.use("/api/v1", isLoggedIn, apiRouter);
 app.use("/api/imports", isLoggedIn, importsApiRouter);
 app.use("/api/client-portal", clientPortalApiRouter);
+// External HR system: server-to-server, authenticated with x-api-key (no session/CSRF; GET only)
+app.use("/api/hr/worklenz-report", worklenzReportExternalApiRouter);
 
 // Dynamic Addon routers
 loadAddonRouters(app, isLoggedIn);

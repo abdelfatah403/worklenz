@@ -77,6 +77,8 @@
   "noClientProject": "This client has no assigned project",
   "createTask": "Create task",
   "errorSendingMessage": "Failed to send message",
+  "attachmentTooLarge": "File is too large. The maximum size is {{max}}.",
+  "removeAttachment": "Remove attachment",
   "comingSoon": "Reactions are available in project chat",
   "actions": {
     "reply": "Reply"

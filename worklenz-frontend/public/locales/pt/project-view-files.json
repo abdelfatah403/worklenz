@@ -67,9 +67,20 @@
   "linksPaginationSummary": "{{start}}–{{end}} de {{count}} links",
   "uploadExpired": "A sessão de upload expirou. Por favor, tente novamente.",
   "fileTooLargePopoverTitle": "Arquivo muito grande",
-  "fileTooLargePopoverBody": "Arquivos maiores que 25 MB exigem o plano Business. Este arquivo tem {{sizeMb}} MB. Atualize para fazer upload de arquivos maiores."
-,
+  "fileTooLargePopoverBody": "Arquivos maiores que 25 MB exigem o plano Business. Este arquivo tem {{sizeMb}} MB. Atualize para fazer upload de arquivos maiores.",
   "myTasksView": {
     "rowsPerPage": "Linhas por página:"
-  }
+  },
+  "uploadingFiles": "Enviando {{count}} arquivo(s)",
+  "uploadsComplete": "Envios concluídos",
+  "uploadsFinishedWithErrors": "Alguns envios falharam",
+  "uploadQueued": "Aguardando…",
+  "uploadCancelled": "Cancelado",
+  "retryUpload": "Tentar novamente",
+  "cancelUpload": "Cancelar envio",
+  "minimizeUploads": "Minimizar",
+  "expandUploads": "Expandir",
+  "dismissUploads": "Fechar",
+  "uploadsPanelLabel": "Envio de arquivos",
+  "removeFile": "Remover arquivo"
 }

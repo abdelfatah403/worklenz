@@ -7,6 +7,16 @@ import { ServerResponse } from "../models/server-response";
 import { isValidUuid } from "../shared/validation-helpers";
 import WorklenzControllerBase from "./worklenz-controller-base";
 
+/** True for API-key (server-to-server) requests, which may read every team in the instance. */
+const hasAllTeamsScope = (req: IWorkLenzRequest): boolean => req.reportScope?.allTeams === true;
+
+/**
+ * Organization owner whose data a logged-in request may read.
+ * API-key requests are not owner-scoped (see hasAllTeamsScope).
+ */
+const resolveOwnerId = (req: IWorkLenzRequest): string | undefined =>
+  hasAllTeamsScope(req) ? undefined : req.user?.owner_id || req.user?.id;
+
 export default class WorklenzReportController extends WorklenzControllerBase {
   /**
    * GET /api/v1/worklenz-report/teams
@@ -18,11 +28,12 @@ export default class WorklenzReportController extends WorklenzControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
-    const ownerId = req.user?.owner_id || req.user?.id;
+    const ownerId = resolveOwnerId(req);
     const activeTeamId = req.user?.team_id;
+    const allTeams = hasAllTeamsScope(req);
     const rawSearch = typeof req.query.search === "string" ? req.query.search.trim() : "";
 
-    if (!ownerId && !activeTeamId) {
+    if (!allTeams && !ownerId && !activeTeamId) {
       return res
         .status(401)
         .send(new ServerResponse(false, null, "Authentication required"));
@@ -35,12 +46,17 @@ export default class WorklenzReportController extends WorklenzControllerBase {
         t.created_at,
         (SELECT COUNT(*)::INT FROM projects p WHERE p.team_id = t.id) AS projects_count
       FROM teams t
-      WHERE ($1::UUID IS NOT NULL AND t.user_id = $1::UUID)
+      WHERE $3::BOOLEAN IS TRUE
+         OR ($1::UUID IS NOT NULL AND t.user_id = $1::UUID)
          OR ($1::UUID IS NULL AND t.id = $2::UUID)
       ORDER BY t.name ASC, t.created_at ASC
     `;
 
-    const teamsResult = await db.query(teamsQuery, [ownerId || null, activeTeamId || null]);
+    const teamsResult = await db.query(teamsQuery, [
+      ownerId || null,
+      activeTeamId || null,
+      allTeams,
+    ]);
     const teams = teamsResult.rows as Array<{
       id: string;
       name: string;
@@ -239,7 +255,7 @@ export default class WorklenzReportController extends WorklenzControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
-    const ownerId = req.user?.owner_id || req.user?.id;
+    const ownerId = resolveOwnerId(req);
     const activeTeamId = req.user?.team_id;
     const { teamMemberId } = req.params;
     const startDate =
@@ -287,7 +303,8 @@ export default class WorklenzReportController extends WorklenzControllerBase {
       LEFT JOIN job_titles jt ON jt.id = tm.job_title_id
       WHERE tm.id = $1::UUID
         AND (
-          ($2::UUID IS NOT NULL AND t.user_id = $2::UUID)
+          $4::BOOLEAN IS TRUE
+          OR ($2::UUID IS NOT NULL AND t.user_id = $2::UUID)
           OR ($2::UUID IS NULL AND t.id = $3::UUID)
         )
       LIMIT 1
@@ -297,6 +314,7 @@ export default class WorklenzReportController extends WorklenzControllerBase {
       teamMemberId,
       ownerId || null,
       activeTeamId || null,
+      hasAllTeamsScope(req),
     ]);
 
     if (memberResult.rows.length === 0) {
@@ -488,10 +506,11 @@ export default class WorklenzReportController extends WorklenzControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse | void> {
-    const ownerId = req.user?.owner_id || req.user?.id;
+    const ownerId = resolveOwnerId(req);
     const activeTeamId = req.user?.team_id;
+    const allTeams = hasAllTeamsScope(req);
 
-    if (!ownerId && !activeTeamId) {
+    if (!allTeams && !ownerId && !activeTeamId) {
       return res
         .status(401)
         .send(new ServerResponse(false, null, "Authentication required"));
@@ -523,12 +542,13 @@ export default class WorklenzReportController extends WorklenzControllerBase {
       LEFT JOIN users u ON u.id = tm.user_id
       LEFT JOIN roles r ON r.id = tm.role_id
       LEFT JOIN job_titles jt ON jt.id = tm.job_title_id
-      WHERE ($1::UUID IS NOT NULL AND t.user_id = $1::UUID)
+      WHERE $3::BOOLEAN IS TRUE
+         OR ($1::UUID IS NOT NULL AND t.user_id = $1::UUID)
          OR ($1::UUID IS NULL AND t.id = $2::UUID)
       ORDER BY t.name ASC, name ASC;
     `;
 
-    const result = await db.query(q, [ownerId || null, activeTeamId || null]);
+    const result = await db.query(q, [ownerId || null, activeTeamId || null, allTeams]);
 
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Worklenz Employees");

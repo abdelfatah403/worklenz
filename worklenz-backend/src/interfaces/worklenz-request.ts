@@ -10,8 +10,15 @@ export interface IProjectFileMeta {
   cleanFileName: string;
 }
 
+export interface IReportScope {
+  /** API-key requests may read every team in the instance. */
+  allTeams: true;
+}
+
 export interface IWorkLenzRequest extends Request {
   user?: IPassportSession;
+  /** Set only by the Worklenz Report API-key middleware (server-to-server access). */
+  reportScope?: IReportScope;
   memberScope?: IMemberScope;
   file?: Express.Multer.File;
   projectFileMeta?: IProjectFileMeta;

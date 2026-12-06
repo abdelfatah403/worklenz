@@ -67,9 +67,20 @@
   "linksPaginationSummary": "{{start}}–{{end}} nga lidhjet {{count}}",
   "uploadExpired": "Sesioni i ngarkimit skadoi. Ju lutemi provoni përsëri.",
   "fileTooLargePopoverTitle": "Skedari shumë i madh",
-  "fileTooLargePopoverBody": "Skedarët më të mëdhenj se 25 MB kërkojnë planin e biznesit. Ky skedar është {{sizeMb}} MB. Përmirëso për të ngarkuar skedarë më të mëdhenj."
-,
+  "fileTooLargePopoverBody": "Skedarët më të mëdhenj se 25 MB kërkojnë planin e biznesit. Ky skedar është {{sizeMb}} MB. Përmirëso për të ngarkuar skedarë më të mëdhenj.",
   "myTasksView": {
     "rowsPerPage": "Rreshta për faqe:"
-  }
+  },
+  "uploadingFiles": "Duke ngarkuar {{count}} skedar(ë)",
+  "uploadsComplete": "Ngarkimet përfunduan",
+  "uploadsFinishedWithErrors": "Disa ngarkime dështuan",
+  "uploadQueued": "Në pritje…",
+  "uploadCancelled": "Anuluar",
+  "retryUpload": "Provo përsëri",
+  "cancelUpload": "Anulo ngarkimin",
+  "minimizeUploads": "Minimizo",
+  "expandUploads": "Zgjero",
+  "dismissUploads": "Mbyll",
+  "uploadsPanelLabel": "Ngarkimet e skedarëve",
+  "removeFile": "Hiq skedarin"
 }

@@ -42,6 +42,34 @@ export const projectCommentsApiService = {
     return response.data;
   },
 
+  /** Direct-upload step 1: presigned PUT URL for a file of any size (up to 6 GB). */
+  presignCommentAttachment: async (
+    projectId: string,
+    file: { name: string; size: number }
+  ): Promise<IServerResponse<{ upload_url: string; key: string; expires_in: number }>> => {
+    const response = await apiClient.post<
+      IServerResponse<{ upload_url: string; key: string; expires_in: number }>
+    >(`${rootUrl}/attachment/presign`, {
+      project_id: projectId,
+      fileName: file.name,
+      size: file.size,
+    });
+    return response.data;
+  },
+
+  /** Direct-upload step 3: verify the object landed in storage. */
+  confirmCommentAttachment: async (
+    projectId: string,
+    key: string,
+    fileName: string,
+    fileType: string
+  ): Promise<IServerResponse<{ name: string; url: string; key: string; type?: string; size?: number }>> => {
+    const response = await apiClient.post<
+      IServerResponse<{ name: string; url: string; key: string; type?: string; size?: number }>
+    >(`${rootUrl}/attachment/confirm`, { project_id: projectId, key, fileName, fileType });
+    return response.data;
+  },
+
   getMentionMembers: async (
     projectId: string,
     index: number,

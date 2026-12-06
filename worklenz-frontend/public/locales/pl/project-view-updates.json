@@ -58,5 +58,6 @@
   "editSuccess": "Komentarz został pomyślnie zaktualizowany",
   "editError": "Nie udało się edytować komentarza",
   "writeComment": "Napisz komentarz...",
-  "pressCmdEnterToSubmit": "Naciśnij Ctrl+Enter (lub Cmd+Enter), aby przesłać"
+  "pressCmdEnterToSubmit": "Naciśnij Ctrl+Enter (lub Cmd+Enter), aby przesłać",
+  "attachmentTooLarge": "Plik jest za duży. Maksymalny rozmiar to {{max}}."
 }

@@ -65,6 +65,12 @@ import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
 import { formatDateForSeparator, isDifferentDay } from '@/utils/chatDateFormat';
 import { fromNow } from '@/utils/dateUtils';
+import {
+  CHAT_MAX_UPLOAD_BYTES,
+  formatFileSize,
+  readFileAsDataUrl,
+  uploadChatAttachment,
+} from '@/utils/chat-attachment-upload';
 import { themeWiseColor } from '@utils/themeWiseColor';
 import '@/styles/chat-thread.css';
 import './project-view-updates.css';
@@ -178,10 +184,24 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
   >([]);
 
   const [replyTo, setReplyTo] = useState<IProjectUpdateCommentViewModel | null>(null);
+  // Files stay as `File` handles (never read into memory as base64) and are
+  // streamed straight to storage on send, so size is only capped at 6 GB.
   const [pendingFiles, setPendingFiles] = useState<
-    { id: string; name: string; data: string; type: string; size: number }[]
+    { id: string; file: File; name: string; type: string; size: number; previewUrl?: string }[]
   >([]);
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const pendingFilesRef = useRef(pendingFiles);
+  pendingFilesRef.current = pendingFiles;
+
+  useEffect(
+    () => () => {
+      pendingFilesRef.current.forEach(file => {
+        if (file.previewUrl) URL.revokeObjectURL(file.previewUrl);
+      });
+    },
+    []
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Plain-text version of a comment (mentions substituted, tags stripped) —
@@ -325,33 +345,27 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
     if (files.length === 0) return;
 
     files.forEach(file => {
-      const isVideo = isVideoAttachment(file.type, file.name);
-      const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
-      if (file.size > maxSizeBytes) {
+      if (file.size > CHAT_MAX_UPLOAD_BYTES) {
         message.error(
-          t('attachmentUploadError', {
-            defaultValue: 'Failed to upload attachment',
+          t('attachmentTooLarge', {
+            defaultValue: 'File is too large. The maximum size is {{max}}.',
+            max: formatFileSize(CHAT_MAX_UPLOAD_BYTES),
           })
         );
         return;
       }
 
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const dataUrl = ev.target?.result as string;
-        if (!dataUrl) return;
-        setPendingFiles(prev => [
-          ...prev,
-          {
-            id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            name: file.name,
-            data: dataUrl,
-            type: file.type,
-            size: file.size,
-          },
-        ]);
-      };
-      reader.readAsDataURL(file);
+      setPendingFiles(prev => [
+        ...prev,
+        {
+          id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          file,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          previewUrl: isImageAttachment(file.type, file.name) ? URL.createObjectURL(file) : undefined,
+        },
+      ]);
     });
 
     // Reset so the same file can be selected again
@@ -359,6 +373,8 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
   };
 
   const handleRemovePendingFile = (fileId: string) => {
+    const removed = pendingFiles.find(file => file.id === fileId);
+    if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
     setPendingFiles(prev => prev.filter(file => file.id !== fileId));
   };
 
@@ -384,12 +400,24 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
         setUploadingAttachment(true);
         try {
           for (const file of pendingFiles) {
-            const uploadRes = await projectCommentsApiService.uploadCommentAttachment(
-              projectId,
-              file.data,
-              file.name,
-              file.type
-            );
+            const uploadRes = await uploadChatAttachment({
+              file: file.file,
+              presign: async () => {
+                const res = await projectCommentsApiService.presignCommentAttachment(projectId, file);
+                if (!res.done || !res.body) throw new Error(res.message || 'presign failed');
+                return res.body;
+              },
+              confirm: key =>
+                projectCommentsApiService.confirmCommentAttachment(projectId, key, file.name, file.type),
+              legacyUpload: async () =>
+                projectCommentsApiService.uploadCommentAttachment(
+                  projectId,
+                  await readFileAsDataUrl(file.file),
+                  file.name,
+                  file.type
+                ),
+              onProgress: percent => setUploadProgress(prev => ({ ...prev, [file.id]: percent })),
+            });
             if (!uploadRes.done || !uploadRes.body) {
               message.error(
                 uploadRes.message ||
@@ -407,6 +435,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
           return;
         } finally {
           setUploadingAttachment(false);
+          setUploadProgress({});
         }
       }
 
@@ -450,6 +479,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
       setCommentValue('');
       setSelectedMembers([]);
       setReplyTo(null);
+      pendingFiles.forEach(file => file.previewUrl && URL.revokeObjectURL(file.previewUrl));
       setPendingFiles([]);
 
       setTimeout(() => {
@@ -1156,7 +1186,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                 }}
               >
                 {isImageAttachment(file.type, file.name) ? (
-                  <img src={file.data} alt={file.name} className="chat-pending-thumb" />
+                  <img src={file.previewUrl} alt={file.name} className="chat-pending-thumb" />
                 ) : isVideoAttachment(file.type, file.name) ? (
                   <VideoCameraOutlined style={{ color: token.colorPrimary, flexShrink: 0, fontSize: 16 }} />
                 ) : (
@@ -1165,8 +1195,14 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                 <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
                   {file.name}
                 </Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>
+                  {uploadingAttachment && uploadProgress[file.id] !== undefined
+                    ? `${uploadProgress[file.id]}%`
+                    : formatFileSize(file.size)}
+                </Typography.Text>
                 <button
                   type="button"
+                  disabled={uploadingAttachment}
                   onClick={() => handleRemovePendingFile(file.id)}
                   aria-label={t('cancelButton', { defaultValue: 'Cancel' })}
                   style={{
@@ -1201,7 +1237,6 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
             multiple
             style={{ display: 'none' }}
             onChange={handleFileSelect}
-            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
           />
           <Tooltip title={t('attachFile', { defaultValue: 'Attach a file' })}>
             <button

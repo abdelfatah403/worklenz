@@ -67,9 +67,20 @@
   "linksPaginationSummary": "{{start}}–{{end}} z {{count}} linków",
   "uploadExpired": "Sesja przesyłania wygasła. Spróbuj ponownie.",
   "fileTooLargePopoverTitle": "Plik jest za duży",
-  "fileTooLargePopoverBody": "Pliki większe niż 25MB wymagają planu Business. Ten plik ma rozmiar {{sizeMb}} MB. Uaktualnij, aby przesyłać większe pliki."
-,
+  "fileTooLargePopoverBody": "Pliki większe niż 25MB wymagają planu Business. Ten plik ma rozmiar {{sizeMb}} MB. Uaktualnij, aby przesyłać większe pliki.",
   "myTasksView": {
     "rowsPerPage": "Wiersze na stronę:"
-  }
+  },
+  "uploadingFiles": "Przesyłanie plików: {{count}}",
+  "uploadsComplete": "Przesyłanie zakończone",
+  "uploadsFinishedWithErrors": "Niektóre przesyłania nie powiodły się",
+  "uploadQueued": "Oczekiwanie…",
+  "uploadCancelled": "Anulowano",
+  "retryUpload": "Ponów",
+  "cancelUpload": "Anuluj przesyłanie",
+  "minimizeUploads": "Zminimalizuj",
+  "expandUploads": "Rozwiń",
+  "dismissUploads": "Zamknij",
+  "uploadsPanelLabel": "Przesyłanie plików",
+  "removeFile": "Usuń plik"
 }

@@ -58,5 +58,6 @@
   "editSuccess": "Commentaire mis à jour avec succès",
   "editError": "Échec de la modification du commentaire",
   "writeComment": "Écrire un commentaire...",
-  "pressCmdEnterToSubmit": "Appuyez sur Ctrl+Entrée (ou Cmd+Entrée) pour envoyer"
+  "pressCmdEnterToSubmit": "Appuyez sur Ctrl+Entrée (ou Cmd+Entrée) pour envoyer",
+  "attachmentTooLarge": "Le fichier est trop volumineux. La taille maximale est de {{max}}."
 }

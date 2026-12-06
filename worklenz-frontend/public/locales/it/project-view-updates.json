@@ -58,5 +58,6 @@
   "editSuccess": "Commento aggiornato",
   "editError": "Impossibile modificare il commento",
   "writeComment": "Scrivi un commento...",
-  "pressCmdEnterToSubmit": "Premi Ctrl+Invio (o Cmd+Invio) per inviare"
+  "pressCmdEnterToSubmit": "Premi Ctrl+Invio (o Cmd+Invio) per inviare",
+  "attachmentTooLarge": "Il file è troppo grande. La dimensione massima è {{max}}."
 }

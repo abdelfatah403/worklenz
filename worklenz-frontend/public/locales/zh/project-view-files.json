@@ -67,9 +67,20 @@
   "linksPaginationSummary": "{{start}}–{{end}}（共 {{count}} 个链接）",
   "uploadExpired": "上传会话已过期。请再试一次。",
   "fileTooLargePopoverTitle": "文件太大",
-  "fileTooLargePopoverBody": "大于 25MB 的文件需要商业计划。该文件大小为 {{sizeMb}} MB。升级以上传更大的文件。"
-,
+  "fileTooLargePopoverBody": "大于 25MB 的文件需要商业计划。该文件大小为 {{sizeMb}} MB。升级以上传更大的文件。",
   "myTasksView": {
     "rowsPerPage": "每页行数："
-  }
+  },
+  "uploadingFiles": "正在上传 {{count}} 个文件",
+  "uploadsComplete": "上传完成",
+  "uploadsFinishedWithErrors": "部分上传失败",
+  "uploadQueued": "等待中…",
+  "uploadCancelled": "已取消",
+  "retryUpload": "重试",
+  "cancelUpload": "取消上传",
+  "minimizeUploads": "最小化",
+  "expandUploads": "展开",
+  "dismissUploads": "关闭",
+  "uploadsPanelLabel": "文件上传",
+  "removeFile": "移除文件"
 }
