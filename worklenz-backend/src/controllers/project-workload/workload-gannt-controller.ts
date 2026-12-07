@@ -581,7 +581,7 @@ export default class WorkloadGanntController extends WLTasksControllerBase {
     // Returns statuses of each task as a json array if filterBy === "member"
     const statusesQuery = WorkloadGanntController.getStatusesQuery(options.filterBy as string);
 
-    const archivedFilter = options.archived === "true" ? "archived IS TRUE" : "archived IS FALSE";
+    const archivedFilter = options.archived === "true" ? "archived IS TRUE AND trashed_prev_archived IS NULL" : "archived IS FALSE";
 
     const datesFilter = WorkloadGanntController.getFilterByDatesWhereClosure(options.dateChecker as string);
 

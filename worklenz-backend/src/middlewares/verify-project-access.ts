@@ -70,6 +70,7 @@ export default function verifyProjectAccess(
         SELECT team_id
         FROM projects
         WHERE id = $1
+          AND deleted_at IS NULL -- a project in the trash is not reachable until it is restored
         LIMIT 1;
       `;
       const projectTeamResult = await db.query(projectTeamQuery, [projectId]);

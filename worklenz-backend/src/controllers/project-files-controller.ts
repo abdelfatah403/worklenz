@@ -1,3 +1,4 @@
+import { trashProjectFile } from "../services/trash-service";
 import { randomUUID } from "crypto";
 import path from "path";
 
@@ -308,36 +309,14 @@ export default class ProjectFilesController extends WorklenzControllerBase {
         .send(new ServerResponse(false, null, "Authentication required"));
     }
 
-    // Collected before the delete: replacement versions cascade with the row, but their storage
-    // objects have to be removed explicitly.
-    const replacementKeys = await getAllReplacementObjectKeys(fileId);
-
-    const result = await db.query(
-      `DELETE FROM project_files
-       WHERE id = $1
-         AND project_id = $2
-         AND team_id = $3
-         AND status = 'active'
-       RETURNING id, team_id, project_id, type;`,
-      [fileId, projectId, teamId],
-    );
-
-    if (!result.rowCount) {
+    // Move the file to the trash. The stored object (and any replacement versions) is kept so it can be
+    // restored; it is removed when the file is deleted for good.
+    const trashed = await trashProjectFile(fileId, projectId, teamId, userId);
+    if (!trashed) {
       return res
         .status(404)
         .send(new ServerResponse(false, null, "File not found"));
     }
-
-    const file = result.rows[0];
-    const storageKey = getProjectFileStorageKey(
-      file.team_id,
-      file.project_id,
-      file.id,
-      file.type,
-    );
-
-    void deleteObject(storageKey);
-    replacementKeys.forEach((key) => void deleteObject(key));
 
     return res
       .status(200)

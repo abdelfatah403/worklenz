@@ -1,3 +1,4 @@
+import { trashProject } from "../services/trash-service";
 import moment from "moment";
 import db from "../config/db";
 import HandleExceptions from "../decorators/handle-exceptions";
@@ -271,9 +272,11 @@ export default class ProjectsController extends WorklenzControllerBase {
     
     const isFavorites = req.query.filter === "1" ? ` AND EXISTS(SELECT user_id FROM favorite_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)` : "";
     
-    const isArchived = req.query.filter === "2"
+    // Projects in the trash only ever show up in the trash, never in the active or archived lists.
+    const isArchived = (req.query.filter === "2"
       ? ` AND EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)`
-      : ` AND NOT EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)`;
+      : ` AND NOT EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)`)
+      + ` AND projects.deleted_at IS NULL`;
     const q = `
       SELECT ROW_TO_JSON(rec) AS projects
       FROM (SELECT COUNT(*) AS total,
@@ -588,6 +591,7 @@ export default class ProjectsController extends WorklenzControllerBase {
     } else {
       isArchived = ` AND NOT EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $2 AND project_id = projects.id)`;
     }
+    isArchived += ` AND projects.deleted_at IS NULL`;
 
     const categoriesResult = this.getFilterByCategoryWhereClosure(req.query.categories as string, paramOffset);
     if (categoriesResult.params.length > 0) {
@@ -1327,7 +1331,7 @@ export default class ProjectsController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async deleteById(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     // Get project details before deletion for logging
-    const getProjectQ = `SELECT name, color_code FROM projects WHERE id = $1 AND team_id = $2`;
+    const getProjectQ = `SELECT name, color_code FROM projects WHERE id = $1 AND team_id = $2 AND deleted_at IS NULL`;
     const projectResult = await db.query(getProjectQ, [req.params.id, req.user?.team_id || null]);
     
     if (projectResult.rows.length === 0) {
@@ -1344,8 +1348,7 @@ export default class ProjectsController extends WorklenzControllerBase {
       project.name
     );
 
-    // fire before the DELETEs below (the project row still exists at
-    // this point), additive alongside ActivityLoggingService above.
+    // additive alongside ActivityLoggingService above.
     if (req.user?.organization_id) {
       logAuditEvent({
         organizationId: req.user.organization_id,
@@ -1356,17 +1359,15 @@ export default class ProjectsController extends WorklenzControllerBase {
       });
     }
 
-    // Explicitly delete all tasks first to avoid FK constraint errors on
-    // databases where ON DELETE CASCADE may not have been applied yet.
-    // Child records (subtasks, assignees, comments, etc.) cascade off tasks.
-    await db.query(`DELETE FROM tasks WHERE project_id = $1`, [req.params.id]);
+    // Move the project to the trash instead of deleting it. Its tasks and other data stay in place so a
+    // restore brings everything back; the retention job (or "delete permanently") removes it for good.
+    const trashed = await trashProject(req.params.id, req.user?.team_id || "", req.user?.id || "");
+    if (!trashed) {
+      return res.status(404).send(new ServerResponse(false, null, "Project not found"));
+    }
 
-    // Delete the project — remaining related data (members, statuses, phases,
-    // labels, files, etc.) is handled by DB-level cascade constraints.
-    await db.query(`DELETE FROM projects WHERE id = $1 AND team_id = $2`, [req.params.id, req.user?.team_id || null]);
-    
     return res.status(200).send(new ServerResponse(true, { 
-      message: `Project "${project.name}" has been successfully deleted`,
+      message: `Project "${project.name}" has been moved to the trash`,
       deleted_project: { 
         name: project.name, 
         color_code: project.color_code 
@@ -1598,7 +1599,7 @@ export default class ProjectsController extends WorklenzControllerBase {
                       p.name, 
                       EXISTS(SELECT 1 FROM favorite_projects WHERE user_id = $1 AND project_id = $2) AS is_favorite
                     FROM projects p 
-                    WHERE p.id = $2 AND p.team_id = $3`;
+                    WHERE p.id = $2 AND p.team_id = $3 AND p.deleted_at IS NULL`;
     const checkResult = await db.query(checkQ, [req.user?.id, req.params.id, req.user?.team_id]);
     
     if (checkResult.rows.length === 0) {
@@ -1689,10 +1690,13 @@ export default class ProjectsController extends WorklenzControllerBase {
       `SELECT p.name,
               EXISTS(SELECT 1 FROM archived_projects WHERE project_id = p.id) AS is_archived
        FROM projects p
-       WHERE p.id = $1`,
+       WHERE p.id = $1 AND p.deleted_at IS NULL`,
       [req.params.id]
     );
     const project = checkResult.rows[0];
+    if (!project) {
+      return res.status(404).send(new ServerResponse(false, null, "Project not found"));
+    }
 
     const q = `SELECT toggle_archive_all_projects($1);`;
     const result = await db.query(q, [req.params.id]);
@@ -1813,9 +1817,11 @@ export default class ProjectsController extends WorklenzControllerBase {
       ` AND is_member_of_project(projects.id, $${userIdParam}, $${teamIdParam}) ` : "";
 
     const isFavorites = req.query.filter === "1" ? ` AND EXISTS(SELECT user_id FROM favorite_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)` : "";
-    const isArchived = req.query.filter === "2"
+    // Projects in the trash only ever show up in the trash, never in the active or archived lists.
+    const isArchived = (req.query.filter === "2"
       ? ` AND EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)`
-      : ` AND NOT EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)`;
+      : ` AND NOT EXISTS(SELECT user_id FROM archived_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)`)
+      + ` AND projects.deleted_at IS NULL`;
 
     // Determine grouping field and join based on groupBy parameter
     let groupField = "";

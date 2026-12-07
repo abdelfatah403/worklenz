@@ -1,3 +1,4 @@
+import { trashTasks } from "../services/trash-service";
 import moment from "moment";
 
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
@@ -863,7 +864,7 @@ export default class TasksController extends TasksControllerBase {
       SELECT t.id, t.project_id, p.team_id, t.name
       FROM tasks t
       INNER JOIN projects p ON t.project_id = p.id
-      WHERE t.id = $1;
+      WHERE t.id = $1 AND t.deleted_at IS NULL;
     `;
     const taskDetailsResult = await db.query(taskDetailsQuery, [taskId]);
 
@@ -887,11 +888,13 @@ export default class TasksController extends TasksControllerBase {
       new_value: null,
     };
 
-    // Now delete the task
-    const q = `DELETE
-               FROM tasks
-               WHERE id = $1;`;
-    const result = await db.query(q, [taskId]);
+    // Move the task (and its subtasks) to the trash instead of deleting it
+    const trashedIds = await trashTasks([taskId], taskDetails.team_id, userId);
+    if (!trashedIds.length) {
+      return res
+        .status(404)
+        .send(new ServerResponse(false, null, "Task not found"));
+    }
 
     await insertToActivityLogs(activityLog);
 
@@ -901,7 +904,7 @@ export default class TasksController extends TasksControllerBase {
       false,
     );
 
-    return res.status(200).send(new ServerResponse(true, result.rows));
+    return res.status(200).send(new ServerResponse(true, []));
   }
 
   @HandleExceptions()
@@ -1157,25 +1160,24 @@ export default class TasksController extends TasksControllerBase {
     const userId = req.user?.id as string;
     const taskIds = req.body.tasks.map((t: any) => t.id);
 
-    // Step 1: fetch task details BEFORE deleting (task row won't exist after delete)
+    // Step 1: fetch task details for the activity log (only live tasks of this team)
     const detailsQ = `
       SELECT t.id, t.name, t.project_id, p.team_id
       FROM tasks t
       INNER JOIN projects p ON t.project_id = p.id
-      WHERE t.id = ANY($1::uuid[]);
+      WHERE t.id = ANY($1::uuid[]) AND t.deleted_at IS NULL AND p.team_id = $2;
     `;
-    const detailsResult = await db.query(detailsQ, [taskIds]);
+    const detailsResult = await db.query(detailsQ, [taskIds, req.user?.team_id]);
     const taskDetailsList = detailsResult.rows;
 
-    // Step 2: delete the tasks via Postgres function
-    const bodyWithUser = {
-      ...req.body,
-      user_id: userId,
-    };
-    const q = `SELECT bulk_delete_tasks($1) AS task;`;
-    await db.query(q, [JSON.stringify(bodyWithUser)]);
+    // Step 2: move the tasks (and their subtasks) to the trash instead of deleting them
+    await trashTasks(
+      taskDetailsList.map((task: { id: string }) => task.id),
+      req.user?.team_id as string,
+      userId,
+    );
 
-    // Step 3: write one activity log per task AFTER delete
+    // Step 3: write one activity log per task
     // task_id: undefined (NULL) so FK cascade cannot wipe these rows
     for (const task of taskDetailsList) {
       await insertToActivityLogs({

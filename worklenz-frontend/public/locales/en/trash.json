@@ -1,0 +1,66 @@
+{
+  "title": "Trash",
+  "types": {
+    "all": "All",
+    "project": "Projects",
+    "task": "Tasks",
+    "client": "Clients",
+    "document": "Docs",
+    "file": "Files"
+  },
+  "typeSingular": {
+    "project": "Project",
+    "task": "Task",
+    "client": "Client",
+    "document": "Doc",
+    "file": "File"
+  },
+  "columns": {
+    "name": "Name",
+    "type": "Type",
+    "project": "Project",
+    "deletedBy": "Deleted by",
+    "deleted": "Deleted",
+    "autoDelete": "Deleted for good in",
+    "actions": "Actions"
+  },
+  "restore": "Restore",
+  "restoreItem": "Restore {{name}}",
+  "deletePermanently": "Delete permanently",
+  "deleteItem": "Delete {{name}} permanently",
+  "restored": "Restored from the trash",
+  "deleted": "Deleted permanently",
+  "emptyTrash": "Empty trash",
+  "emptied": "Trash emptied",
+  "emptyPartial": "{{deleted}} deleted, {{count}} could not be deleted because they are still in use.",
+  "retentionInfo": "Deleted items stay here for {{count}} days, then they are deleted for good. Only owners and admins can see the trash.",
+  "searchPlaceholder": "Search the trash",
+  "empty": "The trash is empty. Deleted projects, tasks, clients, docs and files will show up here.",
+  "emptyFiltered": "Nothing in the trash matches your filters",
+  "daysLeft_one": "{{count}} day",
+  "daysLeft_other": "{{count}} days",
+  "retry": "Retry",
+  "cancel": "Cancel",
+  "loadError": {
+    "title": "Could not load the trash",
+    "subtitle": "Check your connection and try again."
+  },
+  "deleteConfirm": {
+    "title": "Delete permanently?",
+    "content": "\"{{name}}\" will be deleted for good. This cannot be undone.",
+    "ok": "Delete permanently"
+  },
+  "emptyConfirm": {
+    "title": "Empty the trash?",
+    "content": "Everything in the trash will be deleted for good. This cannot be undone.",
+    "ok": "Empty trash"
+  },
+  "errors": {
+    "notFound": "This item is no longer in the trash. The list has been refreshed.",
+    "nameTaken": "An active item with the same name already exists. Rename it first, then restore.",
+    "projectInTrash": "Restore the project first.",
+    "parentInTrash": "Restore the parent task first.",
+    "inUse": "This item is still used by other data and cannot be deleted permanently.",
+    "generic": "Something went wrong. Please try again."
+  }
+}

@@ -840,7 +840,7 @@ AND p.id NOT IN (SELECT project_id FROM archived_projects)`;
     const membersFilter = membersResult.clause;
     const statusesQuery = ScheduleControllerV2.getStatusesQuery(options.filterBy as string);
 
-    const archivedFilter = options.archived === "true" ? "archived IS TRUE" : "archived IS FALSE";
+    const archivedFilter = options.archived === "true" ? "archived IS TRUE AND trashed_prev_archived IS NULL" : "archived IS FALSE";
 
     // Date range filtering
     let dateRangeFilter = "";

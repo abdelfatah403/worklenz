@@ -1,3 +1,4 @@
+import { trashClient } from "../services/trash-service";
 import {IWorkLenzRequest} from "../interfaces/worklenz-request";
 import {IWorkLenzResponse} from "../interfaces/worklenz-response";
 
@@ -131,16 +132,12 @@ export default class ClientsController extends WorklenzControllerBase {
       return res.status(409).send(new ServerResponse(false, { code: "PORTAL_CLIENT" }, portalClientMessage));
     }
 
-    try {
-      const result = await db.query(`DELETE FROM clients WHERE id = $1 AND team_id = $2;`, [req.params.id, teamId]);
-      return res.status(200).send(new ServerResponse(true, result.rows));
-    } catch (error) {
-      // A foreign key still points at it (legacy portal requests, tickets or chat): same answer, no raw 500.
-      if ((error as { code?: string })?.code === "23503") {
-        return res.status(409).send(new ServerResponse(false, { code: "PORTAL_CLIENT" }, portalClientMessage));
-      }
-      throw error;
+    // Move the client to the trash (restorable for 30 days) instead of deleting it.
+    const trashed = await trashClient(req.params.id, teamId as string, req.user?.id as string);
+    if (!trashed) {
+      return res.status(404).send(new ServerResponse(false, null, "Client not found"));
     }
+    return res.status(200).send(new ServerResponse(true, []));
   }
 
   @HandleExceptions()
