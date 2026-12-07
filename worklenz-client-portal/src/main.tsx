@@ -5,6 +5,11 @@ import App from './App.tsx'
 import 'antd/dist/reset.css'
 import './index.css'
 import './i18n';
+import { registerSW } from 'virtual:pwa-register'
+
+// `registerType: 'autoUpdate'` — the new worker activates and reloads on its own,
+// so no update prompt is needed here.
+registerSW({ immediate: true });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
