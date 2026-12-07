@@ -222,7 +222,12 @@ export default function verifyTaskAccess(
 
       const {project_id: projectId, project_team_id: projectTeamId} = taskLookup.rows[0];
 
-      if (!(await checkProjectRolePermission(userId, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
+      // A Team Lead can open the tasks of the members they manage even in a project they are not
+      // assigned to, so fall back to the task-level check before refusing.
+      if (
+        !(await checkProjectRolePermission(userId, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed &&
+        !(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed
+      ) {
         return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
       }
 

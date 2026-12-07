@@ -33,6 +33,7 @@ describe('project scheme enforcement', () => {
   it('denies task detail when visibility is revoked', async () => {
     query.mockResolvedValueOnce({ rowCount: 1, rows: [{ project_id: 'project', project_team_id: 'team-123' }] });
     projectCheck.mockResolvedValueOnce({ allowed: false });
+    taskCheck.mockResolvedValueOnce({ allowed: false });
     const res = createMockResponse(); const next = jest.fn();
     await verifyTaskAccess('params', 'id')(createMockRequest({ params: { id: 'task' } }), res, next);
     expect(res.statusCode).toBe(403);

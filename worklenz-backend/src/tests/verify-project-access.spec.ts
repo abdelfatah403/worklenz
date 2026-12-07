@@ -136,7 +136,7 @@ describe("verify-project-access middleware", () => {
       expect(next).toHaveBeenCalled();
     });
 
-    it("allows team lead when admin_role is true", async () => {
+    it("allows an admin-flagged role (that is not Team Lead) to open any team project", async () => {
       const req = createMockRequest({
         user: { id: "u-lead", team_id: "t-1" },
         params: { id: "p-1" },
@@ -147,12 +147,47 @@ describe("verify-project-access middleware", () => {
       mockedDb.query
         .mockResolvedValueOnce(createQueryResult([{ id: 1 }])) // active member
         .mockResolvedValueOnce(createQueryResult([{ team_id: "t-1" }])) // project team
-        .mockResolvedValueOnce(createQueryResult([{ admin_role: true }])); // team lead check
+        .mockResolvedValueOnce(createQueryResult([{ admin_role: true }])); // admin-flagged role check
 
       const middleware = verifyProjectAccess("params", "id");
       await middleware(req, res, next);
 
       expect(next).toHaveBeenCalled();
+    });
+
+    it("lets a Team Lead open a project they are assigned to", async () => {
+      const req = createMockRequest({ user: { id: "u-lead", team_id: "t-1" }, params: { id: "p-1" } });
+      const res = createMockResponse();
+      const next = jest.fn();
+
+      mockedDb.query
+        .mockResolvedValueOnce(createQueryResult([{ id: 1 }])) // active member
+        .mockResolvedValueOnce(createQueryResult([{ team_id: "t-1" }])) // project team
+        .mockResolvedValueOnce(createQueryResult([])) // Team Lead role is not an admin-flagged role
+        .mockResolvedValueOnce(createQueryResult([{ id: 1 }])); // assigned: found in project_members
+
+      await verifyProjectAccess("params", "id")(req, res, next);
+
+      expect(next).toHaveBeenCalled();
+      // The admin-role shortcut must never match the Team Lead role itself.
+      expect(String(mockedDb.query.mock.calls[2][0])).toContain("r.name <> 'Team Lead'");
+    });
+
+    it("refuses a Team Lead a project they are not assigned to", async () => {
+      const req = createMockRequest({ user: { id: "u-lead", team_id: "t-1" }, params: { id: "p-1" } });
+      const res = createMockResponse();
+      const next = jest.fn();
+
+      mockedDb.query
+        .mockResolvedValueOnce(createQueryResult([{ id: 1 }])) // active member
+        .mockResolvedValueOnce(createQueryResult([{ team_id: "t-1" }])) // project team
+        .mockResolvedValueOnce(createQueryResult([])) // not an admin-flagged role
+        .mockResolvedValueOnce(createQueryResult([])); // not assigned
+
+      await verifyProjectAccess("params", "id")(req, res, next);
+
+      expect(res.statusCode).toBe(403);
+      expect(next).not.toHaveBeenCalled();
     });
 
     it("allows regular member when explicitly added to project_members", async () => {

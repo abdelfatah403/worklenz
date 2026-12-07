@@ -1,0 +1,23 @@
+{
+  "saved": "Asignaciones actualizadas",
+  "saveError": "No se pudieron actualizar las asignaciones. Inténtalo de nuevo.",
+  "loadError": "No se pudieron cargar las asignaciones.",
+  "retry": "Reintentar",
+  "reset": "Restablecer",
+  "save": "Guardar",
+  "selectedCount": "{{count}} seleccionados",
+  "project": {
+    "title": "Líderes de equipo",
+    "description": "Los líderes de equipo asignados aquí pueden ver este proyecto, sus tareas y sus miembros. Un líder de equipo solo ve los proyectos a los que está asignado. Un proyecto puede tener varios líderes de equipo.",
+    "placeholder": "Seleccionar líderes de equipo",
+    "ariaLabel": "Líderes de equipo asignados a este proyecto",
+    "empty": "Todavía no hay líderes de equipo. Primero asigna el rol de líder de equipo a un miembro."
+  },
+  "member": {
+    "title": "Proyectos asignados",
+    "description": "Este líder de equipo solo ve los proyectos seleccionados aquí, además de las tareas de los miembros que gestiona. Un líder de equipo puede estar asignado a varios proyectos.",
+    "placeholder": "Seleccionar proyectos",
+    "ariaLabel": "Proyectos asignados a este líder de equipo",
+    "empty": "Todavía no hay proyectos."
+  }
+}

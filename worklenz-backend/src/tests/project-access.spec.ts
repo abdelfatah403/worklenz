@@ -169,6 +169,21 @@ describe("buildProjectAccess (Phase 1)", () => {
     expect(withFinance.permissions.assignPm).toBe(false);
   });
 
+  it("Team Lead who is not assigned to the project gets no access at all", () => {
+    const access = buildProjectAccess(
+      memberCtx({
+        teamRole: TEAM_ROLE_NAMES.TEAM_LEAD,
+        isProjectMember: false,
+        accessLevel: null,
+      })
+    );
+
+    expect(access.isProjectMember).toBe(false);
+    expect(access.permissions.tasks).toBe(false);
+    expect(access.permissions.settings).toBe(false);
+    expect(access.permissions.members.add).toBe(false);
+  });
+
   it("Team Lead without PM gets archive and create-from-templates, not finance or saveAsTemplate", () => {
     const access = buildProjectAccess(
       memberCtx({

@@ -102,11 +102,13 @@ import financeOverviewApiRouter from "./finance-overview-api-router";
 import meetingsApiRouter from "./meetings-api-router";
 import worklenzReportApiRouter from "./worklenz-report-api-router";
 import trashApiRouter from "./trash-api-router";
+import teamLeadAssignmentApiRouter from "./team-lead-assignment-api-router";
 
 const api = express.Router();
 
 api.use("/projects", projectsApiRouter);
 api.use("/trash", trashApiRouter);
+api.use("/team-lead-assignments", teamLeadAssignmentApiRouter);
 api.use("/team-members", teamMembersApiRouter);
 api.use("/team-management", teamManagementApiRouter);
 api.use("/team-lead-reports", teamLeadReportsApiRouter);

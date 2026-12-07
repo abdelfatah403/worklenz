@@ -21,6 +21,7 @@ import IntegrationsSettingsSection from './sections/integrations-settings-sectio
 import TaskExportSettingsSection from './sections/task-export-settings-section';
 import DangerZoneSection from './sections/danger-zone-section';
 import PrivacySettingsSection from './sections/privacy-settings-section';
+import { ProjectTeamLeadsSection } from '@/components/team-lead-assignments/project-team-leads-section';
 import GeneralSettingsSection from './sections/GeneralSettingsSection';
 import AdvancedSettingsSection from './sections/AdvancedSettingsSection';
 import BudgetSettingsSection from './sections/BudgetSettingsSection';
@@ -61,6 +62,7 @@ import {
   ExportOutlined,
   WarningOutlined,
   LockOutlined,
+  TeamOutlined,
 } from '@/shared/antd-imports';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { refreshCsrfToken } from '@/api/api-client';
@@ -429,6 +431,16 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
               icon: <LockOutlined />,
               label: t('projectPrivacyTab', { defaultValue: 'Project Privacy' }),
               children: <PrivacySettingsSection disabled={!isOwnerorAdmin} />,
+            },
+          ]
+        : []),
+      ...(isOwnerorAdmin && editMode && projectId
+        ? [
+            {
+              key: 'teamLeads',
+              icon: <TeamOutlined />,
+              label: t('teamLeadsTab', { defaultValue: 'Team Leads' }),
+              children: <ProjectTeamLeadsSection projectId={projectId} />,
             },
           ]
         : []),

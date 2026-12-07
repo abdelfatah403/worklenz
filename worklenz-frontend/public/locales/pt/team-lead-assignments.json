@@ -1,0 +1,23 @@
+{
+  "saved": "Atribuições atualizadas",
+  "saveError": "Não foi possível atualizar as atribuições. Tente novamente.",
+  "loadError": "Não foi possível carregar as atribuições.",
+  "retry": "Tentar novamente",
+  "reset": "Repor",
+  "save": "Guardar",
+  "selectedCount": "{{count}} selecionados",
+  "project": {
+    "title": "Líderes de equipa",
+    "description": "Os líderes de equipa atribuídos aqui podem ver este projeto, as suas tarefas e os seus membros. Um líder de equipa só vê os projetos aos quais está atribuído. Um projeto pode ter vários líderes de equipa.",
+    "placeholder": "Selecionar líderes de equipa",
+    "ariaLabel": "Líderes de equipa atribuídos a este projeto",
+    "empty": "Ainda não existem líderes de equipa. Atribua primeiro a função de líder de equipa a um membro."
+  },
+  "member": {
+    "title": "Projetos atribuídos",
+    "description": "Este líder de equipa só vê os projetos selecionados aqui, além das tarefas dos membros que gere. Um líder de equipa pode ser atribuído a vários projetos.",
+    "placeholder": "Selecionar projetos",
+    "ariaLabel": "Projetos atribuídos a este líder de equipa",
+    "empty": "Ainda não existem projetos."
+  }
+}

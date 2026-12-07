@@ -4,13 +4,12 @@ import { IPassportSession } from "../interfaces/passport-session";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
-import { isTeamLeadFromSession } from "../shared/team-permissions";
 import WorklenzControllerBase from "./worklenz-controller-base";
 
 /**
  * Documents the caller can open on a project Docs tab:
- * owner, admin, and team lead see every project in the active team;
- * members see projects they belong to; guests see none.
+ * owner and admin see every project in the active team;
+ * team leads and members see projects they are assigned to; guests see none.
  */
 const PERMITTED_DOCUMENTS = `
   p.team_id = $1
@@ -57,7 +56,7 @@ const scopeFor = (user: IPassportSession | undefined): ScopeQuery | "unauthorize
   return {
     teamId: user.team_id,
     userId: user.id,
-    seesAll: !!user.owner || !!user.is_admin || isTeamLeadFromSession(user),
+    seesAll: !!user.owner || !!user.is_admin,
   };
 };
 

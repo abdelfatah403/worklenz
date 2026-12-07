@@ -1,0 +1,23 @@
+{
+  "saved": "Zuweisungen aktualisiert",
+  "saveError": "Die Zuweisungen konnten nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+  "loadError": "Die Zuweisungen konnten nicht geladen werden.",
+  "retry": "Erneut versuchen",
+  "reset": "Zurücksetzen",
+  "save": "Speichern",
+  "selectedCount": "{{count}} ausgewählt",
+  "project": {
+    "title": "Teamleiter",
+    "description": "Hier zugewiesene Teamleiter sehen dieses Projekt, seine Aufgaben und seine Mitglieder. Ein Teamleiter sieht nur die Projekte, denen er zugewiesen ist. Ein Projekt kann mehrere Teamleiter haben.",
+    "placeholder": "Teamleiter auswählen",
+    "ariaLabel": "Diesem Projekt zugewiesene Teamleiter",
+    "empty": "Es gibt noch keine Teamleiter. Weisen Sie einem Mitglied zuerst die Rolle Teamleiter zu."
+  },
+  "member": {
+    "title": "Zugewiesene Projekte",
+    "description": "Dieser Teamleiter sieht nur die hier ausgewählten Projekte sowie die Aufgaben der Mitglieder, die er betreut. Ein Teamleiter kann mehreren Projekten zugewiesen werden.",
+    "placeholder": "Projekte auswählen",
+    "ariaLabel": "Diesem Teamleiter zugewiesene Projekte",
+    "empty": "Es gibt noch keine Projekte."
+  }
+}

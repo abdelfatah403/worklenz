@@ -80,6 +80,7 @@
   "generalTab": "General",
   "advancedSettingsTab": "Advanced Settings",
   "projectPrivacyTab": "Project Privacy",
+  "teamLeadsTab": "Team Leads",
   "projectPrivacySectionTitle": "Project Privacy",
   "projectPrivacySectionDescription": "Control which tasks members can see in this project.",
   "taskVisibilitySettings": "Task Visibility",

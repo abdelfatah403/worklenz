@@ -1,0 +1,23 @@
+{
+  "saved": "Assignments updated",
+  "saveError": "Could not update the assignments. Please try again.",
+  "loadError": "Could not load the assignments.",
+  "retry": "Retry",
+  "reset": "Reset",
+  "save": "Save",
+  "selectedCount": "{{count}} selected",
+  "project": {
+    "title": "Team Leads",
+    "description": "Team Leads assigned here can see this project, its tasks and its members. A Team Lead only sees the projects they are assigned to. A project can have several Team Leads.",
+    "placeholder": "Select Team Leads",
+    "ariaLabel": "Team Leads assigned to this project",
+    "empty": "There are no Team Leads yet. Give a member the Team Lead role first."
+  },
+  "member": {
+    "title": "Assigned projects",
+    "description": "This Team Lead only sees the projects selected here, plus the tasks of the members they manage. A Team Lead can be assigned to several projects.",
+    "placeholder": "Select projects",
+    "ariaLabel": "Projects assigned to this Team Lead",
+    "empty": "There are no projects yet."
+  }
+}

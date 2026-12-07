@@ -80,6 +80,7 @@
   "generalTab": "Général",
   "advancedSettingsTab": "Paramètres avancés",
   "projectPrivacyTab": "Confidentialité du projet",
+  "teamLeadsTab": "Chefs d'équipe",
   "projectPrivacySectionTitle": "Confidentialité du projet",
   "projectPrivacySectionDescription": "Contrôlez les tâches que les membres peuvent voir dans ce projet.",
   "taskVisibilitySettings": "Visibilité des tâches",

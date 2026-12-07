@@ -1,0 +1,23 @@
+{
+  "saved": "Przypisania zostały zaktualizowane",
+  "saveError": "Nie udało się zaktualizować przypisań. Spróbuj ponownie.",
+  "loadError": "Nie udało się wczytać przypisań.",
+  "retry": "Spróbuj ponownie",
+  "reset": "Resetuj",
+  "save": "Zapisz",
+  "selectedCount": "Wybrano: {{count}}",
+  "project": {
+    "title": "Liderzy zespołu",
+    "description": "Przypisani tutaj liderzy zespołu widzą ten projekt, jego zadania i członków. Lider zespołu widzi tylko projekty, do których jest przypisany. Projekt może mieć kilku liderów zespołu.",
+    "placeholder": "Wybierz liderów zespołu",
+    "ariaLabel": "Liderzy zespołu przypisani do tego projektu",
+    "empty": "Nie ma jeszcze liderów zespołu. Najpierw nadaj członkowi rolę lidera zespołu."
+  },
+  "member": {
+    "title": "Przypisane projekty",
+    "description": "Ten lider zespołu widzi tylko wybrane tutaj projekty oraz zadania członków, którymi zarządza. Lider zespołu może być przypisany do wielu projektów.",
+    "placeholder": "Wybierz projekty",
+    "ariaLabel": "Projekty przypisane do tego lidera zespołu",
+    "empty": "Nie ma jeszcze projektów."
+  }
+}

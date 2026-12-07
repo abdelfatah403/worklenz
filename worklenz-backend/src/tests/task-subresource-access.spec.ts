@@ -4,7 +4,7 @@ jest.mock("../shared/project-role-permissions", () => ({ checkProjectRolePermiss
 jest.mock("../shared/storage", () => ({}));
 
 import db from "../config/db";
-import { checkProjectRolePermission } from "../shared/project-role-permissions";
+import { checkProjectRolePermission, checkTaskRolePermission } from "../shared/project-role-permissions";
 import labelsApiRouter from "../routes/apis/labels-api-router";
 import activityLogsApiRouter from "../routes/apis/activity-logs-api-router";
 import { createMockRequest, createMockResponse } from "./utils/express-mock";
@@ -25,6 +25,7 @@ describe("task subresource access", () => {
     "denies task labels or logs without project permission", async (router, path) => {
       query.mockResolvedValueOnce(createQueryResult([{ project_id: "project", project_team_id: "team" }]));
       projectPermission.mockResolvedValueOnce({ allowed: false } as Awaited<ReturnType<typeof checkProjectRolePermission>>);
+      (checkTaskRolePermission as jest.Mock).mockResolvedValueOnce({ allowed: false });
       const res = createMockResponse();
       const next = jest.fn();
       await accessHandler(router, path as string)(createMockRequest({ user: { id: "user", team_id: "team" }, params: { id: "task" } }), res, next);
