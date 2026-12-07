@@ -204,6 +204,9 @@ const LANGUAGE_SOURCE_VALUES = {
     '← Discussions',
     // "Pagination" is also the correct French label for the navigation landmark.
     'Pagination',
+    // Spelled the same in French ("Type" column, "Clients" filter in the Trash page).
+    'Type',
+    'Clients',
     // Color names spelled the same in French.
     'Cyan',
     'Orange',

@@ -1,0 +1,66 @@
+{
+  "title": "Koshi i mbeturinave",
+  "types": {
+    "all": "Të gjitha",
+    "project": "Projektet",
+    "task": "Detyrat",
+    "client": "Klientët",
+    "document": "Dokumentet",
+    "file": "Skedarët"
+  },
+  "typeSingular": {
+    "project": "Projekt",
+    "task": "Detyrë",
+    "client": "Klient",
+    "document": "Dokument",
+    "file": "Skedar"
+  },
+  "columns": {
+    "name": "Emri",
+    "type": "Lloji",
+    "project": "Projekti",
+    "deletedBy": "Fshirë nga",
+    "deleted": "Fshirë",
+    "autoDelete": "Fshihet përfundimisht pas",
+    "actions": "Veprimet"
+  },
+  "restore": "Rikthe",
+  "restoreItem": "Rikthe {{name}}",
+  "deletePermanently": "Fshi përfundimisht",
+  "deleteItem": "Fshi {{name}} përfundimisht",
+  "restored": "U rikthye nga koshi",
+  "deleted": "U fshi përfundimisht",
+  "emptyTrash": "Zbraz koshin",
+  "emptied": "Koshi u zbraz",
+  "emptyPartial": "{{deleted}} u fshinë, {{count}} nuk mund të fshiheshin sepse janë ende në përdorim.",
+  "retentionInfo": "Elementët e fshirë qëndrojnë këtu {{count}} ditë, pastaj fshihen përfundimisht. Koshin mund ta shohin vetëm pronarët dhe administratorët.",
+  "searchPlaceholder": "Kërko në kosh",
+  "empty": "Koshi është bosh. Projektet, detyrat, klientët, dokumentet dhe skedarët e fshirë do të shfaqen këtu.",
+  "emptyFiltered": "Asgjë në kosh nuk përputhet me filtrat tuaj",
+  "daysLeft_one": "{{count}} ditë",
+  "daysLeft_other": "{{count}} ditë",
+  "retry": "Provo përsëri",
+  "cancel": "Anulo",
+  "loadError": {
+    "title": "Koshi nuk u ngarkua",
+    "subtitle": "Kontrolloni lidhjen dhe provoni përsëri."
+  },
+  "deleteConfirm": {
+    "title": "Të fshihet përfundimisht?",
+    "content": "“{{name}}” do të fshihet përfundimisht. Ky veprim nuk mund të zhbëhet.",
+    "ok": "Fshi përfundimisht"
+  },
+  "emptyConfirm": {
+    "title": "Të zbrazet koshi?",
+    "content": "Gjithçka në kosh do të fshihet përfundimisht. Ky veprim nuk mund të zhbëhet.",
+    "ok": "Zbraz koshin"
+  },
+  "errors": {
+    "notFound": "Ky element nuk është më në kosh. Lista u rifreskua.",
+    "nameTaken": "Ekziston tashmë një element aktiv me të njëjtin emër. Riemërtojeni fillimisht, pastaj rikthejeni.",
+    "projectInTrash": "Rikthejeni fillimisht projektin.",
+    "parentInTrash": "Rikthejeni fillimisht detyrën mëmë.",
+    "inUse": "Ky element përdoret ende nga të dhëna të tjera dhe nuk mund të fshihet përfundimisht.",
+    "generic": "Diçka shkoi keq. Provoni përsëri."
+  }
+}

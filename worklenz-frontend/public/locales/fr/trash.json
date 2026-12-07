@@ -1,0 +1,66 @@
+{
+  "title": "Corbeille",
+  "types": {
+    "all": "Tous",
+    "project": "Projets",
+    "task": "Tâches",
+    "client": "Clients",
+    "document": "Documents",
+    "file": "Fichiers"
+  },
+  "typeSingular": {
+    "project": "Projet",
+    "task": "Tâche",
+    "client": "Client",
+    "document": "Document",
+    "file": "Fichier"
+  },
+  "columns": {
+    "name": "Nom",
+    "type": "Type",
+    "project": "Projet",
+    "deletedBy": "Supprimé par",
+    "deleted": "Supprimé",
+    "autoDelete": "Suppression définitive dans",
+    "actions": "Actions"
+  },
+  "restore": "Restaurer",
+  "restoreItem": "Restaurer {{name}}",
+  "deletePermanently": "Supprimer définitivement",
+  "deleteItem": "Supprimer définitivement {{name}}",
+  "restored": "Restauré depuis la corbeille",
+  "deleted": "Supprimé définitivement",
+  "emptyTrash": "Vider la corbeille",
+  "emptied": "Corbeille vidée",
+  "emptyPartial": "{{deleted}} supprimés, {{count}} n'ont pas pu être supprimés car ils sont encore utilisés.",
+  "retentionInfo": "Les éléments supprimés restent ici {{count}} jours, puis sont supprimés définitivement. Seuls les propriétaires et les administrateurs peuvent voir la corbeille.",
+  "searchPlaceholder": "Rechercher dans la corbeille",
+  "empty": "La corbeille est vide. Les projets, tâches, clients, documents et fichiers supprimés apparaîtront ici.",
+  "emptyFiltered": "Rien dans la corbeille ne correspond à vos filtres",
+  "daysLeft_one": "{{count}} jour",
+  "daysLeft_other": "{{count}} jours",
+  "retry": "Réessayer",
+  "cancel": "Annuler",
+  "loadError": {
+    "title": "Impossible de charger la corbeille",
+    "subtitle": "Vérifiez votre connexion et réessayez."
+  },
+  "deleteConfirm": {
+    "title": "Supprimer définitivement ?",
+    "content": "« {{name}} » sera supprimé définitivement. Cette action est irréversible.",
+    "ok": "Supprimer définitivement"
+  },
+  "emptyConfirm": {
+    "title": "Vider la corbeille ?",
+    "content": "Tout le contenu de la corbeille sera supprimé définitivement. Cette action est irréversible.",
+    "ok": "Vider la corbeille"
+  },
+  "errors": {
+    "notFound": "Cet élément n'est plus dans la corbeille. La liste a été actualisée.",
+    "nameTaken": "Un élément actif portant le même nom existe déjà. Renommez-le d'abord, puis restaurez.",
+    "projectInTrash": "Restaurez d'abord le projet.",
+    "parentInTrash": "Restaurez d'abord la tâche parente.",
+    "inUse": "Cet élément est encore utilisé par d'autres données et ne peut pas être supprimé définitivement.",
+    "generic": "Une erreur s'est produite. Veuillez réessayer."
+  }
+}

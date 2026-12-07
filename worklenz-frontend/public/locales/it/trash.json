@@ -1,0 +1,66 @@
+{
+  "title": "Cestino",
+  "types": {
+    "all": "Tutti",
+    "project": "Progetti",
+    "task": "Attività",
+    "client": "Clienti",
+    "document": "Documenti",
+    "file": "File"
+  },
+  "typeSingular": {
+    "project": "Progetto",
+    "task": "Attività",
+    "client": "Cliente",
+    "document": "Documento",
+    "file": "File"
+  },
+  "columns": {
+    "name": "Nome",
+    "type": "Tipo",
+    "project": "Progetto",
+    "deletedBy": "Eliminato da",
+    "deleted": "Eliminato",
+    "autoDelete": "Eliminazione definitiva tra",
+    "actions": "Azioni"
+  },
+  "restore": "Ripristina",
+  "restoreItem": "Ripristina {{name}}",
+  "deletePermanently": "Elimina definitivamente",
+  "deleteItem": "Elimina definitivamente {{name}}",
+  "restored": "Ripristinato dal cestino",
+  "deleted": "Eliminato definitivamente",
+  "emptyTrash": "Svuota cestino",
+  "emptied": "Cestino svuotato",
+  "emptyPartial": "{{deleted}} eliminati, {{count}} non sono stati eliminati perché sono ancora in uso.",
+  "retentionInfo": "Gli elementi eliminati restano qui per {{count}} giorni, poi vengono eliminati definitivamente. Solo proprietari e amministratori possono vedere il cestino.",
+  "searchPlaceholder": "Cerca nel cestino",
+  "empty": "Il cestino è vuoto. I progetti, le attività, i clienti, i documenti e i file eliminati compariranno qui.",
+  "emptyFiltered": "Nessun elemento nel cestino corrisponde ai filtri",
+  "daysLeft_one": "{{count}} giorno",
+  "daysLeft_other": "{{count}} giorni",
+  "retry": "Riprova",
+  "cancel": "Annulla",
+  "loadError": {
+    "title": "Impossibile caricare il cestino",
+    "subtitle": "Controlla la connessione e riprova."
+  },
+  "deleteConfirm": {
+    "title": "Eliminare definitivamente?",
+    "content": "«{{name}}» verrà eliminato definitivamente. L'operazione non può essere annullata.",
+    "ok": "Elimina definitivamente"
+  },
+  "emptyConfirm": {
+    "title": "Svuotare il cestino?",
+    "content": "Tutto il contenuto del cestino verrà eliminato definitivamente. L'operazione non può essere annullata.",
+    "ok": "Svuota cestino"
+  },
+  "errors": {
+    "notFound": "Questo elemento non è più nel cestino. L'elenco è stato aggiornato.",
+    "nameTaken": "Esiste già un elemento attivo con lo stesso nome. Rinominalo prima, poi ripristina.",
+    "projectInTrash": "Ripristina prima il progetto.",
+    "parentInTrash": "Ripristina prima l'attività principale.",
+    "inUse": "Questo elemento è ancora usato da altri dati e non può essere eliminato definitivamente.",
+    "generic": "Qualcosa è andato storto. Riprova."
+  }
+}

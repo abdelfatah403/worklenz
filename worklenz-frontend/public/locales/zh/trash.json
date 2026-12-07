@@ -1,0 +1,66 @@
+{
+  "title": "回收站",
+  "types": {
+    "all": "全部",
+    "project": "项目",
+    "task": "任务",
+    "client": "客户",
+    "document": "文档",
+    "file": "文件"
+  },
+  "typeSingular": {
+    "project": "项目",
+    "task": "任务",
+    "client": "客户",
+    "document": "文档",
+    "file": "文件"
+  },
+  "columns": {
+    "name": "名称",
+    "type": "类型",
+    "project": "所属项目",
+    "deletedBy": "删除者",
+    "deleted": "删除时间",
+    "autoDelete": "永久删除倒计时",
+    "actions": "操作"
+  },
+  "restore": "恢复",
+  "restoreItem": "恢复 {{name}}",
+  "deletePermanently": "永久删除",
+  "deleteItem": "永久删除 {{name}}",
+  "restored": "已从回收站恢复",
+  "deleted": "已永久删除",
+  "emptyTrash": "清空回收站",
+  "emptied": "回收站已清空",
+  "emptyPartial": "已删除 {{deleted}} 项，{{count}} 项因仍在使用而无法删除。",
+  "retentionInfo": "已删除的内容会在这里保留 {{count}} 天，之后将被永久删除。只有所有者和管理员可以查看回收站。",
+  "searchPlaceholder": "搜索回收站",
+  "empty": "回收站是空的。已删除的项目、任务、客户、文档和文件会显示在这里。",
+  "emptyFiltered": "回收站中没有符合筛选条件的内容",
+  "daysLeft_one": "{{count}} 天",
+  "daysLeft_other": "{{count}} 天",
+  "retry": "重试",
+  "cancel": "取消",
+  "loadError": {
+    "title": "无法加载回收站",
+    "subtitle": "请检查网络连接后重试。"
+  },
+  "deleteConfirm": {
+    "title": "永久删除？",
+    "content": "“{{name}}”将被永久删除，此操作无法撤销。",
+    "ok": "永久删除"
+  },
+  "emptyConfirm": {
+    "title": "清空回收站？",
+    "content": "回收站中的所有内容都将被永久删除，此操作无法撤销。",
+    "ok": "清空回收站"
+  },
+  "errors": {
+    "notFound": "此项已不在回收站中，列表已刷新。",
+    "nameTaken": "已存在同名的正常项目。请先重命名，然后再恢复。",
+    "projectInTrash": "请先恢复该项目。",
+    "parentInTrash": "请先恢复父任务。",
+    "inUse": "此项仍被其他数据使用，无法永久删除。",
+    "generic": "出了点问题，请重试。"
+  }
+}
