@@ -175,11 +175,18 @@ export class NotificationsService {
       notification.setProjectId(receiver.project_id);
     }
 
-    IO.emit(
-      SocketEvents.NOTIFICATIONS_UPDATE,
-      receiver.receiver_socket_id,
-      notification,
-    );
+    // Every connected device of the receiver (each socket joins `user:<id>` on connect):
+    // a browser tab and the phone app can be online together, and users.socket_id only
+    // remembers the last one that connected.
+    if (receiver.receiver_user_id) {
+      IO.emitToRoom(`user:${receiver.receiver_user_id}`, SocketEvents.NOTIFICATIONS_UPDATE, notification);
+    } else {
+      IO.emit(
+        SocketEvents.NOTIFICATIONS_UPDATE,
+        receiver.receiver_socket_id,
+        notification,
+      );
+    }
 
     this.sendWebPush(receiver, url);
   }
