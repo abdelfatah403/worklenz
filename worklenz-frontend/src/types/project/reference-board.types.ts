@@ -16,6 +16,8 @@ export interface IReferenceItemData {
   shape?: 'rect' | 'ellipse' | 'diamond';
   /** Line items: draw an arrowhead at the end point. */
   arrow?: boolean;
+  /** Locked items stay where they are until unlocked. */
+  locked?: boolean;
 }
 
 export interface IReferenceItem {
