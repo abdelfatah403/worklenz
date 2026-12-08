@@ -20,6 +20,10 @@ export const NOTE_COLORS = ['#fff59d', '#ffcc80', '#f8bbd0', '#b3e5fc', '#c8e6c9
 export const STROKE_COLORS = ['#1a1a1a', '#e53935', '#fb8c00', '#43a047', '#1e88e5', '#8e24aa', '#ffffff'];
 export const FILL_COLORS = ['#ffffff', '#d9d1c9', '#f5f5f5', ...NOTE_COLORS];
 
+/** A colour remembered for a tool, or null when it is not one of the stroke palette's. */
+export const paletteColor = (value: unknown): string | null =>
+  typeof value === 'string' && STROKE_COLORS.includes(value) ? value : null;
+
 const ITEM_TYPES: ReferenceItemType[] = ['image', 'text', 'note', 'shape', 'frame', 'line', 'draw'];
 const MAX_IMAGE_SIDE = 4096;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
