@@ -11,7 +11,6 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import { checkPhaseCompletionGuard } from "../../shared/phase-completion-guard";
-import { autoAdvanceToNextPhase } from "../../shared/phase-auto-advance";
 import { recordTaskStatusHistory } from "../../services/reporting-analytics/task-status-history.service";
 
 export async function on_task_status_change(_io: Server, socket: Socket, data?: string) {
@@ -114,10 +113,6 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
           }, 100);
         }
       }
-
-      // Auto-advance to the next phase (phase_assignees_enabled feature)
-      // NOTE: called AFTER the main TASK_STATUS_CHANGE emit below so the
-      // Done confirmation reaches the client first, then the To Do reset arrives.
     } else {
       // Task is moving from "done" to "todo" or "doing" - reset manual_progress to FALSE
       // and clear progress_value so progress can be recalculated based on subtasks
@@ -154,12 +149,6 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
       statusCategory: changeResponse.status_category,
       completed_deps: canContinue
     });
-
-    // Auto-advance to next phase AFTER Done is confirmed to client
-    // This ensures phase_auto_advanced To Do reset arrives after Done, not before
-    if (changeResponse.status_category?.is_done) {
-      await autoAdvanceToNextPhase(_io, socket, body.task_id);
-    }
 
     socket.emit(SocketEvents.GET_TASK_PROGRESS.toString(), {
       id: body.task_id,
