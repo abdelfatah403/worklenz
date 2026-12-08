@@ -7,6 +7,7 @@ import {
   IReferenceItemPatch,
 } from '@/types/project/reference-board.types';
 import logger from '@/utils/errorLogger';
+import { PinHosts, findPinHosts, followHosts } from './board-pins';
 
 const SAVE_DELAY_MS = 400;
 
@@ -23,13 +24,25 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
     itemsRef.current = update(itemsRef.current);
     setItemsState(itemsRef.current);
   }, []);
-  const [comments, setComments] = useState<IReferenceComment[]>([]);
+  const [comments, setCommentsState] = useState<IReferenceComment[]>([]);
+  const commentsRef = useRef<IReferenceComment[]>([]);
+  const setComments = useCallback(
+    (update: IReferenceComment[] | ((prev: IReferenceComment[]) => IReferenceComment[])) => {
+      commentsRef.current = typeof update === 'function' ? update(commentsRef.current) : update;
+      setCommentsState(commentsRef.current);
+    },
+    []
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
 
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const pendingRef = useRef<Map<string, IReferenceItemPatch>>(new Map());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Comment pins moved along with their item and not saved yet.
+  const movedPinsRef = useRef<Set<string>>(new Set());
+  // Which item each pin rides on, fixed for the length of one drag.
+  const rideRef = useRef<{ key: string; hosts: PinHosts } | null>(null);
   const onSaveErrorRef = useRef(onSaveError);
   useEffect(() => {
     onSaveErrorRef.current = onSaveError;
@@ -49,13 +62,32 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
   const flush = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
-    if (!projectId || !pendingRef.current.size) return;
-    const patches = [...pendingRef.current.values()];
-    pendingRef.current = new Map();
-    void enqueue(async () => {
-      const res = await projectReferenceBoardApiService.updateItems(projectId, patches);
-      if (!res.done) throw new Error(res.message || 'Update failed');
-    });
+    if (!projectId) return;
+    if (pendingRef.current.size) {
+      const patches = [...pendingRef.current.values()];
+      pendingRef.current = new Map();
+      void enqueue(async () => {
+        const res = await projectReferenceBoardApiService.updateItems(projectId, patches);
+        if (!res.done) throw new Error(res.message || 'Update failed');
+      });
+    }
+    if (movedPinsRef.current.size) {
+      const moved = movedPinsRef.current;
+      movedPinsRef.current = new Set();
+      // Only pins that still exist: a thread may have been deleted meanwhile.
+      const pins = commentsRef.current.filter(c => moved.has(c.id)).map(({ id, x, y }) => ({ id, x, y }));
+      if (pins.length) {
+        void enqueue(async () => {
+          for (const pin of pins) {
+            const res = await projectReferenceBoardApiService.updateComment(projectId, pin.id, {
+              x: pin.x,
+              y: pin.y,
+            });
+            if (!res.done) throw new Error(res.message || 'Comment update failed');
+          }
+        });
+      }
+    }
   }, [enqueue, projectId]);
 
   const reload = useCallback(async () => {
@@ -74,7 +106,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
     } finally {
       setIsLoading(false);
     }
-  }, [projectId, setItems]);
+  }, [projectId, setComments, setItems]);
 
   // Send anything still waiting when the tab is left.
   useEffect(() => flush, [flush]);
@@ -97,6 +129,28 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
     (patches: IReferenceItemPatch[], persist = true) => {
       if (!patches.length) return;
       const byId = new Map(patches.map(p => [p.id, p]));
+
+      // Comment pins travel with the item they sit on.
+      const isGeometry = patches.some(
+        p => p.x !== undefined || p.y !== undefined || p.width !== undefined || p.height !== undefined
+      );
+      if (isGeometry) {
+        // A drag sends many unsaved patches for the same items. The pin-to-item pairing is
+        // decided at its first patch, so a pin is not left behind when its image passes
+        // under another item on the way.
+        const key = [...byId.keys()].sort().join(',');
+        const hosts =
+          rideRef.current?.key === key
+            ? rideRef.current.hosts
+            : findPinHosts(itemsRef.current, commentsRef.current);
+        rideRef.current = persist ? null : { key, hosts };
+        const moves = followHosts(itemsRef.current, patches, commentsRef.current, hosts);
+        if (moves.size) {
+          setComments(prev => prev.map(c => (moves.has(c.id) ? { ...c, ...moves.get(c.id) } : c)));
+          moves.forEach((_, id) => movedPinsRef.current.add(id));
+        }
+      }
+
       setItems(prev =>
         prev.map(item => {
           const patch = byId.get(item.id);
@@ -110,7 +164,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(flush, SAVE_DELAY_MS);
     },
-    [flush, setItems]
+    [flush, setComments, setItems]
   );
 
   const removeItems = useCallback(
@@ -158,7 +212,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
       setComments(prev => [...prev, res.body]);
       return res.body;
     },
-    [projectId]
+    [projectId, setComments]
   );
 
   const setCommentResolved = useCallback(
@@ -168,9 +222,10 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
         is_resolved: isResolved,
       });
       if (!res.done) throw new Error(res.message || 'Comment update failed');
-      setComments(prev => prev.map(c => (c.id === commentId ? res.body : c)));
+      // Keep the local position: the pin may have moved with its item and not be saved yet.
+      setComments(prev => prev.map(c => (c.id === commentId ? { ...res.body, x: c.x, y: c.y } : c)));
     },
-    [projectId]
+    [projectId, setComments]
   );
 
   const removeComment = useCallback(
@@ -180,7 +235,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
       if (!res.done) throw new Error(res.message || 'Comment delete failed');
       setComments(prev => prev.filter(c => c.id !== commentId && c.parent_id !== commentId));
     },
-    [projectId]
+    [projectId, setComments]
   );
 
   return {

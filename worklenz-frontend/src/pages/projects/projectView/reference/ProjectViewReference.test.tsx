@@ -214,6 +214,69 @@ describe('ProjectViewReference', () => {
     });
   });
 
+  describe('comments on an item', () => {
+    const mockedUpdateItems = vi.mocked(api.updateItems);
+    const mockedUpdateComment = vi.mocked(api.updateComment);
+    const note = { id: 'i1', type: 'note', x: 100, y: 100, width: 200, height: 200, z_index: 1, data: { text: 'Facade ref' } };
+
+    beforeEach(() => {
+      localStorage.clear();
+      mockedUpdateItems.mockReset();
+      mockedUpdateItems.mockResolvedValue({ done: true, body: null } as never);
+      mockedUpdateComment.mockReset();
+      mockedUpdateComment.mockImplementation(
+        async (_projectId, id, body) => ({ done: true, body: { ...comment, id, ...body } }) as never
+      );
+      Element.prototype.setPointerCapture = vi.fn();
+      Element.prototype.releasePointerCapture = vi.fn();
+      Element.prototype.hasPointerCapture = vi.fn(() => false);
+      if (!window.PointerEvent) {
+        class PointerEventPolyfill extends MouseEvent {
+          readonly pointerId: number;
+          constructor(type: string, init: PointerEventInit = {}) {
+            super(type, init);
+            this.pointerId = init.pointerId ?? 0;
+          }
+        }
+        window.PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
+      }
+    });
+
+    it('moves the comment pin together with the item it sits on, and saves it', async () => {
+      mockedGet.mockResolvedValue({
+        done: true,
+        body: {
+          items: [note],
+          // One pin on the note, one on the empty board.
+          comments: [
+            { ...comment, id: 'on-note', x: 150, y: 150 },
+            { ...comment, id: 'elsewhere', x: 900, y: 900 },
+          ],
+        },
+      });
+      render(<ProjectViewReference />);
+      const noteEl = await screen.findByText('Facade ref');
+      const board = screen.getByRole('application');
+
+      const at = (clientX: number, clientY: number) => ({ clientX, clientY, button: 0, pointerId: 1 });
+      fireEvent.pointerDown(noteEl, at(200, 200));
+      fireEvent.pointerMove(board, at(230, 215));
+      fireEvent.pointerMove(board, at(260, 230));
+      fireEvent.pointerUp(board, at(260, 230));
+
+      await waitFor(() => expect(mockedUpdateItems).toHaveBeenCalledTimes(1), { timeout: 2000 });
+      const [, [patch]] = mockedUpdateItems.mock.calls[0];
+      const dx = (patch.x as number) - note.x;
+      const dy = (patch.y as number) - note.y;
+      expect(dx).not.toBe(0);
+
+      await waitFor(() => expect(mockedUpdateComment).toHaveBeenCalledTimes(1), { timeout: 2000 });
+      const [, id, body] = mockedUpdateComment.mock.calls[0];
+      expect(id).toBe('on-note');
+      expect(body).toEqual({ x: 150 + dx, y: 150 + dy });
+    });
+  });
+
   it('offers a retry when the board cannot be loaded', async () => {
     mockedGet.mockRejectedValue(new Error('network'));
 
