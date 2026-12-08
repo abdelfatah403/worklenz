@@ -22,5 +22,8 @@
   "channelEmail": "Courriel",
   "timeLabel": "Envoyer à",
   "saveDigestPreferences": "Enregistrer les préférences de notification",
-  "digestPreferencesSaved": "Vos préférences de notification ont été enregistrées"
+  "digestPreferencesSaved": "Vos préférences de notification ont été enregistrées",
+  "sendTestNotification": "Envoyer une notification de test",
+  "testNotificationSent": "Notification de test envoyée !",
+  "testNotificationFailed": "Impossible d'envoyer la notification de test."
 }

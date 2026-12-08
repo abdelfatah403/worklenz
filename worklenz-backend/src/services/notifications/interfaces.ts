@@ -5,6 +5,8 @@ export interface INotification {
 
 export interface IReceiver {
   receiver_socket_id: string;
+  /** Enables Web Push delivery; required for notifications to arrive with the app closed. */
+  receiver_user_id?: string;
   team: string;
   team_id: string;
   message: string;

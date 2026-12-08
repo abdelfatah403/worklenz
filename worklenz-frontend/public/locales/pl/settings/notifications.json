@@ -22,5 +22,8 @@
   "channelEmail": "E-mail",
   "timeLabel": "Wyślij o godz",
   "saveDigestPreferences": "Zapisz preferencje powiadomień",
-  "digestPreferencesSaved": "Twoje preferencje dotyczące powiadomień zostały zapisane"
+  "digestPreferencesSaved": "Twoje preferencje dotyczące powiadomień zostały zapisane",
+  "sendTestNotification": "Wyślij powiadomienie testowe",
+  "testNotificationSent": "Wysłano powiadomienie testowe!",
+  "testNotificationFailed": "Nie udało się wysłać powiadomienia testowego."
 }

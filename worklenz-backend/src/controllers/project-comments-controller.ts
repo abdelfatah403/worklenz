@@ -278,6 +278,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
         NotificationsService.sendNotification({
           team: data.comment.team_name,
           receiver_socket_id: member.socket_id,
+          receiver_user_id: member.id,
           message: mentionMessage,
           message_key: "notifications.mentionedInProjectComment",
           message_params: { user: req.user?.name, project: data.comment.project_name },

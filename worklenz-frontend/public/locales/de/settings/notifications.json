@@ -22,5 +22,8 @@
   "channelEmail": "E-Mail",
   "timeLabel": "Senden um",
   "saveDigestPreferences": "Benachrichtigungseinstellungen speichern",
-  "digestPreferencesSaved": "Ihre Benachrichtigungseinstellungen wurden gespeichert"
+  "digestPreferencesSaved": "Ihre Benachrichtigungseinstellungen wurden gespeichert",
+  "sendTestNotification": "Testbenachrichtigung senden",
+  "testNotificationSent": "Testbenachrichtigung gesendet!",
+  "testNotificationFailed": "Testbenachrichtigung konnte nicht gesendet werden."
 }

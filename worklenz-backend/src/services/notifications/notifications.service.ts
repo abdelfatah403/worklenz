@@ -1,12 +1,13 @@
 import db from "../../config/db";
 import { IO } from "../../shared/io";
-import { log_error, sanitizePlainText } from "../../shared/utils";
+import { htmlToPlainText, log_error, sanitizePlainText } from "../../shared/utils";
 import { SocketEvents } from "../../socket.io/events";
 import { ICreateNotificationRequest, IReceiver } from "./interfaces";
 import WorklenzNotification from "./notification";
 import { sendInvitationEmail } from "../../shared/email-templates";
 import { IPassportSession } from "../../interfaces/passport-session";
 import { NotificationTypes } from "./notification-types";
+import { WebPushService } from "./web-push.service";
 
 export class NotificationsService {
   public static TYPE_POP = 1;
@@ -46,7 +47,10 @@ export class NotificationsService {
       const receiver = data.receiver || {};
 
       if (receiver?.receiver_socket_id && reporterId !== userId) {
-        NotificationsService.sendNotification(receiver);
+        NotificationsService.sendNotification({
+          ...receiver,
+          receiver_user_id: userId,
+        });
       }
     } catch (error) {
       log_error(error);
@@ -102,6 +106,7 @@ export class NotificationsService {
         const teamName = teamResult.rows[0]?.name || "";
         NotificationsService.sendNotification({
           receiver_socket_id: receiverSocketId,
+          receiver_user_id: assigneeUserId,
           team: teamName,
           team_id: teamId,
           message,
@@ -175,6 +180,31 @@ export class NotificationsService {
       receiver.receiver_socket_id,
       notification,
     );
+
+    this.sendWebPush(receiver, url);
+  }
+
+  /**
+   * Mirrors a real-time notification to Web Push so it still arrives when no tab
+   * is open. Fire-and-forget: Socket.IO remains the primary path and a push
+   * failure must never break the caller.
+   */
+  private static sendWebPush(receiver: IReceiver, url: string | null): void {
+    if (!receiver.receiver_user_id) return;
+
+    const team = receiver.team ? sanitizePlainText(receiver.team) : "";
+    const body = htmlToPlainText(receiver.message).slice(0, 300);
+    const tagSource = receiver.task_id || receiver.project_id || "";
+    const tag = receiver.notification_type_key
+      ? [receiver.notification_type_key, tagSource].filter(Boolean).join(":")
+      : undefined;
+
+    void WebPushService.sendToUser(receiver.receiver_user_id, receiver.team_id, {
+      title: team ? `${team} | Worklenz` : "Worklenz",
+      body: body || "Worklenz",
+      url,
+      tag,
+    });
   }
 
   public static async sendNotificationToUser(
@@ -193,14 +223,14 @@ export class NotificationsService {
       );
       const receiverSocketId = result.rows[0]?.socket_id;
 
-      if (receiverSocketId) {
-        this.sendNotification({
-          receiver_socket_id: receiverSocketId,
-          message,
-          team,
-          team_id: teamId,
-        });
-      }
+      // Send even without a live socket: that is exactly when Web Push matters.
+      this.sendNotification({
+        receiver_socket_id: receiverSocketId ?? "",
+        receiver_user_id: userId,
+        message,
+        team,
+        team_id: teamId,
+      });
     } catch (error) {
       log_error(error);
     }
@@ -225,6 +255,15 @@ export class NotificationsService {
       try {
         const q = "SELECT create_notification($1, $2, $3, $4, $5) AS res;";
         await db.query(q, [invitedUserId, teamId, null, null, message]);
+
+        // The invitee is not connected yet (no socket), so Web Push is the only
+        // channel that can reach them before they next open Worklenz.
+        void WebPushService.sendToUser(invitedUserId, teamId, {
+          title: `${safeTeamName} | Worklenz`,
+          body: htmlToPlainText(message),
+          url: "/",
+          tag: "TEAM_INVITATION",
+        });
       } catch (error) {
         log_error(error);
       }
@@ -268,23 +307,24 @@ export class NotificationsService {
       ]);
       const [response] = result.rows;
 
-      if (request.socketId) {
-        this.sendNotification({
-          receiver_socket_id: request.socketId,
-          project: response?.project,
-          message: request.message,
-          message_key: request.messageKey,
-          message_params: request.messageParams,
-          notification_type_key: request.notificationTypeKey,
-          project_color: response?.project_color,
-          project_id: request.projectId as string,
-          team: response?.team,
-          team_id: request.teamId,
-          task_id: request.taskId ?? undefined,
-          comment_id: request.commentId ?? undefined,
-          url: request.url,
-        });
-      }
+      // Always dispatch: with no live socket the notification still reaches the
+      // user through Web Push (the bell row is already stored above).
+      this.sendNotification({
+        receiver_socket_id: request.socketId ?? "",
+        receiver_user_id: request.userId,
+        project: response?.project,
+        message: request.message,
+        message_key: request.messageKey,
+        message_params: request.messageParams,
+        notification_type_key: request.notificationTypeKey,
+        project_color: response?.project_color,
+        project_id: request.projectId as string,
+        team: response?.team,
+        team_id: request.teamId,
+        task_id: request.taskId ?? undefined,
+        comment_id: request.commentId ?? undefined,
+        url: request.url,
+      });
 
     } catch (error) {
       log_error(error);

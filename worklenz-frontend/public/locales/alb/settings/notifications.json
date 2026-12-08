@@ -22,5 +22,8 @@
   "channelEmail": "Email",
   "timeLabel": "Dërgo në",
   "saveDigestPreferences": "Ruaj preferencat e njoftimeve",
-  "digestPreferencesSaved": "Preferencat tuaja të njoftimeve janë ruajtur"
+  "digestPreferencesSaved": "Preferencat tuaja të njoftimeve janë ruajtur",
+  "sendTestNotification": "Dërgo njoftim testimi",
+  "testNotificationSent": "Njoftimi i testimit u dërgua!",
+  "testNotificationFailed": "Nuk u arrit të dërgohet njoftimi i testimit."
 }

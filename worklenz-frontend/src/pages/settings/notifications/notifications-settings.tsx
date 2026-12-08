@@ -17,8 +17,10 @@ import { useAppSelector } from '@/hooks/useAppSelector';
 import { useDocumentTitle } from '@/hooks/useDoumentTItle';
 import { IDigestPreferences, INotificationSettings } from '@/types/settings/notifications.types';
 import { profileSettingsApiService } from '@/api/settings/profile/profile-settings.api.service';
+import { notificationsApiService } from '@/api/notifications/notifications.api.service';
 import logger from '@/utils/errorLogger';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
+import { disablePushNotifications, enablePushNotifications } from '@/utils/push-notifications';
 import {
   evt_settings_notifications_update,
   evt_settings_notifications_visit,
@@ -144,6 +146,7 @@ const NotificationsSettings = () => {
   const [notificationsSettings, setNotificationsSettings] = useState<INotificationSettings>({});
   const [digestPrefs, setDigestPrefs] = useState<IDigestPreferences>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isSendingTestPush, setIsSendingTestPush] = useState(false);
   const [isDigestLoading, setIsDigestLoading] = useState(false);
   const [isSavingDigest, setIsSavingDigest] = useState(false);
 
@@ -208,34 +211,68 @@ const NotificationsSettings = () => {
 
   const toggleNotificationSetting = useCallback(
     async (key: keyof INotificationSettings) => {
-      setNotificationsSettings(prev => {
-        const newValue = !prev[key];
-        const newSettings = { ...prev, [key]: newValue };
-        updateNotificationSettings(newSettings);
-        return newSettings;
-      });
+      const newValue = !notificationsSettings[key];
+      const newSettings = { ...notificationsSettings, [key]: newValue };
+
+      setNotificationsSettings(newSettings);
 
       if (key === 'popup_notifications_enabled') {
-        askPushPermission();
+        if (newValue) {
+          // Ask before any network await: browsers only honour the permission
+          // prompt while the click's user activation is still valid.
+          const granted = await enablePushNotifications();
+          if (!granted) {
+            // Permission was denied: leave the switch off so it matches reality.
+            const reverted = { ...newSettings, popup_notifications_enabled: false };
+            setNotificationsSettings(reverted);
+            await updateNotificationSettings(reverted);
+            message.warning(t('popupDescription'));
+            return;
+          }
+        } else {
+          await disablePushNotifications();
+        }
       }
+
+      await updateNotificationSettings(newSettings);
     },
-    [updateNotificationSettings]
+    [notificationsSettings, updateNotificationSettings, t]
   );
 
-  const askPushPermission = () => {
-    if ('Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window) {
-      if (Notification.permission !== 'granted') {
-        Notification.requestPermission().then(permission => {
-          if (permission === 'granted') {
-            logger.info('Permission granted');
-          }
-        });
+  const handleSendTestPush = useCallback(async () => {
+    try {
+      setIsSendingTestPush(true);
+      // Ensure this browser has an active subscription before asking the backend to push.
+      const ready = await enablePushNotifications();
+      if (!ready) {
+        message.warning(t('popupDescription'));
+        return;
       }
-    } else {
-      logger.error('This browser does not support notification permission.');
-      return;
+
+      const res = await notificationsApiService.sendTestPush();
+      if (res.done) {
+        message.success(
+          t('testNotificationSent', { defaultValue: 'Test notification sent!' })
+        );
+      } else {
+        message.error(
+          res.message ||
+            t('testNotificationFailed', {
+              defaultValue: 'Could not send test notification.',
+            })
+        );
+      }
+    } catch (error) {
+      logger.error('Error sending test push notification', error);
+      message.error(
+        t('testNotificationFailed', {
+          defaultValue: 'Could not send test notification.',
+        })
+      );
+    } finally {
+      setIsSendingTestPush(false);
     }
-  };
+  }, [t]);
 
   const handleSaveDigestPreferences = useCallback(async () => {
     try {
@@ -314,7 +351,17 @@ const NotificationsSettings = () => {
           onChange={() => toggleNotificationSetting('popup_notifications_enabled')}
           disabled={isLoading}
           subTextStyle={subTextStyle}
-        />
+        >
+          <Flex style={{ marginTop: 4 }}>
+            <Button
+              size="small"
+              loading={isSendingTestPush}
+              onClick={handleSendTestPush}
+            >
+              {t('sendTestNotification', { defaultValue: 'Send test notification' })}
+            </Button>
+          </Flex>
+        </SettingsToggleRow>
         <Divider style={{ marginBlock: 12 }} />
         <SettingsToggleRow
           title={t('unreadItemsTitle')}

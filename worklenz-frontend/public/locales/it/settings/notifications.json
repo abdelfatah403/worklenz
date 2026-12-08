@@ -22,5 +22,8 @@
   "channelEmail": "Email",
   "timeLabel": "Invia alle",
   "saveDigestPreferences": "Salva preferenze delle notifiche",
-  "digestPreferencesSaved": "Le preferenze delle notifiche sono state salvate"
+  "digestPreferencesSaved": "Le preferenze delle notifiche sono state salvate",
+  "sendTestNotification": "Invia notifica di prova",
+  "testNotificationSent": "Notifica di prova inviata!",
+  "testNotificationFailed": "Impossibile inviare la notifica di prova."
 }

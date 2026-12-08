@@ -129,6 +129,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
     if (response?.notification && response?.member_user_id) {
       NotificationsService.sendNotification({
         receiver_socket_id: response.socket_id,
+        receiver_user_id: response.member_user_id,
         project: response.project,
         message: response.notification,
         project_color: response.project_color,
@@ -634,6 +635,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
     if (response?.notification && response?.member_user_id) {
       NotificationsService.sendNotification({
         receiver_socket_id: response.socket_id,
+        receiver_user_id: response.member_user_id,
         project: response.project,
         message: response.notification,
         project_color: response.project_color,

@@ -22,5 +22,8 @@
   "channelEmail": "电子邮件",
   "timeLabel": "发送时间",
   "saveDigestPreferences": "保存通知偏好设置",
-  "digestPreferencesSaved": "您的通知偏好设置已保存"
+  "digestPreferencesSaved": "您的通知偏好设置已保存",
+  "sendTestNotification": "发送测试通知",
+  "testNotificationSent": "测试通知已发送！",
+  "testNotificationFailed": "无法发送测试通知。"
 }

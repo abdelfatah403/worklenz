@@ -6,6 +6,9 @@ import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { getColor } from "../shared/utils";
+import { WebPushService } from "../services/notifications/web-push.service";
+import { IO } from "../shared/io";
+import { SocketEvents } from "../socket.io/events";
 
 // Set once the un.release_id column is found missing (Postgres 42703 =
 // undefined_column) so later requests skip straight to the fallback query
@@ -207,5 +210,105 @@ export default class NotificationController extends WorklenzControllerBase {
     `;
     const result = await db.query(q, [req.user?.id]);
     return res.status(200).send(new ServerResponse(true, result.rows));
+  }
+
+  // ---- Web Push -----------------------------------------------------------------------------
+
+  /** Exposes the VAPID public key the browser needs to create a push subscription. */
+  @HandleExceptions()
+  public static async getPushPublicKey(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    return res.status(200).send(
+      new ServerResponse(true, {
+        enabled: WebPushService.isEnabled(),
+        public_key: WebPushService.getPublicKey(),
+      })
+    );
+  }
+
+  @HandleExceptions()
+  public static async subscribePush(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).send(new ServerResponse(false, null, "Unauthorized"));
+    }
+
+    // Accept either the raw PushSubscription.toJSON() or { subscription: ... }.
+    const subscription = WebPushService.parseSubscription(req.body?.subscription ?? req.body);
+    if (!subscription) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid push subscription"));
+    }
+
+    await WebPushService.saveSubscription(
+      userId,
+      subscription,
+      (req.headers["user-agent"] as string | undefined) ?? null
+    );
+
+    return res.status(200).send(new ServerResponse(true, { subscribed: true }));
+  }
+
+  @HandleExceptions()
+  public static async unsubscribePush(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const userId = req.user?.id;
+    const endpoint = typeof req.body?.endpoint === "string" ? req.body.endpoint.trim() : "";
+
+    if (!userId || !endpoint) {
+      return res.status(400).send(new ServerResponse(false, null, "A push endpoint is required"));
+    }
+
+    await WebPushService.removeSubscription(userId, endpoint);
+    return res.status(200).send(new ServerResponse(true, { subscribed: false }));
+  }
+
+  @HandleExceptions()
+  public static async testPush(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).send(new ServerResponse(false, null, "Unauthorized"));
+    }
+
+    if (!WebPushService.isEnabled()) {
+      return res.status(400).send(
+        new ServerResponse(false, { enabled: false }, "Web push is not configured on the server (missing VAPID keys)")
+      );
+    }
+
+    const subResult = await db.query(
+      `SELECT COUNT(*)::int AS count FROM push_subscriptions WHERE user_id = $1;`,
+      [userId]
+    );
+    const subscriptionCount = subResult.rows[0]?.count ?? 0;
+    if (subscriptionCount === 0) {
+      return res.status(400).send(
+        new ServerResponse(false, { subscriptionCount: 0 }, "No push subscription registered for this user yet")
+      );
+    }
+
+    const teamResult = await db.query("SELECT name FROM teams WHERE id = $1;", [req.user?.team_id]);
+    const teamName = teamResult.rows[0]?.name || "Worklenz";
+    const message = "<b>Worklenz Test</b> — push notification is working!";
+
+    await WebPushService.sendToUser(userId, req.user?.team_id, {
+      title: `${teamName} | Worklenz`,
+      body: "Push notification is working! الإشعارات شغالة بنجاح",
+      url: "/worklenz/settings/notifications",
+      tag: "test-notification",
+    });
+
+    // Also mirror the event over Socket.IO, so an open tab refreshes the bell, shows
+    // the in-app toast and plays the sound: the test then exercises both channels.
+    const socketResult = await db.query("SELECT socket_id FROM users WHERE id = $1;", [userId]);
+
+    IO.emit(SocketEvents.NOTIFICATIONS_UPDATE, socketResult.rows[0]?.socket_id ?? "", {
+      id: "",
+      team: teamName,
+      team_id: req.user?.team_id,
+      message,
+      url: "/worklenz/settings/notifications",
+      params: {},
+      notification_type_key: "TEST_NOTIFICATION",
+    });
+
+    return res.status(200).send(new ServerResponse(true, { sent: true, subscriptionCount }));
   }
 }

@@ -4,7 +4,11 @@ import { IServerResponse } from '@/types/common.types';
 import { toQueryString } from '@/utils/toQueryString';
 
 import { IMyTask } from '@/types/home/my-tasks.types';
-import { IWorklenzNotification } from '@/types/notifications/notifications.types';
+import {
+  IPushPublicKey,
+  IPushSubscriptionJSON,
+  IWorklenzNotification,
+} from '@/types/notifications/notifications.types';
 
 const rootUrl = `${API_BASE_URL}/notifications`;
 
@@ -29,6 +33,42 @@ export const notificationsApiService = {
 
   getUnreadCount: async (): Promise<IServerResponse<number>> => {
     const response = await apiClient.get<IServerResponse<number>>(`${rootUrl}/unread-count`);
+    return response.data;
+  },
+
+  // ---- Web Push -----------------------------------------------------------------------------
+
+  getPushPublicKey: async (): Promise<IServerResponse<IPushPublicKey>> => {
+    const response = await apiClient.get<IServerResponse<IPushPublicKey>>(
+      `${rootUrl}/push/public-key`
+    );
+    return response.data;
+  },
+
+  subscribePush: async (
+    subscription: IPushSubscriptionJSON
+  ): Promise<IServerResponse<{ subscribed: boolean }>> => {
+    const response = await apiClient.post<IServerResponse<{ subscribed: boolean }>>(
+      `${rootUrl}/push/subscribe`,
+      { subscription }
+    );
+    return response.data;
+  },
+
+  unsubscribePush: async (
+    endpoint: string
+  ): Promise<IServerResponse<{ subscribed: boolean }>> => {
+    const response = await apiClient.delete<IServerResponse<{ subscribed: boolean }>>(
+      `${rootUrl}/push/unsubscribe`,
+      { data: { endpoint } }
+    );
+    return response.data;
+  },
+
+  sendTestPush: async (): Promise<IServerResponse<{ sent: boolean }>> => {
+    const response = await apiClient.post<IServerResponse<{ sent: boolean }>>(
+      `${rootUrl}/push/test`
+    );
     return response.data;
   },
 };

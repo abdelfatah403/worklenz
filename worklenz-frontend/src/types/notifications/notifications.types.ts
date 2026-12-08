@@ -24,6 +24,21 @@ export interface ITeamInvitationViewModel extends ITeamInvites {
   joining?: boolean;
 }
 
+/** Serialized PushSubscription (PushSubscription.toJSON()) sent to the backend. */
+export interface IPushSubscriptionJSON {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
+export interface IPushPublicKey {
+  enabled: boolean;
+  public_key: string | null;
+}
+
 export declare type NotificationsDataModel = Array<{
   type: 'invitation' | 'notification';
   data: ITeamInvitationViewModel | IWorklenzNotification;

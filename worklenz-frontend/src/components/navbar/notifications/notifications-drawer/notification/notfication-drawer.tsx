@@ -9,7 +9,7 @@ import {
   Flex,
   theme,
 } from '@/shared/antd-imports';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import {
@@ -51,9 +51,16 @@ import { MixpanelBillingEvents } from '@/types/mixpanel-events.types';
 import { stripHtmlTags } from '@/utils/sanitizeInput';
 import { renderNotificationMessage } from '@/utils/notification-message-renderer';
 import { AppSumoUpgradeModal } from '@/components/appsumo-popup/AppSumoUpgradeModal';
+import { hasActivePushSubscription, syncPushSubscription } from '@/utils/push-notifications';
+import { initNotificationSound, playNotificationSound } from '@/utils/notification-sound';
 
 
 const HTML_TAG_REGEXP = /<[^>]*>/g;
+
+// Notification artwork lives in /public. The badge is the monochrome glyph Android
+// uses for the small status-bar icon (a full-colour icon renders as a white box).
+const NOTIFICATION_ICON = '/notification-icon.png';
+const NOTIFICATION_BADGE = '/notification-badge.png';
 
 const NotificationDrawer = () => {
   const { token } = theme.useToken();
@@ -71,6 +78,17 @@ const NotificationDrawer = () => {
   const [showBrowserPush, setShowBrowserPush] = useState(false);
   const [isMarkAllHovered, setIsMarkAllHovered] = useState(false);
   const [isAppSumoModalOpen, setIsAppSumoModalOpen] = useState(false);
+
+  // The socket listeners are registered once, so they close over the first render.
+  // Keep the settings in a ref to read the live value inside those callbacks.
+  const notificationsSettingsRef = useRef<INotificationSettings>({});
+  useEffect(() => {
+    notificationsSettingsRef.current = notificationsSettings;
+  }, [notificationsSettings]);
+
+  // Key of the last alert shown in the page, used to drop the duplicate that
+  // Socket.IO and Web Push each deliver for the same event.
+  const lastInAppAlertRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
 
   const isDarkMode =
     token.colorBgContainer === '#141414' ||
@@ -93,12 +111,16 @@ const NotificationDrawer = () => {
   const authService = createAuthService(navigate);
 
   const createPush = (message: string, title: string, teamId: string | null, url?: string) => {
+    // When the browser has a push subscription the service worker shows this
+    // message already (and also while the tab is closed), so showing a second
+    // desktop notification here would duplicate it.
+    if (hasActivePushSubscription()) return;
+
     if (Notification.permission === 'granted' && showBrowserPush) {
-      const img = 'https://worklenz.com/assets/icons/icon-128x128.png';
       const notification = new Notification(title, {
         body: stripHtmlTags(message),
-        icon: img,
-        badge: img,
+        icon: NOTIFICATION_ICON,
+        badge: NOTIFICATION_BADGE,
       });
 
       notification.onclick = async event => {
@@ -114,6 +136,40 @@ const NotificationDrawer = () => {
       };
     }
   };
+
+  /**
+   * True when this alert has not already fired a moment ago. One real event can
+   * reach the page twice - once over Socket.IO and once over Web Push - and the
+   * user should see (and hear) it once.
+   */
+  const isFirstAlertFor = (key: string): boolean => {
+    const now = Date.now();
+    const previous = lastInAppAlertRef.current;
+
+    if (previous.key === key && now - previous.at < 5000) return false;
+    // The two channels word the same event slightly differently (HTML vs plain
+    // text), so a tightly spaced alert is treated as the same event as well.
+    if (now - previous.at < 1000) return false;
+
+    lastInAppAlertRef.current = { key, at: now };
+    return true;
+  };
+
+  /**
+   * In-app alert (toast + chime) for an event that lands while the tab is visible.
+   * When the tab is hidden the OS notification is the alert instead.
+   */
+  const showForegroundAlert = (notification: IWorklenzNotification, alertKey: string) => {
+    if (notificationsSettingsRef.current.popup_notifications_enabled === false) return;
+    if (document.visibilityState !== 'visible') return;
+    if (!isFirstAlertFor(alertKey)) return;
+
+    showNotification(notification);
+    playNotificationSound();
+  };
+
+  const alertKeyFor = (message: string | undefined, url: string | undefined) =>
+    `${stripHtmlTags(message || '')}|${url || ''}`;
 
   const handleInvitationsUpdate = (data: ITeamInvitationViewModel[]) => {
     dispatch(fetchInvitations());
@@ -137,7 +193,7 @@ const NotificationDrawer = () => {
     }
 
     // Show notification using the template
-    showNotification(notification);
+    showForegroundAlert(notification, alertKeyFor(notification.message, notification.url));
   };
 
   const handleTeamInvitationsUpdate = async (data: ITeamInvitationViewModel) => {
@@ -160,7 +216,7 @@ const NotificationDrawer = () => {
     }
 
     // Show notification using the template
-    showNotification(notification);
+    showForegroundAlert(notification, alertKeyFor(notification.message, notification.url));
     dispatch(fetchInvitations());
     dispatch(fetchUnreadCount()); // Fetch updated unread count
   };
@@ -194,21 +250,17 @@ const NotificationDrawer = () => {
     dispatch(fetchUnreadCount()); // Still update unread count
   };
 
-  const askPushPermission = () => {
-    if ('Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window) {
-      if (Notification.permission !== 'granted') {
-        Notification.requestPermission().then(permission => {
-          if (permission === 'granted') {
-            setShowBrowserPush(true);
-            logger.info('Permission granted');
-          }
-        });
-      } else if (Notification.permission === 'granted') {
-        setShowBrowserPush(true);
-      }
-    } else {
-      logger.error('This browser does not support notification permission.');
-      return;
+  /**
+   * Restores the browser-push state on mount. It deliberately does NOT prompt:
+   * browsers block/ignore permission requests that are not tied to a user
+   * gesture, so asking is left to the Settings toggle.
+   */
+  const syncBrowserPushState = () => {
+    if (!('Notification' in window)) return;
+
+    if (Notification.permission === 'granted') {
+      setShowBrowserPush(true);
+      void syncPushSubscription();
     }
   };
 
@@ -322,7 +374,8 @@ const NotificationDrawer = () => {
     socket?.on(SocketEvents.NOTIFICATIONS_UPDATE.toString(), handleNotificationsUpdate);
     socket?.on(SocketEvents.TEAM_MEMBER_REMOVED.toString(), handleTeamMemberRemoved);
     fetchNotificationsSettings();
-    askPushPermission();
+    syncBrowserPushState();
+    initNotificationSound();
     dispatch(fetchUnreadCount()); // Initial fetch of unread count
 
     return () => {
@@ -343,6 +396,41 @@ const NotificationDrawer = () => {
     }
     dispatch(fetchUnreadCount()); // Fetch unread count when notification type changes
   }, [notificationType, dispatch]);
+
+  /**
+   * Web Push also reaches the open tab. Some notifications never travel over
+   * Socket.IO (cron jobs, other server processes, the test endpoint), so the
+   * service worker relays every push to the focused page: the bell refreshes and
+   * the user gets the same toast + chime as a socket-delivered notification.
+   */
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+
+    const onServiceWorkerMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; payload?: { title?: string; body?: string; url?: string } };
+      if (!data || data.type !== 'PUSH_NOTIFICATION') return;
+
+      const payload = data.payload || {};
+
+      // The server already stored the bell row for this push.
+      dispatch(fetchNotifications(notificationType));
+      dispatch(fetchUnreadCount());
+
+      const teamName = (payload.title || '').split(' | ')[0];
+      const notification: IWorklenzNotification = {
+        id: '',
+        team: teamName && teamName !== 'Worklenz' ? teamName : '',
+        team_id: '',
+        message: payload.body || '',
+        url: payload.url || '/',
+      };
+
+      showForegroundAlert(notification, alertKeyFor(notification.message, notification.url));
+    };
+
+    navigator.serviceWorker.addEventListener('message', onServiceWorkerMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onServiceWorkerMessage);
+  }, [dispatch, notificationType]);
 
   // Determine hover color based on theme
   const getMarkAllHoverColor = () => {

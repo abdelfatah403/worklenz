@@ -21,6 +21,9 @@ const STATIC_CACHE_URLS = [
   '/favicon.ico',
   '/env-config.js',
   '/manifest.json',
+  '/pwa-192x192.png',
+  '/notification-icon.png',
+  '/notification-badge.png',
   // Ant Design and other critical CSS/JS will be cached as they're requested
 ];
 
@@ -351,29 +354,105 @@ async function handleBackgroundSync() {
   // Implementation would depend on your app's specific needs
 }
 
-// Handle push notification events (for future implementation)
+// Handle push notification events. The backend sends a JSON payload:
+// { title, body, url, tag }. Older senders may omit icon/badge; the defaults below
+// keep Android from showing an empty white square for the status-bar icon.
 self.addEventListener('push', event => {
-  if (!event.data) return;
+  let payload = { title: 'Worklenz', body: '', url: '/', tag: undefined };
 
-  const options = {
-    body: event.data.text(),
-    icon: '/favicon.ico',
-    badge: '/favicon.ico',
-    vibrate: [200, 100, 200],
-    data: {
-      dateOfArrival: Date.now(),
-      primaryKey: 1,
-    },
-  };
+  if (event.data) {
+    try {
+      payload = { ...payload, ...event.data.json() };
+    } catch (error) {
+      // Plain-text payload (older senders) still gets a usable notification.
+      payload.body = event.data.text();
+    }
+  }
 
-  event.waitUntil(self.registration.showNotification('Worklenz', options));
+  event.waitUntil(
+    (async () => {
+      // When a Worklenz tab is on screen, the page itself shows the alert (toast +
+      // chime + refreshed bell). That also covers notifications that never travel
+      // over Socket.IO, e.g. cron jobs or the test endpoint.
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const focusedClients = clients.filter(
+        client => client.focused && client.visibilityState === 'visible'
+      );
+
+      if (focusedClients.length > 0) {
+        const relay = {
+          type: 'PUSH_NOTIFICATION',
+          payload: {
+            title: payload.title || 'Worklenz',
+            body: payload.body || '',
+            url: payload.url || '/',
+            tag: payload.tag,
+          },
+        };
+
+        focusedClients.forEach(client => client.postMessage(relay));
+        return;
+      }
+
+      const options = {
+        body: payload.body || '',
+        icon: payload.icon || '/notification-icon.png',
+        // A monochrome glyph: Android masks the badge to alpha, so a full-colour
+        // icon would render as a solid white block.
+        badge: payload.badge || '/notification-badge.png',
+        tag: payload.tag || undefined,
+        renotify: Boolean(payload.tag),
+        vibrate: [200, 100, 200],
+        data: {
+          url: payload.url || '/',
+          dateOfArrival: Date.now(),
+        },
+      };
+
+      await self.registration.showNotification(payload.title || 'Worklenz', options);
+    })()
+  );
 });
 
-// Handle notification click events
+// Handle notification click events - focus an existing tab and navigate to the
+// deep link instead of always opening the home page.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
 
-  event.waitUntil(self.clients.openWindow('/'));
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+      for (const client of clientList) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+
+        await client.focus();
+        if ('navigate' in client) {
+          try {
+            await client.navigate(targetUrl);
+          } catch (error) {
+            // Navigation can be rejected while the tab is closing; focus still helps.
+          }
+        }
+        return;
+      }
+
+      await self.clients.openWindow(targetUrl);
+    })()
+  );
+});
+
+// The browser can rotate or drop a push subscription (e.g. after clearing site
+// data or a browser update). Ask any open tab to re-subscribe so background
+// notifications keep working.
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      clients.forEach(client => client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' }));
+    })
+  );
 });
 
 // Message handling for communication with main thread

@@ -257,6 +257,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           NotificationsService.sendNotification({
             team: member.team,
             receiver_socket_id: member.socket_id,
+            receiver_user_id: member.id,
             message: mentionMessage,
             message_key: "notifications.mentionedInComment",
             message_params: { user: safeName, task: response.task_name },
