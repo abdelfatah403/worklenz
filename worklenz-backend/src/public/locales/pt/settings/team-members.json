@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Não foi possível carregar: {{member}}",
   "bulk_assignment_role_verify_failed": "Não foi possível verificar a função de {{member}}",
   "bulk_assignment_member_update_failed": "Não foi possível atualizar: {{member}}",
-  "member": "membro"
+  "member": "membro",
+  "memberIdLabel": "ID do membro",
+  "copyMemberIdTooltip": "Copiar ID",
+  "memberIdCopied": "ID do membro copiado para a área de transferência",
+  "memberIdCopyFailed": "Falha ao copiar o ID do membro"
 }

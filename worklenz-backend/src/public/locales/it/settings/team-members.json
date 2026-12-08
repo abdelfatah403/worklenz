@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Impossibile caricare il membro del team: {{member}}",
   "bulk_assignment_role_verify_failed": "Impossibile verificare il ruolo attuale per {{member}}",
   "bulk_assignment_member_update_failed": "Impossibile aggiornare il membro del team: {{member}}",
-  "member": "membro"
+  "member": "membro",
+  "memberIdLabel": "ID membro",
+  "copyMemberIdTooltip": "Copia ID",
+  "memberIdCopied": "ID membro copiato negli appunti",
+  "memberIdCopyFailed": "Impossibile copiare l ID membro"
 }

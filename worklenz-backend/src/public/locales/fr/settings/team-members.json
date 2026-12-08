@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Impossible de charger : {{member}}",
   "bulk_assignment_role_verify_failed": "Impossible de vérifier le rôle de {{member}}",
   "bulk_assignment_member_update_failed": "Impossible de mettre à jour : {{member}}",
-  "member": "membre"
+  "member": "membre",
+  "memberIdLabel": "ID du membre",
+  "copyMemberIdTooltip": "Copier l ID",
+  "memberIdCopied": "ID du membre copié dans le presse-papiers",
+  "memberIdCopyFailed": "Échec de la copie de l ID du membre"
 }
