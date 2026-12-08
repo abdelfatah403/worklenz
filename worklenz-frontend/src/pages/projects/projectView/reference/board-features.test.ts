@@ -110,3 +110,36 @@ describe('path helpers', () => {
     );
   });
 });
+
+describe('board archive', () => {
+  it('exports a board that the importer reads back', async () => {
+    // jsdom's Blob has no arrayBuffer(); browsers do.
+    if (!Blob.prototype.arrayBuffer) {
+      Blob.prototype.arrayBuffer = function (this: Blob) {
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as ArrayBuffer);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsArrayBuffer(this);
+        });
+      };
+    }
+    const { buildBoardArchive } = await import('./board-export');
+    const { parseBoardArchive } = await import('./board-utils');
+    const image = new Blob([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], { type: 'image/png' });
+    const items = [
+      { id: 'a', type: 'note' as const, x: 1, y: 2, width: 30, height: 40, z_index: 2, data: { text: 'hi', locked: true } },
+      { id: 'b', type: 'image' as const, x: 5, y: 6, width: 70, height: 80, z_index: 1, data: { image_id: 'img-1' } },
+      { id: 'c', type: 'image' as const, x: 0, y: 0, width: 10, height: 10, z_index: 3, data: { image_id: 'gone' } },
+    ];
+    const zip = await buildBoardArchive(items, id =>
+      id === 'img-1' ? Promise.resolve(image) : Promise.reject(new Error('missing'))
+    );
+    const archive = parseBoardArchive(await zip.arrayBuffer());
+    expect(archive.items).toHaveLength(2);
+    expect(archive.items[0]).toMatchObject({ type: 'note', x: 1, y: 2, data: { text: 'hi', locked: true } });
+    expect(archive.items[1].image).toBe('images/img-1.png');
+    expect(archive.items[1].data.image_id).toBeUndefined();
+    expect(Array.from(archive.files['images/img-1.png'])).toEqual([137, 80, 78, 71, 1, 2, 3]);
+  });
+});

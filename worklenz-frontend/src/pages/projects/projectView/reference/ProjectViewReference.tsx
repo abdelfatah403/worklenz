@@ -1,5 +1,4 @@
 import {
-  ClipboardEvent,
   DragEvent,
   KeyboardEvent,
   PointerEvent as ReactPointerEvent,
@@ -11,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { MenuProps } from 'antd';
 import {
   AppstoreAddOutlined,
   ArrowRightOutlined,
@@ -21,10 +21,12 @@ import {
   FontSizeOutlined,
   HighlightOutlined,
   LineOutlined,
+  MoreOutlined,
   RedoOutlined,
   SelectOutlined,
   TableOutlined,
   UndoOutlined,
+  UnlockOutlined,
   VerticalAlignBottomOutlined,
   VerticalAlignTopOutlined,
   ZoomInOutlined,
@@ -34,12 +36,15 @@ import {
 import {
   Badge,
   Button,
+  CheckOutlined,
   CommentOutlined,
   DeleteOutlined,
   DragOutlined,
   Drawer,
+  Dropdown,
   Flex,
   ImportOutlined,
+  LockOutlined,
   Modal,
   PictureOutlined,
   Progress,
@@ -69,6 +74,7 @@ import { SnapGuide, computeSnap } from './board-snapping';
 import { computePackPatches } from './board-layout';
 import { createBoardHistory } from './board-history';
 import { buildTemplateItems } from './board-template';
+import { buildBoardArchive, downloadBlob, renderBoardToPng, sortForDisplay } from './board-export';
 import {
   FILL_COLORS,
   IRect,
@@ -131,6 +137,24 @@ const DEFAULT_SIZE: Record<BoxTool, [number, number]> = {
 const IMPORT_CHUNK = 500;
 // How close (screen px) an edge must be to another item's edge to snap to it.
 const SNAP_DISTANCE = 6;
+const PREFS_KEY = 'worklenz.reference-board.prefs';
+
+interface IBoardPrefs {
+  showGrid: boolean;
+  snap: boolean;
+}
+
+// Per-browser view preferences; storage can be unavailable, so never rely on it.
+const loadPrefs = (): IBoardPrefs => {
+  const defaults = { showGrid: true, snap: true };
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+  } catch {
+    return defaults;
+  }
+};
+
+const isLocked = (item: IReferenceItem) => Boolean(item.data.locked);
 
 /**
  * Project "Reference" tab: a free-form board (like a whiteboard) where the
@@ -180,6 +204,20 @@ const ProjectViewReference = () => {
   const [isCommentListOpen, setIsCommentListOpen] = useState(false);
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
+  const [prefs, setPrefs] = useState<IBoardPrefs>(loadPrefs);
+  const [exportPreview, setExportPreview] = useState<{ url: string; blob: Blob } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const clipboardRef = useRef<IReferenceItem[]>([]);
+
+  const updatePrefs = (change: Partial<IBoardPrefs>) => {
+    const next = { ...prefs, ...change };
+    setPrefs(next);
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    } catch {
+      // Preferences just won't be remembered.
+    }
+  };
   // Bumped whenever the undo / redo stacks change, to refresh the buttons.
   const [, setHistoryVersion] = useState(0);
 
@@ -242,14 +280,7 @@ const ProjectViewReference = () => {
     return () => el.removeEventListener('wheel', onWheel);
   }, [board.isLoading, board.hasError]);
 
-  const sortedItems = useMemo(
-    () =>
-      [...items].sort(
-        (a, b) =>
-          Number(b.type === 'frame') - Number(a.type === 'frame') || a.z_index - b.z_index
-      ),
-    [items]
-  );
+  const sortedItems = useMemo(() => sortForDisplay(items), [items]);
   const selectedItems = useMemo(
     () => items.filter(item => selectedIds.includes(item.id)),
     [items, selectedIds]
@@ -337,13 +368,28 @@ const ProjectViewReference = () => {
     [projectId, addItems, messageApi, record, t]
   );
 
-  const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
-    const files = Array.from(e.clipboardData.files);
+  // Browsers send `paste` to the page body unless a text field has focus, so it
+  // is caught on the document and handled only while the board itself has focus.
+  const handlePaste = (e: ClipboardEvent) => {
+    if (document.activeElement !== containerRef.current) return;
+    const files = Array.from(e.clipboardData?.files ?? []);
     if (files.some(file => file.type.startsWith('image/'))) {
       e.preventDefault();
       void addImages(files);
+    } else if (clipboardRef.current.length) {
+      e.preventDefault();
+      pasteItems();
     }
   };
+  const handlePasteRef = useRef(handlePaste);
+  useEffect(() => {
+    handlePasteRef.current = handlePaste;
+  });
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => handlePasteRef.current(e);
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -475,9 +521,21 @@ const ProjectViewReference = () => {
     const last = lastPressRef.current;
     lastPressRef.current = { id: itemId, time: e.timeStamp };
     const pressed = itemsRef.current.find(item => item.id === itemId);
-    if (last?.id === itemId && e.timeStamp - last.time < 400 && pressed && TEXT_TYPES.includes(pressed.type)) {
+    if (
+      last?.id === itemId &&
+      e.timeStamp - last.time < 400 &&
+      pressed &&
+      !isLocked(pressed) &&
+      TEXT_TYPES.includes(pressed.type)
+    ) {
       setSelectedIds([itemId]);
       dragRef.current = { kind: 'release', run: () => setEditingId(itemId) };
+      return;
+    }
+
+    // Locked items can be selected (to unlock them) but not moved.
+    if (pressed && isLocked(pressed)) {
+      setSelectedIds(e.shiftKey ? [...new Set([...selectedIds, itemId])] : [itemId]);
       return;
     }
 
@@ -498,11 +556,12 @@ const ProjectViewReference = () => {
       .filter(item => item.type === 'frame' && moving.has(item.id))
       .forEach(frame =>
         all.forEach(item => {
-          if (containsPoint(frame, item.x + item.width / 2, item.y + item.height / 2)) {
+          if (!isLocked(item) && containsPoint(frame, item.x + item.width / 2, item.y + item.height / 2)) {
             moving.add(item.id);
           }
         })
       );
+    all.forEach(item => isLocked(item) && moving.delete(item.id));
     const origins = new Map<string, Point>();
     all.forEach(item => moving.has(item.id) && origins.set(item.id, { x: item.x, y: item.y }));
 
@@ -540,7 +599,7 @@ const ProjectViewReference = () => {
         if (!drag.hasMoved && Math.hypot(dx, dy) * viewRef.current.scale < 3) break;
         drag.hasMoved = true;
         // Align to nearby items; hold Alt to move freely.
-        if (drag.box && !e.altKey) {
+        if (drag.box && prefs.snap && !e.altKey) {
           const moved = { ...drag.box, x: drag.box.x + dx, y: drag.box.y + dy };
           const snap = computeSnap(moved, drag.targets, SNAP_DISTANCE / viewRef.current.scale);
           dx += snap.x - moved.x;
@@ -607,7 +666,9 @@ const ProjectViewReference = () => {
       case 'marquee': {
         const rect = normalizeRect(drag.start.x, drag.start.y, world.x, world.y);
         if (rect.width * scale < 3 && rect.height * scale < 3) break;
-        const hit = itemsRef.current.filter(item => rectsIntersect(rect, item)).map(item => item.id);
+        const hit = itemsRef.current
+          .filter(item => !isLocked(item) && rectsIntersect(rect, item))
+          .map(item => item.id);
         setSelectedIds(prev => (drag.isAdditive ? [...new Set([...prev, ...hit])] : hit));
         break;
       }
@@ -683,24 +744,114 @@ const ProjectViewReference = () => {
     } else if (e.key.toLowerCase() === 'y' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       stepHistory('redo');
+    } else if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey)) {
+      copySelection();
+    } else if (e.key.toLowerCase() === 'd' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      duplicateSelection();
     } else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      setSelectedIds(itemsRef.current.map(item => item.id));
+      selectAll();
     }
   };
 
   // ---- Selection actions ---------------------------------------------------
 
   const deleteSelection = () => {
+    const ids = selectedItems.filter(item => !isLocked(item)).map(item => item.id);
+    if (!ids.length) return;
     record();
-    removeItems(selectedIds);
-    setSelectedIds([]);
+    removeItems(ids);
+    setSelectedIds(prev => prev.filter(id => !ids.includes(id)));
+  };
+
+  const selectAll = () =>
+    setSelectedIds(itemsRef.current.filter(item => !isLocked(item)).map(item => item.id));
+
+  const copySelection = () => {
+    if (selectedItems.length) clipboardRef.current = selectedItems;
+  };
+
+  /** Adds copies of `source` next to the originals and selects them. */
+  const addCopies = (source: IReferenceItem[]) => {
+    if (!source.length) return;
+    const offset = 24 / viewRef.current.scale;
+    const zBase = zRange().max + 1;
+    const copies = sortForDisplay(source).map((item, index) => ({
+      ...item,
+      id: newId(),
+      x: item.x + offset,
+      y: item.y + offset,
+      z_index: zBase + index,
+      data: { ...item.data, locked: undefined },
+    }));
+    record();
+    void addItems(copies);
+    setSelectedIds(copies.map(item => item.id));
+    // Pasting again steps further instead of stacking exactly on top.
+    clipboardRef.current = clipboardRef.current === source ? copies : clipboardRef.current;
+  };
+
+  const pasteItems = () => addCopies(clipboardRef.current);
+  const duplicateSelection = () => addCopies(selectedItems);
+
+  const toggleLock = () => {
+    if (!selectedItems.length) return;
+    const shouldLock = selectedItems.some(item => !isLocked(item));
+    record();
+    patchItems(
+      selectedItems.map(item => ({ id: item.id, data: { ...item.data, locked: shouldLock || undefined } }))
+    );
+  };
+
+  // ---- Export --------------------------------------------------------------
+
+  const getImageBlob = (imageId: string) =>
+    projectReferenceBoardApiService.getImage(projectId as string, imageId);
+
+  const runExport = async (kind: 'png' | 'zip') => {
+    if (!itemsRef.current.length || isExporting) return;
+    setIsExporting(true);
+    const key = 'reference-export';
+    messageApi.open({
+      key,
+      type: 'loading',
+      duration: 0,
+      content: t('referenceExporting', { defaultValue: 'Preparing export…' }),
+    });
+    try {
+      if (kind === 'png') {
+        const blob = await renderBoardToPng(itemsRef.current, {
+          getImage: getImageBlob,
+          textColor: token.colorText,
+          background: token.colorBgLayout,
+          fontFamily: getComputedStyle(document.body).fontFamily || 'sans-serif',
+        });
+        setExportPreview({ url: URL.createObjectURL(blob), blob });
+      } else {
+        downloadBlob(await buildBoardArchive(itemsRef.current, getImageBlob), `${exportName()}.zip`);
+      }
+    } catch (error) {
+      logger.error('Reference board export failed', error);
+      messageApi.error(t('referenceExportFailed', { defaultValue: 'Could not export the board' }));
+    } finally {
+      messageApi.destroy(key);
+      setIsExporting(false);
+    }
+  };
+
+  const exportName = () =>
+    `${(project?.name || 'project').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'project'} - reference board`;
+
+  const closeExportPreview = () => {
+    if (exportPreview) URL.revokeObjectURL(exportPreview.url);
+    setExportPreview(null);
   };
 
   const patchSelectionData = (change: (item: IReferenceItem) => IReferenceItemData | null) => {
     const patches: IReferenceItemPatch[] = [];
     selectedItems.forEach(item => {
-      const data = change(item);
+      const data = isLocked(item) ? null : change(item);
       if (data) patches.push({ id: item.id, data: { ...item.data, ...data } });
     });
     if (!patches.length) return;
@@ -755,7 +906,7 @@ const ProjectViewReference = () => {
 
   /** Lays the selected images out in tidy rows, keeping their proportions. */
   const arrangeSelection = () => {
-    const images = selectedItems.filter(item => item.type === 'image');
+    const images = selectedItems.filter(item => item.type === 'image' && !isLocked(item));
     const bounds = getBounds(images);
     if (images.length < 2 || !bounds) return;
     const heights = images.map(item => item.height).sort((a, b) => a - b);
@@ -881,6 +1032,79 @@ const ProjectViewReference = () => {
     { key: 'comment', icon: <CommentOutlined />, label: t('referenceToolComment', { defaultValue: 'Comment' }) },
   ];
 
+  const hasSelection = selectedItems.length > 0;
+  const isSelectionLocked = hasSelection && selectedItems.every(isLocked);
+  const lockLabel = isSelectionLocked
+    ? t('referenceUnlock', { defaultValue: 'Unlock' })
+    : t('referenceLock', { defaultValue: 'Lock' });
+  const check = (isOn: boolean) => (isOn ? <CheckOutlined /> : <span style={{ width: 14, display: 'inline-block' }} />);
+
+  const menuActions: Record<string, () => void> = {
+    'export-png': () => void runExport('png'),
+    'export-zip': () => void runExport('zip'),
+    import: () => importInputRef.current?.click(),
+    template: addTemplate,
+    undo: () => stepHistory('undo'),
+    redo: () => stepHistory('redo'),
+    copy: copySelection,
+    paste: pasteItems,
+    duplicate: duplicateSelection,
+    'select-all': selectAll,
+    lock: toggleLock,
+    delete: deleteSelection,
+    'zoom-in': () => zoomFromCenter(1.3),
+    'zoom-out': () => zoomFromCenter(1 / 1.3),
+    'zoom-100': () => zoomFromCenter(1 / viewRef.current.scale),
+    fit: fitToContent,
+    grid: () => updatePrefs({ showGrid: !prefs.showGrid }),
+    snap: () => updatePrefs({ snap: !prefs.snap }),
+    resolved: () => setShouldShowResolved(value => !value),
+  };
+
+  const menuItems: MenuProps['items'] = [
+    {
+      key: 'board',
+      label: t('referenceMenuBoard', { defaultValue: 'Board' }),
+      children: [
+        { key: 'export-png', disabled: !items.length, label: t('referenceExportPng', { defaultValue: 'Export as image (PNG)' }) },
+        { key: 'export-zip', disabled: !items.length, label: t('referenceExportZip', { defaultValue: 'Export board file (.zip)' }) },
+        { type: 'divider' },
+        { key: 'import', label: t('referenceImportHint', { defaultValue: 'Import a board export (.zip)' }) },
+        { key: 'template', label: t('referenceTemplate', { defaultValue: 'Add template' }) },
+      ],
+    },
+    {
+      key: 'edit',
+      label: t('referenceMenuEdit', { defaultValue: 'Edit' }),
+      children: [
+        { key: 'undo', disabled: !history.canUndo(), label: t('referenceUndo', { defaultValue: 'Undo (Ctrl+Z)' }) },
+        { key: 'redo', disabled: !history.canRedo(), label: t('referenceRedo', { defaultValue: 'Redo (Ctrl+Shift+Z)' }) },
+        { type: 'divider' },
+        { key: 'copy', disabled: !hasSelection, label: t('referenceCopy', { defaultValue: 'Copy (Ctrl+C)' }) },
+        { key: 'paste', disabled: !clipboardRef.current.length, label: t('referencePaste', { defaultValue: 'Paste (Ctrl+V)' }) },
+        { key: 'duplicate', disabled: !hasSelection, label: t('referenceDuplicate', { defaultValue: 'Duplicate (Ctrl+D)' }) },
+        { key: 'select-all', disabled: !items.length, label: t('referenceSelectAll', { defaultValue: 'Select all (Ctrl+A)' }) },
+        { type: 'divider' },
+        { key: 'lock', disabled: !hasSelection, label: lockLabel },
+        { key: 'delete', disabled: !hasSelection, danger: true, label: t('referenceDelete', { defaultValue: 'Delete' }) },
+      ],
+    },
+    {
+      key: 'view',
+      label: t('referenceMenuView', { defaultValue: 'View' }),
+      children: [
+        { key: 'zoom-in', label: t('referenceZoomIn', { defaultValue: 'Zoom in' }) },
+        { key: 'zoom-out', label: t('referenceZoomOut', { defaultValue: 'Zoom out' }) },
+        { key: 'zoom-100', label: t('referenceZoomActual', { defaultValue: 'Zoom to 100%' }) },
+        { key: 'fit', label: t('referenceFit', { defaultValue: 'Fit to screen' }) },
+        { type: 'divider' },
+        { key: 'grid', icon: check(prefs.showGrid), label: t('referenceShowGrid', { defaultValue: 'Show grid' }) },
+        { key: 'snap', icon: check(prefs.snap), label: t('referenceSnap', { defaultValue: 'Snap to items' }) },
+        { key: 'resolved', icon: check(shouldShowResolved), label: t('referenceShowResolved', { defaultValue: 'Show resolved' }) },
+      ],
+    },
+  ];
+
   const panelStyle = {
     position: 'absolute',
     zIndex: 4,
@@ -905,7 +1129,6 @@ const ProjectViewReference = () => {
       onKeyUp={e => {
         if (e.key === ' ') isSpaceDownRef.current = false;
       }}
-      onPaste={handlePaste}
       onDrop={handleDrop}
       onDragOver={e => e.preventDefault()}
       onContextMenu={e => e.preventDefault()}
@@ -925,7 +1148,9 @@ const ProjectViewReference = () => {
         borderRadius: 8,
         border: `1px solid ${token.colorBorderSecondary}`,
         background: token.colorBgLayout,
-        backgroundImage: `radial-gradient(${token.colorBorder} 1px, transparent 1px)`,
+        backgroundImage: prefs.showGrid
+          ? `radial-gradient(${token.colorBorder} 1px, transparent 1px)`
+          : undefined,
         backgroundSize: `${grid}px ${grid}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,
         outline: 'none',
@@ -966,7 +1191,9 @@ const ProjectViewReference = () => {
               top: item.y - px,
               width: Math.max(item.width, px) + 2 * px,
               height: Math.max(item.height, px) + 2 * px,
-              border: `${1.5 * px}px solid ${token.colorPrimary}`,
+              border: `${1.5 * px}px ${isLocked(item) ? 'dashed' : 'solid'} ${
+                isLocked(item) ? token.colorTextTertiary : token.colorPrimary
+              }`,
               boxSizing: 'border-box',
               pointerEvents: 'none',
             }}
@@ -974,6 +1201,7 @@ const ProjectViewReference = () => {
         ))}
 
         {single &&
+          !isLocked(single) &&
           editingId !== single.id &&
           HANDLES.map(handle => (
             <div
@@ -1116,6 +1344,24 @@ const ProjectViewReference = () => {
 
       {/* Board actions */}
       <Flex gap={4} data-board-ui style={{ ...panelStyle, right: 12, top: 12 }}>
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: menuItems,
+            onClick: ({ key }) => {
+              menuActions[key]?.();
+              containerRef.current?.focus({ preventScroll: true });
+            },
+          }}
+        >
+          <Button
+            type="text"
+            icon={<MoreOutlined />}
+            aria-label={t('referenceMenu', { defaultValue: 'Board menu' })}
+          >
+            {t('referenceMenuShort', { defaultValue: 'Menu' })}
+          </Button>
+        </Dropdown>
         <Badge count={openThreadCount} size="small" offset={[-4, 4]}>
           <Button type="text" icon={<CommentOutlined />} onClick={() => setIsCommentListOpen(true)}>
             {t('referenceComments', { defaultValue: 'Comments' })}
@@ -1188,6 +1434,15 @@ const ProjectViewReference = () => {
               />
             </Tooltip>
           )}
+          <Tooltip title={lockLabel}>
+            <Button
+              type="text"
+              size="small"
+              icon={isSelectionLocked ? <UnlockOutlined /> : <LockOutlined />}
+              aria-label={lockLabel}
+              onClick={toggleLock}
+            />
+          </Tooltip>
           <Tooltip title={t('referenceBringFront', { defaultValue: 'Bring to front' })}>
             <Button
               type="text"
@@ -1309,6 +1564,38 @@ const ProjectViewReference = () => {
             total: importProgress?.total ?? 0,
           })}
         </Typography.Text>
+      </Modal>
+
+      <Modal
+        open={Boolean(exportPreview)}
+        title={t('referenceExportTitle', { defaultValue: 'Board image' })}
+        width={760}
+        onCancel={closeExportPreview}
+        footer={
+          <Flex justify="flex-end" gap={8}>
+            <Button onClick={closeExportPreview}>{t('referenceClose', { defaultValue: 'Close' })}</Button>
+            <Button
+              type="primary"
+              onClick={() => exportPreview && downloadBlob(exportPreview.blob, `${exportName()}.png`)}
+            >
+              {t('referenceDownload', { defaultValue: 'Download PNG' })}
+            </Button>
+          </Flex>
+        }
+      >
+        {exportPreview && (
+          <img
+            src={exportPreview.url}
+            alt={t('referenceExportTitle', { defaultValue: 'Board image' })}
+            style={{
+              display: 'block',
+              maxWidth: '100%',
+              maxHeight: '60vh',
+              margin: '0 auto',
+              border: `1px solid ${token.colorBorderSecondary}`,
+            }}
+          />
+        )}
       </Modal>
 
       <Drawer
