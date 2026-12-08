@@ -182,5 +182,14 @@
   "sidebarTrialDays_few": "{{count}} dni",
   "sidebarTrialDays_many": "{{count}} dni",
   "sidebarTrialTooltip_few": "Pozostały {{count}} dni okresu próbnego",
-  "sidebarTrialTooltip_many": "Pozostało {{count}} dni okresu próbnego"
+  "sidebarTrialTooltip_many": "Pozostało {{count}} dni okresu próbnego",
+  "voiceRecord": "Nagraj wiadomość głosową",
+  "voiceRecording": "Nagrywanie wiadomości głosowej",
+  "voiceStop": "Zakończ nagrywanie",
+  "voiceCancel": "Odrzuć nagranie",
+  "voiceUnsupported": "Ta przeglądarka nie obsługuje nagrywania głosu.",
+  "voiceDenied": "Dostęp do mikrofonu został zablokowany. Zezwól tej witrynie na użycie mikrofonu i spróbuj ponownie.",
+  "voiceNoDevice": "Nie znaleziono mikrofonu.",
+  "voiceFailed": "Nie udało się nagrać wiadomości głosowej.",
+  "voiceMaxReached": "Osiągnięto maksymalną długość ({{minutes}} min). Nagrywanie zostało zatrzymane."
 }

@@ -178,5 +178,14 @@
   "sidebarUpgradeLabel": "PASSA A PRO",
   "sidebarUpgradeTooltip": "Passa a un piano superiore",
   "sidebarTrialTooltip_one": "Resta {{count}} giorno di prova",
-  "sidebarTrialTooltip_other": "Restano {{count}} giorni di prova"
+  "sidebarTrialTooltip_other": "Restano {{count}} giorni di prova",
+  "voiceRecord": "Registra un messaggio vocale",
+  "voiceRecording": "Registrazione di un messaggio vocale",
+  "voiceStop": "Termina la registrazione",
+  "voiceCancel": "Scarta la registrazione",
+  "voiceUnsupported": "La registrazione vocale non è supportata in questo browser.",
+  "voiceDenied": "L’accesso al microfono è stato bloccato. Consenti il microfono per questo sito e riprova.",
+  "voiceNoDevice": "Nessun microfono trovato.",
+  "voiceFailed": "Impossibile registrare il messaggio vocale.",
+  "voiceMaxReached": "Durata massima raggiunta ({{minutes}} min). La registrazione è stata interrotta."
 }

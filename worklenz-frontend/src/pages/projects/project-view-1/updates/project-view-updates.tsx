@@ -58,9 +58,11 @@ import { useAuthService } from '@/hooks/useAuth';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import {
   ChatMediaAttachment,
+  isAudioAttachment,
   isImageAttachment,
   isVideoAttachment,
 } from '@/components/common/chat-media-attachment/ChatMediaAttachment';
+import { VoiceRecorderButton } from '@/components/common/voice-recorder/VoiceRecorderButton';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
 import { formatDateForSeparator, isDifferentDay } from '@/utils/chatDateFormat';
@@ -340,10 +342,8 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
     setCommentValue(value);
   }, []);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
+  /** Queues files (picked from disk or recorded) to go out with the next message. */
+  const addPendingFiles = (files: File[]) => {
     files.forEach(file => {
       if (file.size > CHAT_MAX_UPLOAD_BYTES) {
         message.error(
@@ -363,10 +363,21 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
           name: file.name,
           type: file.type,
           size: file.size,
-          previewUrl: isImageAttachment(file.type, file.name) ? URL.createObjectURL(file) : undefined,
+          // Images get a thumbnail and audio a player, both from a local object URL.
+          previewUrl:
+            isImageAttachment(file.type, file.name) || isAudioAttachment(file.type, file.name)
+              ? URL.createObjectURL(file)
+              : undefined,
         },
       ]);
     });
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    addPendingFiles(files);
 
     // Reset so the same file can be selected again
     e.target.value = '';
@@ -1187,14 +1198,24 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
               >
                 {isImageAttachment(file.type, file.name) ? (
                   <img src={file.previewUrl} alt={file.name} className="chat-pending-thumb" />
+                ) : isAudioAttachment(file.type, file.name) ? (
+                  <audio
+                    src={file.previewUrl}
+                    controls
+                    preload="metadata"
+                    aria-label={file.name}
+                    className="chat-pending-audio"
+                  />
                 ) : isVideoAttachment(file.type, file.name) ? (
                   <VideoCameraOutlined style={{ color: token.colorPrimary, flexShrink: 0, fontSize: 16 }} />
                 ) : (
                   <PaperClipOutlined style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
                 )}
-                <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
-                  {file.name}
-                </Typography.Text>
+                {!isAudioAttachment(file.type, file.name) && (
+                  <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
+                    {file.name}
+                  </Typography.Text>
+                )}
                 <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>
                   {uploadingAttachment && uploadProgress[file.id] !== undefined
                     ? `${uploadProgress[file.id]}%`
@@ -1250,6 +1271,10 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
               <PaperClipOutlined style={{ fontSize: 18 }} />
             </button>
           </Tooltip>
+          <VoiceRecorderButton
+            onRecorded={file => addPendingFiles([file])}
+            disabled={submitting || uploadingAttachment}
+          />
 
           <div style={{ flex: 1, minWidth: 0 }}>
             <RichCommentEditor
