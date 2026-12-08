@@ -67,6 +67,7 @@ import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
 import { formatDateForSeparator, isDifferentDay } from '@/utils/chatDateFormat';
 import { fromNow } from '@/utils/dateUtils';
+import { toTwoPartName } from '@/utils/two-part-name';
 import {
   CHAT_MAX_UPLOAD_BYTES,
   formatFileSize,
@@ -817,6 +818,8 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
               {visibleUpdates.map((item, index) => {
                 const isUserComment = item.user_id === user.id;
                 const isGrouped = shouldGroupWithPrevious(index, visibleUpdates);
+                // First two names only: full names are often four words long.
+                const authorLabel = toTwoPartName(item.created_by);
 
                 const showTimeSeparator =
                   index === 0 ||
@@ -832,6 +835,13 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                     className={`chat-msg-row ${isUserComment ? 'mine' : 'theirs'} ${isGrouped ? 'grouped' : ''}`}
                   >
                     {showTimeSeparator && renderTimeSeparator(item.created_at || '')}
+
+                    {/* Own messages: the name sits above the row so it cannot widen the bubble column. */}
+                    {isUserComment && !isGrouped && authorLabel && (
+                      <div className="chat-msg-author mine" title={item.created_by}>
+                        {authorLabel}
+                      </div>
+                    )}
 
                     <div
                       style={{
@@ -945,7 +955,9 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                         </div>
 
                         {!isGrouped && !isUserComment && (
-                          <div className="chat-msg-author">{item.created_by}</div>
+                          <div className="chat-msg-author" title={item.created_by}>
+                            {authorLabel}
+                          </div>
                         )}
 
                         {item.is_deleted ? (

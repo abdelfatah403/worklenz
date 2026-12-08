@@ -86,6 +86,7 @@ import {
   mimeFromName,
   newId,
   normalizeRect,
+  paletteColor,
   parseBoardArchive,
   pathFromPoints,
   pathItemFromPoints,
@@ -99,6 +100,8 @@ import {
 type BoxTool = 'text' | 'note' | 'shape' | 'ellipse' | 'diamond' | 'frame';
 type LineTool = 'line' | 'arrow';
 type Tool = 'select' | 'hand' | BoxTool | LineTool | 'draw' | 'comment';
+// Tools whose colour is picked before using them; the pen, line and arrow share one.
+const STROKE_TOOLS: Tool[] = ['draw', 'line', 'arrow'];
 type Handle = 'nw' | 'ne' | 'sw' | 'se';
 type Point = { x: number; y: number };
 
@@ -142,13 +145,23 @@ const PREFS_KEY = 'worklenz.reference-board.prefs';
 interface IBoardPrefs {
   showGrid: boolean;
   snap: boolean;
+  /** Colour of new pen strokes, lines and arrows; null follows the theme. */
+  strokeColor: string | null;
+  /** Colour of new text; null follows the theme. */
+  textColor: string | null;
 }
 
 // Per-browser view preferences; storage can be unavailable, so never rely on it.
 const loadPrefs = (): IBoardPrefs => {
-  const defaults = { showGrid: true, snap: true };
+  const defaults: IBoardPrefs = { showGrid: true, snap: true, strokeColor: null, textColor: null };
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+    const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
+    return {
+      ...defaults,
+      ...stored,
+      strokeColor: paletteColor(stored.strokeColor),
+      textColor: paletteColor(stored.textColor),
+    };
   } catch {
     return defaults;
   }
@@ -679,7 +692,7 @@ const ProjectViewReference = () => {
             pathItemFromPoints(
               'draw',
               thinPoints(drag.points, 2 / scale),
-              { stroke_width: 3 / scale },
+              { stroke_width: 3 / scale, ...(prefs.strokeColor ? { stroke: prefs.strokeColor } : {}) },
               zRange().max + 1
             ),
           ]);
@@ -694,7 +707,11 @@ const ProjectViewReference = () => {
               [drag.start.x, drag.start.y],
               [world.x, world.y],
             ],
-            { stroke_width: 2 / scale, ...(drag.tool === 'arrow' ? { arrow: true } : {}) },
+            {
+              stroke_width: 2 / scale,
+              ...(drag.tool === 'arrow' ? { arrow: true } : {}),
+              ...(prefs.strokeColor ? { stroke: prefs.strokeColor } : {}),
+            },
             zRange().max + 1
           );
           record();
@@ -715,6 +732,7 @@ const ProjectViewReference = () => {
           zRange(),
           t('referenceFrameDefault', { defaultValue: 'Frame' })
         );
+        if (drag.tool === 'text' && prefs.textColor) item.data = { ...item.data, color: prefs.textColor };
         record();
         void addItems([item]);
         setSelectedIds([item.id]);
@@ -1016,6 +1034,8 @@ const ProjectViewReference = () => {
           ? STROKE_COLORS
           : FILL_COLORS;
   const hasTextSelection = selectedItems.some(item => TEXT_TYPES.includes(item.type));
+  // The colour the active tool will draw or write with, picked before using it.
+  const toolColorKey = STROKE_TOOLS.includes(tool) ? 'strokeColor' : tool === 'text' ? 'textColor' : null;
 
   const tools: { key: Tool; icon: ReactNode; label: string }[] = [
     { key: 'select', icon: <SelectOutlined />, label: t('referenceToolSelect', { defaultValue: 'Select' }) },
@@ -1114,6 +1134,19 @@ const ProjectViewReference = () => {
     border: `1px solid ${token.colorBorderSecondary}`,
     boxShadow: token.boxShadowSecondary,
   } as const;
+
+  const swatchStyle = (color: string, isActive = false) =>
+    ({
+      width: 20,
+      height: 20,
+      borderRadius: '50%',
+      border: `1px solid ${token.colorBorder}`,
+      background: color,
+      cursor: 'pointer',
+      padding: 0,
+      // A ring in the page colour then one in the accent colour, so it shows on any swatch.
+      boxShadow: isActive ? `0 0 0 2px ${token.colorBgElevated}, 0 0 0 4px ${token.colorPrimary}` : undefined,
+    }) as const;
 
   return (
     <div
@@ -1258,7 +1291,7 @@ const ProjectViewReference = () => {
             <path
               d={pathFromPoints(draftPoints, 1, 1)}
               fill="none"
-              stroke={token.colorPrimary}
+              stroke={prefs.strokeColor ?? token.colorPrimary}
               strokeWidth={2.5 * px}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -1383,8 +1416,36 @@ const ProjectViewReference = () => {
         </Tooltip>
       </Flex>
 
+      {/* Colour of the active tool: picked before drawing or writing */}
+      {toolColorKey && !editingId && (
+        <Flex
+          gap={4}
+          align="center"
+          data-board-ui
+          role="group"
+          aria-label={tools.find(entry => entry.key === tool)?.label}
+          style={{ ...panelStyle, left: '50%', top: 12, transform: 'translateX(-50%)', maxWidth: '60%' }}
+          wrap="wrap"
+        >
+          {STROKE_COLORS.map(color => {
+            const isActive = prefs[toolColorKey] === color;
+            return (
+              <button
+                key={color}
+                type="button"
+                aria-label={t('referenceColor', { defaultValue: 'Color {{color}}', color })}
+                aria-pressed={isActive}
+                // Picking the active colour again goes back to the default one.
+                onClick={() => updatePrefs({ [toolColorKey]: isActive ? null : color })}
+                style={swatchStyle(color, isActive)}
+              />
+            );
+          })}
+        </Flex>
+      )}
+
       {/* Selection actions */}
-      {selectedItems.length > 0 && !editingId && (
+      {selectedItems.length > 0 && !editingId && !toolColorKey && (
         <Flex
           gap={4}
           align="center"
@@ -1398,15 +1459,7 @@ const ProjectViewReference = () => {
               type="button"
               aria-label={t('referenceColor', { defaultValue: 'Color {{color}}', color })}
               onClick={() => applyColor(color)}
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: '50%',
-                border: `1px solid ${token.colorBorder}`,
-                background: color,
-                cursor: 'pointer',
-                padding: 0,
-              }}
+              style={swatchStyle(color)}
             />
           ))}
           {hasTextSelection && (

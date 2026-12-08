@@ -81,7 +81,7 @@ const projectReferenceBoardApiService = {
   updateComment: async (
     projectId: string,
     commentId: string,
-    body: { body?: string; is_resolved?: boolean }
+    body: { body?: string; is_resolved?: boolean; x?: number; y?: number }
   ): Promise<IServerResponse<IReferenceComment>> => {
     const response = await apiClient.put<IServerResponse<IReferenceComment>>(
       `${root(projectId)}/comments/${commentId}`,
