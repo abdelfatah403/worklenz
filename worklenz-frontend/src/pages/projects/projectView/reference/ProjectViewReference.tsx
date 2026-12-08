@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  AppstoreAddOutlined,
+  ArrowRightOutlined,
   BorderOuterOutlined,
   BorderOutlined,
   ExpandOutlined,
@@ -19,7 +21,10 @@ import {
   FontSizeOutlined,
   HighlightOutlined,
   LineOutlined,
+  RedoOutlined,
   SelectOutlined,
+  TableOutlined,
+  UndoOutlined,
   VerticalAlignBottomOutlined,
   VerticalAlignTopOutlined,
   ZoomInOutlined,
@@ -60,6 +65,10 @@ import logger from '@/utils/errorLogger';
 import { BoardItemView } from './BoardItemView';
 import { BoardCommentsLayer, buildThreads } from './BoardComments';
 import { useReferenceBoard } from './useReferenceBoard';
+import { SnapGuide, computeSnap } from './board-snapping';
+import { computePackPatches } from './board-layout';
+import { createBoardHistory } from './board-history';
+import { buildTemplateItems } from './board-template';
 import {
   FILL_COLORS,
   IRect,
@@ -77,20 +86,33 @@ import {
   prepareImage,
   rectsIntersect,
   screenToWorld,
+  thinPoints,
   zoomAt,
 } from './board-utils';
 
-type Tool = 'select' | 'hand' | 'text' | 'note' | 'shape' | 'frame' | 'line' | 'draw' | 'comment';
-type BoxTool = 'text' | 'note' | 'shape' | 'frame';
+type BoxTool = 'text' | 'note' | 'shape' | 'ellipse' | 'diamond' | 'frame';
+type LineTool = 'line' | 'arrow';
+type Tool = 'select' | 'hand' | BoxTool | LineTool | 'draw' | 'comment';
 type Handle = 'nw' | 'ne' | 'sw' | 'se';
 type Point = { x: number; y: number };
 
 type DragState =
   | { kind: 'pan'; sx: number; sy: number; view: IBoardView }
-  | { kind: 'move'; start: Point; origins: Map<string, Point>; hasMoved: boolean }
-  | { kind: 'resize'; start: Point; handle: Handle; item: IReferenceItem }
+  | {
+      kind: 'move';
+      start: Point;
+      origins: Map<string, Point>;
+      hasMoved: boolean;
+      /** Box around everything being moved, and the boxes it can align to. */
+      box: IRect | null;
+      targets: IRect[];
+      dx: number;
+      dy: number;
+      before: IReferenceItem[];
+    }
+  | { kind: 'resize'; start: Point; handle: Handle; item: IReferenceItem; before: IReferenceItem[] }
   | { kind: 'marquee'; start: Point; isAdditive: boolean }
-  | { kind: 'create'; tool: BoxTool | 'line'; start: Point }
+  | { kind: 'create'; tool: BoxTool | LineTool; start: Point }
   | { kind: 'draw'; points: number[][] }
   // Runs on release: focusing an input during the press would lose focus to the board again.
   | { kind: 'release'; run: () => void };
@@ -102,9 +124,13 @@ const DEFAULT_SIZE: Record<BoxTool, [number, number]> = {
   text: [240, 44],
   note: [180, 180],
   shape: [220, 120],
+  ellipse: [200, 140],
+  diamond: [200, 160],
   frame: [640, 420],
 };
 const IMPORT_CHUNK = 500;
+// How close (screen px) an edge must be to another item's edge to snap to it.
+const SNAP_DISTANCE = 6;
 
 /**
  * Project "Reference" tab: a free-form board (like a whiteboard) where the
@@ -128,7 +154,7 @@ const ProjectViewReference = () => {
       );
     }, [messageApi, t])
   );
-  const { items, comments, reload, addItems, patchItems, removeItems } = board;
+  const { items, itemsRef, comments, reload, addItems, patchItems, removeItems, replaceItems } = board;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -137,8 +163,7 @@ const ProjectViewReference = () => {
   const isSpaceDownRef = useRef(false);
   const hasFittedRef = useRef(false);
   const lastPressRef = useRef<{ id: string; time: number } | null>(null);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const [history] = useState(() => createBoardHistory<IReferenceItem[]>());
 
   const [view, setView] = useState<IBoardView>({ x: 0, y: 0, scale: 1 });
   const viewRef = useRef(view);
@@ -154,16 +179,43 @@ const ProjectViewReference = () => {
   const [shouldShowResolved, setShouldShowResolved] = useState(false);
   const [isCommentListOpen, setIsCommentListOpen] = useState(false);
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
+  const [guides, setGuides] = useState<SnapGuide[]>([]);
+  // Bumped whenever the undo / redo stacks change, to refresh the buttons.
+  const [, setHistoryVersion] = useState(0);
+
+  /** Remembers the board as it is (or was, for drags) so the next change can be undone. */
+  const record = useCallback(
+    (snapshot: IReferenceItem[] = itemsRef.current) => {
+      history.push(snapshot);
+      setHistoryVersion(v => v + 1);
+    },
+    [history, itemsRef]
+  );
+
+  const stepHistory = useCallback(
+    (direction: 'undo' | 'redo') => {
+      const target = history[direction](itemsRef.current);
+      if (!target) return;
+      replaceItems(target);
+      setSelectedIds([]);
+      setEditingId(null);
+      setHistoryVersion(v => v + 1);
+    },
+    [history, itemsRef, replaceItems]
+  );
 
   useEffect(() => {
+    // A fresh copy from the server starts a fresh history.
+    history.clear();
+    setHistoryVersion(v => v + 1);
     void reload();
-  }, [reload, refreshTimestamp]);
+  }, [history, reload, refreshTimestamp]);
 
   const fitToContent = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
     setView(fitView(getBounds(itemsRef.current), el.clientWidth, el.clientHeight));
-  }, []);
+  }, [itemsRef]);
 
   // Show the whole board the first time it loads.
   useEffect(() => {
@@ -275,13 +327,14 @@ const ProjectViewReference = () => {
         );
       }
       if (created.length) {
+        record();
         void addItems(created);
         setSelectedIds(created.map(item => item.id));
         setTool('select');
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projectId, addItems, messageApi, t]
+    [projectId, addItems, messageApi, record, t]
   );
 
   const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
@@ -331,6 +384,7 @@ const ProjectViewReference = () => {
         z_index: item.z_index + zBase,
         data: image ? { ...item.data, image_id: imageIds.get(image) } : item.data,
       }));
+      record();
       for (let i = 0; i < newItems.length; i += IMPORT_CHUNK) {
         await addItems(newItems.slice(i, i + IMPORT_CHUNK));
       }
@@ -400,7 +454,13 @@ const ProjectViewReference = () => {
 
     const handle = target.closest<HTMLElement>('[data-handle]')?.dataset.handle as Handle | undefined;
     if (handle && selectedItems.length === 1) {
-      dragRef.current = { kind: 'resize', start: world, handle, item: selectedItems[0] };
+      dragRef.current = {
+        kind: 'resize',
+        start: world,
+        handle,
+        item: selectedItems[0],
+        before: itemsRef.current,
+      };
       return;
     }
 
@@ -445,7 +505,24 @@ const ProjectViewReference = () => {
       );
     const origins = new Map<string, Point>();
     all.forEach(item => moving.has(item.id) && origins.set(item.id, { x: item.x, y: item.y }));
-    dragRef.current = { kind: 'move', start: world, origins, hasMoved: false };
+
+    // Snap targets: the other items currently on screen (lines and drawings excluded).
+    const el = containerRef.current;
+    const topLeft = screenToWorld(viewRef.current, 0, 0);
+    const bottomRight = screenToWorld(viewRef.current, el?.clientWidth ?? 0, el?.clientHeight ?? 0);
+    const screenRect = normalizeRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+    const isBox = (item: IReferenceItem) => item.type !== 'line' && item.type !== 'draw';
+    dragRef.current = {
+      kind: 'move',
+      start: world,
+      origins,
+      hasMoved: false,
+      box: getBounds(all.filter(item => moving.has(item.id) && isBox(item))),
+      targets: all.filter(item => !moving.has(item.id) && isBox(item) && rectsIntersect(screenRect, item)),
+      dx: 0,
+      dy: 0,
+      before: all,
+    };
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -458,10 +535,22 @@ const ProjectViewReference = () => {
         setView({ ...drag.view, x: drag.view.x + sx - drag.sx, y: drag.view.y + sy - drag.sy });
         break;
       case 'move': {
-        const dx = world.x - drag.start.x;
-        const dy = world.y - drag.start.y;
+        let dx = world.x - drag.start.x;
+        let dy = world.y - drag.start.y;
         if (!drag.hasMoved && Math.hypot(dx, dy) * viewRef.current.scale < 3) break;
         drag.hasMoved = true;
+        // Align to nearby items; hold Alt to move freely.
+        if (drag.box && !e.altKey) {
+          const moved = { ...drag.box, x: drag.box.x + dx, y: drag.box.y + dy };
+          const snap = computeSnap(moved, drag.targets, SNAP_DISTANCE / viewRef.current.scale);
+          dx += snap.x - moved.x;
+          dy += snap.y - moved.y;
+          setGuides(snap.guides);
+        } else {
+          setGuides([]);
+        }
+        drag.dx = dx;
+        drag.dy = dy;
         patchItems(
           [...drag.origins].map(([id, origin]) => ({ id, x: origin.x + dx, y: origin.y + dy })),
           false
@@ -473,7 +562,7 @@ const ProjectViewReference = () => {
         break;
       case 'marquee':
       case 'create':
-        if (drag.kind === 'create' && drag.tool === 'line') {
+        if (drag.kind === 'create' && (drag.tool === 'line' || drag.tool === 'arrow')) {
           setDraftPoints([
             [drag.start.x, drag.start.y],
             [world.x, world.y],
@@ -494,6 +583,7 @@ const ProjectViewReference = () => {
     dragRef.current = null;
     setDraftRect(null);
     setDraftPoints(null);
+    setGuides([]);
     if (!drag) return;
     const { world } = eventPoint(e);
     const scale = viewRef.current.scale;
@@ -504,12 +594,14 @@ const ProjectViewReference = () => {
         break;
       case 'move':
         if (drag.hasMoved) {
-          const dx = world.x - drag.start.x;
-          const dy = world.y - drag.start.y;
-          patchItems([...drag.origins].map(([id, o]) => ({ id, x: o.x + dx, y: o.y + dy })));
+          record(drag.before);
+          patchItems(
+            [...drag.origins].map(([id, o]) => ({ id, x: o.x + drag.dx, y: o.y + drag.dy }))
+          );
         }
         break;
       case 'resize':
+        record(drag.before);
         patchItems([resizeItem(drag.item, drag.handle, drag.start, world, e.shiftKey)]);
         break;
       case 'marquee': {
@@ -521,13 +613,19 @@ const ProjectViewReference = () => {
       }
       case 'draw':
         if (drag.points.length > 1) {
+          record();
           void addItems([
-            pathItemFromPoints('draw', drag.points, { stroke_width: 3 / scale }, zRange().max + 1),
+            pathItemFromPoints(
+              'draw',
+              thinPoints(drag.points, 2 / scale),
+              { stroke_width: 3 / scale },
+              zRange().max + 1
+            ),
           ]);
         }
         break;
       case 'create': {
-        if (drag.tool === 'line') {
+        if (drag.tool === 'line' || drag.tool === 'arrow') {
           if (Math.hypot(world.x - drag.start.x, world.y - drag.start.y) * scale < 4) break;
           const line = pathItemFromPoints(
             'line',
@@ -535,9 +633,10 @@ const ProjectViewReference = () => {
               [drag.start.x, drag.start.y],
               [world.x, world.y],
             ],
-            { stroke_width: 2 / scale },
+            { stroke_width: 2 / scale, ...(drag.tool === 'arrow' ? { arrow: true } : {}) },
             zRange().max + 1
           );
+          record();
           void addItems([line]);
           setSelectedIds([line.id]);
           setTool('select');
@@ -555,6 +654,7 @@ const ProjectViewReference = () => {
           zRange(),
           t('referenceFrameDefault', { defaultValue: 'Frame' })
         );
+        record();
         void addItems([item]);
         setSelectedIds([item.id]);
         setEditingId(item.id);
@@ -577,6 +677,12 @@ const ProjectViewReference = () => {
       setTool('select');
       setCommentDraft(null);
       setActiveCommentId(null);
+    } else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      stepHistory(e.shiftKey ? 'redo' : 'undo');
+    } else if (e.key.toLowerCase() === 'y' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      stepHistory('redo');
     } else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       setSelectedIds(itemsRef.current.map(item => item.id));
@@ -586,6 +692,7 @@ const ProjectViewReference = () => {
   // ---- Selection actions ---------------------------------------------------
 
   const deleteSelection = () => {
+    record();
     removeItems(selectedIds);
     setSelectedIds([]);
   };
@@ -596,6 +703,8 @@ const ProjectViewReference = () => {
       const data = change(item);
       if (data) patches.push({ id: item.id, data: { ...item.data, ...data } });
     });
+    if (!patches.length) return;
+    record();
     patchItems(patches);
   };
 
@@ -616,6 +725,7 @@ const ProjectViewReference = () => {
 
   const reorderSelection = (toFront: boolean) => {
     const { min, max } = zRange();
+    record();
     patchItems(
       selectedItems.map((item, index) => ({
         id: item.id,
@@ -630,14 +740,60 @@ const ProjectViewReference = () => {
       const item = itemsRef.current.find(i => i.id === id);
       if (!item) return;
       if (item.type === 'text' && !text.trim()) {
+        record();
         removeItems([id]);
         setSelectedIds(prev => prev.filter(selected => selected !== id));
         return;
       }
-      if (text !== (item.data.text ?? '')) patchItems([{ id, data: { ...item.data, text } }]);
+      if (text !== (item.data.text ?? '')) {
+        record();
+        patchItems([{ id, data: { ...item.data, text } }]);
+      }
     },
-    [patchItems, removeItems]
+    [itemsRef, patchItems, record, removeItems]
   );
+
+  /** Lays the selected images out in tidy rows, keeping their proportions. */
+  const arrangeSelection = () => {
+    const images = selectedItems.filter(item => item.type === 'image');
+    const bounds = getBounds(images);
+    if (images.length < 2 || !bounds) return;
+    const heights = images.map(item => item.height).sort((a, b) => a - b);
+    const rowHeight = heights[Math.floor(heights.length / 2)];
+    const area = images.reduce((sum, item) => sum + item.width * item.height, 0);
+    // Keep the current spread when the images are already side by side;
+    // otherwise aim for a block about 16:9.
+    const width = Math.max(bounds.width, Math.sqrt((area * 16) / 9));
+    // Reading order: top to bottom, then left to right.
+    const ordered = [...images].sort((a, b) =>
+      Math.abs(a.y - b.y) > rowHeight / 2 ? a.y - b.y : a.x - b.x
+    );
+    const patches = computePackPatches(ordered, { x: bounds.x, y: bounds.y, width }, {
+      rowHeight,
+      gap: rowHeight * 0.05,
+    });
+    record();
+    patchItems(patches);
+  };
+
+  const addTemplate = () => {
+    const template = buildTemplateItems(project?.name ?? '');
+    // Keep what is already on the board: the template goes to its right.
+    const existing = getBounds(itemsRef.current);
+    const dx = existing ? existing.x + existing.width + 400 : 0;
+    const dy = existing ? existing.y : 0;
+    const { min, max } = zRange();
+    record();
+    void addItems(
+      template.map(item => ({
+        ...item,
+        x: item.x + dx,
+        y: item.y + dy,
+        z_index: item.type === 'frame' ? min - 1 : max + item.z_index,
+      }))
+    );
+    setTimeout(fitToContent, 0);
+  };
 
   // ---- Comments --------------------------------------------------------------
 
@@ -716,8 +872,11 @@ const ProjectViewReference = () => {
     { key: 'text', icon: <FontSizeOutlined />, label: t('referenceToolText', { defaultValue: 'Text' }) },
     { key: 'note', icon: <FileTextOutlined />, label: t('referenceToolNote', { defaultValue: 'Sticky note' }) },
     { key: 'shape', icon: <BorderOutlined />, label: t('referenceToolShape', { defaultValue: 'Box' }) },
+    { key: 'ellipse', icon: <ShapeIcon kind="ellipse" />, label: t('referenceToolEllipse', { defaultValue: 'Ellipse' }) },
+    { key: 'diamond', icon: <ShapeIcon kind="diamond" />, label: t('referenceToolDiamond', { defaultValue: 'Diamond' }) },
     { key: 'frame', icon: <BorderOuterOutlined />, label: t('referenceToolFrame', { defaultValue: 'Frame' }) },
     { key: 'line', icon: <LineOutlined />, label: t('referenceToolLine', { defaultValue: 'Line' }) },
+    { key: 'arrow', icon: <ArrowRightOutlined />, label: t('referenceToolArrow', { defaultValue: 'Arrow' }) },
     { key: 'draw', icon: <HighlightOutlined />, label: t('referenceToolDraw', { defaultValue: 'Pen' }) },
     { key: 'comment', icon: <CommentOutlined />, label: t('referenceToolComment', { defaultValue: 'Comment' }) },
   ];
@@ -750,6 +909,13 @@ const ProjectViewReference = () => {
       onDrop={handleDrop}
       onDragOver={e => e.preventDefault()}
       onContextMenu={e => e.preventDefault()}
+      onClick={e => {
+        // After a toolbar button, give the keyboard back to the board (Delete, Ctrl+Z…).
+        const target = e.target as HTMLElement;
+        if (e.currentTarget.contains(target) && target.closest('[data-board-ui]')) {
+          containerRef.current?.focus({ preventScroll: true });
+        }
+      }}
       style={{
         position: 'relative',
         marginTop: 12,
@@ -826,6 +992,21 @@ const ProjectViewReference = () => {
               }}
             />
           ))}
+
+        {guides.map((guide, index) => (
+          <div
+            key={`guide-${index}`}
+            style={{
+              position: 'absolute',
+              left: guide.axis === 'x' ? guide.pos : guide.from,
+              top: guide.axis === 'x' ? guide.from : guide.pos,
+              width: guide.axis === 'x' ? px : guide.to - guide.from,
+              height: guide.axis === 'x' ? guide.to - guide.from : px,
+              background: token.colorError,
+              pointerEvents: 'none',
+            }}
+          />
+        ))}
 
         {draftRect && (
           <div
@@ -905,7 +1086,13 @@ const ProjectViewReference = () => {
       />
 
       {/* Tools */}
-      <Flex vertical gap={2} data-board-ui style={{ ...panelStyle, left: 12, top: 12 }}>
+      <Flex
+        vertical
+        wrap="wrap"
+        gap={2}
+        data-board-ui
+        style={{ ...panelStyle, left: 12, top: 12, maxHeight: 'calc(100% - 24px)' }}
+      >
         {tools.map(entry => (
           <Tooltip key={entry.key} title={entry.label} placement="right">
             <Button
@@ -934,6 +1121,15 @@ const ProjectViewReference = () => {
             {t('referenceComments', { defaultValue: 'Comments' })}
           </Button>
         </Badge>
+        <Tooltip
+          title={t('referenceTemplateHint', {
+            defaultValue: 'Add the standard sections (references, aerials, panoramas, stills, animation, post production)',
+          })}
+        >
+          <Button type="text" icon={<AppstoreAddOutlined />} onClick={addTemplate}>
+            {t('referenceTemplate', { defaultValue: 'Add template' })}
+          </Button>
+        </Tooltip>
         <Tooltip title={t('referenceImportHint', { defaultValue: 'Import a board export (.zip)' })}>
           <Button type="text" icon={<ImportOutlined />} onClick={() => importInputRef.current?.click()}>
             {t('referenceImport', { defaultValue: 'Import' })}
@@ -981,6 +1177,17 @@ const ProjectViewReference = () => {
               </Tooltip>
             </>
           )}
+          {selectedItems.filter(item => item.type === 'image').length > 1 && (
+            <Tooltip title={t('referenceArrange', { defaultValue: 'Arrange images in a grid' })}>
+              <Button
+                type="text"
+                size="small"
+                icon={<TableOutlined />}
+                aria-label={t('referenceArrange', { defaultValue: 'Arrange images in a grid' })}
+                onClick={arrangeSelection}
+              />
+            </Tooltip>
+          )}
           <Tooltip title={t('referenceBringFront', { defaultValue: 'Bring to front' })}>
             <Button
               type="text"
@@ -1014,6 +1221,24 @@ const ProjectViewReference = () => {
 
       {/* Zoom */}
       <Flex gap={2} align="center" data-board-ui style={{ ...panelStyle, right: 12, bottom: 12 }}>
+        <Tooltip title={t('referenceUndo', { defaultValue: 'Undo (Ctrl+Z)' })}>
+          <Button
+            type="text"
+            icon={<UndoOutlined />}
+            disabled={!history.canUndo()}
+            aria-label={t('referenceUndo', { defaultValue: 'Undo (Ctrl+Z)' })}
+            onClick={() => stepHistory('undo')}
+          />
+        </Tooltip>
+        <Tooltip title={t('referenceRedo', { defaultValue: 'Redo (Ctrl+Shift+Z)' })}>
+          <Button
+            type="text"
+            icon={<RedoOutlined />}
+            disabled={!history.canRedo()}
+            aria-label={t('referenceRedo', { defaultValue: 'Redo (Ctrl+Shift+Z)' })}
+            onClick={() => stepHistory('redo')}
+          />
+        </Tooltip>
         <Button
           type="text"
           icon={<ZoomOutOutlined />}
@@ -1184,20 +1409,42 @@ const createBoxItem = (
   frameLabel: string
 ): IReferenceItem => {
   const fontSize = Math.max(1, Math.round((16 / scale) * 100) / 100);
+  const outline: IReferenceItemData = {
+    text: '',
+    fill: '#ffffff',
+    stroke: '#595959',
+    stroke_width: 2 / scale,
+    font_size: fontSize,
+  };
   const data: Record<BoxTool, IReferenceItemData> = {
     text: { text: '', font_size: fontSize },
     note: { text: '', fill: NOTE_COLORS[0], font_size: fontSize },
-    shape: { text: '', fill: '#ffffff', stroke: '#595959', stroke_width: 2 / scale, font_size: fontSize },
+    shape: outline,
+    ellipse: { ...outline, shape: 'ellipse' },
+    diamond: { ...outline, shape: 'diamond' },
     frame: { text: frameLabel, fill: '#ffffff', font_size: fontSize },
   };
   return {
     id: newId(),
-    type,
+    type: type === 'ellipse' || type === 'diamond' ? 'shape' : type,
     ...rect,
     // Frames sit behind the things placed on them.
     z_index: type === 'frame' ? z.min - 1 : z.max + 1,
     data: data[type],
   };
 };
+
+/** Small outline icons for the shape tools that Ant Design has no icon for. */
+const ShapeIcon = ({ kind }: { kind: 'ellipse' | 'diamond' }) => (
+  <span role="img" className="anticon">
+    <svg width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      {kind === 'ellipse' ? (
+        <ellipse cx="8" cy="8" rx="6.5" ry="5" />
+      ) : (
+        <polygon points="8,1.5 14.5,8 8,14.5 1.5,8" strokeLinejoin="round" />
+      )}
+    </svg>
+  </span>
+);
 
 export default ProjectViewReference;

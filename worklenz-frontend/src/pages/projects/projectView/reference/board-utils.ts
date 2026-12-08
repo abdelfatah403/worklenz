@@ -127,6 +127,59 @@ export const pathFromPoints = (points: number[][], width: number, height: number
     .map((p, i) => `${i ? 'L' : 'M'}${(p[0] * width).toFixed(2)} ${(p[1] * height).toFixed(2)}`)
     .join(' ');
 
+const mid = (a: number[], b: number[]): number[] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const fmt = (p: number[]): string => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+
+/**
+ * Smooth path through hand-drawn points: each point becomes the control point
+ * of a quadratic curve that ends halfway to the next point.
+ *
+ * Technique adapted from Excalidraw's `getSvgPathFromStroke`
+ * (https://github.com/excalidraw/excalidraw, MIT License, Copyright (c) 2020
+ * Excalidraw). See THIRD_PARTY_NOTICES.md in this folder.
+ */
+export const smoothPathFromPoints = (points: number[][], width: number, height: number): string => {
+  const px = points.map(p => [p[0] * width, p[1] * height]);
+  if (px.length < 3) return pathFromPoints(points, width, height);
+  const last = px.length - 1;
+  const parts = [`M${fmt(px[0])}`];
+  for (let i = 1; i < last; i++) parts.push(`Q${fmt(px[i])} ${fmt(mid(px[i], px[i + 1]))}`);
+  parts.push(`L${fmt(px[last])}`);
+  return parts.join(' ');
+};
+
+/** Drops points closer than `minDistance` to the previous kept one (keeps both ends). */
+export const thinPoints = (points: number[][], minDistance: number): number[][] => {
+  if (points.length < 3) return points;
+  const kept = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = kept[kept.length - 1];
+    if (Math.hypot(points[i][0] - prev[0], points[i][1] - prev[1]) >= minDistance) kept.push(points[i]);
+  }
+  kept.push(points[points.length - 1]);
+  return kept;
+};
+
+/** Filled triangle at the end of a line, pointing along its last segment. */
+export const arrowHeadPath = (
+  points: number[][],
+  width: number,
+  height: number,
+  size: number
+): string => {
+  if (points.length < 2) return '';
+  const [tx, ty] = [points[points.length - 1][0] * width, points[points.length - 1][1] * height];
+  const [fx, fy] = [points[points.length - 2][0] * width, points[points.length - 2][1] * height];
+  const length = Math.hypot(tx - fx, ty - fy);
+  if (!length) return '';
+  const ux = (tx - fx) / length;
+  const uy = (ty - fy) / length;
+  const bx = tx - ux * size;
+  const by = ty - uy * size;
+  const half = size * 0.45;
+  return `M${fmt([tx, ty])} L${fmt([bx - uy * half, by + ux * half])} L${fmt([bx + uy * half, by - ux * half])} Z`;
+};
+
 const loadImage = (blob: Blob): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);

@@ -16,7 +16,13 @@ const SAVE_DELAY_MS = 400;
  * updates (drag, resize, typing) merged into one request.
  */
 export const useReferenceBoard = (projectId: string | null, onSaveError: () => void) => {
-  const [items, setItems] = useState<IReferenceItem[]>([]);
+  const [items, setItemsState] = useState<IReferenceItem[]>([]);
+  // Always the latest list, also between renders (several changes in one tick).
+  const itemsRef = useRef<IReferenceItem[]>([]);
+  const setItems = useCallback((update: (prev: IReferenceItem[]) => IReferenceItem[]) => {
+    itemsRef.current = update(itemsRef.current);
+    setItemsState(itemsRef.current);
+  }, []);
   const [comments, setComments] = useState<IReferenceComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -60,7 +66,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
       await queueRef.current;
       const res = await projectReferenceBoardApiService.get(projectId);
       if (!res.done) throw new Error(res.message || 'Failed to load board');
-      setItems(res.body.items ?? []);
+      setItems(() => res.body.items ?? []);
       setComments(res.body.comments ?? []);
     } catch (error) {
       logger.error('Error loading reference board', error);
@@ -68,7 +74,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
     } finally {
       setIsLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, setItems]);
 
   // Send anything still waiting when the tab is left.
   useEffect(() => flush, [flush]);
@@ -83,7 +89,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
         return res.body;
       });
     },
-    [enqueue, projectId]
+    [enqueue, projectId, setItems]
   );
 
   /** Applies patches locally; with `persist` they are also saved (debounced). */
@@ -104,7 +110,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(flush, SAVE_DELAY_MS);
     },
-    [flush]
+    [flush, setItems]
   );
 
   const removeItems = useCallback(
@@ -113,12 +119,31 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
       const idSet = new Set(ids);
       ids.forEach(id => pendingRef.current.delete(id));
       setItems(prev => prev.filter(item => !idSet.has(item.id)));
+      // Anything still waiting to be saved for other items goes first, in order.
+      flush();
       void enqueue(async () => {
         const res = await projectReferenceBoardApiService.deleteItems(projectId, ids);
         if (!res.done) throw new Error(res.message || 'Delete failed');
       });
     },
-    [enqueue, projectId]
+    [enqueue, flush, projectId, setItems]
+  );
+
+  /** Makes the board equal to `target` (used by undo / redo). */
+  const replaceItems = useCallback(
+    (target: IReferenceItem[]) => {
+      const current = new Map(itemsRef.current.map(item => [item.id, item]));
+      const wanted = new Map(target.map(item => [item.id, item]));
+      const toRemove = [...current.keys()].filter(id => !wanted.has(id));
+      const toAdd = target.filter(item => !current.has(item.id));
+      const toPatch = target
+        .filter(item => current.has(item.id) && current.get(item.id) !== item)
+        .map(({ id, x, y, width, height, z_index, data }) => ({ id, x, y, width, height, z_index, data }));
+      if (toRemove.length) removeItems(toRemove);
+      if (toAdd.length) void addItems(toAdd);
+      if (toPatch.length) patchItems(toPatch);
+    },
+    [addItems, patchItems, removeItems]
   );
 
   const addComment = useCallback(
@@ -160,6 +185,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
 
   return {
     items,
+    itemsRef,
     comments,
     isLoading,
     hasError,
@@ -167,6 +193,7 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
     addItems,
     patchItems,
     removeItems,
+    replaceItems,
     addComment,
     setCommentResolved,
     removeComment,

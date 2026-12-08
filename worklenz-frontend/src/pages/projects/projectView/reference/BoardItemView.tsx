@@ -2,7 +2,7 @@ import { CSSProperties, memo, useEffect, useRef, useState } from 'react';
 
 import projectReferenceBoardApiService from '@/api/projects/project-reference-board.api.service';
 import { IReferenceItem } from '@/types/project/reference-board.types';
-import { pathFromPoints } from './board-utils';
+import { arrowHeadPath, pathFromPoints, smoothPathFromPoints } from './board-utils';
 
 interface BoardItemViewProps {
   item: IReferenceItem;
@@ -35,8 +35,14 @@ export const BoardItemView = memo(
     if (isPath) {
       const w = Math.max(item.width, 1);
       const h = Math.max(item.height, 1);
-      const d = pathFromPoints(data.points ?? [], item.width, item.height);
+      const points = data.points ?? [];
+      const d =
+        item.type === 'draw'
+          ? smoothPathFromPoints(points, item.width, item.height)
+          : pathFromPoints(points, item.width, item.height);
       const strokeWidth = data.stroke_width ?? 2;
+      const stroke = data.stroke ?? defaultColor;
+      const head = data.arrow ? arrowHeadPath(points, item.width, item.height, strokeWidth * 5) : '';
       return (
         <div data-item-id={item.id} style={box}>
           <svg width={w} height={h} style={{ overflow: 'visible', display: 'block' }}>
@@ -50,12 +56,22 @@ export const BoardItemView = memo(
             <path
               d={d}
               fill="none"
-              stroke={data.stroke ?? defaultColor}
+              stroke={stroke}
               strokeWidth={strokeWidth}
               strokeLinecap="round"
               strokeLinejoin="round"
               style={{ pointerEvents: 'none' }}
             />
+            {head && (
+              <path
+                d={head}
+                fill={stroke}
+                stroke={stroke}
+                strokeWidth={strokeWidth}
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }}
+              />
+            )}
           </svg>
         </div>
       );
@@ -92,11 +108,13 @@ export const BoardItemView = memo(
         overflow: 'hidden',
       };
     } else if (item.type === 'shape') {
+      const isDiamond = data.shape === 'diamond';
       surface = {
-        background: data.fill ?? '#ffffff',
-        border: `${data.stroke_width ?? 2}px solid ${data.stroke ?? '#595959'}`,
-        borderRadius: Math.min(item.width, item.height) * 0.12,
-        padding: fontSize * 0.4,
+        // A diamond is drawn as an SVG outline behind the text (see below).
+        background: isDiamond ? 'transparent' : (data.fill ?? '#ffffff'),
+        border: isDiamond ? undefined : `${data.stroke_width ?? 2}px solid ${data.stroke ?? '#595959'}`,
+        borderRadius: data.shape === 'ellipse' ? '50%' : Math.min(item.width, item.height) * 0.12,
+        padding: isDiamond ? `${item.height * 0.25}px ${item.width * 0.25}px` : fontSize * 0.4,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -110,9 +128,26 @@ export const BoardItemView = memo(
     }
 
     const isFrame = item.type === 'frame';
+    const isDiamond = item.type === 'shape' && data.shape === 'diamond';
+    const sw = data.stroke_width ?? 2;
 
     return (
       <div data-item-id={item.id} style={{ ...box, ...surface, cursor: 'move' }}>
+        {isDiamond && (
+          <svg
+            width={item.width}
+            height={item.height}
+            style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}
+          >
+            <polygon
+              points={`${item.width / 2},${sw / 2} ${item.width - sw / 2},${item.height / 2} ${item.width / 2},${item.height - sw / 2} ${sw / 2},${item.height / 2}`}
+              fill={data.fill ?? '#ffffff'}
+              stroke={data.stroke ?? '#595959'}
+              strokeWidth={sw}
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
         {isEditing ? (
           <TextEditor
             initial={data.text ?? ''}
@@ -121,7 +156,14 @@ export const BoardItemView = memo(
             onCommit={text => onCommitText(item.id, text)}
           />
         ) : (
-          <div style={{ ...textStyle, width: '100%', ...(isFrame ? frameTitleStyle(fontSize) : {}) }}>
+          <div
+            style={{
+              ...textStyle,
+              width: '100%',
+              position: 'relative',
+              ...(isFrame ? frameTitleStyle(fontSize) : {}),
+            }}
+          >
             {data.text}
           </div>
         )}

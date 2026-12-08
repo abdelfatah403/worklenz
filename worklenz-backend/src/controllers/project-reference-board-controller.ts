@@ -9,6 +9,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import { deleteObject, getObjectBuffer, getRootDir, uploadBuffer } from "../shared/storage";
 import { getProjectAccessForRequest } from "../shared/project-access";
+import { log_error } from "../shared/utils";
 
 const ITEM_TYPES = new Set(["image", "text", "note", "shape", "frame", "line", "draw"]);
 const MAX_ITEMS_PER_REQUEST = 1000;
@@ -123,6 +124,30 @@ const COMMENT_SELECT = `
 `;
 
 /**
+ * Deletes stored images no board item uses any more. Runs when a board is
+ * opened rather than when an item is deleted, so a delete can still be undone.
+ * Fresh uploads are skipped: their item may not have been saved yet.
+ */
+async function purgeUnusedImages(projectId: string): Promise<void> {
+  try {
+    const orphans = await db.query(
+      `DELETE FROM project_reference_images img
+       WHERE img.project_id = $1
+         AND img.created_at < NOW() - INTERVAL '1 hour'
+         AND NOT EXISTS (
+           SELECT 1 FROM project_reference_items i
+           WHERE i.project_id = $1 AND i.data->>'image_id' = img.id::text
+         )
+       RETURNING storage_key`,
+      [projectId]
+    );
+    for (const row of orphans.rows) void deleteObject(row.storage_key);
+  } catch (error) {
+    log_error(error);
+  }
+}
+
+/**
  * Per-project reference board (the project's "Reference" tab).
  * Access is enforced by the router (non-guest project access).
  */
@@ -130,6 +155,8 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
   @HandleExceptions()
   public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const { projectId } = req.params;
+
+    void purgeUnusedImages(projectId);
 
     const [items, comments] = await Promise.all([
       db.query(
@@ -208,28 +235,9 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     const result = await db.query(
       `DELETE FROM project_reference_items
        WHERE project_id = $1 AND id = ANY($2::uuid[])
-       RETURNING type, data->>'image_id' AS image_id`,
+       RETURNING id`,
       [projectId, ids]
     );
-
-    // Remove stored images that no remaining item on this board still uses.
-    const imageIds = result.rows
-      .filter(row => row.type === "image" && typeof row.image_id === "string" && UUID_RE.test(row.image_id))
-      .map(row => row.image_id as string);
-
-    if (imageIds.length) {
-      const orphans = await db.query(
-        `DELETE FROM project_reference_images img
-         WHERE img.project_id = $1 AND img.id = ANY($2::uuid[])
-           AND NOT EXISTS (
-             SELECT 1 FROM project_reference_items i
-             WHERE i.project_id = $1 AND i.data->>'image_id' = img.id::text
-           )
-         RETURNING storage_key`,
-        [projectId, imageIds]
-      );
-      for (const row of orphans.rows) void deleteObject(row.storage_key);
-    }
 
     return res.status(200).send(new ServerResponse(true, { deleted: result.rowCount ?? 0 }));
   }

@@ -12,6 +12,10 @@ export interface IReferenceItemData {
   bold?: boolean;
   align?: 'left' | 'center' | 'right';
   points?: number[][];
+  /** Shape items: outline to draw (a rounded box when omitted). */
+  shape?: 'rect' | 'ellipse' | 'diamond';
+  /** Line items: draw an arrowhead at the end point. */
+  arrow?: boolean;
 }
 
 export interface IReferenceItem {
