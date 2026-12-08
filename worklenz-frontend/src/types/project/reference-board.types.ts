@@ -1,0 +1,56 @@
+export type ReferenceItemType = 'image' | 'text' | 'note' | 'shape' | 'frame' | 'line' | 'draw';
+
+/** Type-specific payload of a board item. Points are normalized (0..1) to the item's box. */
+export interface IReferenceItemData {
+  image_id?: string;
+  text?: string;
+  fill?: string;
+  stroke?: string;
+  stroke_width?: number;
+  color?: string;
+  font_size?: number;
+  bold?: boolean;
+  align?: 'left' | 'center' | 'right';
+  points?: number[][];
+}
+
+export interface IReferenceItem {
+  id: string;
+  type: ReferenceItemType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z_index: number;
+  data: IReferenceItemData;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type IReferenceItemPatch = Partial<Omit<IReferenceItem, 'id' | 'type'>> & { id: string };
+
+export interface IReferenceComment {
+  id: string;
+  parent_id: string | null;
+  x: number;
+  y: number;
+  body: string;
+  is_resolved: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  author_name: string;
+  author_avatar: string | null;
+}
+
+export interface IReferenceBoard {
+  items: IReferenceItem[];
+  comments: IReferenceComment[];
+}
+
+export interface IBoardView {
+  x: number;
+  y: number;
+  scale: number;
+}
