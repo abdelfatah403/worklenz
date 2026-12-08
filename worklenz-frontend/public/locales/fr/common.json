@@ -178,5 +178,14 @@
   "sidebarUpgradeLabel": "AMÉLIORER",
   "sidebarUpgradeTooltip": "Changer de forfait",
   "sidebarTrialTooltip_one": "Il reste {{count}} jour d’essai",
-  "sidebarTrialTooltip_other": "Il reste {{count}} jours d’essai"
+  "sidebarTrialTooltip_other": "Il reste {{count}} jours d’essai",
+  "voiceRecord": "Enregistrer un message vocal",
+  "voiceRecording": "Enregistrement d’un message vocal",
+  "voiceStop": "Terminer l’enregistrement",
+  "voiceCancel": "Supprimer l’enregistrement",
+  "voiceUnsupported": "L’enregistrement vocal n’est pas pris en charge par ce navigateur.",
+  "voiceDenied": "L’accès au microphone a été bloqué. Autorisez le microphone pour ce site et réessayez.",
+  "voiceNoDevice": "Aucun microphone n’a été trouvé.",
+  "voiceFailed": "Impossible d’enregistrer le message vocal.",
+  "voiceMaxReached": "Durée maximale atteinte ({{minutes}} min). L’enregistrement a été arrêté."
 }

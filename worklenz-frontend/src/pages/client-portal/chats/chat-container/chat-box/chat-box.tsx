@@ -48,9 +48,12 @@ import {
 } from '@/utils/chat-attachment-upload';
 import {
   ChatMediaAttachment,
+  isAudioAttachment,
   isImageAttachment,
   isVideoAttachment,
 } from '@/components/common/chat-media-attachment/ChatMediaAttachment';
+import { VoiceRecorderButton } from '@/components/common/voice-recorder/VoiceRecorderButton';
+import { isVoiceMessageName } from '@/utils/voice-recording';
 
 type ChatBoxProps = {
   openedChat: TempChatsType;
@@ -192,10 +195,8 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
     }
   }, [messages, openedChat.chats_data]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  /** Queues a file (picked from disk or recorded) to go out with the next message. */
+  const attachFile = (file: File) => {
     if (file.size > CHAT_MAX_UPLOAD_BYTES) {
       antMessage.error(
         t('attachmentTooLarge', {
@@ -203,7 +204,6 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
           max: formatFileSize(CHAT_MAX_UPLOAD_BYTES),
         })
       );
-      e.target.value = '';
       return;
     }
 
@@ -213,8 +213,17 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
       name: file.name,
       type: file.type,
       size: file.size,
-      previewUrl: isImageAttachment(file.type, file.name) ? URL.createObjectURL(file) : undefined,
+      // Images get a thumbnail and audio a player, both from a local object URL.
+      previewUrl:
+        isImageAttachment(file.type, file.name) || isAudioAttachment(file.type, file.name)
+          ? URL.createObjectURL(file)
+          : undefined,
     });
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) attachFile(file);
     // Reset so the same file can be selected again
     e.target.value = '';
   };
@@ -256,7 +265,13 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
         chatId: openedChat.id,
         clientId: clientId,
         messageData: {
-          content: message.trim() || (fileName ? `Shared file: ${fileName}` : ''),
+          content:
+            message.trim() ||
+            (fileName
+              ? isVoiceMessageName(fileName)
+                ? 'Voice message'
+                : `Shared file: ${fileName}`
+              : ''),
           attachments: fileUrl ? [{ url: fileUrl, name: fileName }] : [],
         },
       }).unwrap();
@@ -620,14 +635,24 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
           >
             {isImageAttachment(pendingFile.type, pendingFile.name) ? (
               <img src={pendingFile.previewUrl} alt={pendingFile.name} className="chat-pending-thumb" />
+            ) : isAudioAttachment(pendingFile.type, pendingFile.name) ? (
+              <audio
+                src={pendingFile.previewUrl}
+                controls
+                preload="metadata"
+                aria-label={pendingFile.name}
+                className="chat-pending-audio"
+              />
             ) : isVideoAttachment(pendingFile.type, pendingFile.name) ? (
               <VideoCameraOutlined style={{ color: token.colorPrimary, fontSize: 16 }} />
             ) : (
               <PaperClipOutlined />
             )}
-            <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
-              {pendingFile.name}
-            </Typography.Text>
+            {!isAudioAttachment(pendingFile.type, pendingFile.name) && (
+              <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
+                {pendingFile.name}
+              </Typography.Text>
+            )}
             <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>
               {uploadPercent !== null ? `${uploadPercent}%` : formatFileSize(pendingFile.size)}
             </Typography.Text>
@@ -667,6 +692,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
               <PaperClipOutlined style={{ fontSize: 18 }} />
             </button>
           </Tooltip>
+          <VoiceRecorderButton onRecorded={attachFile} disabled={isSending || isUploading} />
 
           <Input.TextArea
             ref={inputRef}

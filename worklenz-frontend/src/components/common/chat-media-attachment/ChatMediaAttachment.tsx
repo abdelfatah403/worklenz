@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image } from '@/shared/antd-imports';
 import { PaperClipOutlined } from '@ant-design/icons';
+import { isVoiceMessageName } from '@/utils/voice-recording';
 
 const IMAGE_EXTENSIONS = new Set([
   'jpg',
@@ -28,6 +29,10 @@ const VIDEO_EXTENSIONS = new Set([
   'mpg',
 ]);
 
+// Extensions that are always audio. `webm`, `ogg` and `mp4` can hold either
+// audio or video, so for those the MIME type or a voice-message name decides.
+const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'aac', 'oga', 'opus', 'flac', 'weba']);
+
 const getFileExtension = (nameOrUrl?: string | null): string => {
   if (!nameOrUrl) return '';
   const clean = nameOrUrl.split('?')[0].split('#')[0];
@@ -45,6 +50,12 @@ export const isVideoAttachment = (type?: string | null, nameOrUrl?: string | nul
   return VIDEO_EXTENSIONS.has(getFileExtension(nameOrUrl));
 };
 
+export const isAudioAttachment = (type?: string | null, nameOrUrl?: string | null): boolean => {
+  if (type && type.toLowerCase().startsWith('audio/')) return true;
+  if (type && type.toLowerCase().startsWith('video/')) return false;
+  return isVoiceMessageName(nameOrUrl) || AUDIO_EXTENSIONS.has(getFileExtension(nameOrUrl));
+};
+
 export interface ChatMediaAttachmentProps {
   url: string;
   name?: string | null;
@@ -60,7 +71,9 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
 }) => {
   const displayName = name || fallbackLabel;
   const isImage = isImageAttachment(type, name || url);
-  const isVideo = !isImage && isVideoAttachment(type, name || url);
+  // Checked before video: a recorded voice message is an audio-only .webm/.ogg file.
+  const isAudio = !isImage && isAudioAttachment(type, name || url);
+  const isVideo = !isImage && !isAudio && isVideoAttachment(type, name || url);
 
   if (isImage) {
     return (
@@ -76,6 +89,20 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
             objectFit: 'cover',
             display: 'block',
           }}
+        />
+      </div>
+    );
+  }
+
+  if (isAudio) {
+    return (
+      <div className="chat-msg-media-wrapper">
+        <audio
+          src={url}
+          controls
+          preload="metadata"
+          aria-label={displayName}
+          className="chat-msg-media-audio"
         />
       </div>
     );

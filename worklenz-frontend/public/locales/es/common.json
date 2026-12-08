@@ -178,5 +178,14 @@
   "sidebarUpgradeLabel": "MEJORAR",
   "sidebarUpgradeTooltip": "Mejorar tu plan",
   "sidebarTrialTooltip_one": "Queda {{count}} día de prueba",
-  "sidebarTrialTooltip_other": "Quedan {{count}} días de prueba"
+  "sidebarTrialTooltip_other": "Quedan {{count}} días de prueba",
+  "voiceRecord": "Grabar un mensaje de voz",
+  "voiceRecording": "Grabando un mensaje de voz",
+  "voiceStop": "Terminar la grabación",
+  "voiceCancel": "Descartar la grabación",
+  "voiceUnsupported": "Este navegador no admite la grabación de voz.",
+  "voiceDenied": "Se bloqueó el acceso al micrófono. Permite el micrófono para este sitio e inténtalo de nuevo.",
+  "voiceNoDevice": "No se encontró ningún micrófono.",
+  "voiceFailed": "No se pudo grabar el mensaje de voz.",
+  "voiceMaxReached": "Se alcanzó la duración máxima ({{minutes}} min). La grabación se detuvo."
 }
