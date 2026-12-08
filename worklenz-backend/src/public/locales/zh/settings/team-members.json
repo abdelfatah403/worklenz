@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "无法加载团队成员：{{member}}",
   "bulk_assignment_role_verify_failed": "无法验证 {{member}} 的角色",
   "bulk_assignment_member_update_failed": "无法更新团队成员：{{member}}",
-  "member": "成员"
+  "member": "成员",
+  "memberIdLabel": "成员 ID",
+  "copyMemberIdTooltip": "复制 ID",
+  "memberIdCopied": "成员 ID 已复制到剪贴板",
+  "memberIdCopyFailed": "复制成员 ID 失败"
 }
