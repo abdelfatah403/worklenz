@@ -1,0 +1,66 @@
+{
+  "title": "Papierkorb",
+  "types": {
+    "all": "Alle",
+    "project": "Projekte",
+    "task": "Aufgaben",
+    "client": "Kunden",
+    "document": "Dokumente",
+    "file": "Dateien"
+  },
+  "typeSingular": {
+    "project": "Projekt",
+    "task": "Aufgabe",
+    "client": "Kunde",
+    "document": "Dokument",
+    "file": "Datei"
+  },
+  "columns": {
+    "name": "Name",
+    "type": "Typ",
+    "project": "Projekt",
+    "deletedBy": "Gelöscht von",
+    "deleted": "Gelöscht",
+    "autoDelete": "Endgültig gelöscht in",
+    "actions": "Aktionen"
+  },
+  "restore": "Wiederherstellen",
+  "restoreItem": "{{name}} wiederherstellen",
+  "deletePermanently": "Endgültig löschen",
+  "deleteItem": "{{name}} endgültig löschen",
+  "restored": "Aus dem Papierkorb wiederhergestellt",
+  "deleted": "Endgültig gelöscht",
+  "emptyTrash": "Papierkorb leeren",
+  "emptied": "Papierkorb geleert",
+  "emptyPartial": "{{deleted}} gelöscht, {{count}} konnten nicht gelöscht werden, weil sie noch verwendet werden.",
+  "retentionInfo": "Gelöschte Elemente bleiben {{count}} Tage hier und werden danach endgültig gelöscht. Nur Eigentümer und Administratoren können den Papierkorb sehen.",
+  "searchPlaceholder": "Papierkorb durchsuchen",
+  "empty": "Der Papierkorb ist leer. Gelöschte Projekte, Aufgaben, Kunden, Dokumente und Dateien erscheinen hier.",
+  "emptyFiltered": "Nichts im Papierkorb entspricht Ihren Filtern",
+  "daysLeft_one": "{{count}} Tag",
+  "daysLeft_other": "{{count}} Tage",
+  "retry": "Erneut versuchen",
+  "cancel": "Abbrechen",
+  "loadError": {
+    "title": "Papierkorb konnte nicht geladen werden",
+    "subtitle": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+  },
+  "deleteConfirm": {
+    "title": "Endgültig löschen?",
+    "content": "„{{name}}“ wird endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "ok": "Endgültig löschen"
+  },
+  "emptyConfirm": {
+    "title": "Papierkorb leeren?",
+    "content": "Alles im Papierkorb wird endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "ok": "Papierkorb leeren"
+  },
+  "errors": {
+    "notFound": "Dieses Element befindet sich nicht mehr im Papierkorb. Die Liste wurde aktualisiert.",
+    "nameTaken": "Ein aktives Element mit demselben Namen existiert bereits. Benennen Sie es zuerst um und stellen Sie dann wieder her.",
+    "projectInTrash": "Stellen Sie zuerst das Projekt wieder her.",
+    "parentInTrash": "Stellen Sie zuerst die übergeordnete Aufgabe wieder her.",
+    "inUse": "Dieses Element wird noch von anderen Daten verwendet und kann nicht endgültig gelöscht werden.",
+    "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+  }
+}

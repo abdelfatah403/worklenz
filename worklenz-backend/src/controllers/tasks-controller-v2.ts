@@ -577,7 +577,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       : "";
 
     const archivedFilter =
-      options.archived === "true" ? "archived IS TRUE" : "archived IS FALSE";
+      options.archived === "true" ? "archived IS TRUE AND trashed_prev_archived IS NULL" : "archived IS FALSE";
 
     const quickFiltersClause = TasksControllerV2.getFilterByQuickFiltersWhereClosure(
       typeof options.quick_filters === "string" ? options.quick_filters : undefined

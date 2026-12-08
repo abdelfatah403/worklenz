@@ -156,7 +156,7 @@ export default class RoadmapTasksControllerV2 extends RoadmapTasksControllerV2Ba
 
     const isSubTasks = !!options.parent_task;
 
-    const archivedFilter = options.archived === "true" ? "archived IS TRUE" : "archived IS FALSE";
+    const archivedFilter = options.archived === "true" ? "archived IS TRUE AND trashed_prev_archived IS NULL" : "archived IS FALSE";
 
     let subTasksFilter;
 

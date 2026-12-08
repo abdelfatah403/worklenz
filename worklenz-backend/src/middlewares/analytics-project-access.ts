@@ -50,13 +50,12 @@ export default async function analyticsProjectAccessMiddleware(
     };
     const requestedTeamIds = await parseAccessibleTeamIdsFromInput(userId, teamId, input);
 
-    // Owner/Admin, Team Lead, or "View all projects" — every team project.
-    // Everyone else — only projects they are a member of.
+    // Owner/Admin, or "View all projects" — every team project.
+    // Everyone else (members and Team Leads) — only projects they are assigned to.
     const role = getEffectiveTeamRole(req.user);
     const seesAllTeamProjects =
       role === TEAM_ROLE_NAMES.OWNER ||
       role === TEAM_ROLE_NAMES.ADMIN ||
-      role === TEAM_ROLE_NAMES.TEAM_LEAD ||
       (await canViewAllProjects(req.user));
 
     const q = seesAllTeamProjects

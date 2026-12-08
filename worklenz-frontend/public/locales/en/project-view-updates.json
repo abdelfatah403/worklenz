@@ -47,6 +47,7 @@
   "convertToTaskEmpty": "Message has no text to use as a task name",
   "attachFile": "Attach a file",
   "attachmentUploadError": "Failed to upload attachment",
+  "attachmentTooLarge": "File is too large. The maximum size is {{max}}.",
   "edited": "(edited)",
   "editedTooltip": "Edited {{time}} by {{author}}",
   "unknown": "Unknown",

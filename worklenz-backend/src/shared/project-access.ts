@@ -240,16 +240,8 @@ export const buildProjectAccess = (
       };
     }
 
-    // Team Lead can access all projects in the team today.
-    if (teamRole === TEAM_ROLE_NAMES.TEAM_LEAD) {
-      return {
-        ...base,
-        isProjectMember: true,
-        canCreateProjectsFromTemplates: !isGuest,
-        permissions: teamLeadPermissions(),
-      };
-    }
-
+    // A Team Lead only reaches the projects they are assigned to (they are a project member
+    // there). Without an assignment they get no access, same as a plain member.
     return base;
   }
 

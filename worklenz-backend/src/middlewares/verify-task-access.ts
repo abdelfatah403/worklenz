@@ -207,6 +207,8 @@ export default function verifyTaskAccess(
         FROM tasks t
         INNER JOIN projects p ON t.project_id = p.id
         WHERE t.id = $1
+          AND t.deleted_at IS NULL -- tasks (and tasks of projects) in the trash are not reachable
+          AND p.deleted_at IS NULL
         LIMIT 1;
         `,
         [taskId]
@@ -220,7 +222,12 @@ export default function verifyTaskAccess(
 
       const {project_id: projectId, project_team_id: projectTeamId} = taskLookup.rows[0];
 
-      if (!(await checkProjectRolePermission(userId, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
+      // A Team Lead can open the tasks of the members they manage even in a project they are not
+      // assigned to, so fall back to the task-level check before refusing.
+      if (
+        !(await checkProjectRolePermission(userId, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed &&
+        !(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed
+      ) {
         return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
       }
 
@@ -322,6 +329,8 @@ export function verifyNonGuestTaskAccess(
         INNER JOIN projects p ON t.project_id = p.id
         ${NON_GUEST_ACCESS_JOIN('$2')}
         WHERE t.id = $1
+          AND t.deleted_at IS NULL
+          AND p.deleted_at IS NULL
           AND ${NON_GUEST_ACCESS_PREDICATE}
         LIMIT 1;
       `;
@@ -359,7 +368,7 @@ export async function hasTaskAccess(taskId: string, teamId: string): Promise<boo
       SELECT 1
       FROM tasks t
       INNER JOIN projects p ON t.project_id = p.id
-      WHERE t.id = $1 AND p.team_id = $2
+      WHERE t.id = $1 AND p.team_id = $2 AND t.deleted_at IS NULL AND p.deleted_at IS NULL
       LIMIT 1;
     `;
     
@@ -392,7 +401,7 @@ export async function verifyBulkTaskAccess(
       SELECT t.id
       FROM tasks t
       INNER JOIN projects p ON t.project_id = p.id
-      WHERE t.id = ANY($1::UUID[]) AND p.team_id = $2;
+      WHERE t.id = ANY($1::UUID[]) AND p.team_id = $2 AND t.deleted_at IS NULL AND p.deleted_at IS NULL;
     `;
     
     const result = await db.query(q, [taskIds, teamId]);

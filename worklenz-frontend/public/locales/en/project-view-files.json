@@ -70,5 +70,17 @@
   "fileTooLargePopoverBody": "Files larger than 25MB require the Business plan. This file is {{sizeMb}} MB. Upgrade to upload larger files.",
   "myTasksView": {
     "rowsPerPage": "Rows per page:"
-  }
+  },
+  "uploadingFiles": "Uploading {{count}} file(s)",
+  "uploadsComplete": "Uploads complete",
+  "uploadsFinishedWithErrors": "Some uploads failed",
+  "uploadQueued": "Waiting…",
+  "uploadCancelled": "Cancelled",
+  "retryUpload": "Retry",
+  "cancelUpload": "Cancel upload",
+  "minimizeUploads": "Minimize",
+  "expandUploads": "Expand",
+  "dismissUploads": "Dismiss",
+  "uploadsPanelLabel": "File uploads",
+  "removeFile": "Remove file"
 }

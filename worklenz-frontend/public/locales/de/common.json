@@ -178,5 +178,14 @@
   "sidebarUpgradeLabel": "TARIFWECHSEL",
   "sidebarUpgradeTooltip": "Tarif upgraden",
   "sidebarTrialTooltip_one": "Noch {{count}} Tag in der Testphase",
-  "sidebarTrialTooltip_other": "Noch {{count}} Tage in der Testphase"
+  "sidebarTrialTooltip_other": "Noch {{count}} Tage in der Testphase",
+  "voiceRecord": "Sprachnachricht aufnehmen",
+  "voiceRecording": "Sprachnachricht wird aufgenommen",
+  "voiceStop": "Aufnahme beenden",
+  "voiceCancel": "Aufnahme verwerfen",
+  "voiceUnsupported": "Sprachaufnahmen werden in diesem Browser nicht unterstützt.",
+  "voiceDenied": "Der Zugriff auf das Mikrofon wurde blockiert. Erlaube das Mikrofon für diese Seite und versuche es erneut.",
+  "voiceNoDevice": "Es wurde kein Mikrofon gefunden.",
+  "voiceFailed": "Die Sprachnachricht konnte nicht aufgenommen werden.",
+  "voiceMaxReached": "Maximale Länge erreicht ({{minutes}} Min.). Die Aufnahme wurde beendet."
 }

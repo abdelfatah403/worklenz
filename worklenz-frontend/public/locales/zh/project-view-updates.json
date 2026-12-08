@@ -58,5 +58,6 @@
   "editSuccess": "评论更新成功",
   "editError": "无法编辑评论",
   "writeComment": "写评论...",
-  "pressCmdEnterToSubmit": "按 Ctrl+Enter（或 Cmd+Enter）提交"
+  "pressCmdEnterToSubmit": "按 Ctrl+Enter（或 Cmd+Enter）提交",
+  "attachmentTooLarge": "文件过大。最大大小为 {{max}}。"
 }

@@ -80,6 +80,7 @@
   "generalTab": "常规",
   "advancedSettingsTab": "高级设置",
   "projectPrivacyTab": "项目隐私",
+  "teamLeadsTab": "团队负责人",
   "projectPrivacySectionTitle": "项目隐私",
   "projectPrivacySectionDescription": "控制成员在此项目中可以看到哪些任务。",
   "taskVisibilitySettings": "任务可见性",

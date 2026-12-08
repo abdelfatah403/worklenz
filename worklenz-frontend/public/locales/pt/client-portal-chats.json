@@ -80,5 +80,7 @@
   "comingSoon": "As reações estão disponíveis no chat do projeto",
   "actions": {
     "reply": "Responder"
-  }
+  },
+  "attachmentTooLarge": "O arquivo é muito grande. O tamanho máximo é {{max}}.",
+  "removeAttachment": "Remover anexo"
 }

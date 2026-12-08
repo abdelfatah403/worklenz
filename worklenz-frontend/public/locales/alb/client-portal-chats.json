@@ -80,5 +80,7 @@
   "comingSoon": "Reagimet janë të disponueshme në bisedën e projektit",
   "actions": {
     "reply": "Përgjigju"
-  }
+  },
+  "attachmentTooLarge": "Skedari është shumë i madh. Madhësia maksimale është {{max}}.",
+  "removeAttachment": "Hiq bashkëngjitjen"
 }

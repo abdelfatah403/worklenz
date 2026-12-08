@@ -72,35 +72,38 @@ describe("ClientsController.deleteById (Settings > Clients)", () => {
     expect(String(mockedQuery.mock.calls[0][0])).not.toMatch(/DELETE FROM clients/);
   });
 
-  it("scopes the footprint check to the caller's own team", async () => {
-    mockedQuery.mockResolvedValueOnce(createQueryResult([{ in_portal: false }])).mockResolvedValueOnce(createQueryResult([], 1));
+  it("scopes the footprint check and the trash move to the caller's own team", async () => {
+    mockedQuery
+      .mockResolvedValueOnce(createQueryResult([{ in_portal: false }]))
+      .mockResolvedValueOnce(createQueryResult([{ id: "client-1" }]));
 
     await ClientsController.deleteById(request(), createMockResponse());
 
     expect(mockedQuery.mock.calls[0][1]).toEqual(["client-1", "team-1"]);
-    expect(mockedQuery.mock.calls[1][1]).toEqual(["client-1", "team-1"]);
+    expect(mockedQuery.mock.calls[1][1]).toEqual(["client-1", "team-1", "u1"]);
   });
 
-  it("still deletes a plain project client that has no portal footprint", async () => {
-    mockedQuery.mockResolvedValueOnce(createQueryResult([{ in_portal: false }])).mockResolvedValueOnce(createQueryResult([], 1));
+  it("moves a plain project client to the trash (soft delete) instead of deleting the row", async () => {
+    mockedQuery
+      .mockResolvedValueOnce(createQueryResult([{ in_portal: false }]))
+      .mockResolvedValueOnce(createQueryResult([{ id: "client-1" }]));
     const res = createMockResponse();
 
     await ClientsController.deleteById(request(), res);
 
     expect(res.statusCode).toBe(200);
     expect(res.body.done).toBe(true);
-    expect(String(mockedQuery.mock.calls[1][0])).toMatch(/DELETE FROM clients WHERE id = \$1 AND team_id = \$2/);
+    expect(String(mockedQuery.mock.calls[1][0])).toMatch(/UPDATE clients SET deleted_at = NOW\(\), deleted_by = \$3/);
+    expect(String(mockedQuery.mock.calls[1][0])).not.toMatch(/DELETE FROM clients/);
   });
 
-  it("answers the same 409, not a raw 500, when a foreign key still points at the client", async () => {
-    mockedQuery
-      .mockResolvedValueOnce(createQueryResult([{ in_portal: false }]))
-      .mockRejectedValueOnce(Object.assign(new Error("fk"), { code: "23503" }));
+  it("answers 404 when the client does not exist or is already in the trash", async () => {
+    mockedQuery.mockResolvedValueOnce(createQueryResult([{ in_portal: false }])).mockResolvedValueOnce(createQueryResult([]));
     const res = createMockResponse();
 
     await ClientsController.deleteById(request(), res);
 
-    expect(res.statusCode).toBe(409);
-    expect(res.body).toMatchObject({ done: false, body: { code: "PORTAL_CLIENT" } });
+    expect(res.statusCode).toBe(404);
+    expect(res.body.done).toBe(false);
   });
 });

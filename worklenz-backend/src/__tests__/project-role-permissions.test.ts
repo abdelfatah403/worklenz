@@ -1,6 +1,6 @@
 jest.mock('../config/db', () => ({ __esModule: true, default: { query: jest.fn() } }));
 import db from '../config/db';
-import { checkProjectRolePermission, getVisibleProjectIds } from '../shared/project-role-permissions';
+import { checkProjectRolePermission, checkTaskRolePermission, getVisibleProjectIds } from '../shared/project-role-permissions';
 import { PROJECT_ROLE_PERMISSIONS } from '../shared/organization-permissions';
 
 const query = db.query as jest.Mock;
@@ -66,5 +66,45 @@ describe('assigned project scheme roles', () => {
     query.mockResolvedValueOnce({ rows: [context({ project_id: 'project', assigned_scheme_id: 'scheme' })] })
       .mockResolvedValueOnce({ rows: [{ scheme_id: 'default', is_default: true, role_name: 'Member', granted: false }] });
     expect(await getVisibleProjectIds('user', 'team')).toEqual([]);
+  });
+});
+
+describe('Team Lead project assignment', () => {
+  const lead = (overrides: Record<string, unknown> = {}) => context({ role_name: 'Team Lead', ...overrides });
+
+  it('denies a Team Lead any access to a project they are not assigned to', async () => {
+    query.mockResolvedValueOnce({ rows: [lead({ is_project_member: false })] });
+    const result = await checkProjectRolePermission('lead', 'project', PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT);
+    expect(result.allowed).toBe(false);
+  });
+
+  it('lets a Team Lead use a project they are assigned to', async () => {
+    query.mockResolvedValueOnce({ rows: [lead()] }).mockResolvedValueOnce({ rows: [] });
+    const result = await checkProjectRolePermission('lead', 'project', PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT);
+    expect(result.allowed).toBe(true);
+  });
+
+  it('hides unassigned projects from the Team Lead aggregate project list', async () => {
+    query.mockResolvedValueOnce({ rows: [
+      lead({ project_id: 'assigned' }),
+      lead({ project_id: 'other', is_project_member: false }),
+    ] }).mockResolvedValueOnce({ rows: [] });
+    await expect(getVisibleProjectIds('lead', 'team')).resolves.toEqual(['assigned']);
+  });
+
+  it('keeps the tasks of the members a Team Lead manages reachable in a project they are not assigned to', async () => {
+    query.mockResolvedValueOnce({ rows: [lead({ is_project_member: false })] })
+      .mockResolvedValueOnce({ rows: [{ managed: true }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const result = await checkTaskRolePermission('lead', 'task', PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT);
+    expect(result.allowed).toBe(true);
+    expect(String(query.mock.calls[1][0])).toContain('team_lead_managed_members');
+  });
+
+  it('still denies a task that does not belong to a managed member', async () => {
+    query.mockResolvedValueOnce({ rows: [lead({ is_project_member: false })] })
+      .mockResolvedValueOnce({ rows: [{ managed: false }] });
+    const result = await checkTaskRolePermission('lead', 'task', PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT);
+    expect(result.allowed).toBe(false);
   });
 });

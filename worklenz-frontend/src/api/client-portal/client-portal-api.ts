@@ -875,6 +875,31 @@ export const clientPortalApi = createApi({
       },
     }),
 
+    // Direct-to-storage upload (presign -> PUT -> confirm) for large chat files
+    presignOrganizationChatFile: builder.mutation<
+      { upload_url: string; key: string; expires_in: number },
+      { fileName: string; size: number; clientId?: string }
+    >({
+      query: body => ({
+        url: '/clients/portal/chats/upload/presign',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.body ?? response,
+    }),
+
+    confirmOrganizationChatFile: builder.mutation<
+      { url: string; fileName: string; size: number },
+      { key: string; fileName: string }
+    >({
+      query: body => ({
+        url: '/clients/portal/chats/upload/confirm',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.body ?? response,
+    }),
+
     sendOrganizationMessage: builder.mutation<
       any,
       { chatId: string; clientId: string; messageData: { content: string; attachments?: any[] } }
@@ -1119,6 +1144,8 @@ export const {
   useGetChatConversationsQuery,
   useCreateOrganizationChatMutation,
   useUploadOrganizationChatFileMutation,
+  usePresignOrganizationChatFileMutation,
+  useConfirmOrganizationChatFileMutation,
   useSendOrganizationMessageMutation,
   useGetOrganizationMessagesQuery,
 

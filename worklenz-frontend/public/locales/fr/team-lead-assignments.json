@@ -1,0 +1,23 @@
+{
+  "saved": "Affectations mises à jour",
+  "saveError": "Impossible de mettre à jour les affectations. Veuillez réessayer.",
+  "loadError": "Impossible de charger les affectations.",
+  "retry": "Réessayer",
+  "reset": "Réinitialiser",
+  "save": "Enregistrer",
+  "selectedCount": "{{count}} sélectionné(s)",
+  "project": {
+    "title": "Chefs d'équipe",
+    "description": "Les chefs d'équipe affectés ici peuvent voir ce projet, ses tâches et ses membres. Un chef d'équipe ne voit que les projets auxquels il est affecté. Un projet peut avoir plusieurs chefs d'équipe.",
+    "placeholder": "Sélectionner des chefs d'équipe",
+    "ariaLabel": "Chefs d'équipe affectés à ce projet",
+    "empty": "Il n'y a pas encore de chef d'équipe. Attribuez d'abord le rôle de chef d'équipe à un membre."
+  },
+  "member": {
+    "title": "Projets affectés",
+    "description": "Ce chef d'équipe ne voit que les projets sélectionnés ici, ainsi que les tâches des membres qu'il encadre. Un chef d'équipe peut être affecté à plusieurs projets.",
+    "placeholder": "Sélectionner des projets",
+    "ariaLabel": "Projets affectés à ce chef d'équipe",
+    "empty": "Il n'y a pas encore de projet."
+  }
+}

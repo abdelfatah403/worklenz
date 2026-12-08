@@ -1,3 +1,4 @@
+import { TeamLeadProjectsField } from '@/components/team-lead-assignments/team-lead-projects-field';
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -469,6 +470,8 @@ const UpdateMemberDrawer = ({
     };
   }, [selectedMemberId, isDrawerOpen, getTeamMember]);
 
+  const isTeamLeadMember = teamMember?.role_name === ROLE_NAMES.TEAM_LEAD;
+
   const canBeAssignedToManager = useMemo(() => {
     const roleName = teamMember?.role_name || '';
     return !['Owner', 'Admin', 'Team Lead'].includes(roleName);
@@ -763,6 +766,12 @@ const UpdateMemberDrawer = ({
                 )
               }
             />
+          </Form.Item>
+        )}
+
+        {isOwnerOrAdmin && !allowProjectMemberManage && isTeamLeadMember && teamMember?.id && (
+          <Form.Item>
+            <TeamLeadProjectsField key={teamMember.id} teamMemberId={teamMember.id} />
           </Form.Item>
         )}
 

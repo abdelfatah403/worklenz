@@ -45,6 +45,9 @@ const ProjectViewReleases = React.lazy(
 const ProjectViewReports = React.lazy(
   () => import('@/pages/projects/projectView/reports/ProjectViewReports')
 );
+const ProjectViewReference = React.lazy(
+  () => import('@/pages/projects/projectView/reference/ProjectViewReference')
+);
 const ProjectViewSoftwareList = React.lazy(
   () => import('@/pages/projects/projectView/software-list/ProjectViewSoftwareList')
 );
@@ -82,6 +85,7 @@ const getTabLabel = (key: string): string => {
         roadmap: 'Roadmap',
         workload: 'Workload',
         finance: 'Finance',
+        reference: 'Reference',
       };
       return fallbacks[key] || key;
     }
@@ -100,6 +104,7 @@ const getTabLabel = (key: string): string => {
       updates: 'Updates',
       docs: 'Docs',
       finance: 'Finance',
+      reference: 'Reference',
     };
     return fallbacks[key] || key;
   }
@@ -205,6 +210,17 @@ export const tabItems: TabItems[] = [
   },
   {
     index: 11,
+    key: 'reference',
+    defaultLabel: 'Reference',
+    label: getTabLabel('reference'),
+    element: React.createElement(
+      Suspense,
+      { fallback: React.createElement(InlineSuspenseFallback) },
+      React.createElement(ProjectViewReference)
+    ),
+  },
+  {
+    index: 12,
     key: 'releases',
     defaultLabel: 'Releases',
     label: getTabLabel('releases'),
@@ -215,7 +231,7 @@ export const tabItems: TabItems[] = [
     ),
   },
   {
-    index: 12,
+    index: 13,
     key: 'reports',
     defaultLabel: 'Reports',
     label: getTabLabel('reports'),
@@ -265,6 +281,9 @@ export const updateTabLabels = () => {
         case 'finance':
           item.label = getTabLabel('finance');
           break;
+        case 'reference':
+          item.label = getTabLabel('reference');
+          break;
         case 'releases':
           item.label = getTabLabel('releases');
           break;
@@ -289,6 +308,7 @@ const GUEST_RESTRICTED_VIEWS = [
   'all-attachments',
   'reports',
   'docs',
+  'reference',
 ];
 
 /**

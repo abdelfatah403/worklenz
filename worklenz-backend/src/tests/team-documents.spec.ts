@@ -72,16 +72,18 @@ describe('team document reads', () => {
     }]);
   });
 
-  it('lets an admin and a team lead read every project in the team', async () => {
-    for (const user of [
-      { id: 'admin', team_id: 'team-1', is_admin: true },
-      { id: 'lead', team_id: 'team-1', role_name: 'Team Lead' },
-    ]) {
-      query.mockClear();
-      const res = createMockResponse();
-      await TeamDocumentsController.list(createMockRequest({ user }), res);
-      expect(paramsOf()).toEqual([user.team_id, true, user.id]);
-    }
+  it('lets an admin read every project in the team', async () => {
+    const user = { id: 'admin', team_id: 'team-1', is_admin: true };
+    const res = createMockResponse();
+    await TeamDocumentsController.list(createMockRequest({ user }), res);
+    expect(paramsOf()).toEqual([user.team_id, true, user.id]);
+  });
+
+  it('limits a team lead to the projects they are assigned to', async () => {
+    const user = { id: 'lead', team_id: 'team-1', role_name: 'Team Lead' };
+    const res = createMockResponse();
+    await TeamDocumentsController.list(createMockRequest({ user }), res);
+    expect(paramsOf()).toEqual([user.team_id, false, user.id]);
   });
 
   it('limits a member to projects they belong to', async () => {
@@ -162,7 +164,7 @@ describe('team document reads', () => {
     expect(sqlOf()).toContain('f.user_id = $3');
     expect(sqlOf()).toContain('d.deleted_at IS NULL');
     expect(sqlOf()).toContain('is_member_of_project');
-    expect(paramsOf()).toEqual(['team-1', true, 'lead']);
+    expect(paramsOf()).toEqual(['team-1', false, 'lead']);
     expect(res.body.body).toEqual(['page-1']);
   });
 

@@ -1,0 +1,433 @@
+import { randomUUID } from "crypto";
+import path from "path";
+
+import db from "../config/db";
+import { IWorkLenzRequest } from "../interfaces/worklenz-request";
+import { IWorkLenzResponse } from "../interfaces/worklenz-response";
+import { ServerResponse } from "../models/server-response";
+import HandleExceptions from "../decorators/handle-exceptions";
+import WorklenzControllerBase from "./worklenz-controller-base";
+import { deleteObject, getObjectBuffer, getRootDir, uploadBuffer } from "../shared/storage";
+import { getProjectAccessForRequest } from "../shared/project-access";
+import { log_error } from "../shared/utils";
+
+const ITEM_TYPES = new Set(["image", "text", "note", "shape", "frame", "line", "draw"]);
+const MAX_ITEMS_PER_REQUEST = 1000;
+const MAX_ITEM_DATA_BYTES = 256 * 1024;
+const MAX_COMMENT_LENGTH = 5000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const IMAGE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+interface IItemInput {
+  id?: string;
+  type?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  z_index?: number;
+  data?: Record<string, unknown>;
+}
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Detects the real image type from the file's first bytes (never trust the client mime). */
+function sniffImageType(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+  if (buffer[0] === 0x89 && buffer.toString("latin1", 1, 4) === "PNG") return "image/png";
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg";
+  if (buffer.toString("latin1", 0, 4) === "GIF8") return "image/gif";
+  if (buffer.toString("latin1", 0, 4) === "RIFF" && buffer.toString("latin1", 8, 12) === "WEBP") {
+    return "image/webp";
+  }
+  return null;
+}
+
+/**
+ * Validates one item payload. `partial` is used for updates, where every
+ * field except `id` is optional. Returns null when the payload is invalid.
+ */
+function normalizeItem(input: unknown, partial: boolean): IItemInput | null {
+  if (!isPlainObject(input)) return null;
+  const item: IItemInput = {};
+
+  if (input.id !== undefined) {
+    if (typeof input.id !== "string" || !UUID_RE.test(input.id)) return null;
+    item.id = input.id;
+  } else if (partial) {
+    return null;
+  }
+
+  if (!partial) {
+    if (typeof input.type !== "string" || !ITEM_TYPES.has(input.type)) return null;
+    item.type = input.type;
+  }
+
+  for (const key of ["x", "y", "width", "height"] as const) {
+    const value = input[key];
+    if (value === undefined) {
+      if (!partial) item[key] = 0;
+      continue;
+    }
+    if (!isFiniteNumber(value)) return null;
+    item[key] = value;
+  }
+
+  if (input.z_index !== undefined) {
+    if (!isFiniteNumber(input.z_index)) return null;
+    item.z_index = Math.round(input.z_index);
+  } else if (!partial) {
+    item.z_index = 0;
+  }
+
+  if (input.data !== undefined) {
+    if (!isPlainObject(input.data)) return null;
+    if (Buffer.byteLength(JSON.stringify(input.data)) > MAX_ITEM_DATA_BYTES) return null;
+    item.data = input.data;
+  } else if (!partial) {
+    item.data = {};
+  }
+
+  return item;
+}
+
+function readItems(body: unknown, partial: boolean): IItemInput[] | null {
+  const raw = isPlainObject(body) ? body.items : null;
+  if (!Array.isArray(raw) || !raw.length || raw.length > MAX_ITEMS_PER_REQUEST) return null;
+  const items: IItemInput[] = [];
+  for (const entry of raw) {
+    const item = normalizeItem(entry, partial);
+    if (!item) return null;
+    items.push(item);
+  }
+  return items;
+}
+
+const ITEM_COLUMNS = `id, type, x, y, width, height, z_index, data, created_by, created_at, updated_at`;
+
+const COMMENT_SELECT = `
+  SELECT c.id, c.parent_id, c.x, c.y, c.body, c.is_resolved, c.created_by,
+         c.created_at, c.updated_at,
+         COALESCE(u.name, '') AS author_name, u.avatar_url AS author_avatar
+  FROM project_reference_comments c
+  LEFT JOIN users u ON u.id = c.created_by
+`;
+
+/**
+ * Deletes stored images no board item uses any more. Runs when a board is
+ * opened rather than when an item is deleted, so a delete can still be undone.
+ * Fresh uploads are skipped: their item may not have been saved yet.
+ */
+async function purgeUnusedImages(projectId: string): Promise<void> {
+  try {
+    const orphans = await db.query(
+      `DELETE FROM project_reference_images img
+       WHERE img.project_id = $1
+         AND img.created_at < NOW() - INTERVAL '1 hour'
+         AND NOT EXISTS (
+           SELECT 1 FROM project_reference_items i
+           WHERE i.project_id = $1 AND i.data->>'image_id' = img.id::text
+         )
+       RETURNING storage_key`,
+      [projectId]
+    );
+    for (const row of orphans.rows) void deleteObject(row.storage_key);
+  } catch (error) {
+    log_error(error);
+  }
+}
+
+/**
+ * Per-project reference board (the project's "Reference" tab).
+ * Access is enforced by the router (non-guest project access).
+ */
+export default class ProjectReferenceBoardController extends WorklenzControllerBase {
+  @HandleExceptions()
+  public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+
+    void purgeUnusedImages(projectId);
+
+    const [items, comments] = await Promise.all([
+      db.query(
+        `SELECT ${ITEM_COLUMNS} FROM project_reference_items
+         WHERE project_id = $1 ORDER BY z_index, created_at`,
+        [projectId]
+      ),
+      db.query(`${COMMENT_SELECT} WHERE c.project_id = $1 ORDER BY c.created_at`, [projectId]),
+    ]);
+
+    return res.status(200).send(new ServerResponse(true, { items: items.rows, comments: comments.rows }));
+  }
+
+  @HandleExceptions()
+  public static async createItems(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+    const items = readItems(req.body, false);
+    if (!items) return res.status(400).send(new ServerResponse(false, null, "Invalid items"));
+
+    const rows = items.map(item => ({ ...item, id: item.id ?? randomUUID() }));
+
+    const q = `
+      INSERT INTO project_reference_items
+        (id, project_id, type, x, y, width, height, z_index, data, created_by, updated_by)
+      SELECT v.id, $2, v.type, v.x, v.y, v.width, v.height, v.z_index, v.data, $3, $3
+      FROM jsonb_to_recordset($1::jsonb)
+        AS v(id UUID, type TEXT, x FLOAT8, y FLOAT8, width FLOAT8, height FLOAT8, z_index INT, data JSONB)
+      ON CONFLICT (id) DO NOTHING
+      RETURNING ${ITEM_COLUMNS}
+    `;
+    const result = await db.query(q, [JSON.stringify(rows), projectId, req.user?.id]);
+
+    return res.status(200).send(new ServerResponse(true, result.rows));
+  }
+
+  @HandleExceptions()
+  public static async updateItems(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+    const items = readItems(req.body, true);
+    if (!items) return res.status(400).send(new ServerResponse(false, null, "Invalid items"));
+
+    const q = `
+      UPDATE project_reference_items i
+      SET x = COALESCE(v.x, i.x),
+          y = COALESCE(v.y, i.y),
+          width = COALESCE(v.width, i.width),
+          height = COALESCE(v.height, i.height),
+          z_index = COALESCE(v.z_index, i.z_index),
+          data = COALESCE(v.data, i.data),
+          updated_by = $3,
+          updated_at = NOW()
+      FROM jsonb_to_recordset($1::jsonb)
+        AS v(id UUID, x FLOAT8, y FLOAT8, width FLOAT8, height FLOAT8, z_index INT, data JSONB)
+      WHERE i.id = v.id AND i.project_id = $2
+      RETURNING i.id
+    `;
+    const result = await db.query(q, [JSON.stringify(items), projectId, req.user?.id]);
+
+    return res.status(200).send(new ServerResponse(true, { updated: result.rowCount ?? 0 }));
+  }
+
+  @HandleExceptions()
+  public static async deleteItems(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+    const ids: unknown = req.body?.ids;
+
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > MAX_ITEMS_PER_REQUEST ||
+      !ids.every(id => typeof id === "string" && UUID_RE.test(id))
+    ) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid ids"));
+    }
+
+    const result = await db.query(
+      `DELETE FROM project_reference_items
+       WHERE project_id = $1 AND id = ANY($2::uuid[])
+       RETURNING id`,
+      [projectId, ids]
+    );
+
+    return res.status(200).send(new ServerResponse(true, { deleted: result.rowCount ?? 0 }));
+  }
+
+  @HandleExceptions()
+  public static async uploadImage(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+    const file = req.file;
+
+    if (!file?.buffer?.length) {
+      return res.status(400).send(new ServerResponse(false, null, "Image file is required"));
+    }
+
+    const mimeType = sniffImageType(file.buffer);
+    if (!mimeType) {
+      return res.status(400).send(new ServerResponse(false, null, "Only PNG, JPG, WEBP or GIF images are allowed"));
+    }
+
+    const project = await db.query("SELECT team_id FROM projects WHERE id = $1", [projectId]);
+    if (!project.rowCount) {
+      return res.status(404).send(new ServerResponse(false, null, "Project not found"));
+    }
+    const teamId: string = project.rows[0].team_id;
+
+    const imageId = randomUUID();
+    const storageKey = path
+      .join(getRootDir(), teamId, "projects", projectId, "reference", `${imageId}.${IMAGE_TYPES[mimeType]}`)
+      .replace(/\\/g, "/");
+
+    const uploaded = await uploadBuffer(file.buffer, mimeType, storageKey);
+    if (!uploaded) {
+      return res.status(500).send(new ServerResponse(false, null, "Image upload failed"));
+    }
+
+    try {
+      await db.query(
+        `INSERT INTO project_reference_images (id, project_id, team_id, storage_key, mime_type, size, uploaded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [imageId, projectId, teamId, storageKey, mimeType, file.size, req.user?.id]
+      );
+    } catch (error) {
+      void deleteObject(storageKey);
+      throw error;
+    }
+
+    return res.status(200).send(new ServerResponse(true, { id: imageId }));
+  }
+
+  @HandleExceptions()
+  public static async getImage(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse | void> {
+    const { projectId, imageId } = req.params;
+    if (!UUID_RE.test(imageId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid image id"));
+    }
+
+    const result = await db.query(
+      `SELECT storage_key, mime_type FROM project_reference_images WHERE id = $1 AND project_id = $2`,
+      [imageId, projectId]
+    );
+    if (!result.rowCount) {
+      return res.status(404).send(new ServerResponse(false, null, "Image not found"));
+    }
+
+    const { storage_key: storageKey, mime_type: mimeType } = result.rows[0];
+    const buffer = await getObjectBuffer(storageKey);
+    if (!buffer) {
+      return res.status(404).send(new ServerResponse(false, null, "Image not found"));
+    }
+
+    res.setHeader("Content-Type", IMAGE_TYPES[mimeType] ? mimeType : "application/octet-stream");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=604800, immutable");
+    res.status(200).end(buffer);
+  }
+
+  @HandleExceptions()
+  public static async createComment(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+    const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+    const parentId: unknown = req.body?.parent_id ?? null;
+    const x: unknown = req.body?.x ?? 0;
+    const y: unknown = req.body?.y ?? 0;
+
+    if (!body || body.length > MAX_COMMENT_LENGTH || !isFiniteNumber(x) || !isFiniteNumber(y)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid comment"));
+    }
+
+    if (parentId !== null) {
+      if (typeof parentId !== "string" || !UUID_RE.test(parentId)) {
+        return res.status(400).send(new ServerResponse(false, null, "Invalid comment"));
+      }
+      // Replies attach to a top-level comment of the same project only.
+      const parent = await db.query(
+        `SELECT 1 FROM project_reference_comments WHERE id = $1 AND project_id = $2 AND parent_id IS NULL`,
+        [parentId, projectId]
+      );
+      if (!parent.rowCount) {
+        return res.status(404).send(new ServerResponse(false, null, "Comment not found"));
+      }
+    }
+
+    const inserted = await db.query(
+      `INSERT INTO project_reference_comments (project_id, parent_id, x, y, body, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [projectId, parentId, x, y, body, req.user?.id]
+    );
+    const result = await db.query(`${COMMENT_SELECT} WHERE c.id = $1`, [inserted.rows[0].id]);
+
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async updateComment(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId, commentId } = req.params;
+    if (!UUID_RE.test(commentId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid comment id"));
+    }
+    const { body, is_resolved: isResolved, x, y } = req.body ?? {};
+
+    const existing = await db.query(
+      `SELECT created_by FROM project_reference_comments WHERE id = $1 AND project_id = $2`,
+      [commentId, projectId]
+    );
+    if (!existing.rowCount) {
+      return res.status(404).send(new ServerResponse(false, null, "Comment not found"));
+    }
+
+    let nextBody: string | null = null;
+    if (body !== undefined) {
+      // Only the author may reword a comment.
+      if (existing.rows[0].created_by !== req.user?.id) {
+        return res.status(403).send(new ServerResponse(false, null, "Only the author can edit this comment"));
+      }
+      nextBody = typeof body === "string" ? body.trim() : "";
+      if (!nextBody || nextBody.length > MAX_COMMENT_LENGTH) {
+        return res.status(400).send(new ServerResponse(false, null, "Invalid comment"));
+      }
+    }
+
+    if (
+      (isResolved !== undefined && typeof isResolved !== "boolean") ||
+      (x !== undefined && !isFiniteNumber(x)) ||
+      (y !== undefined && !isFiniteNumber(y))
+    ) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid comment"));
+    }
+
+    await db.query(
+      `UPDATE project_reference_comments
+       SET body = COALESCE($1, body),
+           is_resolved = COALESCE($2, is_resolved),
+           x = COALESCE($3, x),
+           y = COALESCE($4, y),
+           updated_at = NOW()
+       WHERE id = $5 AND project_id = $6`,
+      [nextBody, isResolved ?? null, x ?? null, y ?? null, commentId, projectId]
+    );
+    const result = await db.query(`${COMMENT_SELECT} WHERE c.id = $1`, [commentId]);
+
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async deleteComment(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId, commentId } = req.params;
+    if (!UUID_RE.test(commentId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid comment id"));
+    }
+
+    const existing = await db.query(
+      `SELECT created_by FROM project_reference_comments WHERE id = $1 AND project_id = $2`,
+      [commentId, projectId]
+    );
+    if (!existing.rowCount) {
+      return res.status(404).send(new ServerResponse(false, null, "Comment not found"));
+    }
+
+    // The author, or anyone who can manage the project's settings, may delete.
+    if (existing.rows[0].created_by !== req.user?.id) {
+      const access = await getProjectAccessForRequest(req, projectId);
+      if (!access.permissions.settings) {
+        return res.status(403).send(new ServerResponse(false, null, "You cannot delete this comment"));
+      }
+    }
+
+    await db.query(`DELETE FROM project_reference_comments WHERE id = $1 AND project_id = $2`, [
+      commentId,
+      projectId,
+    ]);
+
+    return res.status(200).send(new ServerResponse(true, null));
+  }
+}

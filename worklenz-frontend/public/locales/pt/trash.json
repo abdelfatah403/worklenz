@@ -1,0 +1,66 @@
+{
+  "title": "Lixeira",
+  "types": {
+    "all": "Todos",
+    "project": "Projetos",
+    "task": "Tarefas",
+    "client": "Clientes",
+    "document": "Documentos",
+    "file": "Arquivos"
+  },
+  "typeSingular": {
+    "project": "Projeto",
+    "task": "Tarefa",
+    "client": "Cliente",
+    "document": "Documento",
+    "file": "Arquivo"
+  },
+  "columns": {
+    "name": "Nome",
+    "type": "Tipo",
+    "project": "Projeto",
+    "deletedBy": "Excluído por",
+    "deleted": "Excluído",
+    "autoDelete": "Exclusão definitiva em",
+    "actions": "Ações"
+  },
+  "restore": "Restaurar",
+  "restoreItem": "Restaurar {{name}}",
+  "deletePermanently": "Excluir permanentemente",
+  "deleteItem": "Excluir {{name}} permanentemente",
+  "restored": "Restaurado da lixeira",
+  "deleted": "Excluído permanentemente",
+  "emptyTrash": "Esvaziar lixeira",
+  "emptied": "Lixeira esvaziada",
+  "emptyPartial": "{{deleted}} excluídos, {{count}} não puderam ser excluídos porque ainda estão em uso.",
+  "retentionInfo": "Os itens excluídos ficam aqui por {{count}} dias e depois são excluídos permanentemente. Somente proprietários e administradores podem ver a lixeira.",
+  "searchPlaceholder": "Pesquisar na lixeira",
+  "empty": "A lixeira está vazia. Projetos, tarefas, clientes, documentos e arquivos excluídos aparecerão aqui.",
+  "emptyFiltered": "Nada na lixeira corresponde aos seus filtros",
+  "daysLeft_one": "{{count}} dia",
+  "daysLeft_other": "{{count}} dias",
+  "retry": "Tentar novamente",
+  "cancel": "Cancelar",
+  "loadError": {
+    "title": "Não foi possível carregar a lixeira",
+    "subtitle": "Verifique sua conexão e tente novamente."
+  },
+  "deleteConfirm": {
+    "title": "Excluir permanentemente?",
+    "content": "\"{{name}}\" será excluído permanentemente. Esta ação não pode ser desfeita.",
+    "ok": "Excluir permanentemente"
+  },
+  "emptyConfirm": {
+    "title": "Esvaziar a lixeira?",
+    "content": "Tudo na lixeira será excluído permanentemente. Esta ação não pode ser desfeita.",
+    "ok": "Esvaziar lixeira"
+  },
+  "errors": {
+    "notFound": "Este item não está mais na lixeira. A lista foi atualizada.",
+    "nameTaken": "Já existe um item ativo com o mesmo nome. Renomeie-o primeiro e depois restaure.",
+    "projectInTrash": "Restaure o projeto primeiro.",
+    "parentInTrash": "Restaure primeiro a tarefa principal.",
+    "inUse": "Este item ainda é usado por outros dados e não pode ser excluído permanentemente.",
+    "generic": "Algo deu errado. Tente novamente."
+  }
+}

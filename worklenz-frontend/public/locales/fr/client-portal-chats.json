@@ -80,5 +80,7 @@
   "comingSoon": "Les réactions sont disponibles dans le chat du projet",
   "actions": {
     "reply": "Répondre"
-  }
+  },
+  "attachmentTooLarge": "Le fichier est trop volumineux. La taille maximale est de {{max}}.",
+  "removeAttachment": "Retirer la pièce jointe"
 }

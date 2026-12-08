@@ -82,6 +82,9 @@ const RecurringTasksPage = lazy(
 const FilesPage = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/files/FilesPage'), 'FilesPage')
 );
+const TrashPage = lazy(
+  ChunkErrorHandler.wrapLazyImport(() => import('@/pages/projects/trash/trash-page'), 'TrashPage')
+);
 const TeamDocsPage = lazy(
   ChunkErrorHandler.wrapLazyImport(
     () => import('@/pages/projects/team-docs/team-docs-page'),
@@ -521,6 +524,16 @@ const mainRoutes: RouteObject[] = [
               <Suspense fallback={<SuspenseFallback />}>
                 <ComingSoonPage title="Archived" icon={<InboxOutlined />} />
               </Suspense>
+            ),
+          },
+          {
+            path: 'trash',
+            element: (
+              <AdminGuard>
+                <Suspense fallback={<SuspenseFallback />}>
+                  <TrashPage />
+                </Suspense>
+              </AdminGuard>
             ),
           },
         ],

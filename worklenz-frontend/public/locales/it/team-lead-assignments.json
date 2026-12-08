@@ -1,0 +1,23 @@
+{
+  "saved": "Assegnazioni aggiornate",
+  "saveError": "Impossibile aggiornare le assegnazioni. Riprova.",
+  "loadError": "Impossibile caricare le assegnazioni.",
+  "retry": "Riprova",
+  "reset": "Ripristina",
+  "save": "Salva",
+  "selectedCount": "{{count}} selezionati",
+  "project": {
+    "title": "Team Leader",
+    "description": "I Team Leader assegnati qui possono vedere questo progetto, le sue attività e i suoi membri. Un Team Leader vede solo i progetti a cui è assegnato. Un progetto può avere più Team Leader.",
+    "placeholder": "Seleziona i Team Leader",
+    "ariaLabel": "Team Leader assegnati a questo progetto",
+    "empty": "Non ci sono ancora Team Leader. Assegna prima il ruolo di Team Leader a un membro."
+  },
+  "member": {
+    "title": "Progetti assegnati",
+    "description": "Questo Team Leader vede solo i progetti selezionati qui, più le attività dei membri che gestisce. Un Team Leader può essere assegnato a più progetti.",
+    "placeholder": "Seleziona i progetti",
+    "ariaLabel": "Progetti assegnati a questo Team Leader",
+    "empty": "Non ci sono ancora progetti."
+  }
+}

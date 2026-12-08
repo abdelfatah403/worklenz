@@ -178,5 +178,14 @@
   "sidebarUpgradeLabel": "UPGRADE",
   "sidebarUpgradeTooltip": "Upgrade your plan",
   "sidebarTrialTooltip_one": "{{count}} day left in your trial",
-  "sidebarTrialTooltip_other": "{{count}} days left in your trial"
+  "sidebarTrialTooltip_other": "{{count}} days left in your trial",
+  "voiceRecord": "Record a voice message",
+  "voiceRecording": "Recording a voice message",
+  "voiceStop": "Finish recording",
+  "voiceCancel": "Discard recording",
+  "voiceUnsupported": "Voice recording is not supported in this browser.",
+  "voiceDenied": "Microphone access was blocked. Allow the microphone for this site and try again.",
+  "voiceNoDevice": "No microphone was found.",
+  "voiceFailed": "Could not record the voice message.",
+  "voiceMaxReached": "Maximum length reached ({{minutes}} min). The recording was stopped."
 }

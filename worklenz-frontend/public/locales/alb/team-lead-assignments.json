@@ -1,0 +1,23 @@
+{
+  "saved": "Caktimet u përditësuan",
+  "saveError": "Caktimet nuk mund të përditësoheshin. Provoni përsëri.",
+  "loadError": "Caktimet nuk mund të ngarkoheshin.",
+  "retry": "Provo përsëri",
+  "reset": "Rivendos",
+  "save": "Ruaj",
+  "selectedCount": "{{count}} të zgjedhur",
+  "project": {
+    "title": "Drejtuesit e ekipit",
+    "description": "Drejtuesit e ekipit të caktuar këtu mund të shohin këtë projekt, detyrat dhe anëtarët e tij. Një drejtues ekipi sheh vetëm projektet ku është caktuar. Një projekt mund të ketë disa drejtues ekipi.",
+    "placeholder": "Zgjidh drejtuesit e ekipit",
+    "ariaLabel": "Drejtuesit e ekipit të caktuar në këtë projekt",
+    "empty": "Ende nuk ka drejtues ekipi. Së pari jepini një anëtari rolin e drejtuesit të ekipit."
+  },
+  "member": {
+    "title": "Projektet e caktuara",
+    "description": "Ky drejtues ekipi sheh vetëm projektet e zgjedhura këtu, plus detyrat e anëtarëve që drejton. Një drejtues ekipi mund të caktohet në disa projekte.",
+    "placeholder": "Zgjidh projektet",
+    "ariaLabel": "Projektet e caktuara për këtë drejtues ekipi",
+    "empty": "Ende nuk ka projekte."
+  }
+}

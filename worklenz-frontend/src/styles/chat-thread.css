@@ -401,6 +401,69 @@
   white-space: nowrap;
 }
 
+/* Inline image & video attachments inside a bubble */
+.chat-msg-media-wrapper {
+  margin-top: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.chat-msg-media-image {
+  max-width: 280px;
+  max-height: 240px;
+  border-radius: 8px;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+.chat-msg-media-video {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  max-height: 240px;
+  border-radius: 8px;
+  background-color: #000;
+}
+
+.chat-msg-media-audio {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  height: 40px;
+}
+
+/* Voice message waiting to be sent, in the composer */
+.chat-pending-audio {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+
+.voice-recorder-dot {
+  animation: voice-recorder-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes voice-recorder-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-recorder-dot {
+    animation: none;
+  }
+}
+
+.chat-pending-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 /* Send button theme-aware disabled state */
 .theme-light .updates-input-container .send-button.ant-btn-primary[disabled],
 .theme-light .updates-input-container .send-button.ant-btn-primary.ant-btn-disabled,

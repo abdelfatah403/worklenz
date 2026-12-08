@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Nie można załadować: {{member}}",
   "bulk_assignment_role_verify_failed": "Nie można zweryfikować roli: {{member}}",
   "bulk_assignment_member_update_failed": "Nie można zaktualizować: {{member}}",
-  "member": "członek"
+  "member": "członek",
+  "memberIdLabel": "ID członka",
+  "copyMemberIdTooltip": "Kopiuj ID",
+  "memberIdCopied": "Skopiowano ID członka do schowka",
+  "memberIdCopyFailed": "Nie udało się skopiować ID członka"
 }

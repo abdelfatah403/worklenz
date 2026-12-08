@@ -1,0 +1,66 @@
+{
+  "title": "Papelera",
+  "types": {
+    "all": "Todos",
+    "project": "Proyectos",
+    "task": "Tareas",
+    "client": "Clientes",
+    "document": "Documentos",
+    "file": "Archivos"
+  },
+  "typeSingular": {
+    "project": "Proyecto",
+    "task": "Tarea",
+    "client": "Cliente",
+    "document": "Documento",
+    "file": "Archivo"
+  },
+  "columns": {
+    "name": "Nombre",
+    "type": "Tipo",
+    "project": "Proyecto",
+    "deletedBy": "Eliminado por",
+    "deleted": "Eliminado",
+    "autoDelete": "Se elimina definitivamente en",
+    "actions": "Acciones"
+  },
+  "restore": "Restaurar",
+  "restoreItem": "Restaurar {{name}}",
+  "deletePermanently": "Eliminar definitivamente",
+  "deleteItem": "Eliminar {{name}} definitivamente",
+  "restored": "Restaurado desde la papelera",
+  "deleted": "Eliminado definitivamente",
+  "emptyTrash": "Vaciar papelera",
+  "emptied": "Papelera vaciada",
+  "emptyPartial": "{{deleted}} eliminados, {{count}} no se pudieron eliminar porque todavía se están usando.",
+  "retentionInfo": "Los elementos eliminados permanecen aquí {{count}} días y después se eliminan definitivamente. Solo los propietarios y administradores pueden ver la papelera.",
+  "searchPlaceholder": "Buscar en la papelera",
+  "empty": "La papelera está vacía. Los proyectos, tareas, clientes, documentos y archivos eliminados aparecerán aquí.",
+  "emptyFiltered": "Nada en la papelera coincide con tus filtros",
+  "daysLeft_one": "{{count}} día",
+  "daysLeft_other": "{{count}} días",
+  "retry": "Reintentar",
+  "cancel": "Cancelar",
+  "loadError": {
+    "title": "No se pudo cargar la papelera",
+    "subtitle": "Comprueba tu conexión e inténtalo de nuevo."
+  },
+  "deleteConfirm": {
+    "title": "¿Eliminar definitivamente?",
+    "content": "«{{name}}» se eliminará definitivamente. Esta acción no se puede deshacer.",
+    "ok": "Eliminar definitivamente"
+  },
+  "emptyConfirm": {
+    "title": "¿Vaciar la papelera?",
+    "content": "Todo lo que hay en la papelera se eliminará definitivamente. Esta acción no se puede deshacer.",
+    "ok": "Vaciar papelera"
+  },
+  "errors": {
+    "notFound": "Este elemento ya no está en la papelera. La lista se ha actualizado.",
+    "nameTaken": "Ya existe un elemento activo con el mismo nombre. Cámbiale el nombre primero y luego restaura.",
+    "projectInTrash": "Restaura primero el proyecto.",
+    "parentInTrash": "Restaura primero la tarea principal.",
+    "inUse": "Este elemento todavía lo usan otros datos y no se puede eliminar definitivamente.",
+    "generic": "Algo salió mal. Inténtalo de nuevo."
+  }
+}

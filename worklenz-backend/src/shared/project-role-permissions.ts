@@ -120,6 +120,7 @@ export async function getVisibleProjectIds(userId: string | undefined, teamId: s
   return rows.filter(row => {
     const context = toRoleContext(row);
     if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) return true;
+    if (context.roleName === TEAM_ROLE_NAMES.TEAM_LEAD && !context.isProjectMember) return false;
     const roles = context.assignedRoles.length ? context.assignedRoles : [context.roleName];
     return roles.some(role =>
       (row.assigned_scheme_id ? projectGrants.get(`${row.assigned_scheme_id}:${role}`) : undefined)
@@ -139,7 +140,26 @@ export async function getProjectRoleContext(
   return result.rows[0] ? toRoleContext(result.rows[0]) : null;
 }
 
-/** Role and membership for the project that owns a task. */
+/** Whether the task is assigned to a member the user manages as a Team Lead (team_lead_managed_members). */
+const isTaskOfManagedMember = async (userId: string, taskId: string): Promise<boolean> => {
+  const result = await db.query(
+    `SELECT EXISTS(
+       SELECT 1
+       FROM tasks_assignees ta
+       INNER JOIN team_lead_managed_members tlmm ON tlmm.managed_member_id = ta.team_member_id
+       WHERE ta.task_id = $2
+         AND tlmm.manager_id IN (SELECT id FROM team_members WHERE user_id = $1 AND active = TRUE)
+     ) AS managed`,
+    [userId, taskId]
+  );
+  return result.rows[0]?.managed === true;
+};
+
+/**
+ * Role and membership for the project that owns a task.
+ * A Team Lead only reaches the projects they are assigned to, but they keep access to the tasks
+ * of the members they manage, wherever those tasks live.
+ */
 export async function getProjectRoleContextForTask(
   userId: string,
   taskId: string
@@ -148,7 +168,17 @@ export async function getProjectRoleContextForTask(
     `${ROLE_CONTEXT_SELECT} WHERE p.id = (SELECT project_id FROM tasks WHERE id = $2) LIMIT 1`,
     [userId, taskId]
   );
-  return result.rows[0] ? toRoleContext(result.rows[0]) : null;
+  if (!result.rows[0]) return null;
+
+  const context = toRoleContext(result.rows[0]);
+  if (
+    context.roleName === TEAM_ROLE_NAMES.TEAM_LEAD &&
+    !context.isProjectMember &&
+    (await isTaskOfManagedMember(userId, taskId))
+  ) {
+    return { ...context, isProjectMember: true };
+  }
+  return context;
 }
 
 /** Permissions from the list that the role actually holds on this project. */
@@ -159,6 +189,9 @@ const getGrantedPermissions = async (
   if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) {
     return permissions;
   }
+
+  // Team Leads only reach the projects they are assigned to (they are project members there).
+  if (context.roleName === TEAM_ROLE_NAMES.TEAM_LEAD && !context.isProjectMember) return [];
 
   const isMemberOrGuest =
     context.roleName === TEAM_ROLE_NAMES.MEMBER || context.roleName === GUEST_ROLE_NAME;

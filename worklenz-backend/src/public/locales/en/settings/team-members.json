@@ -256,5 +256,9 @@
   "bulk_assignment_member_load_failed": "Could not load team member: {{member}}",
   "bulk_assignment_role_verify_failed": "Could not verify the current role for {{member}}",
   "bulk_assignment_member_update_failed": "Failed to update team member: {{member}}",
-  "member": "member"
+  "member": "member",
+  "memberIdLabel": "Member ID",
+  "copyMemberIdTooltip": "Copy ID",
+  "memberIdCopied": "Member ID copied to clipboard",
+  "memberIdCopyFailed": "Failed to copy Member ID"
 }

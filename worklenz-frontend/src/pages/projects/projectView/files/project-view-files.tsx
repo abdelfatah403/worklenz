@@ -12,7 +12,6 @@ import {
   Typography,
   Upload,
   UploadProps,
-  Progress,
   message,
   Popover,
   CloudDownloadOutlined,
@@ -22,22 +21,20 @@ import {
   PlusOutlined,
   theme,
   SearchOutlined,
-  CheckCircleTwoTone,
-  CloseCircleTwoTone,
-  ClockCircleOutlined,
 } from '@/shared/antd-imports';
 import PillToggle from '@/pages/home/PillToggle';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { ProjectLinksTab } from './components/ProjectLinksTab';
 import type { UploadFile } from 'antd/es/upload/interface';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import projectFilesApiService from '@/api/projects/project-files.api.service';
+import { projectFileUploadManager } from '@/services/project-file-upload-manager';
 import taskAttachmentsApiService from '@/api/tasks/task-attachments.api.service';
 import { DEFAULT_PAGE_SIZE, IconsMap } from '@/shared/constants';
-import { evt_file_uploaded, evt_project_files_visit } from '@/shared/worklenz-analytics-events';
+import { evt_project_files_visit } from '@/shared/worklenz-analytics-events';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
@@ -54,7 +51,6 @@ import {
   ProjectFilesSortOrder,
 } from '@/types/projects/project-files.types';
 import { ITaskAttachmentViewModel } from '@/types/tasks/task-attachment-view-model';
-import { getFileType } from '@/types/mixpanel-events.types';
 import { durationDateFormat } from '@utils/durationDateFormat';
 import logger from '@/utils/errorLogger';
 import TablePagination from '@/components/TablePagination';
@@ -119,7 +115,7 @@ const ProjectViewFiles = () => {
     ? BUSINESS_FILE_SIZE_LIMIT_BYTES
     : STARTER_FILE_SIZE_LIMIT_BYTES;
   const maxFileSizeMb = hasBusinessAccess ? 6144 : 25;
-  const { projectId, refreshTimestamp } = useAppSelector(state => state.projectReducer);
+  const { projectId, refreshTimestamp, project } = useAppSelector(state => state.projectReducer);
   const storageInfo = useAppSelector(state => state.adminCenterReducer.storageInfo);
   type PendingUploadFile = Omit<UploadFile, 'status'> & {
     status?: UploadFile['status'] | 'ready';
@@ -128,7 +124,7 @@ const ProjectViewFiles = () => {
 
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploadCompletedTick, setUploadCompletedTick] = useState(0);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isUploaderOpen, setIsUploaderOpen] = useState(false);
@@ -167,33 +163,8 @@ const ProjectViewFiles = () => {
   const [isStorageUpgradePopoverOpen, setIsStorageUpgradePopoverOpen] = useState(false);
   const [oversizedFileSizeMb, setOversizedFileSizeMb] = useState<number | null>(null);
 
-  // Aborts in-flight direct uploads when the uploader is closed or the
-  // component unmounts, so the browser stops PUTting bytes and the backend
-  // never receives a confirm for an abandoned upload.
-  const uploadAbortRef = useRef<AbortController | null>(null);
-
   const GB = 1024 * MB;
   const storageTotalBytes = storageInfo?.total ? storageInfo.total * GB : null;
-  const storagePercent =
-    storageTotalBytes && storageUsage.used
-      ? Math.min(Math.ceil((storageUsage.used / storageTotalBytes) * 10000) / 100, 100)
-      : 0;
-
-  const formattedStorage = useMemo(() => {
-    if (storageTotalBytes !== null) {
-      return t('storageUsageWithLimit', {
-        defaultValue: '{{used}} of {{total}} used ({{count}} files)',
-        used: formatFileSize(storageUsage.used),
-        total: formatFileSize(storageTotalBytes),
-        count: storageUsage.fileCount,
-      });
-    }
-    return t('storageUsage', {
-      defaultValue: 'Storage used: {{used}} ({{count}} files)',
-      used: formatFileSize(storageUsage.used),
-      count: storageUsage.fileCount,
-    });
-  }, [storageTotalBytes, storageUsage, t]);
 
   const getFileTypeIcon = (type?: string) => {
     if (!type) return IconsMap['search'];
@@ -336,6 +307,7 @@ const ProjectViewFiles = () => {
     sorter.order,
     searchValue,
     refreshTimestamp,
+    uploadCompletedTick,
   ]);
 
   useEffect(() => {
@@ -364,15 +336,19 @@ const ProjectViewFiles = () => {
   };
 
   const closeUploader = () => {
-    uploadAbortRef.current?.abort();
     setIsUploaderOpen(false);
     resetUploader();
   };
 
-  // Abort any in-flight upload if the component unmounts mid-upload.
-  useEffect(() => {
-    return () => uploadAbortRef.current?.abort();
-  }, []);
+  // Uploads are owned by the global manager, so they continue after this page
+  // unmounts. Refresh the list whenever one of this project's files finishes.
+  useEffect(
+    () =>
+      projectFileUploadManager.onJobCompleted(({ job }) => {
+        if (job.projectId === projectId) setUploadCompletedTick(tick => tick + 1);
+      }),
+    [projectId]
+  );
 
   const beforeUpload: UploadProps['beforeUpload'] = file => {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
@@ -433,129 +409,23 @@ const ProjectViewFiles = () => {
     return true;
   };
 
-  const updatePendingFile = (
-    uid: string,
-    updater: (file: PendingUploadFile) => PendingUploadFile
-  ) => {
-    setPendingFiles(prev => prev.map(file => (file.uid === uid ? updater(file) : file)));
-  };
-
-  const uploadAttachments = async () => {
+  // Hands the files to the app-wide upload manager and closes the modal right
+  // away. Progress shows in the floating panel (see UploadProgressPanel), so
+  // the user can minimize it and keep working anywhere in Worklenz.
+  const uploadAttachments = () => {
     if (!projectId) return;
 
-    if (!pendingFiles.length) {
+    const filesToUpload = pendingFiles
+      .map(file => file.originFileObj as File | undefined)
+      .filter((file): file is File => Boolean(file));
+
+    if (!filesToUpload.length) {
       message.warning(t('noFilesSelected', { defaultValue: 'Add at least one file.' }));
       return;
     }
 
-    const abortController = new AbortController();
-    uploadAbortRef.current = abortController;
-
-    try {
-      setUploading(true);
-
-      let hasError = false;
-
-      for (const file of pendingFiles) {
-        const rawFile = file.originFileObj as File;
-
-        updatePendingFile(file.uid, current => ({
-          ...current,
-          status: 'uploading',
-          percent: 0,
-          errorMessage: undefined,
-        }));
-
-        try {
-          // Step 1 — get presigned URL from backend (fast, no file bytes)
-          const presignResponse = await projectFilesApiService.presign(
-            projectId,
-            rawFile.name,
-            rawFile.size,
-            rawFile.type || 'application/octet-stream'
-          );
-
-          if (!presignResponse.done || !presignResponse.body) {
-            throw new Error(presignResponse.message || 'Failed to initiate upload');
-          }
-
-          const { file_id, upload_url } = presignResponse.body;
-
-          // Step 2 — upload directly to S3/Azure (progress tracked via XHR).
-          // The shared AbortSignal lets closeUploader()/unmount cancel the PUT.
-          await projectFilesApiService.uploadDirect(
-            upload_url,
-            rawFile,
-            percent => {
-              updatePendingFile(file.uid, current => ({
-                ...current,
-                status: 'uploading',
-                percent,
-              }));
-            },
-            abortController.signal
-          );
-
-          // Step 3 — confirm with backend so it marks the DB record active
-          const confirmResponse = await projectFilesApiService.confirm(projectId, file_id);
-
-          if (!confirmResponse.done) {
-            throw new Error(confirmResponse.message || 'Upload confirmation failed');
-          }
-
-          trackMixpanelEvent(evt_file_uploaded, { file_type: getFileType(rawFile.name) });
-
-          updatePendingFile(file.uid, current => ({
-            ...current,
-            status: 'done',
-            percent: 100,
-          }));
-        } catch (error: unknown) {
-          hasError = true;
-
-          // Distinguish storage-side errors from backend errors
-          const axiosMessage = (error as any)?.response?.data?.message as string | undefined;
-          const rawMessage = error instanceof Error ? error.message : undefined;
-          const serverMessage = axiosMessage || rawMessage;
-
-          const tooLarge = serverMessage?.toLowerCase().includes('max file size') || false;
-          const expired = serverMessage?.toLowerCase().includes('expired') || false;
-
-          const errorMessage = tooLarge
-            ? t('fileTooLargeLabel', { defaultValue: 'File too large' })
-            : expired
-              ? t('uploadExpired', { defaultValue: 'Upload session expired. Please try again.' })
-              : serverMessage || t('uploadFailedShort', { defaultValue: 'Upload failed' });
-
-          updatePendingFile(file.uid, current => ({
-            ...current,
-            status: 'error',
-            percent: undefined,
-            errorMessage,
-          }));
-
-          logger.error('Error uploading file', error);
-
-          // Stop processing the remaining queue if the user cancelled.
-          if (abortController.signal.aborted) break;
-        }
-      }
-
-      if (!hasError) {
-        message.success(t('uploadSuccess', { defaultValue: 'Files uploaded successfully.' }));
-        closeUploader();
-        setPaginationConfig(prev => ({ ...prev, pageIndex: 1 }));
-        void fetchFiles();
-      } else {
-        message.error(t('uploadFailed', { defaultValue: 'Upload failed. Please try again.' }));
-      }
-    } catch (error) {
-      logger.error('Error uploading files', error);
-      message.error(t('uploadFailed', { defaultValue: 'Upload failed. Please try again.' }));
-    } finally {
-      setUploading(false);
-      uploadAbortRef.current = null;
-    }
+    projectFileUploadManager.enqueue(projectId, project?.name, filesToUpload);
+    closeUploader();
   };
 
   const handleSearch = (value: string) => {
@@ -889,18 +759,6 @@ const ProjectViewFiles = () => {
         <>
           {isOwnerOrAdmin && (
             <>
-              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
-                {formattedStorage}
-              </Typography.Text>
-              {storageTotalBytes !== null && (
-                <Progress
-                  percent={Math.min(storagePercent, 100)}
-                  size="small"
-                  style={{ marginBottom: 12 }}
-                  status={storagePercent >= 90 ? 'exception' : 'normal'}
-                  showInfo={false}
-                />
-              )}
               {!hasBusinessAccess && (
                 <Popover
                   trigger="click"
@@ -1061,7 +919,6 @@ const ProjectViewFiles = () => {
         okText={t('uploadActionCta', { defaultValue: 'Upload' })}
         cancelText={t('cancelActionCta', { defaultValue: 'Cancel' })}
         onOk={uploadAttachments}
-        confirmLoading={uploading}
         width={700}
         destroyOnHidden
       >
@@ -1105,56 +962,9 @@ const ProjectViewFiles = () => {
             beforeUpload={beforeUpload}
             onRemove={handleRemoveFile}
             fileList={pendingFiles as unknown as UploadFile[]}
-            disabled={uploading}
             showUploadList
             itemRender={(originNode, file, _fileList, actions) => {
               const typedFile = file as PendingUploadFile;
-
-              const renderStatus = () => {
-                if (typedFile.status === 'uploading') {
-                  return (
-                    <Flex align="center" gap={6}>
-                      <ClockCircleOutlined style={{ color: '#8c8c8c' }} />
-                      <Typography.Text type="secondary">
-                        {typedFile.percent
-                          ? `${typedFile.percent}%`
-                          : t('uploadingLabel', { defaultValue: 'Uploading' })}
-                      </Typography.Text>
-                      <Progress
-                        percent={typedFile.percent ?? 0}
-                        size="small"
-                        style={{ width: 90, marginBottom: 0 }}
-                        showInfo={false}
-                      />
-                    </Flex>
-                  );
-                }
-
-                if (typedFile.status === 'done') {
-                  return (
-                    <Flex align="center" gap={6}>
-                      <CheckCircleTwoTone twoToneColor="#52c41a" />
-                      <Typography.Text>
-                        {t('uploadedLabel', { defaultValue: 'Uploaded' })}
-                      </Typography.Text>
-                    </Flex>
-                  );
-                }
-
-                if (typedFile.status === 'error') {
-                  return (
-                    <Flex align="center" gap={6}>
-                      <CloseCircleTwoTone twoToneColor={colors.vibrantOrange} />
-                      <Typography.Text type="danger">
-                        {typedFile.errorMessage ||
-                          t('uploadFailedShort', { defaultValue: 'Upload failed' })}
-                      </Typography.Text>
-                    </Flex>
-                  );
-                }
-
-                return null;
-              };
 
               return (
                 <Flex
@@ -1170,18 +980,16 @@ const ProjectViewFiles = () => {
                   </Space>
 
                   <Space size={12} align="center">
-                    {renderStatus()}
-                    {!uploading && (
-                      <Button
+                    <Button
                         type="text"
                         size="small"
-                        icon={<DeleteOutlined />}
-                        onClick={event => {
-                          event.stopPropagation();
-                          actions.remove?.();
-                        }}
-                      />
-                    )}
+                      icon={<DeleteOutlined />}
+                      aria-label={t('removeFile', { defaultValue: 'Remove file' })}
+                      onClick={event => {
+                        event.stopPropagation();
+                        actions.remove?.();
+                      }}
+                    />
                   </Space>
                 </Flex>
               );

@@ -9,6 +9,7 @@ import clientPortalV2AdminRouter from "./client-portal-v2-admin-router";
 
 import clientsBodyValidator from "../../middlewares/validators/clients-body-validator";
 import idParamValidator from "../../middlewares/validators/id-param-validator";
+import { presignRateLimiter } from "../../middlewares/project-files-presign-rate-limiter";
 import userIdParamValidator from "../../middlewares/validators/user-id-param-validator";
 import teamOwnerOrAdminValidator from "../../middlewares/validators/team-owner-or-admin-validator";
 import canViewClientTeamValidator from "../../middlewares/validators/can-view-client-team-validator";
@@ -231,6 +232,8 @@ clientsApiRouter.get("/portal/quotes/:id/download", idParamValidator, safeContro
 
 // Organization-side Client Portal Chats Management
 clientsApiRouter.post("/portal/chats/upload", safeControllerFunction(ClientsController.uploadPortalChatFile));
+clientsApiRouter.post("/portal/chats/upload/presign", presignRateLimiter, safeControllerFunction(ClientsController.presignPortalChatFile));
+clientsApiRouter.post("/portal/chats/upload/confirm", safeControllerFunction(ClientsController.confirmPortalChatFile));
 clientsApiRouter.get("/portal/chats", safeControllerFunction(ClientsController.getPortalChats));
 // Registered before "/portal/chats/:id" so "conversations" is not read as a chat id
 clientsApiRouter.get("/portal/chats/conversations", safeControllerFunction(ClientsController.getPortalChatConversations));

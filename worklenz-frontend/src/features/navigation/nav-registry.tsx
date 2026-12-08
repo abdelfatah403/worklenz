@@ -16,6 +16,7 @@ import {
   CommentOutlined,
   SettingOutlined,
   SyncOutlined,
+  DeleteOutlined,
 } from '@/shared/antd-imports';
 import {
   FileDoneOutlined,
@@ -75,16 +76,6 @@ export const HOME_NAV_SURFACE: NavSurface = {
             if (!list) return 0;
             return list.reduce((sum, item) => sum + (item.is_admin ? item.pending_count : 0), 0);
           },
-        },
-        {
-          key: 'worklenz-report',
-          label: {
-            i18nNs: 'home-sidebar',
-            i18nKey: 'worklenzReport',
-            defaultValue: 'Worklenz Report',
-          },
-          icon: <FileTextOutlined />,
-          adminOnly: true,
         },
         {
           key: 'inbox',
@@ -380,6 +371,13 @@ export const PROJECTS_NAV_SURFACE: NavSurface = {
           icon: <BlockOutlined />,
           guestExcluded: true, // Hide from guest users
           adminOnly: true, // Only Owner/Admin may create projects from templates
+        },
+        {
+          key: 'trash',
+          label: { i18nNs: 'projects-sidebar', i18nKey: 'trash', defaultValue: 'Trash' },
+          icon: <DeleteOutlined />,
+          guestExcluded: true, // Hide from guest users
+          adminOnly: true, // Only Owner/Admin may see and restore deleted work
         },
         // {
         //   key: 'archived',

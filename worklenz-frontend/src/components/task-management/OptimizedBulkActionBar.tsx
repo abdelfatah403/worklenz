@@ -1040,14 +1040,17 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
             placement="top"
             disabled={!canCreateTask}
           >
-            <ActionButton
-              icon={<DeleteOutlined />}
-              tooltip={t('DELETE')}
-              loading={loadingStates.delete}
-              danger
-              disabled={!canCreateTask}
-              isDarkMode={isDarkMode}
-            />
+            {/* Popconfirm needs a DOM element to anchor to; ActionButton does not forward refs */}
+            <span style={{ display: 'inline-flex' }}>
+              <ActionButton
+                icon={<DeleteOutlined />}
+                tooltip={t('DELETE')}
+                loading={loadingStates.delete}
+                danger
+                disabled={!canCreateTask}
+                isDarkMode={isDarkMode}
+              />
+            </span>
           </Popconfirm>
 
           {/* More Options — Only for owners/admins */}

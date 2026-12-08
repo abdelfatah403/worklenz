@@ -14,7 +14,7 @@ import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "../shared/organ
  * Access Rules:
  * - Owner: Can access all projects in their team
  * - Admin: Can access all projects in their team
- * - Team Lead: Can access all projects in their team
+ * - Team Lead: Can only access the projects they are assigned to (project members)
  * - Member: Can only access projects they are explicitly added to as project members
  *
  * Usage:
@@ -70,6 +70,7 @@ export default function verifyProjectAccess(
         SELECT team_id
         FROM projects
         WHERE id = $1
+          AND deleted_at IS NULL -- a project in the trash is not reachable until it is restored
         LIMIT 1;
       `;
       const projectTeamResult = await db.query(projectTeamQuery, [projectId]);
@@ -149,24 +150,27 @@ export default function verifyProjectAccess(
         return next();
       }
 
-      // Check if user is a Team Lead (by role name or legacy admin_role flag)
-      const teamLeadQuery = `
+      // Roles with the admin flag (legacy admin-like roles) can access every team project.
+      // Team Leads are NOT in this list: like members, they only reach the projects they are
+      // assigned to, which is checked right below.
+      const adminRoleQuery = `
         SELECT 1
         FROM team_members tm
         INNER JOIN roles r ON tm.role_id = r.id
         WHERE tm.user_id = $1
           AND tm.team_id = $2
           AND tm.active = TRUE
-          AND (r.admin_role = TRUE OR r.name = 'Team Lead')
+          AND r.admin_role = TRUE
+          AND r.name <> 'Team Lead'
         LIMIT 1;
       `;
-      const teamLeadResult = await db.query(teamLeadQuery, [userId, teamId]);
+      const adminRoleResult = await db.query(adminRoleQuery, [userId, teamId]);
 
-      if (teamLeadResult.rowCount && teamLeadResult.rowCount > 0) {
+      if (adminRoleResult.rowCount && adminRoleResult.rowCount > 0) {
         return next();
       }
 
-      // For regular members, check if they are explicitly added to the project
+      // Members and Team Leads: they must be explicitly assigned to the project
       const projectMemberQuery = `
         SELECT 1
         FROM project_members pm

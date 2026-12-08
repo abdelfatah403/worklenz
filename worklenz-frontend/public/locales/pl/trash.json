@@ -1,0 +1,68 @@
+{
+  "title": "Kosz",
+  "types": {
+    "all": "Wszystko",
+    "project": "Projekty",
+    "task": "Zadania",
+    "client": "Klienci",
+    "document": "Dokumenty",
+    "file": "Pliki"
+  },
+  "typeSingular": {
+    "project": "Projekt",
+    "task": "Zadanie",
+    "client": "Klient",
+    "document": "Dokument",
+    "file": "Plik"
+  },
+  "columns": {
+    "name": "Nazwa",
+    "type": "Typ",
+    "project": "Projekt",
+    "deletedBy": "Usunięte przez",
+    "deleted": "Usunięto",
+    "autoDelete": "Trwałe usunięcie za",
+    "actions": "Akcje"
+  },
+  "restore": "Przywróć",
+  "restoreItem": "Przywróć {{name}}",
+  "deletePermanently": "Usuń trwale",
+  "deleteItem": "Usuń trwale {{name}}",
+  "restored": "Przywrócono z kosza",
+  "deleted": "Usunięto trwale",
+  "emptyTrash": "Opróżnij kosz",
+  "emptied": "Kosz opróżniony",
+  "emptyPartial": "Usunięto: {{deleted}}, nie udało się usunąć: {{count}}, ponieważ są nadal używane.",
+  "retentionInfo": "Usunięte elementy pozostają tutaj przez {{count}} dni, a następnie są usuwane trwale. Kosz widzą tylko właściciele i administratorzy.",
+  "searchPlaceholder": "Szukaj w koszu",
+  "empty": "Kosz jest pusty. Usunięte projekty, zadania, klienci, dokumenty i pliki pojawią się tutaj.",
+  "emptyFiltered": "Nic w koszu nie pasuje do filtrów",
+  "retry": "Spróbuj ponownie",
+  "cancel": "Anuluj",
+  "loadError": {
+    "title": "Nie udało się wczytać kosza",
+    "subtitle": "Sprawdź połączenie i spróbuj ponownie."
+  },
+  "deleteConfirm": {
+    "title": "Usunąć trwale?",
+    "content": "Element „{{name}}” zostanie usunięty trwale. Tej operacji nie można cofnąć.",
+    "ok": "Usuń trwale"
+  },
+  "emptyConfirm": {
+    "title": "Opróżnić kosz?",
+    "content": "Wszystko w koszu zostanie usunięte trwale. Tej operacji nie można cofnąć.",
+    "ok": "Opróżnij kosz"
+  },
+  "errors": {
+    "notFound": "Ten element nie znajduje się już w koszu. Lista została odświeżona.",
+    "nameTaken": "Aktywny element o tej samej nazwie już istnieje. Najpierw zmień jego nazwę, a potem przywróć.",
+    "projectInTrash": "Najpierw przywróć projekt.",
+    "parentInTrash": "Najpierw przywróć zadanie nadrzędne.",
+    "inUse": "Ten element jest nadal używany przez inne dane i nie można go usunąć trwale.",
+    "generic": "Coś poszło nie tak. Spróbuj ponownie."
+  },
+  "daysLeft_one": "{{count}} dzień",
+  "daysLeft_few": "{{count}} dni",
+  "daysLeft_many": "{{count}} dni",
+  "daysLeft_other": "{{count}} dnia"
+}

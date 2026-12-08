@@ -178,5 +178,14 @@
   "sidebarUpgradeLabel": "PËRMIRËSO",
   "sidebarUpgradeTooltip": "Përmirëso planin",
   "sidebarTrialTooltip_one": "Ka mbetur {{count}} ditë provë",
-  "sidebarTrialTooltip_other": "Kanë mbetur {{count}} ditë provë"
+  "sidebarTrialTooltip_other": "Kanë mbetur {{count}} ditë provë",
+  "voiceRecord": "Regjistro një mesazh zanor",
+  "voiceRecording": "Duke regjistruar një mesazh zanor",
+  "voiceStop": "Përfundo regjistrimin",
+  "voiceCancel": "Hidh poshtë regjistrimin",
+  "voiceUnsupported": "Regjistrimi i zërit nuk mbështetet në këtë shfletues.",
+  "voiceDenied": "Qasja në mikrofon u bllokua. Lejo mikrofonin për këtë faqe dhe provo sërish.",
+  "voiceNoDevice": "Nuk u gjet asnjë mikrofon.",
+  "voiceFailed": "Mesazhi zanor nuk u regjistrua.",
+  "voiceMaxReached": "U arrit gjatësia maksimale ({{minutes}} min). Regjistrimi u ndal."
 }

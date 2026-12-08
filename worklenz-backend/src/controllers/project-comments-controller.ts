@@ -17,11 +17,35 @@ import { SocketEvents } from "../socket.io/events";
 import { getBaseUrl } from "../cron_jobs/helpers";
 import { syncProjectCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
 import { isValidUuid } from "../shared/validation-helpers";
-import { uploadBase64, getProjectCommentAttachmentKey, getPublicUrl } from "../shared/storage";
+import {
+  uploadBase64,
+  getProjectCommentAttachmentKey,
+  getPublicUrl,
+  getRootDir,
+  createPresignedUploadUrl,
+  getObjectSize,
+  deleteObject
+} from "../shared/storage";
 import { getFreePlanSettings, getUsedStorage } from "../shared/paddle-utils";
+import { MAX_CHAT_UPLOAD_BYTES, MAX_CHAT_UPLOAD_LABEL, validateChatUploadMeta } from "../shared/direct-chat-upload";
+
+// <root>/<teamId>/<projectId>/comments/<uuid>.<ext>
+const COMMENT_ATTACHMENT_FILE_REGEXP = /^[0-9a-f-]{36}\.[a-z0-9]{1,16}$/i;
+
+const getCommentAttachmentKeyPrefix = (teamId: string, projectId: string) =>
+  `${getRootDir()}/${teamId}/${projectId}/comments/`;
+
+const isOwnCommentAttachmentKey = (key: unknown, teamId: string, projectId: string): key is string => {
+  if (typeof key !== "string") return false;
+  const prefix = getCommentAttachmentKeyPrefix(teamId, projectId);
+  return key.startsWith(prefix) && COMMENT_ATTACHMENT_FILE_REGEXP.test(key.slice(prefix.length));
+};
 
 const ALLOWED_ATTACHMENT_TYPES = [
-  "image/jpeg", "image/png", "image/gif", "image/webp",
+  "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/heic", "image/heif",
+  "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska", "video/3gpp", "video/mpeg",
+  // Voice messages recorded in chat, and common audio files.
+  "audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-m4a", "audio/aac",
   "application/pdf", "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.ms-excel",
@@ -116,9 +140,11 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     const rawBase64 = fileData.includes(",") ? fileData.split(",")[1] : fileData;
     const fileSizeBytes = Math.floor((rawBase64.length * 3) / 4);
-    const maxSizeBytes = 10 * 1024 * 1024; // 10MB limit, matching client-portal chat uploads
+    const isVideo = typeof fileType === "string" && fileType.startsWith("video/");
+    const maxSizeBytes = isVideo ? 35 * 1024 * 1024 : 10 * 1024 * 1024;
     if (fileSizeBytes > maxSizeBytes) {
-      return res.status(400).send(new ServerResponse(false, null, "File size exceeds 10MB limit"));
+      const limitMb = isVideo ? 35 : 10;
+      return res.status(400).send(new ServerResponse(false, null, `File size exceeds ${limitMb}MB limit`));
     }
 
     if (fileType && !ALLOWED_ATTACHMENT_TYPES.includes(fileType)) {
@@ -151,6 +177,74 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       key,
       type: fileType || null,
       size: fileSizeBytes,
+    }));
+  }
+
+  /**
+   * Step 1 of the direct upload flow for inbox chat attachments: returns a
+   * presigned PUT URL so the browser uploads straight to object storage
+   * (no body-size ceiling from Node, supports files well over 1 GB).
+   */
+  @HandleExceptions()
+  public static async presignAttachment(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { project_id, fileName, size } = req.body;
+    const teamId = req.user?.team_id;
+
+    if (!teamId || !isValidUuid(project_id)) {
+      return res.status(400).send(new ServerResponse(false, null, "Project is required"));
+    }
+
+    const meta = validateChatUploadMeta(fileName, size);
+    if (meta.error) {
+      return res.status(400).send(new ServerResponse(false, null, meta.error));
+    }
+
+    if (req.user?.subscription_status === "free" && req.user?.owner_id) {
+      const limits = await getFreePlanSettings();
+      const usedStorage = await getUsedStorage(req.user.owner_id);
+      if ((parseInt(usedStorage) + size) > megabytesToBytes(parseInt(limits.free_tier_storage))) {
+        return res.status(200).send(new ServerResponse(false, null, `Sorry, the free plan cannot exceed ${limits.free_tier_storage}MB of storage.`));
+      }
+    }
+
+    const key = getProjectCommentAttachmentKey(teamId, project_id, randomUUID(), meta.extension);
+    const uploadUrl = await createPresignedUploadUrl(key);
+    if (!uploadUrl) {
+      return res.status(500).send(new ServerResponse(false, null, "Failed to generate upload URL. Please try again."));
+    }
+
+    return res.status(200).send(new ServerResponse(true, { upload_url: uploadUrl, key, expires_in: 3600 }));
+  }
+
+  /**
+   * Step 3 of the direct upload flow: the browser has PUT the file, so verify
+   * it exists and read its real size (the declared size can't be trusted).
+   */
+  @HandleExceptions()
+  public static async confirmAttachment(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { project_id, key, fileName, fileType } = req.body;
+    const teamId = req.user?.team_id;
+
+    if (!teamId || !isValidUuid(project_id) || !isOwnCommentAttachmentKey(key, teamId, project_id) || typeof fileName !== "string") {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid attachment"));
+    }
+
+    const actualSize = await getObjectSize(key);
+    if (actualSize === null) {
+      return res.status(400).send(new ServerResponse(false, null, "Upload verification failed. File not found in storage."));
+    }
+
+    if (actualSize > MAX_CHAT_UPLOAD_BYTES) {
+      await deleteObject(key);
+      return res.status(400).send(new ServerResponse(false, null, `Max file size is ${MAX_CHAT_UPLOAD_LABEL} per file.`));
+    }
+
+    return res.status(200).send(new ServerResponse(true, {
+      name: fileName,
+      url: getPublicUrl(key),
+      key,
+      type: typeof fileType === "string" && fileType ? fileType : null,
+      size: actualSize,
     }));
   }
 
@@ -206,6 +300,9 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     const savedAttachments = [];
     for (const attachment of attachments) {
       if (!attachment?.key || !attachment?.name) continue;
+      // Only accept keys this team/project actually issued — otherwise a client
+      // could attach (and later expose) any object in the bucket.
+      if (!teamId || !isOwnCommentAttachmentKey(attachment.key, teamId, projectId)) continue;
       const attachmentResult = await db.query(
         `INSERT INTO project_comment_attachments (name, type, size, key, comment_id, project_id, team_id, uploaded_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
