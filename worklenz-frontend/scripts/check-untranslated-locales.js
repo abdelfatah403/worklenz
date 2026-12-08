@@ -214,7 +214,8 @@ const LANGUAGE_SOURCE_VALUES = {
   ]),
   // Color names that are identical in these languages.
   alb: new Set(['Magenta']),
-  de: new Set(['Portal', 'Portfolio', 'Link', 'Cyan', 'Orange', 'Magenta']),
+  // "Board" is the established German loanword (e.g. "Kanban-Board").
+  de: new Set(['Portal', 'Portfolio', 'Link', 'Cyan', 'Orange', 'Magenta', 'Board']),
   es: new Set(['Portal', 'Magenta']),
   pt: new Set(['Portal', 'Link', 'Magenta']),
   pl: new Set(['Link', 'Magenta', 'Portfolio']),
