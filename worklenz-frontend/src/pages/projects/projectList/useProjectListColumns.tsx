@@ -4,7 +4,6 @@ import { NavigateFunction } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
 
 import { ActionButtons } from '@/components/project-list/project-list-table/project-list-actions/project-list-actions';
-import { CategoryCell } from '@/components/project-list/project-list-table/project-list-category/project-list-category';
 import { ProjectRateCell } from '@/components/project-list/project-list-table/project-list-favorite/project-rate-cell';
 import { ProgressListProgress } from '@/components/project-list/project-list-table/project-list-progress/progress-list-progress';
 import { ProjectListUpdatedAt } from '@/components/project-list/project-list-table/project-list-updated-at/project-list-updated';
@@ -87,17 +86,6 @@ export const useProjectListColumns = ({
         ),
       },
       {
-        title: t('client'),
-        dataIndex: 'client_name',
-        key: ProjectListFieldKey.CLIENT,
-        filters: filterOptions[ProjectListFieldKey.CLIENT],
-        filteredValue: filterValues[ProjectListFieldKey.CLIENT],
-        filterMultiple: true,
-        // Teams accumulate far more clients than statuses or categories.
-        filterSearch: true,
-        sorter: true,
-      },
-      {
         title: t('priority', { defaultValue: 'Priority' }),
         dataIndex: 'priority_name',
         key: ProjectListFieldKey.PRIORITY,
@@ -125,14 +113,13 @@ export const useProjectListColumns = ({
         render: (_: string, record: IProjectViewModel) => <ProgressListProgress record={record} />,
       },
       {
-        title: t('category'),
-        dataIndex: 'category_name',
-        key: ProjectListFieldKey.CATEGORY,
-        filters: filterOptions[ProjectListFieldKey.CATEGORY],
-        filteredValue: filterValues[ProjectListFieldKey.CATEGORY],
-        filterMultiple: true,
+        title: t('projectManager', { defaultValue: 'Project Manager' }),
+        // `dataIndex` is what the table reports as the sort field, and the
+        // backend maps `project_manager_name` to the PM's display name.
+        dataIndex: 'project_manager_name',
+        key: ProjectListFieldKey.PROJECT_MANAGER,
         sorter: true,
-        render: (_: string, record: IProjectViewModel) => <CategoryCell t={t} record={record} />,
+        render: (_: string, record: IProjectViewModel) => record.project_manager?.name?.trim() || '—',
       },
       {
         title: t('updated_at', { defaultValue: 'Last Updated' }),

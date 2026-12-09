@@ -366,6 +366,17 @@ export const getFilteredTabItems = (
         return null;
       }
 
+      // Insights is only for Owner/Admin, the project's assigned Team Lead and its Project Manager.
+      // A plain project Member (or Guest) has `permissions.insights === false`, so the tab is hidden
+      // and a direct `?tab=project-insights-member-overview` link falls back to the first tab.
+      if (
+        item.key === 'project-insights-member-overview' &&
+        currentProject?.permissions &&
+        !currentProject.permissions.insights
+      ) {
+        return null;
+      }
+
       // Guests can view Roadmap but cannot edit tasks there.
       if (item.key === 'roadmap' && canCreateTask === false && !isGuest) {
         return null;

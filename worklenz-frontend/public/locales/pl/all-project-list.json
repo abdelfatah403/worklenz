@@ -7,6 +7,7 @@
   "projectTypeGeneralTooltip": "Projekt ogólny — zadania, fazy i tablice",
   "client": "Klient",
   "category": "Kategoria",
+  "projectManager": "Kierownik projektu",
   "status": "Stan",
   "priority": "Priorytet",
   "tasksProgress": "Postęp zadań",

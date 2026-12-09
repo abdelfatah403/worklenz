@@ -7,7 +7,7 @@ import { useAuthService } from '@/hooks/useAuth';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { toggleInviteMemberDrawer } from '@/features/settings/member/memberSlice';
-import { ROLE_DEFINITIONS } from '@/types/roles/role.types';
+import { isTeamLeadRole, ROLE_DEFINITIONS, ROLE_NAMES } from '@/types/roles/role.types';
 import { getSessionRoleName } from '@/utils/role-permissions.utils';
 import { teamMembersApiService } from '@/api/team-members/teamMembers.api.service';
 import type { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse.types';
@@ -39,7 +39,7 @@ export const HomeTeamMembersWidget: React.FC = () => {
   useEffect(() => {
     let isCancelled = false;
     teamMembersApiService
-      .get(1, MEMBER_LIMIT, null, null, null)
+      .get(1, MEMBER_LIMIT, null, null, null, false, true)
       .then(response => {
         if (isCancelled) return;
         setState(
@@ -75,6 +75,12 @@ export const HomeTeamMembersWidget: React.FC = () => {
   // Who can invite is the same rule the navbar's "Invite Member" action follows, and the drawer
   // that action opens (mounted by the navbar) is the one used here.
   const session = useAuthService().getCurrentSession();
+  const sessionRoleName = getSessionRoleName(session);
+  // Members have no My Team page (and the API returns nothing for them), so don't point them at it.
+  const canViewTeam =
+    sessionRoleName === ROLE_NAMES.OWNER ||
+    sessionRoleName === ROLE_NAMES.ADMIN ||
+    isTeamLeadRole(sessionRoleName);
   const canInviteMembers = ROLE_DEFINITIONS[getSessionRoleName(session)]?.canInviteMembers ?? false;
   const isInviteRestricted = Boolean(session?.is_expired);
   const menuItems = useMemo<MenuProps['items']>(
@@ -107,9 +113,11 @@ export const HomeTeamMembersWidget: React.FC = () => {
           <WidgetEmpty
             text={t('teamMembers.empty', { defaultValue: 'No team members yet.' })}
             action={
-              <Button size="small" onClick={goToTeam}>
-                {t('teamMembers.viewTeam', { defaultValue: 'View team' })}
-              </Button>
+              canViewTeam ? (
+                <Button size="small" onClick={goToTeam}>
+                  {t('teamMembers.viewTeam', { defaultValue: 'View team' })}
+                </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -131,9 +139,11 @@ export const HomeTeamMembersWidget: React.FC = () => {
                 </div>
               ))}
             </div>
-            <Button type="link" size="small" onClick={goToTeam} style={{ padding: 0, marginTop: 12 }}>
-              {t('teamMembers.viewTeam', { defaultValue: 'View team' })}
-            </Button>
+            {canViewTeam && (
+              <Button type="link" size="small" onClick={goToTeam} style={{ padding: 0, marginTop: 12 }}>
+                {t('teamMembers.viewTeam', { defaultValue: 'View team' })}
+              </Button>
+            )}
           </>
         ))}
     </HomeWidgetCard>

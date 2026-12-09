@@ -2,8 +2,6 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import type { ColumnFilterItem, FilterValue } from 'antd/es/table/interface';
 
 import {
-  setFilteredCategories,
-  setFilteredClients,
   setFilteredPriorities,
   setFilteredProjectTypes,
   setFilteredStatuses,
@@ -52,9 +50,7 @@ export const isColumnVisible = (fields: readonly ProjectListField[], key: string
 /** Request params driven by a column filter dropdown. */
 export type ProjectFilterParam =
   | 'statuses'
-  | 'categories'
   | 'priorities'
-  | 'clients'
   | 'project_types';
 
 /**
@@ -77,19 +73,9 @@ export const FILTERABLE_COLUMNS = [
     setFiltered: setFilteredStatuses,
   },
   {
-    columnKey: ProjectListFieldKey.CATEGORY,
-    param: 'categories',
-    setFiltered: setFilteredCategories,
-  },
-  {
     columnKey: ProjectListFieldKey.PRIORITY,
     param: 'priorities',
     setFiltered: setFilteredPriorities,
-  },
-  {
-    columnKey: ProjectListFieldKey.CLIENT,
-    param: 'clients',
-    setFiltered: setFilteredClients,
   },
 ] as const satisfies ReadonlyArray<{
   columnKey: ProjectListFieldKey;

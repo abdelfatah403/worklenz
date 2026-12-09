@@ -43,6 +43,7 @@ import {
 import { hasTeamMemberManagementAccess } from "../shared/organization-permissions";
 import { canManageTeamMemberViaProjectPermission } from "../shared/project-access";
 import { isValidUuid } from "../shared/validation-helpers";
+import { buildMyTeamCondition, MY_TEAM_DENIED_CONDITION, resolveMyTeamScope } from "../shared/my-team-scope";
 import { NotificationsService } from "../services/notifications/notifications.service";
 import {
   clearPmAccessForTeamMember,
@@ -763,6 +764,27 @@ export default class TeamMembersController extends WorklenzControllerBase {
     const paginate =
       req.query.all !== "true" ? `LIMIT ${size} OFFSET ${offset}` : "";
 
+    // Home > My Team asks for `my_team=true`: a Team Lead then only gets the members who report to them
+    // (directly or indirectly). Owner/Admin and other roles are not restricted. Other callers of this
+    // endpoint (member pickers, settings) do not send the flag and still get the whole team.
+    const queryParams: (string | null)[] = [
+      req.user?.team_id || null,
+      ...searchParams,
+    ];
+    let myTeamCondition = "";
+    if (req.query.my_team === "true") {
+      const scope = await resolveMyTeamScope(req.user);
+      if (scope.restricted) {
+        if (scope.leadMemberId === null) {
+          // Members have no My Team view: never hand them the team list through this flag.
+          myTeamCondition = MY_TEAM_DENIED_CONDITION;
+        } else {
+          queryParams.push(scope.leadMemberId);
+          myTeamCondition = buildMyTeamCondition(`$${queryParams.length}`);
+        }
+      }
+    }
+
     const q = `
       SELECT COUNT(*) AS total,
              (SELECT COALESCE(ARRAY_TO_JSON(ARRAY_AGG(ROW_TO_JSON(t))), '[]'::JSON)
@@ -821,6 +843,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
                                     )
                               )
                         )
+                      ${myTeamCondition}
                     ORDER BY ${mappedSortField} ${paginate}) t) AS data
       FROM team_members
              LEFT JOIN users u ON team_members.user_id = u.id
@@ -841,11 +864,9 @@ export default class TeamMembersController extends WorklenzControllerBase {
                       )
                 )
         )
+        ${myTeamCondition}
     `;
-    const result = await db.query(q, [
-      req.user?.team_id || null,
-      ...searchParams,
-    ]);
+    const result = await db.query(q, queryParams);
     const [members] = result.rows;
 
     members.data?.map((a: any) => {

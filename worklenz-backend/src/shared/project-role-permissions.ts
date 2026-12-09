@@ -25,6 +25,8 @@ export interface IProjectRoleContext {
   projectId: string;
   roleName: string;
   isProjectMember: boolean;
+  /** Holds the PROJECT_MANAGER access level on this project (never true for guests). */
+  isProjectManager?: boolean;
   assignedRoles: string[];
 }
 
@@ -46,6 +48,7 @@ const ROLE_CONTEXT_SELECT = `
          COALESCE(tm.is_guest, FALSE) AS is_team_guest,
          (pm.id IS NOT NULL) AS is_project_member,
          COALESCE(pal.key = 'GUEST', FALSE) AS is_project_guest,
+         COALESCE(pal.key = 'PROJECT_MANAGER', FALSE) AS is_project_manager,
          psa.scheme_id AS assigned_scheme_id,
          ARRAY(
            SELECT DISTINCT srm.role_name
@@ -74,6 +77,7 @@ interface IRoleContextRow {
   is_team_guest: boolean;
   is_project_member: boolean;
   is_project_guest: boolean;
+  is_project_manager?: boolean;
   assigned_roles: string[] | null;
   assigned_scheme_id: string | null;
 }
@@ -87,6 +91,7 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
     projectId: row.project_id,
     roleName: isGuest ? GUEST_ROLE_NAME : teamRole,
     isProjectMember: row.is_project_member,
+    isProjectManager: !isGuest && row.is_project_manager === true,
     assignedRoles: row.assigned_roles || [],
   };
 };
@@ -204,6 +209,17 @@ const getGrantedPermissions = async (
   ));
   const granted = new Set(grants.flat());
   if (!granted.has(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)) return [];
+
+  // Members do not create tasks by default, but the project's own Project Manager still does: they
+  // manage the project, and this mirrors who `restrict_task_creation` lets create tasks.
+  if (
+    context.roleName === TEAM_ROLE_NAMES.MEMBER &&
+    context.isProjectManager &&
+    context.isProjectMember
+  ) {
+    granted.add(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS);
+  }
+
   return permissions.filter(permission => granted.has(permission) &&
     (permission === PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT || !isMemberOrGuest || context.isProjectMember));
 };

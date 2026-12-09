@@ -69,6 +69,61 @@ describe('assigned project scheme roles', () => {
   });
 });
 
+describe('Create tasks for Members', () => {
+  // No saved grants: the defaults decide, and Members do not create tasks by default.
+  const noSavedGrants = () => query.mockResolvedValueOnce({ rows: [] });
+
+  it('denies a plain Member creating tasks, while editing and commenting stay allowed', async () => {
+    query.mockResolvedValueOnce({ rows: [context()] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('member', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(false);
+
+    query.mockResolvedValueOnce({ rows: [context()] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('member', 'project', PROJECT_ROLE_PERMISSIONS.EDIT_TASKS)).allowed).toBe(true);
+
+    query.mockResolvedValueOnce({ rows: [context()] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('member', 'project', PROJECT_ROLE_PERMISSIONS.COMMENT)).allowed).toBe(true);
+  });
+
+  it('does not let "Edit tasks" leak into "Create tasks" through inheritance', async () => {
+    query.mockResolvedValueOnce({ rows: [context()] })
+      .mockResolvedValueOnce({ rows: [{ permission: PROJECT_ROLE_PERMISSIONS.EDIT_TASKS, granted: true, is_default: true }] });
+    expect((await checkProjectRolePermission('member', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(false);
+  });
+
+  it('lets the project\'s Project Manager create tasks even though their team role is Member', async () => {
+    query.mockResolvedValueOnce({ rows: [context({ is_project_manager: true })] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('pm', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(true);
+  });
+
+  it('does not extend the Project Manager exception to a guest', async () => {
+    query.mockResolvedValueOnce({ rows: [context({ is_project_manager: true, is_project_guest: true })] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('guest', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(false);
+  });
+
+  it('does not grant the exception to someone who is not on the project', async () => {
+    query.mockResolvedValueOnce({ rows: [context({ is_project_manager: true, is_project_member: false })] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('pm', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(false);
+  });
+
+  it('still honours a scheme that explicitly grants Members "Create tasks"', async () => {
+    query.mockResolvedValueOnce({ rows: [context()] })
+      .mockResolvedValueOnce({ rows: [{ permission: PROJECT_ROLE_PERMISSIONS.CREATE_TASKS, granted: true, is_default: true }] });
+    expect((await checkProjectRolePermission('member', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(true);
+  });
+
+  it('keeps Team Leads able to create tasks on their assigned projects', async () => {
+    query.mockResolvedValueOnce({ rows: [context({ role_name: 'Team Lead' })] });
+    noSavedGrants();
+    expect((await checkProjectRolePermission('lead', 'project', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS)).allowed).toBe(true);
+  });
+});
+
 describe('Team Lead project assignment', () => {
   const lead = (overrides: Record<string, unknown> = {}) => context({ role_name: 'Team Lead', ...overrides });
 

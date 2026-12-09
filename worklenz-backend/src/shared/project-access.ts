@@ -162,12 +162,16 @@ const teamLeadPermissions = (): IProjectPermissions => ({
   workload: true,
 });
 
-/** Plain project Member — keep today's Member baseline (no settings elevation). */
+/**
+ * Plain project Member — keep today's Member baseline (no settings elevation).
+ * No Insights: that tab is for Owner/Admin, the project's assigned Team Lead and its Project Manager
+ * (a Member promoted to PROJECT_MANAGER gets it back through the PM preset in buildProjectAccess).
+ */
 const memberPermissions = (): IProjectPermissions => ({
   ...DENIED_PERMISSIONS,
   customColumns: true,
   tasks: true,
-  insights: true,
+  insights: false,
   files: true,
   updates: true,
   docs: true,
@@ -175,11 +179,11 @@ const memberPermissions = (): IProjectPermissions => ({
   workload: true,
 });
 
-/** Guest on project — view/work tasks; no management elevation. */
+/** Guest on project — view/work tasks; no management elevation and no Insights. */
 const guestPermissions = (): IProjectPermissions => ({
   ...DENIED_PERMISSIONS,
   tasks: true,
-  insights: true,
+  insights: false,
   files: true,
   updates: true,
   roadmap: true,

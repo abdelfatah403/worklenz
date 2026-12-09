@@ -96,6 +96,8 @@ export const HOME_NAV_SURFACE: NavSurface = {
           key: 'my-team',
           label: { i18nNs: 'home-sidebar', i18nKey: 'myTeam', defaultValue: 'My Team' },
           icon: <TeamOutlined />,
+          guestExcluded: true,
+          teamLeadOrAdminOnly: true, // Members must not see My Team
         },
       ],
     },

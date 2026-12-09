@@ -29,6 +29,20 @@ import {
   emitProjectPermissionChanged,
 } from "../shared/pm-lifecycle";
 
+/**
+ * Sort key for the project list's "Project Manager" column: the display name of
+ * the project's (earliest-added) PROJECT_MANAGER member. Contains exactly one
+ * `projects.` reference on purpose — the grouped list query rewrites the first
+ * occurrence to its `p2` alias.
+ */
+const PROJECT_MANAGER_SORT_EXPRESSION = `(SELECT tmi.name
+  FROM team_member_info_view tmi
+  WHERE tmi.team_member_id = (SELECT pm.team_member_id
+                              FROM project_members pm
+                              WHERE pm.project_id = projects.id
+                                AND pm.project_access_level_id = (SELECT id FROM project_access_levels WHERE key = 'PROJECT_MANAGER')
+                              ORDER BY pm.created_at
+                              LIMIT 1))`;
 
 export default class ProjectsController extends WorklenzControllerBase {
 
@@ -497,6 +511,11 @@ export default class ProjectsController extends WorklenzControllerBase {
       )`, // Map CATEGORY column key from frontend
       'client_name': `(SELECT name FROM clients WHERE id = projects.client_id)`, // fix bug 751
       'CLIENT': `(SELECT name FROM clients WHERE id = projects.client_id)`, // Map CLIENT column key from frontend
+      // Sorts by the project manager's display name. NOTE: keep exactly one
+      // `projects.` reference in this expression — the grouped query rewrites
+      // the first occurrence to the `p2` alias via String#replace.
+      'project_manager_name': PROJECT_MANAGER_SORT_EXPRESSION,
+      'PROJECT_MANAGER': PROJECT_MANAGER_SORT_EXPRESSION,
       'priority': `(SELECT value FROM sys_project_priorities WHERE id = projects.priority_id)`,
       'PRIORITY': `(SELECT value FROM sys_project_priorities WHERE id = projects.priority_id)`,
       'priority_id': `(SELECT value FROM sys_project_priorities WHERE id = projects.priority_id)`,
@@ -712,6 +731,15 @@ export default class ProjectsController extends WorklenzControllerBase {
                                     ORDER BY created_at
                                     LIMIT 1)) AS project_manager_team_member_id,
 
+                                  (SELECT tmi.name
+                                    FROM team_member_info_view tmi
+                                    WHERE tmi.team_member_id = (SELECT team_member_id
+                                                                FROM project_members
+                                                                WHERE project_id = projects.id
+                                                                  AND project_access_level_id = (SELECT id FROM project_access_levels WHERE key = 'PROJECT_MANAGER')
+                                                                ORDER BY created_at
+                                                                LIMIT 1)) AS project_manager_name,
+
                                   (SELECT default_view
                                     FROM project_members prm
                                     WHERE prm.project_id = projects.id
@@ -765,7 +793,8 @@ export default class ProjectsController extends WorklenzControllerBase {
 
      if (project.project_manager_team_member_id) {
         project.project_manager = {
-          id : project.project_manager_team_member_id
+          id : project.project_manager_team_member_id,
+          name: project.project_manager_name ?? null
         };
      }
 
@@ -1939,6 +1968,14 @@ export default class ProjectsController extends WorklenzControllerBase {
                                         AND project_members.project_access_level_id = (SELECT project_access_levels.id FROM project_access_levels WHERE project_access_levels.key = 'PROJECT_MANAGER')
                                       ORDER BY project_members.created_at
                                       LIMIT 1)) AS project_manager_team_member_id,
+                                   (SELECT tmi.name
+                                      FROM team_member_info_view tmi
+                                      WHERE tmi.team_member_id = (SELECT project_members.team_member_id
+                                                                  FROM project_members
+                                                                  WHERE project_members.project_id = p2.id
+                                                                    AND project_members.project_access_level_id = (SELECT project_access_levels.id FROM project_access_levels WHERE project_access_levels.key = 'PROJECT_MANAGER')
+                                                                  ORDER BY project_members.created_at
+                                                                  LIMIT 1)) AS project_manager_name,
                                    (SELECT project_members.default_view
                                       FROM project_members
                                       WHERE project_members.project_id = p2.id
@@ -1968,7 +2005,7 @@ export default class ProjectsController extends WorklenzControllerBase {
                               ${isFavorites.replace("projects.", "p2.")}
                               ${filterByMember.replace("projects.", "p2.")}
                               ${searchQuery.replace("projects.", "p2.")}
-                            ORDER BY ${innerSortField} ${safeSortOrder}
+                            ORDER BY ${innerSortField} ${safeSortOrder}${innerSortField.includes("project_access_levels") ? " NULLS LAST" : ""}
                           ) project_data
                          ) AS projects
                   FROM projects
@@ -2016,7 +2053,8 @@ export default class ProjectsController extends WorklenzControllerBase {
 
         if (project.project_manager_team_member_id) {
           project.project_manager = {
-            id: project.project_manager_team_member_id
+            id: project.project_manager_team_member_id,
+            name: project.project_manager_name ?? null
           };
         }
       }

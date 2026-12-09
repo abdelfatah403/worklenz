@@ -11,7 +11,6 @@ import {
   Divider,
   Popconfirm,
   Progress,
-  Tag,
 } from '@/shared/antd-imports';
 
 import {
@@ -28,7 +27,6 @@ import { projectsApi } from '@/api/projects/projects.v1.api.service';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { themeWiseColor } from '@/utils/themeWiseColor';
-import { getContrastColor } from '@/utils/colorUtils';
 
 import {
   fetchProjectData,
@@ -61,9 +59,9 @@ import { ProjectListUpdatedAt } from '@/components/project-list/project-list-tab
 
 const { Title, Text } = Typography;
 
-// ── Presence-aware comparators for Client / Category columns.
+// ── Presence-aware comparator for the Project Manager column.
 //
-// Requirement: projects that HAVE a client/category must always appear
+// Requirement: projects that HAVE a project manager must always appear
 // above projects that don't — in BOTH ascending and descending order.
 // Only the alphabetical ordering *within* the "has a value" group (and
 // within the "no value" group) should flip with direction.
@@ -75,38 +73,19 @@ const { Title, Text } = Typography;
 // To avoid that, these columns use `sorter: true` (no auto comparator) and
 // we sort the data ourselves in `getSortedProjects` based on tracked sort
 // state, applying direction only to the alphabetical part.
-const compareClientPresenceTop = (
+const compareProjectManagerPresenceTop = (
   a: IProjectViewModel,
   b: IProjectViewModel,
   order?: 'ascend' | 'descend'
 ): number => {
-  const aVal = a.client_name?.trim();
-  const bVal = b.client_name?.trim();
+  const aVal = a.project_manager?.name?.trim();
+  const bVal = b.project_manager?.name?.trim();
   const aHas = !!aVal;
   const bHas = !!bVal;
 
   // Presence always wins, regardless of direction.
   if (aHas !== bHas) return aHas ? -1 : 1;
-  // Neither has a client -> equal
-  if (!aHas && !bHas) return 0;
-
-  const cmp = aVal!.localeCompare(bVal!);
-  return order === 'descend' ? -cmp : cmp;
-};
-
-const compareCategoryPresenceTop = (
-  a: IProjectViewModel,
-  b: IProjectViewModel,
-  order?: 'ascend' | 'descend'
-): number => {
-  const aVal = a.category_name?.trim();
-  const bVal = b.category_name?.trim();
-  const aHas = !!aVal;
-  const bHas = !!bVal;
-
-  // Presence always wins, regardless of direction.
-  if (aHas !== bHas) return aHas ? -1 : 1;
-  // Neither has a category -> equal
+  // Neither has a project manager -> equal
   if (!aHas && !bHas) return 0;
 
   const cmp = aVal!.localeCompare(bVal!);
@@ -135,9 +114,9 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const hasInitialized = React.useRef(false);
 
-  // Manual sort state per group table, used only for the CLIENT and
-  // CATEGORY columns (see compareClientPresenceTop / compareCategoryPresenceTop
-  // above for why these two need controlled sorting instead of AntD's default).
+  // Manual sort state per group table, used only for the PROJECT_MANAGER
+  // column (see compareProjectManagerPresenceTop above for why it needs
+  // controlled sorting instead of AntD's default).
   const [sortStates, setSortStates] = useState<
     Record<string, { columnKey?: string; order?: 'ascend' | 'descend' }>
   >({});
@@ -152,8 +131,8 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
     }));
   }, []);
 
-  // Applies manual sorting only when the active sorted column is CLIENT or
-  // CATEGORY. For every other column, AntD's own internal sorter (the
+  // Applies manual sorting only when the active sorted column is
+  // PROJECT_MANAGER. For every other column, AntD's own internal sorter (the
   // `sorter` function defined on that column) already handles it correctly,
   // so we just return the projects untouched and let the Table component sort.
   const getSortedProjects = useCallback(
@@ -163,11 +142,8 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
     ) => {
       if (!sortInfo?.order || !sortInfo.columnKey) return projects;
 
-      if (sortInfo.columnKey === 'CLIENT') {
-        return [...projects].sort((a, b) => compareClientPresenceTop(a, b, sortInfo.order));
-      }
-      if (sortInfo.columnKey === 'CATEGORY') {
-        return [...projects].sort((a, b) => compareCategoryPresenceTop(a, b, sortInfo.order));
+      if (sortInfo.columnKey === 'PROJECT_MANAGER') {
+        return [...projects].sort((a, b) => compareProjectManagerPresenceTop(a, b, sortInfo.order));
       }
       return projects;
     },
@@ -293,7 +269,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
     [projectListFields]
   );
 
-  // ✅ Column order: Favorite → Name → Project Type → Client → Priority → Status → Tasks Progress → Category → Last Updated → Actions
+  // ✅ Column order: Favorite → Name → Project Type → Priority → Status → Tasks Progress → Project Manager → Last Updated → Actions
   // Sorting: each column below gets a `sorter`. Since every group renders its own
   // <Table> instance, AntD keeps sort state scoped to that instance automatically —
   // sorting one group's table does NOT affect sibling groups.
@@ -361,24 +337,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
           <ProjectTypeCell t={t as any} record={record} />
         ),
       },
-      // 4. Client
-      // FIX: projects with an assigned client must always sort above projects
-      // without one, in BOTH ascending and descending order. AntD auto-negates
-      // a plain comparator's return value on descend, which would flip that
-      // presence check along with the alphabetical part. So this column uses
-      // `sorter: true` (no auto comparator) — actual sorting happens manually
-      // in getSortedProjects, using compareClientPresenceTop, which applies
-      // direction only to the alphabetical ordering and keeps "has client"
-      // pinned on top regardless of direction.
-      {
-        title: t('client', { defaultValue: 'Client' }),
-        dataIndex: 'client_name',
-        key: 'CLIENT',
-        sorter: true,
-        showSorterTooltip: false,
-        render: (text: string) => text || '—',
-      },
-      // 5. Priority
+      // 4. Priority
       {
         title: t('priority', { defaultValue: 'Priority' }),
         dataIndex: 'priority_name',
@@ -448,31 +407,20 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
           );
         },
       },
-      // 7. Category
-      // FIX: same "always on top regardless of direction" requirement as
-      // Client above. Uses `sorter: true` — sorting handled manually in
-      // getSortedProjects via compareCategoryPresenceTop.
+      // 7. Project Manager
+      // Projects with a project manager must always sort above projects
+      // without one, in BOTH directions. AntD auto-negates a plain
+      // comparator on descend, so this column uses `sorter: true` and the
+      // sorting is done manually in getSortedProjects via
+      // compareProjectManagerPresenceTop.
       {
-        title: t('category', { defaultValue: 'Category' }),
-        dataIndex: 'category_name',
-        key: 'CATEGORY',
+        title: t('projectManager', { defaultValue: 'Project Manager' }),
+        key: 'PROJECT_MANAGER',
         sorter: true,
         showSorterTooltip: false,
-        render: (text: string, record: IProjectViewModel) => {
-          if (!text || text === '-') return <>-</>;
-          const bgColor = record.category_color || '#ff9c3c';
-          const textColor = getContrastColor(bgColor);
-          return (
-            <Tag
-              style={{
-                backgroundColor: bgColor,
-                color: textColor,
-                border: 'none',
-              }}
-            >
-              {text}
-            </Tag>
-          );
+        render: (_: unknown, record: IProjectViewModel) => {
+          const name = record.project_manager?.name?.trim();
+          return name || '—';
         },
       },
       // 8. Last Updated
@@ -665,7 +613,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         const groupKey = group?.groupKey || String(groupIndex);
         const rawProjects = group?.projects || [];
         const isCollapsed = collapsedGroups.has(groupKey);
-        // Apply manual presence-aware sorting when CLIENT or CATEGORY is the
+        // Apply manual presence-aware sorting when PROJECT_MANAGER is the
         // active sorted column for this group's table; otherwise leave as-is
         // and let AntD's own column sorter (for other columns) handle it.
         const projects = getSortedProjects(rawProjects, sortStates[groupKey]);

@@ -64,10 +64,11 @@ export const DEFAULT_PERMISSIONS = [...ORGANIZATION_PERMISSION_NAMES, ...PROJECT
 /**
  * Permissions split out of an existing one. Until a grant is saved for them they
  * inherit the source permission's grant, so existing teams keep their behaviour.
+ *
+ * "Create tasks" used to be listed here (inheriting "Edit tasks"). It no longer is: Members must not
+ * create tasks by default while still being able to edit them, so it has its own default grant.
  */
-export const INHERITED_PERMISSION_SOURCES: Record<string, string> = {
-  [PROJECT_ROLE_PERMISSIONS.CREATE_TASKS]: PROJECT_ROLE_PERMISSIONS.EDIT_TASKS,
-};
+export const INHERITED_PERMISSION_SOURCES: Record<string, string> = {};
 
 // grants[permission][role] = granted
 export const DEFAULT_GRANTS: Record<string, Record<string, boolean>> = {
@@ -83,7 +84,9 @@ export const DEFAULT_GRANTS: Record<string, Record<string, boolean>> = {
   "View finance":                 { Owner: true, Admin: true,  "Team Lead": false, Member: false, Guest: false },
   "Manage clients":               { Owner: true, Admin: true,  "Team Lead": false, Member: false, Guest: false },
   "View project":    { Owner: true,  Admin: true,  "Team Lead": true,  Member: true,  Guest: true  },
-  "Create tasks":    { Owner: true,  Admin: true,  "Team Lead": true,  Member: true,  Guest: false },
+  // Members edit and comment on tasks but do not create them (a project's Project Manager still can,
+  // see getGrantedPermissions in project-role-permissions.ts).
+  "Create tasks":    { Owner: true,  Admin: true,  "Team Lead": true,  Member: false, Guest: false },
   "Edit tasks":      { Owner: true,  Admin: true,  "Team Lead": true,  Member: true,  Guest: false },
   "Delete tasks":    { Owner: true,  Admin: true,  "Team Lead": true,  Member: false, Guest: false },
   "Comment":         { Owner: true,  Admin: true,  "Team Lead": true,  Member: true,  Guest: true  },

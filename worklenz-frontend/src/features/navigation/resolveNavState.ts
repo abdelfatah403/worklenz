@@ -11,7 +11,8 @@ export function resolveNavState(
   isGuestUser?: boolean,
   isOwnerOrAdmin?: boolean,
   // The customize dialog lists hidden items too, so it can show them again.
-  includeHidden = false
+  includeHidden = false,
+  isTeamLead = false
 ): ResolvedNavState {
   const savedOrderForSurface = prefs.order[surface.key] || {};
 
@@ -20,6 +21,7 @@ export function resolveNavState(
     const filteredItems = group.items.filter(item => {
       if (isGuestUser && item.guestExcluded) return false;
       if (item.adminOnly && !isOwnerOrAdmin) return false;
+      if (item.teamLeadOrAdminOnly && !isOwnerOrAdmin && !isTeamLead) return false;
       return true;
     });
 

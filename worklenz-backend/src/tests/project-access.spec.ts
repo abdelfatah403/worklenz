@@ -215,6 +215,46 @@ describe("buildProjectAccess (Phase 1)", () => {
     expect(access.isProjectManager).toBe(false);
   });
 
+  describe("Insights tab permission", () => {
+    it("is granted to Owner and Admin", () => {
+      for (const teamRole of [TEAM_ROLE_NAMES.OWNER, TEAM_ROLE_NAMES.ADMIN]) {
+        expect(buildProjectAccess(memberCtx({ teamRole })).permissions.insights).toBe(true);
+      }
+    });
+
+    it("is granted to a Team Lead assigned to the project", () => {
+      const access = buildProjectAccess(memberCtx({ teamRole: TEAM_ROLE_NAMES.TEAM_LEAD }));
+      expect(access.permissions.insights).toBe(true);
+    });
+
+    it("is granted to the project's Project Manager, even when they are a plain Member by team role", () => {
+      const access = buildProjectAccess(memberCtx({ accessLevel: "PROJECT_MANAGER" }));
+      expect(access.isProjectManager).toBe(true);
+      expect(access.permissions.insights).toBe(true);
+    });
+
+    it("is denied to a plain project Member", () => {
+      const access = buildProjectAccess(memberCtx());
+      expect(access.isProjectMember).toBe(true);
+      expect(access.permissions.insights).toBe(false);
+    });
+
+    it("is denied to a Guest, even one flagged as PROJECT_MANAGER", () => {
+      expect(buildProjectAccess(memberCtx({ isGuest: true })).permissions.insights).toBe(false);
+      expect(
+        buildProjectAccess(memberCtx({ isGuest: true, accessLevel: "PROJECT_MANAGER" })).permissions
+          .insights
+      ).toBe(false);
+    });
+
+    it("is denied to a Team Lead who is not assigned to the project", () => {
+      const access = buildProjectAccess(
+        memberCtx({ teamRole: TEAM_ROLE_NAMES.TEAM_LEAD, isProjectMember: false, accessLevel: null })
+      );
+      expect(access.permissions.insights).toBe(false);
+    });
+  });
+
   it("can_create_projects_from_templates is exposed for non-guest members", () => {
     const access = buildProjectAccess(
       memberCtx({ canCreateProjectsFromTemplates: true })

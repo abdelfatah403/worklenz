@@ -22,7 +22,9 @@ export const teamMembersApiService = {
     field: string | null,
     order: string | null,
     search: string | null,
-    all = false
+    all = false,
+    /** Home > My Team: a Team Lead only gets their own team (other roles still get everyone). */
+    myTeamOnly = false
   ): Promise<IServerResponse<ITeamMembersViewModel>> => {
     const params = new URLSearchParams({
       index: index.toString(),
@@ -31,6 +33,7 @@ export const teamMembersApiService = {
       ...(order && { order }),
       ...(search && { search }),
       ...(all && { all: all.toString() }),
+      ...(myTeamOnly && { my_team: 'true' }),
     });
     const response = await apiClient.get<IServerResponse<ITeamMembersViewModel>>(
       `${rootUrl}?${params}`

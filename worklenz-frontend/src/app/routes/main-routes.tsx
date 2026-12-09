@@ -264,6 +264,35 @@ const TeamLeadGuard = ({ children }: { children: React.ReactNode }) => {
   }
 };
 
+// My Team is a management view: Owner/Admin see everyone, a Team Lead sees only
+// their own reports. Members (and guests) must not reach it, even by URL.
+const TeamLeadOrAdminGuard = ({ children }: { children: React.ReactNode }) => {
+  const authService = useAuthService();
+  const location = useLocation();
+
+  if (
+    !authService ||
+    typeof authService.isAuthenticated !== 'function' ||
+    typeof authService.isOwnerOrAdmin !== 'function'
+  ) {
+    return <>{children}</>;
+  }
+
+  if (!authService.isAuthenticated()) {
+    return <Navigate to="/auth" state={{ from: location }} replace />;
+  }
+
+  const roleName = authService.getCurrentSession()?.role_name;
+  const canViewMyTeam =
+    authService.isOwnerOrAdmin() || (!!roleName && isTeamLeadRole(roleName));
+
+  if (!canViewMyTeam) {
+    return <Navigate to="/worklenz/unauthorized" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 const FINANCE_BASE_PATH = '/worklenz/finance';
 
 // Finance is a business-plan feature. Rather than redirecting users without
@@ -430,9 +459,11 @@ const mainRoutes: RouteObject[] = [
           {
             path: 'my-team',
             element: (
-              <Suspense fallback={<SuspenseFallback />}>
-                <HomeMyTeam />
-              </Suspense>
+              <TeamLeadOrAdminGuard>
+                <Suspense fallback={<SuspenseFallback />}>
+                  <HomeMyTeam />
+                </Suspense>
+              </TeamLeadOrAdminGuard>
             ),
           },
           {

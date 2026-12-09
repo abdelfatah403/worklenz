@@ -9,17 +9,21 @@ const LOCAL_STORAGE_KEY = 'worklenz.projectList.fields';
 
 // Load fields from localStorage or use defaults. Merges in any default fields
 // missing from an older cached array (e.g. a field added after a user's last
-// visit) so new columns show up without needing to clear localStorage.
+// visit) so new columns show up without needing to clear localStorage. Fields
+// that no longer exist (e.g. the removed Client / Category columns) are dropped.
 const loadFieldsFromStorage = (): ProjectListField[] => {
   try {
     const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
       if (Array.isArray(parsed)) {
-        const missing = DEFAULT_PROJECT_FIELDS.filter(
-          defaultField => !parsed.some(field => field.key === defaultField.key)
+        const known = parsed.filter(field =>
+          DEFAULT_PROJECT_FIELDS.some(defaultField => defaultField.key === field.key)
         );
-        return missing.length > 0 ? [...parsed, ...missing] : parsed;
+        const missing = DEFAULT_PROJECT_FIELDS.filter(
+          defaultField => !known.some(field => field.key === defaultField.key)
+        );
+        return missing.length > 0 || known.length !== parsed.length ? [...known, ...missing] : known;
       }
     }
   } catch (error) {

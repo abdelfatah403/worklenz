@@ -7,6 +7,7 @@
   "projectTypeGeneralTooltip": "Proyecto general — tareas, fases y tableros",
   "client": "Cliente",
   "category": "Categoría",
+  "projectManager": "Gerente de proyecto",
   "status": "Estado",
   "priority": "Prioridad",
   "tasksProgress": "Progreso de Tareas",

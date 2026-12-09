@@ -53,7 +53,7 @@ const HomeMyTeam: React.FC = () => {
   const fetchMembers = useCallback(() => {
     setLoading(true);
     return teamMembersApiService
-      .get(page, pageSize, null, null, null)
+      .get(page, pageSize, null, null, null, false, true)
       .then(res => {
         if (res.done) {
           setMembers(res.body?.data || []);

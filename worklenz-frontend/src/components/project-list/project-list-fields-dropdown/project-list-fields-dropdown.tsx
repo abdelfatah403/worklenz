@@ -77,11 +77,10 @@ export const ProjectListFieldsDropdown: React.FC = () => {
     (fieldKey: string) => {
       const keyMappings: Record<string, string> = {
         PROJECT_TYPE: 'projectType',
-        CLIENT: 'client',
         PRIORITY: 'priority',
         STATUS: 'status',
         TASKS_PROGRESS: 'tasksProgress',
-        CATEGORY: 'category',
+        PROJECT_MANAGER: 'projectManager',
         UPDATED_AT: 'updated_at',
         END_DATE: 'endDate',
       };
