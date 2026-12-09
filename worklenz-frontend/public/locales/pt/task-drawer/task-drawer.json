@@ -134,6 +134,7 @@
       "pasteHint": "Você também pode colar um arquivo com Ctrl+V",
       "filesTooLarge": "Estes arquivos excedem o limite de {{maxSize}} MB e não foram adicionados: {{names}}",
       "upgradeLinkText": "Precisa de uploads maiores? Faça upgrade",
+      "downloadAll": "Baixar tudo ({{count}})",
       "downloadFailed": "Não foi possível baixar o arquivo",
       "deleteFailed": "Não foi possível excluir o anexo"
     },

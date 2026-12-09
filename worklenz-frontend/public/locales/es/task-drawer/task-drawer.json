@@ -134,6 +134,7 @@
       "pasteHint": "También puedes pegar un archivo con Ctrl+V",
       "filesTooLarge": "Estos archivos superan el límite de {{maxSize}} MB y no se añadieron: {{names}}",
       "upgradeLinkText": "¿Necesitas cargas más grandes? Actualiza",
+      "downloadAll": "Descargar todo ({{count}})",
       "downloadFailed": "No se pudo descargar el archivo",
       "deleteFailed": "No se pudo eliminar el adjunto"
     },

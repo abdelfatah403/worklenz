@@ -134,6 +134,7 @@
       "pasteHint": "You can also paste a file with Ctrl+V",
       "filesTooLarge": "These files exceed the {{maxSize}}MB limit and were not added: {{names}}",
       "upgradeLinkText": "Need larger uploads? Upgrade",
+      "downloadAll": "Download all ({{count}})",
       "downloadFailed": "Failed to download file",
       "deleteFailed": "Failed to delete attachment"
     },

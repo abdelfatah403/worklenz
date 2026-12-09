@@ -6,6 +6,12 @@ import type { TFunction } from 'i18next';
 
 vi.mock('@/shared/antd-imports', () => ({
   message: { error: vi.fn() },
+  Button: ({ children, onClick }: { children?: React.ReactNode; onClick?: () => void }) => (
+    <button type="button" onClick={onClick}>
+      {children}
+    </button>
+  ),
+  DownloadOutlined: () => null,
 }));
 
 vi.mock('./attachments-preview', () => ({
@@ -147,5 +153,37 @@ describe('AttachmentsGrid paste-to-upload', () => {
     fireEvent(document.body, createPasteEvent([createFile('late.txt')]));
 
     expect(handleFilesSelected).not.toHaveBeenCalled();
+  });
+});
+
+describe('AttachmentsGrid download all', () => {
+  const tWithCount = ((key: string, opts?: { defaultValue?: string; count?: number }) =>
+    (opts?.defaultValue ?? key).replace('{{count}}', String(opts?.count ?? ''))) as TFunction;
+  const files = [
+    { id: '1', name: 'a.jpg' },
+    { id: '2', name: 'b.jpg' },
+  ];
+
+  it('offers one download for all files when the task has more than one', () => {
+    const onDownloadAll = vi.fn();
+    const { getByText } = renderGrid({ attachments: files, onDownloadAll, t: tWithCount });
+
+    fireEvent.click(getByText('Download all (2)'));
+
+    expect(onDownloadAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('is hidden for a single file, for comment attachments, and when no handler is given', () => {
+    const onDownloadAll = vi.fn();
+
+    expect(
+      renderGrid({ attachments: files.slice(0, 1), onDownloadAll, t: tWithCount }).queryByText(/Download all/)
+    ).toBeNull();
+    expect(
+      renderGrid({ attachments: files, onDownloadAll, isCommentAttachment: true, t: tWithCount }).queryByText(
+        /Download all/
+      )
+    ).toBeNull();
+    expect(renderGrid({ attachments: files, t: tWithCount }).queryByText(/Download all/)).toBeNull();
   });
 });

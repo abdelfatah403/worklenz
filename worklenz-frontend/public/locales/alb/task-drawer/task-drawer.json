@@ -134,6 +134,7 @@
       "pasteHint": "Mund të ngjitni edhe një skedar me Ctrl+V",
       "filesTooLarge": "Këta skedarë tejkalojnë kufirin prej {{maxSize}}MB dhe nuk u shtuan: {{names}}",
       "upgradeLinkText": "Të duhen ngarkime më të mëdha? Bëj upgrade",
+      "downloadAll": "Shkarko të gjitha ({{count}})",
       "downloadFailed": "Shkarkimi i skedarit dështoi",
       "deleteFailed": "Nuk mund të fshihej bashkëngjitja"
     },

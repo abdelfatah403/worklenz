@@ -18,7 +18,10 @@ import {
   uploadBase64,
   uploadBuffer,
   getObjectSize,
+  getObjectBuffer,
 } from "../shared/storage";
+import { sanitizeFilename } from "../shared/sanitize-filename";
+import { streamAttachmentsZip } from "../services/attachments/task-attachments-zip.service";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import path from "path";
@@ -559,6 +562,47 @@ export default class AttachmentController extends WorklenzControllerBase {
     for (const item of result.rows) item.size = humanFileSize(item.size);
 
     return res.status(200).send(new ServerResponse(true, result.rows));
+  }
+
+  /**
+   * Downloads every attachment of a task as one ZIP file (the response is the file itself, not JSON).
+   * Same access rule as listing the task's attachments.
+   */
+  public static async downloadAllForTask(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse,
+  ): Promise<IWorkLenzResponse | void> {
+    try {
+      const result = await db.query(
+        `SELECT ta.id, ta.name, ta.type, ta.team_id, ta.project_id,
+                CONCAT(p.key, '-', t.task_no) AS task_key
+         FROM task_attachments ta
+                JOIN tasks t ON t.id = ta.task_id
+                JOIN projects p ON p.id = t.project_id
+         WHERE ta.task_id = $1
+         ORDER BY ta.created_at, ta.name;`,
+        [req.params.id],
+      );
+      if (!result.rows.length)
+        return res.status(404).send(new ServerResponse(false, null, "This task has no attachments"));
+
+      const attachments = result.rows.map((row) => ({
+        name: row.name as string,
+        type: row.type as string | null,
+        key: getKey(row.team_id, row.project_id, row.id, row.type),
+      }));
+
+      res.attachment(`${sanitizeFilename(`${result.rows[0].task_key} attachments`)}.zip`);
+      await streamAttachmentsZip(res, attachments, getObjectBuffer);
+    } catch (error) {
+      log_error(error);
+      if (res.headersSent) {
+        // The download already started: cut it so the browser reports a failed download.
+        res.destroy();
+        return;
+      }
+      return res.status(500).send(new ServerResponse(false, null, "Failed to download the attachments"));
+    }
   }
 
   @HandleExceptions()

@@ -30,6 +30,8 @@ attachmentsApiRouter.delete("/avatar", safeControllerFunction(AttachmentControll
 attachmentsApiRouter.post("/avatar/member/:id", teamOwnerOrAdminValidator, idParamValidator, avatarValidator, safeControllerFunction(imageToWebp), safeControllerFunction(AttachmentController.createMemberAvatarAttachment));
 
 // Get attachments
+// All of a task's attachments as one ZIP (before /tasks/:id so the longer path matches first)
+attachmentsApiRouter.get("/tasks/:id/download-all", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(AttachmentController.downloadAllForTask));
 attachmentsApiRouter.get("/tasks/:id", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(AttachmentController.get));
 attachmentsApiRouter.get("/project/:id", idParamValidator, verifyProjectAccess("params", "id"), safeControllerFunction(AttachmentController.getByProjectId));
 

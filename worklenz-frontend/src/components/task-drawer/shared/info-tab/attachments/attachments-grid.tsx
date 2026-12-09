@@ -6,7 +6,7 @@ import type { RcFile, UploadProps } from 'antd/es/upload';
 import { TFunction } from 'i18next';
 import AttachmentsUpload from './attachments-upload';
 import { useEffect, useRef } from 'react';
-import { message } from '@/shared/antd-imports';
+import { Button, DownloadOutlined, message } from '@/shared/antd-imports';
 
 interface AttachmentsGridProps {
   attachments: ITaskAttachmentViewModel[];
@@ -22,6 +22,8 @@ interface AttachmentsGridProps {
   showUpgradeLink?: boolean;
   uploadProgressItems?: TaskAttachmentUploadItem[];
   isGuest?: boolean;
+  /** Downloads all attachments as one ZIP. The button shows when the task has more than one file. */
+  onDownloadAll?: () => void;
 }
 
 const DEFAULT_MAX_FILE_SIZE_MB = 25;
@@ -67,6 +69,7 @@ const AttachmentsGrid = ({
   showUpgradeLink,
   uploadProgressItems = [],
   isGuest = false,
+  onDownloadAll,
 }: AttachmentsGridProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const supportsUpload = !isCommentAttachment && !isGuest;
@@ -153,6 +156,16 @@ const AttachmentsGrid = ({
 
   return (
     <div className="attachments-container" ref={containerRef}>
+      {onDownloadAll && !isCommentAttachment && attachments.length > 1 && (
+        <div className="attachments-toolbar">
+          <Button size="small" icon={<DownloadOutlined />} onClick={onDownloadAll}>
+            {t('taskInfoTab.attachments.downloadAll', {
+              defaultValue: 'Download all ({{count}})',
+              count: attachments.length,
+            })}
+          </Button>
+        </div>
+      )}
       <div className="attachments-grid">
         {attachments.map(attachment => (
           <AttachmentsPreview

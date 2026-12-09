@@ -31,6 +31,7 @@ import {
   IFileUploadState,
 } from '@/types/tasks/task-attachment-view-model';
 import taskAttachmentsApiService from '@/api/tasks/task-attachments.api.service';
+import { attachmentsApiService } from '@/api/attachments/attachments.api.service';
 import AttachmentsGrid from './attachments/attachments-grid';
 import TaskComments from './comments/task-comments';
 import { TaskAttachmentUploadItem } from './attachments/upload-progress';
@@ -598,6 +599,11 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
             maxFileSizeMb={attachmentSizeLimitMb}
             showUpgradeLink={!hasBusinessAccess}
             uploadProgressItems={uploadProgressItems}
+            onDownloadAll={
+              selectedTaskId
+                ? () => attachmentsApiService.downloadAllTaskAttachments(selectedTaskId)
+                : undefined
+            }
           />
         </Flex>
       ),

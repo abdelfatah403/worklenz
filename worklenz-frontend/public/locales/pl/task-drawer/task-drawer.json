@@ -134,6 +134,7 @@
       "pasteHint": "Możesz też wkleić plik za pomocą Ctrl+V",
       "filesTooLarge": "Te pliki przekraczają limit {{maxSize}} MB i nie zostały dodane: {{names}}",
       "upgradeLinkText": "Potrzebujesz większych plików? Uaktualnij",
+      "downloadAll": "Pobierz wszystko ({{count}})",
       "downloadFailed": "Nie udało się pobrać pliku",
       "deleteFailed": "Nie udało się usunąć załącznika"
     },

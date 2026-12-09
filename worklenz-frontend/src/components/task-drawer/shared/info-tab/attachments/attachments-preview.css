@@ -228,3 +228,10 @@ nz-spin {
 .upload-button-text {
   font-size: 12px;
 }
+
+/* "Download all" sits above the files, on the trailing edge */
+.attachments-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}

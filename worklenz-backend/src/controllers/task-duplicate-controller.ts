@@ -1051,7 +1051,8 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
          WHERE source_task_phase.task_id = $2
            AND NOT EXISTS (
              SELECT 1 FROM task_phase existing WHERE existing.task_id = $1
-           )`,
+           )
+         ON CONFLICT DO NOTHING`,
         [newTaskId, taskId, effectiveDestinationProjectId]
       );
 

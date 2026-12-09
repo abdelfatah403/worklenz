@@ -134,6 +134,7 @@
       "pasteHint": "Sie können eine Datei auch mit Strg+V einfügen",
       "filesTooLarge": "Diese Dateien überschreiten das Limit von {{maxSize}} MB und wurden nicht hinzugefügt: {{names}}",
       "upgradeLinkText": "Größere Uploads benötigt? Upgrade",
+      "downloadAll": "Alle herunterladen ({{count}})",
       "downloadFailed": "Datei konnte nicht heruntergeladen werden",
       "deleteFailed": "Anhang konnte nicht gelöscht werden"
     },

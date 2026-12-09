@@ -502,7 +502,7 @@ export class TaskMoveService {
             });
             continue;
           }
-          await client.query("INSERT INTO task_phase (task_id, phase_id) VALUES ($1, $2)", [row.task_id, mappedPhaseId]);
+          await client.query("INSERT INTO task_phase (task_id, phase_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [row.task_id, mappedPhaseId]);
         }
       }
 

@@ -134,6 +134,7 @@
       "pasteHint": "您也可以按 Ctrl+V 粘贴文件",
       "filesTooLarge": "以下文件超过 {{maxSize}}MB 的限制，未被添加：{{names}}",
       "upgradeLinkText": "需要更大上传？立即升级",
+      "downloadAll": "全部下载 ({{count}})",
       "downloadFailed": "文件下载失败",
       "deleteFailed": "无法删除附件"
     },

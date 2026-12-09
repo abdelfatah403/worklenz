@@ -153,6 +153,13 @@ ON tasks_assignees(task_id, team_member_id);
 CREATE INDEX IF NOT EXISTS idx_task_phase_task_phase
 ON task_phase(task_id, phase_id);
 
+-- A task has one phase: the sort and phase functions upsert with ON CONFLICT (task_id)
+CREATE UNIQUE INDEX IF NOT EXISTS task_phase_task_id_uindex
+ON task_phase(task_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS task_phase_task_phase_uindex
+ON task_phase(task_id, phase_id);
+
 -- Index for subtask counting
 CREATE INDEX IF NOT EXISTS idx_tasks_parent_archived
 ON tasks(parent_task_id, archived)

@@ -3,6 +3,7 @@ import { IProjectAttachmentsViewModel } from '@/types/tasks/task-attachment-view
 import apiClient from '../api-client';
 import { API_BASE_URL } from '@/shared/constants';
 import { toQueryString } from '@/utils/toQueryString';
+import config from '@/config/env';
 
 const rootUrl = `${API_BASE_URL}/attachments`;
 
@@ -36,6 +37,19 @@ export const attachmentsApiService = {
       `${rootUrl}/download?id=${id}&file=${encodeURIComponent(filename)}`
     );
     return response.data;
+  },
+
+  /**
+   * Downloads every attachment of a task as one ZIP. The browser saves the file itself, so large
+   * downloads go straight to disk and show the browser's own progress.
+   */
+  downloadAllTaskAttachments: (taskId: string): void => {
+    const link = document.createElement('a');
+    link.href = `${config.apiUrl}${rootUrl}/tasks/${taskId}/download-all`;
+    link.download = '';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   },
 
   deleteAttachment: async (id: string): Promise<IServerResponse<string>> => {

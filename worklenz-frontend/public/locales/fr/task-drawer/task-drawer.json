@@ -134,6 +134,7 @@
       "pasteHint": "Vous pouvez aussi coller un fichier avec Ctrl+V",
       "filesTooLarge": "Ces fichiers dépassent la limite de {{maxSize}} Mo et n'ont pas été ajoutés : {{names}}",
       "upgradeLinkText": "Besoin de téléchargements plus volumineux ? Mise à niveau",
+      "downloadAll": "Tout télécharger ({{count}})",
       "downloadFailed": "Échec du téléchargement du fichier",
       "deleteFailed": "Échec de la suppression de la pièce jointe"
     },
