@@ -5,6 +5,7 @@ import {startPlanTrialExpirationJob} from "../jobs/plan-trial-expiration-job";
 import {startDigestScheduler} from "./digest-scheduler";
 import {startClientPurgeJob} from "./client-purge-job";
 import {startTrashPurgeJob} from "./trash-purge-job";
+import {startTeamLoggerSyncJob} from "./teamlogger-sync-job";
 
 export function startCronJobs() {
   startNotificationsJob();
@@ -20,4 +21,7 @@ export function startCronJobs() {
 
   // Permanently delete trash items older than the retention window (30 days by default)
   startTrashPurgeJob();
+
+  // Two-way task sync with TeamLogger (off unless TEAMLOGGER_SYNC_ENABLED=true and TEAMLOGGER_API_KEY is set)
+  startTeamLoggerSyncJob();
 }
