@@ -76,6 +76,7 @@ import { computePackPatches } from './board-layout';
 import { createBoardHistory } from './board-history';
 import { buildTemplateItems } from './board-template';
 import { downloadBlob, renderBoardToPng, sortForDisplay } from './board-export';
+import { loadBoardImageBlob } from './board-image-loader';
 import {
   FILL_COLORS,
   IRect,
@@ -99,6 +100,7 @@ import {
   zoomAt,
 } from './board-utils';
 import { openBoardArchive } from './board-archive';
+import { ResizeHandle, groupResizeBox, resizeItem, scaleGroup } from './board-group-resize';
 import {
   MAX_VIDEO_GB,
   VIDEO_ACCEPT,
@@ -113,7 +115,7 @@ type LineTool = 'line' | 'arrow';
 type Tool = 'select' | 'hand' | BoxTool | LineTool | 'draw' | 'comment';
 // Tools whose colour is picked before using them; the pen, line and arrow share one.
 const STROKE_TOOLS: Tool[] = ['draw', 'line', 'arrow'];
-type Handle = 'nw' | 'ne' | 'sw' | 'se';
+type Handle = ResizeHandle;
 type Point = { x: number; y: number };
 
 type DragState =
@@ -131,6 +133,8 @@ type DragState =
       before: IReferenceItem[];
     }
   | { kind: 'resize'; start: Point; handle: Handle; item: IReferenceItem; before: IReferenceItem[] }
+  // Several items scaled together from a corner of the box around them (locked ones stay put).
+  | { kind: 'group-resize'; start: Point; handle: Handle; items: IReferenceItem[]; before: IReferenceItem[] }
   | { kind: 'marquee'; start: Point; isAdditive: boolean }
   | { kind: 'create'; tool: BoxTool | LineTool; start: Point }
   | { kind: 'draw'; points: number[][] }
@@ -330,6 +334,14 @@ const ProjectViewReference = () => {
     return screenToWorld(viewRef.current, (el?.clientWidth ?? 0) / 2, (el?.clientHeight ?? 0) / 2);
   };
 
+  const isWorldPointVisible = (point: Point): boolean => {
+    const el = containerRef.current;
+    if (!el) return false;
+    const topLeft = screenToWorld(viewRef.current, 0, 0);
+    const bottomRight = screenToWorld(viewRef.current, el.clientWidth, el.clientHeight);
+    return point.x >= topLeft.x && point.x <= bottomRight.x && point.y >= topLeft.y && point.y <= bottomRight.y;
+  };
+
   const zRange = () => {
     const zs = itemsRef.current.map(item => item.z_index);
     return { min: zs.length ? Math.min(...zs) : 0, max: zs.length ? Math.max(...zs) : 0 };
@@ -342,8 +354,6 @@ const ProjectViewReference = () => {
     async (videos: File[], at?: Point) => {
       if (!projectId || !videos.length) return;
       const key = 'reference-video-upload';
-      const origin = at ?? viewportCenter();
-      const scale = viewRef.current.scale;
       const created: IReferenceItem[] = [];
       let failed = 0;
       let shownPercent = -1;
@@ -391,6 +401,10 @@ const ProjectViewReference = () => {
               logger.error('Reference video poster upload failed', error);
             }
           }
+          // A large upload takes a while and the user may pan or zoom meanwhile, so the video is
+          // placed and sized for the view as it is now: at the drop point while it is still on
+          // screen, otherwise in the middle of the screen.
+          const origin = at && isWorldPointVisible(at) ? at : viewportCenter();
           created.push(
             buildVideoItem({
               videoId: res.body.id,
@@ -398,7 +412,7 @@ const ProjectViewReference = () => {
               name: file.name,
               meta,
               origin,
-              scale,
+              scale: viewRef.current.scale,
               zIndex: zRange().max + 1 + created.length,
               index: created.length,
             })
@@ -656,6 +670,16 @@ const ProjectViewReference = () => {
       };
       return;
     }
+    if (handle && selectedItems.length > 1 && groupResizeBox(selectedItems)) {
+      dragRef.current = {
+        kind: 'group-resize',
+        start: world,
+        handle,
+        items: selectedItems,
+        before: itemsRef.current,
+      };
+      return;
+    }
 
     const itemId = target.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
     if (!itemId) {
@@ -766,6 +790,9 @@ const ProjectViewReference = () => {
       case 'resize':
         patchItems([resizeItem(drag.item, drag.handle, drag.start, world, e.shiftKey)], false);
         break;
+      case 'group-resize':
+        patchItems(scaleGroup(drag.items, drag.handle, drag.start, world), false);
+        break;
       case 'marquee':
       case 'create':
         if (drag.kind === 'create' && (drag.tool === 'line' || drag.tool === 'arrow')) {
@@ -810,6 +837,13 @@ const ProjectViewReference = () => {
         record(drag.before);
         patchItems([resizeItem(drag.item, drag.handle, drag.start, world, e.shiftKey)]);
         break;
+      case 'group-resize': {
+        // One undo step and one save for the whole group; a press without a drag changes nothing.
+        if (world.x === drag.start.x && world.y === drag.start.y) break;
+        record(drag.before);
+        patchItems(scaleGroup(drag.items, drag.handle, drag.start, world));
+        break;
+      }
       case 'marquee': {
         const rect = normalizeRect(drag.start.x, drag.start.y, world.x, world.y);
         if (rect.width * scale < 3 && rect.height * scale < 3) break;
@@ -999,8 +1033,8 @@ const ProjectViewReference = () => {
 
   // ---- Export --------------------------------------------------------------
 
-  const getImageBlob = (imageId: string) =>
-    projectReferenceBoardApiService.getImage(projectId as string, imageId);
+  // Shares the board's image cache, queue and retries, so a big board exports without overloading the server.
+  const getImageBlob = (imageId: string) => loadBoardImageBlob(projectId as string, imageId);
 
   const runExport = async (kind: 'png' | 'zip') => {
     if (!itemsRef.current.length || isExporting) return;
@@ -1207,6 +1241,11 @@ const ProjectViewReference = () => {
   while (grid > 48) grid /= 2;
 
   const single = selectedItems.length === 1 ? selectedItems[0] : null;
+  // Several items selected: one box around those that can be resized, scaled from its corners.
+  const groupBox =
+    selectedItems.length > 1 && !selectedItems.some(item => item.id === editingId)
+      ? groupResizeBox(selectedItems)
+      : null;
   const firstSelected = selectedItems[0];
   const palette =
     !firstSelected || firstSelected.type === 'image' || firstSelected.type === 'video'
@@ -1430,6 +1469,41 @@ const ProjectViewReference = () => {
                 position: 'absolute',
                 left: (handle.includes('w') ? single.x : single.x + single.width) - 5 * px,
                 top: (handle.includes('n') ? single.y : single.y + single.height) - 5 * px,
+                width: 10 * px,
+                height: 10 * px,
+                background: token.colorBgContainer,
+                border: `${1.5 * px}px solid ${token.colorPrimary}`,
+                boxSizing: 'border-box',
+                cursor: handle === 'nw' || handle === 'se' ? 'nwse-resize' : 'nesw-resize',
+              }}
+            />
+          ))}
+
+        {groupBox && (
+          <div
+            data-group-box
+            style={{
+              position: 'absolute',
+              left: groupBox.x - 4 * px,
+              top: groupBox.y - 4 * px,
+              width: groupBox.width + 8 * px,
+              height: groupBox.height + 8 * px,
+              border: `${px}px solid ${token.colorPrimary}`,
+              boxSizing: 'border-box',
+              pointerEvents: 'none',
+            }}
+          />
+        )}
+
+        {groupBox &&
+          HANDLES.map(handle => (
+            <div
+              key={`group-${handle}`}
+              data-handle={handle}
+              style={{
+                position: 'absolute',
+                left: (handle.includes('w') ? groupBox.x - 4 * px : groupBox.x + groupBox.width + 4 * px) - 5 * px,
+                top: (handle.includes('n') ? groupBox.y - 4 * px : groupBox.y + groupBox.height + 4 * px) - 5 * px,
                 width: 10 * px,
                 height: 10 * px,
                 background: token.colorBgContainer,
@@ -1913,40 +1987,6 @@ const ProjectViewReference = () => {
     </div>
   );
 
-};
-
-/** New geometry for `item` while one of its corner handles is dragged. */
-const resizeItem = (
-  item: IReferenceItem,
-  handle: Handle,
-  start: Point,
-  current: Point,
-  isShiftDown: boolean
-): IReferenceItemPatch => {
-  const dx = current.x - start.x;
-  const dy = current.y - start.y;
-  const min = Math.max(item.width, item.height) * 0.02;
-  let width = Math.max(min, handle.includes('e') ? item.width + dx : item.width - dx);
-  let height = Math.max(min, handle.includes('s') ? item.height + dy : item.height - dy);
-
-  // Images and videos keep their proportions; hold Shift to do the same for anything else.
-  if ((item.type === 'image' || item.type === 'video' || isShiftDown) && item.width > 0 && item.height > 0) {
-    const ratio = item.width / item.height;
-    if (width / height > ratio) height = width / ratio;
-    else width = height * ratio;
-  }
-  if (item.type === 'line' || item.type === 'draw') {
-    if (item.width === 0) width = 0;
-    if (item.height === 0) height = 0;
-  }
-
-  return {
-    id: item.id,
-    x: handle.includes('w') ? item.x + item.width - width : item.x,
-    y: handle.includes('n') ? item.y + item.height - height : item.y,
-    width,
-    height,
-  };
 };
 
 const createBoxItem = (

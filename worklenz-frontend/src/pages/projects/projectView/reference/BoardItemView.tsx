@@ -5,6 +5,7 @@ import projectReferenceBoardApiService from '@/api/projects/project-reference-bo
 import { IReferenceItem } from '@/types/project/reference-board.types';
 import { arrowHeadPath, pathFromPoints, smoothPathFromPoints } from './board-utils';
 import { formatDuration } from './board-video';
+import { loadBoardImage, useIsNearView } from './board-image-loader';
 
 interface BoardItemViewProps {
   item: IReferenceItem;
@@ -252,40 +253,36 @@ const TextEditor = ({ initial, style, isSingleLine, onCommit }: TextEditorProps)
   );
 };
 
-// Images are fetched with the session (not public URLs) and shared between renders.
-const imageCache = new Map<string, Promise<string>>();
-
-const loadBoardImage = (projectId: string, imageId: string): Promise<string> => {
-  const key = `${projectId}/${imageId}`;
-  let cached = imageCache.get(key);
-  if (!cached) {
-    cached = projectReferenceBoardApiService
-      .getImage(projectId, imageId)
-      .then(blob => URL.createObjectURL(blob));
-    cached.catch(() => imageCache.delete(key));
-    imageCache.set(key, cached);
-  }
-  return cached;
-};
-
 const BoardImage = ({ projectId, imageId, alt }: BoardImageProps) => {
-  const [src, setSrc] = useState<string | null>(null);
-  const [hasError, setHasError] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const key = imageId ? `${projectId}/${imageId}` : '';
+  const [loaded, setLoaded] = useState<{ key: string; url: string } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const src = loaded && loaded.key === key ? loaded.url : null;
+  // Only pictures on or near the visible part of the board are fetched.
+  const isNear = useIsNearView(boxRef, !src);
+  const hasError = failedKey === key;
 
   useEffect(() => {
-    if (!imageId) return;
+    // A picture that failed is asked for again when it comes back into view or the board opens again.
+    if (!imageId || !isNear || src) return;
     let isActive = true;
     loadBoardImage(projectId, imageId)
-      .then(url => isActive && setSrc(url))
-      .catch(() => isActive && setHasError(true));
+      .then(image => {
+        if (!isActive) return;
+        setLoaded({ key, url: image.url });
+        setFailedKey(null);
+      })
+      .catch(() => isActive && setFailedKey(key));
     return () => {
       isActive = false;
     };
-  }, [projectId, imageId]);
+  }, [projectId, imageId, key, isNear, src]);
 
   if (!src) {
     return (
       <div
+        ref={boxRef}
         style={{
           width: '100%',
           height: '100%',

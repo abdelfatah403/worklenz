@@ -137,6 +137,30 @@ describe('ProjectViewReference videos', () => {
     expect(screen.getByRole('button', { name: 'Undo (Ctrl+Z)' })).not.toHaveProperty('disabled', true);
   });
 
+  it('sizes a video for the zoom at the end of its upload, not the zoom when it was dropped', async () => {
+    const board = await loadBoard();
+    let finishUpload: (value: unknown) => void = () => undefined;
+    mockedUploadVideo.mockImplementationOnce(
+      () => new Promise(resolve => {
+        finishUpload = resolve;
+      }) as never
+    );
+
+    fireEvent.drop(board, { dataTransfer: { files: [videoFile('walk.mp4', 'video/mp4')] }, clientX: 300, clientY: 200 });
+    await waitFor(() => expect(mockedUploadVideo).toHaveBeenCalledTimes(1));
+
+    // While the file uploads the user zooms in a lot.
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' });
+    for (let i = 0; i < 5; i++) fireEvent.click(zoomIn);
+    finishUpload({ done: true, body: { id: 'video-1' } });
+
+    await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
+    const [, items] = mockedCreate.mock.calls[0];
+    const scaleNow = 1.3 ** 5;
+    // 480 px wide on screen at the zoom it lands in (it would be 1.3^5 times larger with the old zoom).
+    expect(items[0].width * scaleNow).toBeCloseTo(480, 0);
+  });
+
   it('picks videos up from the file picker, alongside images of the same batch', async () => {
     const board = await loadBoard();
     const input = [...board.querySelectorAll<HTMLInputElement>('input[type="file"]')].find(el =>
