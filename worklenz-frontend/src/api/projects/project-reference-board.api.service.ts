@@ -61,9 +61,16 @@ const projectReferenceBoardApiService = {
     return response.data;
   },
 
+  /**
+   * Fetches a board image. Boards load many of these in the background and show
+   * a failed one in place, so failures raise no toast. Images can be large, so
+   * the time limit is longer than the default.
+   */
   getImage: async (projectId: string, imageId: string): Promise<Blob> => {
     const response = await apiClient.get<Blob>(`${root(projectId)}/images/${imageId}`, {
       responseType: 'blob',
+      timeout: 120_000,
+      headers: { 'X-Silent-Request': '1' },
     });
     return response.data;
   },

@@ -76,6 +76,7 @@ import { computePackPatches } from './board-layout';
 import { createBoardHistory } from './board-history';
 import { buildTemplateItems } from './board-template';
 import { downloadBlob, renderBoardToPng, sortForDisplay } from './board-export';
+import { loadBoardImageBlob } from './board-image-loader';
 import {
   FILL_COLORS,
   IRect,
@@ -333,6 +334,14 @@ const ProjectViewReference = () => {
     return screenToWorld(viewRef.current, (el?.clientWidth ?? 0) / 2, (el?.clientHeight ?? 0) / 2);
   };
 
+  const isWorldPointVisible = (point: Point): boolean => {
+    const el = containerRef.current;
+    if (!el) return false;
+    const topLeft = screenToWorld(viewRef.current, 0, 0);
+    const bottomRight = screenToWorld(viewRef.current, el.clientWidth, el.clientHeight);
+    return point.x >= topLeft.x && point.x <= bottomRight.x && point.y >= topLeft.y && point.y <= bottomRight.y;
+  };
+
   const zRange = () => {
     const zs = itemsRef.current.map(item => item.z_index);
     return { min: zs.length ? Math.min(...zs) : 0, max: zs.length ? Math.max(...zs) : 0 };
@@ -345,8 +354,6 @@ const ProjectViewReference = () => {
     async (videos: File[], at?: Point) => {
       if (!projectId || !videos.length) return;
       const key = 'reference-video-upload';
-      const origin = at ?? viewportCenter();
-      const scale = viewRef.current.scale;
       const created: IReferenceItem[] = [];
       let failed = 0;
       let shownPercent = -1;
@@ -394,6 +401,10 @@ const ProjectViewReference = () => {
               logger.error('Reference video poster upload failed', error);
             }
           }
+          // A large upload takes a while and the user may pan or zoom meanwhile, so the video is
+          // placed and sized for the view as it is now: at the drop point while it is still on
+          // screen, otherwise in the middle of the screen.
+          const origin = at && isWorldPointVisible(at) ? at : viewportCenter();
           created.push(
             buildVideoItem({
               videoId: res.body.id,
@@ -401,7 +412,7 @@ const ProjectViewReference = () => {
               name: file.name,
               meta,
               origin,
-              scale,
+              scale: viewRef.current.scale,
               zIndex: zRange().max + 1 + created.length,
               index: created.length,
             })
@@ -1022,8 +1033,8 @@ const ProjectViewReference = () => {
 
   // ---- Export --------------------------------------------------------------
 
-  const getImageBlob = (imageId: string) =>
-    projectReferenceBoardApiService.getImage(projectId as string, imageId);
+  // Shares the board's image cache, queue and retries, so a big board exports without overloading the server.
+  const getImageBlob = (imageId: string) => loadBoardImageBlob(projectId as string, imageId);
 
   const runExport = async (kind: 'png' | 'zip') => {
     if (!itemsRef.current.length || isExporting) return;
