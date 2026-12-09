@@ -64,6 +64,16 @@ import {
 } from "../services/team-member-audit.service";
 import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
 
+/**
+ * Name and email to search team members by. A member who has not accepted the invitation yet has no
+ * `users` row, so their name and email are only on the invitation: without the fallback, searching for
+ * them (for example to add them to a project) finds nothing.
+ */
+export const PENDING_AWARE_NAME_EXPR =
+  "COALESCE(u.name, (SELECT ei.name FROM email_invitations ei WHERE ei.team_member_id = team_members.id LIMIT 1))";
+export const PENDING_AWARE_EMAIL_EXPR =
+  "COALESCE(u.email, (SELECT ei.email FROM email_invitations ei WHERE ei.team_member_id = team_members.id LIMIT 1))";
+
 export default class TeamMembersController extends WorklenzControllerBase {
   private static async isSelfMemberInTeam(
     userId?: string,
@@ -692,7 +702,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
   ): Promise<IWorkLenzResponse> {
     // team_id is $1, search params start at $2 (isMemberFilter=true puts search before team_id condition)
     const { searchQuery, searchParams, sortField, sortOrder, size, offset } =
-      this.toPaginationOptions(req.query, ["u.name", "u.email"], true, 2);
+      this.toPaginationOptions(req.query, [PENDING_AWARE_NAME_EXPR, PENDING_AWARE_EMAIL_EXPR], true, 2);
 
     // Map frontend field names to actual sortable columns.
     // We sort inside the subquery, so we must use the real column expressions, not the
