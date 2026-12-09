@@ -1,5 +1,7 @@
 import { randomUUID } from "crypto";
+import fs from "fs/promises";
 import path from "path";
+import { pipeline } from "stream/promises";
 
 import db from "../config/db";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
@@ -7,11 +9,19 @@ import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
 import HandleExceptions from "../decorators/handle-exceptions";
 import WorklenzControllerBase from "./worklenz-controller-base";
-import { deleteObject, getObjectBuffer, getRootDir, uploadBuffer } from "../shared/storage";
+import {
+  deleteObject,
+  getObjectBuffer,
+  getObjectSize,
+  getObjectStream,
+  getRootDir,
+  uploadBuffer,
+  uploadFile,
+} from "../shared/storage";
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { log_error } from "../shared/utils";
 
-const ITEM_TYPES = new Set(["image", "text", "note", "shape", "frame", "line", "draw"]);
+const ITEM_TYPES = new Set(["image", "video", "text", "note", "shape", "frame", "line", "draw"]);
 const MAX_ITEMS_PER_REQUEST = 1000;
 const MAX_ITEM_DATA_BYTES = 256 * 1024;
 const MAX_COMMENT_LENGTH = 5000;
@@ -23,6 +33,18 @@ const IMAGE_TYPES: Record<string, string> = {
   "image/webp": "webp",
   "image/gif": "gif",
 };
+
+const VIDEO_TYPES: Record<string, string> = {
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+};
+
+/** Largest video the reference board accepts (enforced by the router while the upload streams to disk). */
+export const MAX_REFERENCE_VIDEO_BYTES = 3 * 1024 * 1024 * 1024;
+
+// ISO media files (`ftyp`) that are pictures or audio only, not video.
+const NON_VIDEO_BRANDS = new Set(["M4A ", "M4B ", "M4P ", "heic", "heix", "hevc", "mif1", "msf1", "avif", "avis", "crx "]);
 
 interface IItemInput {
   id?: string;
@@ -51,6 +73,49 @@ function sniffImageType(buffer: Buffer): string | null {
     return "image/webp";
   }
   return null;
+}
+
+/**
+ * Detects the real video container from the file's first bytes (never trust the client mime).
+ * MP4 and QuickTime share the ISO `ftyp` box; WebM is an EBML file whose doctype is "webm".
+ */
+export function sniffVideoType(header: Buffer): string | null {
+  if (header.length < 12) return null;
+  if (header.toString("latin1", 4, 8) === "ftyp") {
+    const brand = header.toString("latin1", 8, 12);
+    if (NON_VIDEO_BRANDS.has(brand)) return null;
+    return brand === "qt  " ? "video/quicktime" : "video/mp4";
+  }
+  if (header[0] === 0x1a && header[1] === 0x45 && header[2] === 0xdf && header[3] === 0xa3) {
+    return header.toString("latin1", 4, 64).includes("webm") ? "video/webm" : null;
+  }
+  return null;
+}
+
+/**
+ * Reads a single-range `Range` header for a resource of `size` bytes.
+ * Returns the inclusive byte range, "unsatisfiable" (answer 416), or null when
+ * there is no usable range and the whole resource should be sent.
+ */
+export function parseRangeHeader(
+  header: unknown,
+  size: number
+): { start: number; end: number } | "unsatisfiable" | null {
+  if (typeof header !== "string") return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match || (!match[1] && !match[2])) return null;
+
+  if (!match[1]) {
+    // Suffix range: the last N bytes.
+    const length = Number(match[2]);
+    if (!length || !size) return "unsatisfiable";
+    return { start: Math.max(0, size - length), end: size - 1 };
+  }
+
+  const start = Number(match[1]);
+  const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (!Number.isSafeInteger(start) || start >= size || end < start) return "unsatisfiable";
+  return { start, end };
 }
 
 /**
@@ -124,7 +189,7 @@ const COMMENT_SELECT = `
 `;
 
 /**
- * Deletes stored images no board item uses any more. Runs when a board is
+ * Deletes stored files (images, videos and video posters) no board item uses any more. Runs when a board is
  * opened rather than when an item is deleted, so a delete can still be undone.
  * Fresh uploads are skipped: their item may not have been saved yet.
  */
@@ -136,7 +201,8 @@ async function purgeUnusedImages(projectId: string): Promise<void> {
          AND img.created_at < NOW() - INTERVAL '1 hour'
          AND NOT EXISTS (
            SELECT 1 FROM project_reference_items i
-           WHERE i.project_id = $1 AND i.data->>'image_id' = img.id::text
+           WHERE i.project_id = $1
+             AND img.id::text IN (i.data->>'image_id', i.data->>'video_id', i.data->>'poster_id')
          )
        RETURNING storage_key`,
       [projectId]
@@ -311,6 +377,131 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, max-age=604800, immutable");
     res.status(200).end(buffer);
+  }
+
+  /**
+   * Stores a video for the board. The router streams the upload to a temporary
+   * file (never into memory); it is checked, moved to storage and then removed.
+   */
+  @HandleExceptions()
+  public static async uploadVideo(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { projectId } = req.params;
+    const file = req.file;
+
+    if (!file?.path || !file.size) {
+      if (file?.path) await fs.unlink(file.path).catch(() => undefined);
+      return res.status(400).send(new ServerResponse(false, null, "Video file is required"));
+    }
+
+    try {
+      if (file.size > MAX_REFERENCE_VIDEO_BYTES) {
+        return res.status(400).send(new ServerResponse(false, null, "Max video size is 3 GB."));
+      }
+
+      const handle = await fs.open(file.path, "r");
+      let header: Buffer;
+      try {
+        const { buffer, bytesRead } = await handle.read(Buffer.alloc(64), 0, 64, 0);
+        header = buffer.subarray(0, bytesRead);
+      } finally {
+        await handle.close();
+      }
+
+      const mimeType = sniffVideoType(header);
+      if (!mimeType) {
+        return res.status(400).send(new ServerResponse(false, null, "Only MP4, WEBM or MOV videos are allowed"));
+      }
+
+      const project = await db.query("SELECT team_id FROM projects WHERE id = $1", [projectId]);
+      if (!project.rowCount) {
+        return res.status(404).send(new ServerResponse(false, null, "Project not found"));
+      }
+      const teamId: string = project.rows[0].team_id;
+
+      const videoId = randomUUID();
+      const storageKey = path
+        .join(getRootDir(), teamId, "projects", projectId, "reference", `${videoId}.${VIDEO_TYPES[mimeType]}`)
+        .replace(/\\/g, "/");
+
+      const uploaded = await uploadFile(file.path, mimeType, storageKey, file.size);
+      if (!uploaded) {
+        return res.status(500).send(new ServerResponse(false, null, "Video upload failed"));
+      }
+
+      try {
+        await db.query(
+          `INSERT INTO project_reference_images (id, project_id, team_id, storage_key, mime_type, size, uploaded_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [videoId, projectId, teamId, storageKey, mimeType, file.size, req.user?.id]
+        );
+      } catch (error) {
+        void deleteObject(storageKey);
+        throw error;
+      }
+
+      return res.status(200).send(new ServerResponse(true, { id: videoId, mime_type: mimeType }));
+    } finally {
+      await fs.unlink(file.path).catch(() => undefined);
+    }
+  }
+
+  /** Streams a board video, honouring `Range` so the player can seek. */
+  @HandleExceptions()
+  public static async getVideo(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse | void> {
+    const { projectId, videoId } = req.params;
+    if (!UUID_RE.test(videoId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid video id"));
+    }
+
+    const result = await db.query(
+      `SELECT storage_key, mime_type, size FROM project_reference_images WHERE id = $1 AND project_id = $2`,
+      [videoId, projectId]
+    );
+    const row = result.rows[0];
+    if (!row || !VIDEO_TYPES[row.mime_type]) {
+      return res.status(404).send(new ServerResponse(false, null, "Video not found"));
+    }
+
+    const storageKey: string = row.storage_key;
+    let size = Number(row.size);
+    if (!Number.isSafeInteger(size) || size <= 0) size = (await getObjectSize(storageKey)) ?? 0;
+    if (size <= 0) {
+      return res.status(404).send(new ServerResponse(false, null, "Video not found"));
+    }
+
+    res.setHeader("Accept-Ranges", "bytes");
+    const range = parseRangeHeader(req.headers.range, size);
+    if (range === "unsatisfiable") {
+      res.setHeader("Content-Range", `bytes */${size}`);
+      return res.status(416).send(new ServerResponse(false, null, "Requested range not satisfiable"));
+    }
+
+    const stream = await getObjectStream(storageKey, range ?? undefined);
+    if (!stream) {
+      return res.status(404).send(new ServerResponse(false, null, "Video not found"));
+    }
+
+    res.setHeader("Content-Type", row.mime_type);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=604800, immutable");
+    if (range) {
+      res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
+      res.setHeader("Content-Length", String(range.end - range.start + 1));
+      res.status(206);
+    } else {
+      res.setHeader("Content-Length", String(size));
+      res.status(200);
+    }
+
+    try {
+      await pipeline(stream, res);
+    } catch (error) {
+      // The player aborts requests whenever it seeks: that is not an error.
+      const code = (error as { code?: string } | null)?.code;
+      if (code !== "ERR_STREAM_PREMATURE_CLOSE" && code !== "ECONNRESET" && code !== "EPIPE") log_error(error);
+      stream.destroy();
+      if (!res.writableEnded) res.destroy();
+    }
   }
 
   @HandleExceptions()

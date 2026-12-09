@@ -24,7 +24,7 @@ export const FILL_COLORS = ['#ffffff', '#d9d1c9', '#f5f5f5', ...NOTE_COLORS];
 export const paletteColor = (value: unknown): string | null =>
   typeof value === 'string' && STROKE_COLORS.includes(value) ? value : null;
 
-const ITEM_TYPES: ReferenceItemType[] = ['image', 'text', 'note', 'shape', 'frame', 'line', 'draw'];
+const ITEM_TYPES: ReferenceItemType[] = ['image', 'video', 'text', 'note', 'shape', 'frame', 'line', 'draw'];
 const MAX_IMAGE_SIDE = 4096;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -230,6 +230,10 @@ export const prepareImage = async (
 export interface IBoardArchiveItem extends Omit<IReferenceItem, 'id'> {
   /** Path of the image file inside the archive (image items only). */
   image?: string;
+  /** Path of the video file inside the archive (video items only). */
+  video?: string;
+  /** Path of the video's first-frame image inside the archive (video items, optional). */
+  poster?: string;
 }
 
 export interface IBoardArchive {
@@ -270,6 +274,11 @@ export const parseBoardArchive = (buffer: ArrayBuffer): IBoardArchive => {
       if (typeof raw.image !== 'string' || !files[raw.image]) return;
       item.image = raw.image;
     }
+    if (item.type === 'video') {
+      if (typeof raw.video !== 'string' || !files[raw.video]) return;
+      item.video = raw.video;
+      if (typeof raw.poster === 'string' && files[raw.poster]) item.poster = raw.poster;
+    }
     items.push(item);
   });
 
@@ -281,5 +290,33 @@ export const mimeFromName = (name: string): string => {
   if (ext === 'png') return 'image/png';
   if (ext === 'webp') return 'image/webp';
   if (ext === 'gif') return 'image/gif';
+  if (ext === 'mp4') return 'video/mp4';
+  if (ext === 'webm') return 'video/webm';
+  if (ext === 'mov') return 'video/quicktime';
   return 'image/jpeg';
+};
+
+/** Plain text left on the system clipboard when board items are copied or cut. */
+export const BOARD_CLIPBOARD_MARKER = 'worklenz-reference-board-items';
+
+/**
+ * The Latin letter of the pressed key, from its physical position when the
+ * browser reports one. `key` alone is the typed character, which on an Arabic,
+ * Russian or similar layout is not "c"/"v"/"x", so Ctrl+C would never match.
+ */
+export const shortcutLetter = (e: { key: string; code?: string }): string => {
+  const match = /^Key([A-Z])$/.exec(e.code ?? '');
+  return match ? match[1].toLowerCase() : e.key.toLowerCase();
+};
+
+/** True when keystrokes on this element are text entry, not board shortcuts. */
+export const isEditableTarget = (el: Element | null): boolean => {
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+    return !['button', 'checkbox', 'radio', 'range', 'color', 'file', 'submit', 'reset'].includes(type);
+  }
+  return (el as HTMLElement).isContentEditable === true || el.getAttribute('contenteditable') === 'true';
 };

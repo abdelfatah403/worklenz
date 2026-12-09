@@ -1,8 +1,10 @@
 import { CSSProperties, memo, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import projectReferenceBoardApiService from '@/api/projects/project-reference-board.api.service';
 import { IReferenceItem } from '@/types/project/reference-board.types';
 import { arrowHeadPath, pathFromPoints, smoothPathFromPoints } from './board-utils';
+import { formatDuration } from './board-video';
 
 interface BoardItemViewProps {
   item: IReferenceItem;
@@ -12,11 +14,21 @@ interface BoardItemViewProps {
   /** Theme text color, used by items that have no color of their own. */
   defaultColor: string;
   onCommitText: (id: string, text: string) => void;
+  /** False while a drawing tool is active: a video then ignores presses meant for the tool. */
+  isInteractive?: boolean;
 }
 
 /** One item on the reference board, positioned in board (world) coordinates. */
 export const BoardItemView = memo(
-  ({ item, projectId, isEditing, imageAlt, defaultColor, onCommitText }: BoardItemViewProps) => {
+  ({
+    item,
+    projectId,
+    isEditing,
+    imageAlt,
+    defaultColor,
+    onCommitText,
+    isInteractive = true,
+  }: BoardItemViewProps) => {
     const { data } = item;
     const isPath = item.type === 'line' || item.type === 'draw';
 
@@ -81,6 +93,21 @@ export const BoardItemView = memo(
       return (
         <div data-item-id={item.id} style={{ ...box, cursor: 'move' }}>
           <BoardImage projectId={projectId} imageId={data.image_id} alt={imageAlt} />
+        </div>
+      );
+    }
+
+    if (item.type === 'video') {
+      return (
+        <div data-item-id={item.id} style={{ ...box, cursor: 'move' }}>
+          <BoardVideo
+            projectId={projectId}
+            videoId={data.video_id}
+            posterId={data.poster_id}
+            duration={data.duration}
+            unit={Math.max(1, Math.min(item.width, item.height))}
+            isInteractive={isInteractive}
+          />
         </div>
       );
     }
@@ -278,6 +305,157 @@ const BoardImage = ({ projectId, imageId, alt }: BoardImageProps) => {
     />
   );
 };
+
+const DOUBLE_PRESS_MS = 400;
+
+/**
+ * A video on the board. It rests as a still picture (its first frame) that is
+ * moved and resized like an image; the play button or a double press swaps in
+ * the real player, whose controls then receive the pointer. Closing the player
+ * brings the still picture, and dragging, back.
+ */
+const BoardVideo = ({ projectId, videoId, posterId, duration, unit, isInteractive }: BoardVideoProps) => {
+  const { t } = useTranslation('project-view');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  const lastPressRef = useRef(0);
+
+  const play = () => {
+    if (!videoId) return;
+    setHasError(false);
+    setIsPlaying(true);
+  };
+
+  if (isPlaying && videoId) {
+    const closeLabel = t('referenceVideoClose', { defaultValue: 'Close player' });
+    return (
+      // `data-board-ui` keeps the board from starting a drag, so the native controls work.
+      <div data-board-ui style={{ position: 'relative', width: '100%', height: '100%', background: '#000', cursor: 'default' }}>
+        <video
+          src={projectReferenceBoardApiService.getVideoUrl(projectId, videoId)}
+          controls
+          autoPlay
+          playsInline
+          preload="metadata"
+          aria-label={t('referenceVideoAlt', { defaultValue: 'Reference video' })}
+          onError={() => {
+            setIsPlaying(false);
+            setHasError(true);
+          }}
+          style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
+        />
+        <button
+          type="button"
+          aria-label={closeLabel}
+          title={closeLabel}
+          onClick={() => setIsPlaying(false)}
+          style={{
+            ...overlayButtonStyle,
+            top: unit * 0.03,
+            right: unit * 0.03,
+            width: unit * 0.12,
+            height: unit * 0.12,
+          }}
+        >
+          <svg viewBox="0 0 16 16" width="50%" height="50%" aria-hidden="true">
+            <path d="M3 3 L13 13 M13 3 L3 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+    );
+  }
+
+  const playLabel = t('referenceVideoPlay', { defaultValue: 'Play video' });
+  return (
+    <div
+      onPointerDown={e => {
+        // The first press selects (and can drag) the item; a quick second one plays it.
+        if (!isInteractive || e.button !== 0) return;
+        if (e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS) play();
+        lastPressRef.current = e.timeStamp;
+      }}
+      style={{ position: 'relative', width: '100%', height: '100%', background: '#000', overflow: 'hidden' }}
+    >
+      {posterId ? (
+        <BoardImage
+          projectId={projectId}
+          imageId={posterId}
+          alt={t('referenceVideoAlt', { defaultValue: 'Reference video' })}
+        />
+      ) : (
+        <div style={{ width: '100%', height: '100%', background: videoId ? '#1f1f1f' : 'rgba(229,57,53,0.15)' }} />
+      )}
+      {videoId && (
+        <button
+          type="button"
+          data-board-ui
+          aria-label={playLabel}
+          title={playLabel}
+          onClick={play}
+          style={{
+            ...overlayButtonStyle,
+            left: '50%',
+            top: '50%',
+            width: unit * 0.28,
+            height: unit * 0.28,
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: isInteractive ? 'auto' : 'none',
+          }}
+        >
+          <svg viewBox="0 0 16 16" width="50%" height="50%" aria-hidden="true">
+            <path d="M5 3 L13 8 L5 13 Z" fill="currentColor" />
+          </svg>
+        </button>
+      )}
+      {(hasError || duration !== undefined) && (
+        <span
+          role={hasError ? 'alert' : undefined}
+          style={{
+            position: 'absolute',
+            left: unit * 0.03,
+            bottom: unit * 0.03,
+            maxWidth: '90%',
+            padding: `${unit * 0.01}px ${unit * 0.025}px`,
+            borderRadius: unit * 0.015,
+            background: 'rgba(0,0,0,0.65)',
+            color: '#fff',
+            fontSize: unit * 0.055,
+            lineHeight: 1.3,
+            pointerEvents: 'none',
+          }}
+        >
+          {hasError
+            ? t('referenceVideoError', { defaultValue: 'This video cannot be played in this browser' })
+            : formatDuration(duration ?? 0)}
+        </span>
+      )}
+    </div>
+  );
+};
+
+// Sits on top of video frames of any colour, so it does not follow the theme.
+const overlayButtonStyle: CSSProperties = {
+  position: 'absolute',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+  border: 'none',
+  borderRadius: '50%',
+  background: 'rgba(0,0,0,0.6)',
+  color: '#fff',
+  cursor: 'pointer',
+};
+
+interface BoardVideoProps {
+  projectId: string;
+  videoId?: string;
+  posterId?: string;
+  duration?: number;
+  /** Shorter side of the item in board units: overlay sizes follow it at any zoom. */
+  unit: number;
+  isInteractive: boolean;
+}
 
 interface TextEditorProps {
   initial: string;

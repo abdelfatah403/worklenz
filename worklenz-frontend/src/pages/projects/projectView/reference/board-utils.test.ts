@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 import {
   fitView,
   getBounds,
+  isEditableTarget,
   normalizeRect,
   parseBoardArchive,
   pathItemFromPoints,
   rectsIntersect,
   screenToWorld,
+  shortcutLetter,
   zoomAt,
 } from './board-utils';
 
@@ -76,5 +78,33 @@ describe('board-utils', () => {
 
   it('rejects archives without a manifest', () => {
     expect(() => parseBoardArchive(zip({ 'x.txt': strToU8('x') }))).toThrow();
+  });
+});
+
+describe('shortcutLetter', () => {
+  it('reads the physical key, whatever the layout types', () => {
+    expect(shortcutLetter({ key: 'ؤ', code: 'KeyC' })).toBe('c');
+    expect(shortcutLetter({ key: 'C', code: 'KeyC' })).toBe('c');
+  });
+
+  it('falls back to the typed key when no physical key is reported', () => {
+    expect(shortcutLetter({ key: 'V' })).toBe('v');
+    expect(shortcutLetter({ key: 'Delete', code: 'Delete' })).toBe('delete');
+  });
+});
+
+describe('isEditableTarget', () => {
+  it('treats text fields as typing and everything else as the board', () => {
+    const make = (html: string) => {
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      return host.firstElementChild;
+    };
+    expect(isEditableTarget(make('<textarea></textarea>'))).toBe(true);
+    expect(isEditableTarget(make('<input />'))).toBe(true);
+    expect(isEditableTarget(make('<div contenteditable="true"></div>'))).toBe(true);
+    expect(isEditableTarget(make('<input type="checkbox" />'))).toBe(false);
+    expect(isEditableTarget(make('<button></button>'))).toBe(false);
+    expect(isEditableTarget(null)).toBe(false);
   });
 });

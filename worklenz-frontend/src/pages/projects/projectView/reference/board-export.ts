@@ -48,6 +48,8 @@ const loadImageElement = (blob: Blob): Promise<HTMLImageElement> =>
 
 export interface IRenderOptions {
   getImage: (imageId: string) => Promise<Blob>;
+  /** Text drawn on a video that has no first-frame image (defaults to "Video"). */
+  videoLabel?: string;
   textColor: string;
   background: string;
   fontFamily: string;
@@ -56,7 +58,7 @@ export interface IRenderOptions {
 /** Draws the whole board into a PNG, scaled down when the board is very large. */
 export const renderBoardToPng = async (
   items: IReferenceItem[],
-  { getImage, textColor, background, fontFamily }: IRenderOptions
+  { getImage, textColor, background, fontFamily, videoLabel = 'Video' }: IRenderOptions
 ): Promise<Blob> => {
   const bounds = getBounds(items);
   if (!bounds) throw new Error('Nothing to export');
@@ -107,6 +109,44 @@ export const renderBoardToPng = async (
         if (data.image_id) {
           const img = await loadImageElement(await getImage(data.image_id));
           ctx.drawImage(img, item.x, item.y, item.width, item.height);
+        }
+      } else if (item.type === 'video') {
+        // A video is exported as its first frame with a play mark, or as a labelled box.
+        let hasPoster = false;
+        if (data.poster_id) {
+          try {
+            const img = await loadImageElement(await getImage(data.poster_id));
+            ctx.drawImage(img, item.x, item.y, item.width, item.height);
+            hasPoster = true;
+          } catch {
+            // Fall through to the placeholder.
+          }
+        }
+        const unit = Math.max(1, Math.min(item.width, item.height));
+        const cx = item.x + item.width / 2;
+        const cy = item.y + item.height / 2;
+        if (!hasPoster) {
+          ctx.fillStyle = '#1f1f1f';
+          ctx.fillRect(item.x, item.y, item.width, item.height);
+        }
+        const radius = unit * 0.14;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(cx - radius * 0.35, cy - radius * 0.5);
+        ctx.lineTo(cx + radius * 0.55, cy);
+        ctx.lineTo(cx - radius * 0.35, cy + radius * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        if (!hasPoster) {
+          const fontSize = unit * 0.07;
+          ctx.font = `400 ${fontSize}px ${fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(data.video_name || videoLabel, cx, cy + radius + fontSize * 0.6, item.width * 0.9);
         }
       } else if (item.type === 'line' || item.type === 'draw') {
         const points = data.points ?? [];
@@ -185,7 +225,13 @@ const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
   'image/gif': 'gif',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
 };
+
+/** Most video data one board file (.zip) may hold; larger videos are left out of it. */
+export const ARCHIVE_VIDEO_BUDGET_BYTES = 500 * 1024 * 1024;
 
 /**
  * Packs the board into the same .zip format the Import button reads
@@ -193,7 +239,9 @@ const EXTENSIONS: Record<string, string> = {
  */
 export const buildBoardArchive = async (
   items: IReferenceItem[],
-  getImage: (imageId: string) => Promise<Blob>
+  getImage: (imageId: string) => Promise<Blob>,
+  getVideo?: (videoId: string) => Promise<Blob>,
+  onVideosSkipped?: (count: number) => void
 ): Promise<Blob> => {
   const files: Record<string, [Uint8Array, { level: 0 }]> = {};
   const names = new Map<string, string>();
@@ -211,14 +259,58 @@ export const buildBoardArchive = async (
     }
   }
 
+  // Videos are packed the same way as images, with their first-frame image when there is one.
+  const videoNames = new Map<string, string>();
+  const posterNames = new Map<string, string>();
+  // The archive is built in the browser's memory, so videos share a size budget.
+  let videoBudget = ARCHIVE_VIDEO_BUDGET_BYTES;
+  const skippedVideos = new Set<string>();
+  for (const item of items) {
+    if (item.type !== 'video') continue;
+    const { video_id: videoId, poster_id: posterId, video_size: knownSize } = item.data;
+    if (videoId && getVideo && !videoNames.has(videoId) && !skippedVideos.has(videoId)) {
+      if (typeof knownSize === 'number' && knownSize > videoBudget) {
+        // Too large to pack: skipped without downloading it.
+        skippedVideos.add(videoId);
+        continue;
+      }
+      try {
+        const blob = await getVideo(videoId);
+        if (blob.size > videoBudget) {
+          skippedVideos.add(videoId);
+          continue;
+        }
+        videoBudget -= blob.size;
+        const name = `videos/${videoId}.${EXTENSIONS[blob.type] ?? 'mp4'}`;
+        files[name] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }];
+        videoNames.set(videoId, name);
+      } catch {
+        // Missing video: the item is left out of the archive below.
+      }
+    }
+    if (posterId && videoId && videoNames.has(videoId) && !posterNames.has(posterId)) {
+      try {
+        const blob = await getImage(posterId);
+        const name = `images/${posterId}.${EXTENSIONS[blob.type] ?? 'jpg'}`;
+        files[name] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }];
+        posterNames.set(posterId, name);
+      } catch {
+        // The video is still exported, without its first-frame image.
+      }
+    }
+  }
+
+  if (skippedVideos.size) onVideosSkipped?.(skippedVideos.size);
+
   const manifest = {
     version: 1,
     source: 'worklenz',
     exported_at: new Date().toISOString(),
     items: items
       .filter(item => item.type !== 'image' || names.has(item.data.image_id ?? ''))
+      .filter(item => item.type !== 'video' || videoNames.has(item.data.video_id ?? ''))
       .map(({ type, x, y, width, height, z_index, data }) => {
-        const { image_id: imageId, ...rest } = data;
+        const { image_id: imageId, video_id: videoId, poster_id: posterId, ...rest } = data;
         return {
           type,
           x,
@@ -228,6 +320,10 @@ export const buildBoardArchive = async (
           z_index,
           data: rest,
           ...(type === 'image' && imageId ? { image: names.get(imageId) } : {}),
+          ...(type === 'video' && videoId ? { video: videoNames.get(videoId) } : {}),
+          ...(type === 'video' && posterId && posterNames.has(posterId)
+            ? { poster: posterNames.get(posterId) }
+            : {}),
         };
       }),
   };

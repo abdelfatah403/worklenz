@@ -27,6 +27,7 @@ import {
   TableOutlined,
   UndoOutlined,
   UnlockOutlined,
+  VideoCameraOutlined,
   VerticalAlignBottomOutlined,
   VerticalAlignTopOutlined,
   ZoomInOutlined,
@@ -81,8 +82,10 @@ import {
   NOTE_COLORS,
   STROKE_COLORS,
   containsPoint,
+  BOARD_CLIPBOARD_MARKER,
   fitView,
   getBounds,
+  isEditableTarget,
   mimeFromName,
   newId,
   normalizeRect,
@@ -93,9 +96,18 @@ import {
   prepareImage,
   rectsIntersect,
   screenToWorld,
+  shortcutLetter,
   thinPoints,
   zoomAt,
 } from './board-utils';
+import {
+  MAX_VIDEO_GB,
+  VIDEO_ACCEPT,
+  buildVideoItem,
+  checkVideoFile,
+  isVideoFile,
+  readVideoMeta,
+} from './board-video';
 
 type BoxTool = 'text' | 'note' | 'shape' | 'ellipse' | 'diamond' | 'frame';
 type LineTool = 'line' | 'arrow';
@@ -195,6 +207,7 @@ const ProjectViewReference = () => {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const isSpaceDownRef = useRef(false);
@@ -221,6 +234,7 @@ const ProjectViewReference = () => {
   const [exportPreview, setExportPreview] = useState<{ url: string; blob: Blob } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const clipboardRef = useRef<IReferenceItem[]>([]);
+  const pasteFallbackRef = useRef<number | undefined>(undefined);
 
   const updatePrefs = (change: Partial<IBoardPrefs>) => {
     const next = { ...prefs, ...change };
@@ -324,8 +338,104 @@ const ProjectViewReference = () => {
 
   // ---- Images ------------------------------------------------------------
 
+  /** Uploads videos and places them on the board like images (see `addImages`, which routes them here). */
+  const addVideos = useCallback(
+    async (videos: File[], at?: Point) => {
+      if (!projectId || !videos.length) return;
+      const key = 'reference-video-upload';
+      const origin = at ?? viewportCenter();
+      const scale = viewRef.current.scale;
+      const created: IReferenceItem[] = [];
+      let failed = 0;
+      let shownPercent = -1;
+      const showProgress = (percent: number) => {
+        if (percent === shownPercent) return;
+        shownPercent = percent;
+        messageApi.open({
+          key,
+          type: 'loading',
+          duration: 0,
+          content: t('referenceVideoUploading', { defaultValue: 'Uploading video… {{percent}}%', percent }),
+        });
+      };
+      for (const file of videos) {
+        const problem = checkVideoFile(file);
+        if (problem) {
+          messageApi.error(
+            problem === 'size'
+              ? t('referenceVideoTooLarge', {
+                  defaultValue: '“{{name}}” is too large. Videos can be up to {{max}} GB.',
+                  name: file.name,
+                  max: MAX_VIDEO_GB,
+                })
+              : t('referenceVideoUnsupported', {
+                  defaultValue: '“{{name}}” is not a supported video. Use MP4, WEBM or MOV.',
+                  name: file.name,
+                })
+          );
+          continue;
+        }
+        showProgress(0);
+        try {
+          const meta = await readVideoMeta(file);
+          const res = await projectReferenceBoardApiService.uploadVideo(projectId, file, fraction =>
+            showProgress(Math.round(fraction * 20) * 5)
+          );
+          if (!res.done) throw new Error(res.message || 'Upload failed');
+          // The first frame is stored as an ordinary board image; a video without one still works.
+          let posterId: string | undefined;
+          if (meta.poster) {
+            try {
+              const poster = await projectReferenceBoardApiService.uploadImage(projectId, meta.poster);
+              if (poster.done) posterId = poster.body.id;
+            } catch (error) {
+              logger.error('Reference video poster upload failed', error);
+            }
+          }
+          created.push(
+            buildVideoItem({
+              videoId: res.body.id,
+              posterId,
+              name: file.name,
+              size: file.size,
+              meta,
+              origin,
+              scale,
+              zIndex: zRange().max + 1 + created.length,
+              index: created.length,
+            })
+          );
+        } catch (error) {
+          failed += 1;
+          logger.error('Reference video upload failed', error);
+        }
+      }
+      messageApi.destroy(key);
+      if (failed) {
+        messageApi.error(
+          t('referenceVideoUploadFailed', {
+            defaultValue: '{{count}} video(s) could not be uploaded (MP4, WEBM or MOV, up to {{max}} GB).',
+            count: failed,
+            max: MAX_VIDEO_GB,
+          })
+        );
+      }
+      if (created.length) {
+        record();
+        void addItems(created);
+        setSelectedIds(created.map(item => item.id));
+        setTool('select');
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [projectId, addItems, messageApi, record, t]
+  );
+
   const addImages = useCallback(
     async (files: File[], at?: Point) => {
+      // Videos dropped, pasted or picked with the images take their own upload path.
+      const videos = files.filter(isVideoFile);
+      if (videos.length) void addVideos(videos, at);
       const images = files.filter(file => file.type.startsWith('image/'));
       if (!projectId || !images.length) return;
       const key = 'reference-upload';
@@ -378,20 +488,28 @@ const ProjectViewReference = () => {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projectId, addItems, messageApi, record, t]
+    [projectId, addItems, addVideos, messageApi, record, t]
   );
 
   // Browsers send `paste` to the page body unless a text field has focus, so it
   // is caught on the document and handled only while the board itself has focus.
   const handlePaste = (e: ClipboardEvent) => {
-    if (document.activeElement !== containerRef.current) return;
+    // The paste arrived, so the Ctrl+V fallback is not needed.
+    window.clearTimeout(pasteFallbackRef.current);
+    const board = containerRef.current;
+    const active = document.activeElement;
+    if (!board || !active || !board.contains(active) || isEditableTarget(active)) return;
     const files = Array.from(e.clipboardData?.files ?? []);
-    if (files.some(file => file.type.startsWith('image/'))) {
-      e.preventDefault();
-      void addImages(files);
-    } else if (clipboardRef.current.length) {
+    const hasMedia = files.some(file => file.type.startsWith('image/') || file.type.startsWith('video/'));
+    // Copying on the board leaves a marker on the system clipboard, so a picture
+    // copied elsewhere afterwards wins, and board items win otherwise.
+    const isBoardCopy = e.clipboardData?.getData('text/plain') === BOARD_CLIPBOARD_MARKER;
+    if (clipboardRef.current.length && (isBoardCopy || !hasMedia)) {
       e.preventDefault();
       pasteItems();
+    } else if (hasMedia) {
+      e.preventDefault();
+      void addImages(files);
     }
   };
   const handlePasteRef = useRef(handlePaste);
@@ -424,8 +542,11 @@ const ProjectViewReference = () => {
       const dy = existing && incoming ? existing.y - incoming.y : 0;
       const zBase = zRange().max + 1;
 
-      const imageNames = [...new Set(archive.items.map(item => item.image).filter(Boolean))] as string[];
-      setImportProgress({ done: 0, total: imageNames.length });
+      const imageNames = [
+        ...new Set(archive.items.flatMap(item => [item.image, item.poster]).filter(Boolean)),
+      ] as string[];
+      const videoNames = [...new Set(archive.items.map(item => item.video).filter(Boolean))] as string[];
+      setImportProgress({ done: 0, total: imageNames.length + videoNames.length });
       const imageIds = new Map<string, string>();
       for (const name of imageNames) {
         const blob = new Blob([archive.files[name] as BlobPart], { type: mimeFromName(name) });
@@ -434,14 +555,30 @@ const ProjectViewReference = () => {
         imageIds.set(name, res.body.id);
         setImportProgress(p => (p ? { ...p, done: p.done + 1 } : p));
       }
+      const videoIds = new Map<string, string>();
+      for (const name of videoNames) {
+        const blob = new Blob([archive.files[name] as BlobPart], { type: mimeFromName(name) });
+        const res = await projectReferenceBoardApiService.uploadVideo(projectId, blob);
+        if (!res.done) throw new Error(res.message || `Upload failed: ${name}`);
+        videoIds.set(name, res.body.id);
+        setImportProgress(p => (p ? { ...p, done: p.done + 1 } : p));
+      }
 
-      const newItems: IReferenceItem[] = archive.items.map(({ image, ...item }) => ({
+      const newItems: IReferenceItem[] = archive.items.map(({ image, video, poster, ...item }) => ({
         ...item,
         id: newId(),
         x: item.x + dx,
         y: item.y + dy,
         z_index: item.z_index + zBase,
-        data: image ? { ...item.data, image_id: imageIds.get(image) } : item.data,
+        data: image
+          ? { ...item.data, image_id: imageIds.get(image) }
+          : video
+            ? {
+                ...item.data,
+                video_id: videoIds.get(video),
+                ...(poster ? { poster_id: imageIds.get(poster) } : {}),
+              }
+            : item.data,
       }));
       record();
       for (let i = 0; i < newItems.length; i += IMPORT_CHUNK) {
@@ -744,8 +881,14 @@ const ProjectViewReference = () => {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
+    const target = e.target as HTMLElement;
+    // Typing in a note, a comment or a search box is never a board shortcut.
+    if (!e.currentTarget.contains(target) || isEditableTarget(target)) return;
+    const isMod = e.ctrlKey || e.metaKey;
+    // By physical key, so the shortcuts also work on Arabic and other layouts.
+    const letter = shortcutLetter(e);
     if (e.key === ' ') {
+      if (target !== e.currentTarget) return;
       isSpaceDownRef.current = true;
       e.preventDefault();
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length) {
@@ -756,18 +899,28 @@ const ProjectViewReference = () => {
       setTool('select');
       setCommentDraft(null);
       setActiveCommentId(null);
-    } else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) {
+    } else if (!isMod || e.altKey) {
+      return;
+    } else if (letter === 'z') {
       e.preventDefault();
       stepHistory(e.shiftKey ? 'redo' : 'undo');
-    } else if (e.key.toLowerCase() === 'y' && (e.ctrlKey || e.metaKey)) {
+    } else if (letter === 'y') {
       e.preventDefault();
       stepHistory('redo');
-    } else if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey)) {
+    } else if (letter === 'c') {
       copySelection();
-    } else if (e.key.toLowerCase() === 'd' && (e.ctrlKey || e.metaKey)) {
+    } else if (letter === 'x') {
+      e.preventDefault();
+      cutSelection();
+    } else if (letter === 'v') {
+      // The browser's own paste event does the work (it also carries pictures).
+      // If none arrives, paste the copied items anyway.
+      window.clearTimeout(pasteFallbackRef.current);
+      pasteFallbackRef.current = window.setTimeout(() => pasteItemsRef.current(), 150);
+    } else if (letter === 'd') {
       e.preventDefault();
       duplicateSelection();
-    } else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) {
+    } else if (letter === 'a') {
       e.preventDefault();
       selectAll();
     }
@@ -777,7 +930,14 @@ const ProjectViewReference = () => {
 
   const deleteSelection = () => {
     const ids = selectedItems.filter(item => !isLocked(item)).map(item => item.id);
-    if (!ids.length) return;
+    if (!ids.length) {
+      if (selectedItems.length) {
+        messageApi.info(
+          t('referenceLockedHint', { defaultValue: 'This item is locked. Unlock it first to delete or cut it.' })
+        );
+      }
+      return;
+    }
     record();
     removeItems(ids);
     setSelectedIds(prev => prev.filter(id => !ids.includes(id)));
@@ -787,7 +947,21 @@ const ProjectViewReference = () => {
     setSelectedIds(itemsRef.current.filter(item => !isLocked(item)).map(item => item.id));
 
   const copySelection = () => {
-    if (selectedItems.length) clipboardRef.current = selectedItems;
+    if (!selectedItems.length) return;
+    clipboardRef.current = selectedItems;
+    // Marks the system clipboard so the next paste means these items (see handlePaste).
+    void navigator.clipboard?.writeText(BOARD_CLIPBOARD_MARKER).catch(() => undefined);
+  };
+
+  const cutSelection = () => {
+    const movable = selectedItems.filter(item => !isLocked(item));
+    if (!movable.length) {
+      deleteSelection();
+      return;
+    }
+    clipboardRef.current = movable;
+    void navigator.clipboard?.writeText(BOARD_CLIPBOARD_MARKER).catch(() => undefined);
+    deleteSelection();
   };
 
   /** Adds copies of `source` next to the originals and selects them. */
@@ -811,6 +985,10 @@ const ProjectViewReference = () => {
   };
 
   const pasteItems = () => addCopies(clipboardRef.current);
+  const pasteItemsRef = useRef(pasteItems);
+  useEffect(() => {
+    pasteItemsRef.current = pasteItems;
+  });
   const duplicateSelection = () => addCopies(selectedItems);
 
   const toggleLock = () => {
@@ -841,13 +1019,34 @@ const ProjectViewReference = () => {
       if (kind === 'png') {
         const blob = await renderBoardToPng(itemsRef.current, {
           getImage: getImageBlob,
+          videoLabel: t('referenceVideoLabel', { defaultValue: 'Video' }),
           textColor: token.colorText,
           background: token.colorBgLayout,
           fontFamily: getComputedStyle(document.body).fontFamily || 'sans-serif',
         });
         setExportPreview({ url: URL.createObjectURL(blob), blob });
       } else {
-        downloadBlob(await buildBoardArchive(itemsRef.current, getImageBlob), `${exportName()}.zip`);
+        let skippedVideos = 0;
+        downloadBlob(
+          await buildBoardArchive(
+            itemsRef.current,
+            getImageBlob,
+            videoId => projectReferenceBoardApiService.getVideo(projectId as string, videoId),
+            count => {
+              skippedVideos = count;
+            }
+          ),
+          `${exportName()}.zip`
+        );
+        if (skippedVideos) {
+          messageApi.warning(
+            t('referenceExportVideosSkipped', {
+              defaultValue: '{{count}} large video(s) were left out of the board file. They stay on the board.',
+              count: skippedVideos,
+            }),
+            8
+          );
+        }
       }
     } catch (error) {
       logger.error('Reference board export failed', error);
@@ -879,7 +1078,7 @@ const ProjectViewReference = () => {
 
   const applyColor = (color: string) =>
     patchSelectionData(item => {
-      if (item.type === 'image') return null;
+      if (item.type === 'image' || item.type === 'video') return null;
       if (item.type === 'line' || item.type === 'draw') return { stroke: color };
       if (item.type === 'text') return { color };
       return { fill: color };
@@ -1026,7 +1225,7 @@ const ProjectViewReference = () => {
   const single = selectedItems.length === 1 ? selectedItems[0] : null;
   const firstSelected = selectedItems[0];
   const palette =
-    !firstSelected || firstSelected.type === 'image'
+    !firstSelected || firstSelected.type === 'image' || firstSelected.type === 'video'
       ? []
       : firstSelected.type === 'note'
         ? NOTE_COLORS
@@ -1067,6 +1266,7 @@ const ProjectViewReference = () => {
     undo: () => stepHistory('undo'),
     redo: () => stepHistory('redo'),
     copy: copySelection,
+    cut: cutSelection,
     paste: pasteItems,
     duplicate: duplicateSelection,
     'select-all': selectAll,
@@ -1101,12 +1301,13 @@ const ProjectViewReference = () => {
         { key: 'redo', disabled: !history.canRedo(), label: t('referenceRedo', { defaultValue: 'Redo (Ctrl+Shift+Z)' }) },
         { type: 'divider' },
         { key: 'copy', disabled: !hasSelection, label: t('referenceCopy', { defaultValue: 'Copy (Ctrl+C)' }) },
+        { key: 'cut', disabled: !hasSelection, label: t('referenceCut', { defaultValue: 'Cut (Ctrl+X)' }) },
         { key: 'paste', disabled: !clipboardRef.current.length, label: t('referencePaste', { defaultValue: 'Paste (Ctrl+V)' }) },
         { key: 'duplicate', disabled: !hasSelection, label: t('referenceDuplicate', { defaultValue: 'Duplicate (Ctrl+D)' }) },
         { key: 'select-all', disabled: !items.length, label: t('referenceSelectAll', { defaultValue: 'Select all (Ctrl+A)' }) },
         { type: 'divider' },
         { key: 'lock', disabled: !hasSelection, label: lockLabel },
-        { key: 'delete', disabled: !hasSelection, danger: true, label: t('referenceDelete', { defaultValue: 'Delete' }) },
+        { key: 'delete', disabled: !hasSelection, danger: true, label: t('referenceDeleteKey', { defaultValue: 'Delete (Del)' }) },
       ],
     },
     {
@@ -1212,6 +1413,7 @@ const ProjectViewReference = () => {
             imageAlt={t('referenceImageAlt', { defaultValue: 'Reference image' })}
             defaultColor={token.colorText}
             onCommitText={commitText}
+            isInteractive={tool === 'select'}
           />
         ))}
 
@@ -1371,6 +1573,17 @@ const ProjectViewReference = () => {
             icon={<PictureOutlined />}
             aria-label={t('referenceToolImage', { defaultValue: 'Add images' })}
             onClick={() => imageInputRef.current?.click()}
+          />
+        </Tooltip>
+        <Tooltip
+          title={t('referenceToolVideo', { defaultValue: 'Add videos (MP4, WEBM or MOV)' })}
+          placement="right"
+        >
+          <Button
+            type="text"
+            icon={<VideoCameraOutlined />}
+            aria-label={t('referenceToolVideo', { defaultValue: 'Add videos (MP4, WEBM or MOV)' })}
+            onClick={() => videoInputRef.current?.click()}
           />
         </Tooltip>
       </Flex>
@@ -1584,6 +1797,17 @@ const ProjectViewReference = () => {
         }}
       />
       <input
+        ref={videoInputRef}
+        type="file"
+        accept={VIDEO_ACCEPT}
+        multiple
+        hidden
+        onChange={e => {
+          void addImages(Array.from(e.target.files ?? []));
+          e.target.value = '';
+        }}
+      />
+      <input
         ref={importInputRef}
         type="file"
         accept=".zip,application/zip"
@@ -1721,8 +1945,8 @@ const resizeItem = (
   let width = Math.max(min, handle.includes('e') ? item.width + dx : item.width - dx);
   let height = Math.max(min, handle.includes('s') ? item.height + dy : item.height - dy);
 
-  // Images keep their proportions; hold Shift to do the same for anything else.
-  if ((item.type === 'image' || isShiftDown) && item.width > 0 && item.height > 0) {
+  // Images and videos keep their proportions; hold Shift to do the same for anything else.
+  if ((item.type === 'image' || item.type === 'video' || isShiftDown) && item.width > 0 && item.height > 0) {
     const ratio = item.width / item.height;
     if (width / height > ratio) height = width / ratio;
     else width = height * ratio;

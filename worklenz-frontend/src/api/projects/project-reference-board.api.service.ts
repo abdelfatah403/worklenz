@@ -1,4 +1,5 @@
 import apiClient from '@api/api-client';
+import config from '@/config/env';
 import { API_BASE_URL } from '@/shared/constants';
 import { IServerResponse } from '@/types/common.types';
 import {
@@ -63,6 +64,44 @@ const projectReferenceBoardApiService = {
   getImage: async (projectId: string, imageId: string): Promise<Blob> => {
     const response = await apiClient.get<Blob>(`${root(projectId)}/images/${imageId}`, {
       responseType: 'blob',
+    });
+    return response.data;
+  },
+
+  /**
+   * Uploads a video. Videos are large, so the request has no time limit and
+   * reports its progress (0..1) while the file is sent.
+   */
+  uploadVideo: async (
+    projectId: string,
+    file: Blob,
+    onProgress?: (fraction: number) => void
+  ): Promise<IServerResponse<{ id: string; mime_type?: string }>> => {
+    const formData = new FormData();
+    formData.append('file', file, 'video');
+    const response = await apiClient.post<IServerResponse<{ id: string; mime_type?: string }>>(
+      `${root(projectId)}/videos`,
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 0,
+        onUploadProgress: event => {
+          if (onProgress && event.total) onProgress(event.loaded / event.total);
+        },
+      }
+    );
+    return response.data;
+  },
+
+  /** Address the player streams a video from (the server supports seeking with Range requests). */
+  getVideoUrl: (projectId: string, videoId: string): string =>
+    `${config.apiUrl}${root(projectId)}/videos/${videoId}`,
+
+  /** Downloads a whole video (board export only; playback streams from `getVideoUrl`). */
+  getVideo: async (projectId: string, videoId: string): Promise<Blob> => {
+    const response = await apiClient.get<Blob>(`${root(projectId)}/videos/${videoId}`, {
+      responseType: 'blob',
+      timeout: 0,
     });
     return response.data;
   },

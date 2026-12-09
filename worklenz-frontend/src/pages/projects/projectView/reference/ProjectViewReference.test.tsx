@@ -277,6 +277,98 @@ describe('ProjectViewReference', () => {
     });
   });
 
+  describe('keyboard shortcuts on items', () => {
+    const mockedCreateItems = vi.mocked(api.createItems);
+    const mockedDeleteItems = vi.mocked(api.deleteItems);
+    const note = { id: 'i1', type: 'note', x: 100, y: 100, width: 200, height: 200, z_index: 1, data: { text: 'Facade ref' } };
+    // What the browser reports on an Arabic layout: the typed letter is Arabic, the physical key is not.
+    const arabic = { c: 'ؤ', x: 'ء', v: 'ر', a: 'ش', d: 'ي' };
+    const press = (board: HTMLElement, letter: keyof typeof arabic, key: string = arabic[letter]) =>
+      fireEvent.keyDown(board, { key, code: `Key${letter.toUpperCase()}`, ctrlKey: true });
+
+    const open = async (items: unknown[] = [note]) => {
+      mockedGet.mockResolvedValue({ done: true, body: { items, comments: [] } } as never);
+      render(<ProjectViewReference />);
+      await screen.findByText('Facade ref');
+      const board = screen.getByRole('application', { name: 'Project reference board' });
+      board.focus();
+      return board;
+    };
+
+    beforeEach(() => {
+      localStorage.clear();
+      mockedCreateItems.mockReset();
+      mockedCreateItems.mockResolvedValue({ done: true, body: null } as never);
+      mockedDeleteItems.mockReset();
+      mockedDeleteItems.mockResolvedValue({ done: true, body: null } as never);
+    });
+
+    it('copies and pastes the selected item, also on an Arabic keyboard layout', async () => {
+      const board = await open();
+      press(board, 'a');
+      press(board, 'c');
+      press(board, 'v');
+
+      await waitFor(() => expect(mockedCreateItems).toHaveBeenCalledTimes(1));
+      const [, created] = mockedCreateItems.mock.calls[0];
+      expect(created).toHaveLength(1);
+      expect(created[0]).toMatchObject({ type: 'note', data: { text: 'Facade ref' } });
+      expect(created[0].id).not.toBe('i1');
+      expect(created[0].x).toBeGreaterThan(note.x);
+      expect(mockedDeleteItems).not.toHaveBeenCalled();
+    });
+
+    it('pastes once when the browser also sends its paste event', async () => {
+      const board = await open();
+      press(board, 'a', 'a');
+      press(board, 'c', 'c');
+      press(board, 'v', 'v');
+      fireEvent.paste(document, { clipboardData: { files: [], getData: () => '' } });
+
+      await waitFor(() => expect(mockedCreateItems).toHaveBeenCalledTimes(1));
+      await new Promise(resolve => setTimeout(resolve, 250));
+      expect(mockedCreateItems).toHaveBeenCalledTimes(1);
+    });
+
+    it('cuts the selected item and pastes it back', async () => {
+      const board = await open();
+      press(board, 'a');
+      press(board, 'x');
+
+      await waitFor(() => expect(mockedDeleteItems).toHaveBeenCalledWith('p1', ['i1']));
+      expect(screen.queryByText('Facade ref')).toBeNull();
+
+      press(board, 'v');
+      await waitFor(() => expect(mockedCreateItems).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText('Facade ref')).toBeTruthy();
+    });
+
+    it('deletes the selected item with the Delete key', async () => {
+      const board = await open();
+      press(board, 'a');
+      fireEvent.keyDown(board, { key: 'Delete', code: 'Delete' });
+
+      await waitFor(() => expect(mockedDeleteItems).toHaveBeenCalledWith('p1', ['i1']));
+      expect(screen.queryByText('Facade ref')).toBeNull();
+    });
+
+    it('keeps a locked item and says why', async () => {
+      const board = await open([{ ...note, data: { ...note.data, locked: true } }]);
+      // Select all skips locked items, so click it to select it.
+      Element.prototype.setPointerCapture = vi.fn();
+      Element.prototype.releasePointerCapture = vi.fn();
+      Element.prototype.hasPointerCapture = vi.fn(() => false);
+      const el = screen.getByText('Facade ref');
+      fireEvent.pointerDown(el, { button: 0, pointerId: 1, clientX: 150, clientY: 150 });
+      fireEvent.pointerUp(el, { button: 0, pointerId: 1, clientX: 150, clientY: 150 });
+      fireEvent.keyDown(board, { key: 'Delete', code: 'Delete' });
+
+      expect(await screen.findByText('This item is locked. Unlock it first to delete or cut it.')).toBeTruthy();
+      expect(mockedDeleteItems).not.toHaveBeenCalled();
+      expect(screen.getByText('Facade ref')).toBeTruthy();
+    });
+  });
+
   it('offers a retry when the board cannot be loaded', async () => {
     mockedGet.mockRejectedValue(new Error('network'));
 

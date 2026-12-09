@@ -1,5 +1,7 @@
 import path from "path";
 import fs from "fs/promises";
+import { createReadStream } from "fs";
+import { Readable } from "stream";
 import {
   CopyObjectCommand,
   CopyObjectCommandInput,
@@ -877,6 +879,106 @@ export async function getObjectBuffer(key: string): Promise<Buffer | null> {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     }
     return Buffer.concat(chunks);
+  } catch (error) {
+    log_error(error);
+    return null;
+  }
+}
+
+/** Resolves a storage key inside the local storage dir, or null when it would escape it. */
+function resolveLocalStoragePath(key: string): string | null {
+  const storageDir = path.resolve(process.cwd(), "storage");
+  const filePath = path.resolve(storageDir, key);
+  const relative = path.relative(storageDir, filePath);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  return filePath;
+}
+
+/**
+ * Uploads a file from disk without loading it into memory (used for large
+ * uploads such as reference-board videos). Returns false on failure.
+ */
+export async function uploadFile(
+  sourcePath: string,
+  type: string,
+  location: string,
+  size: number,
+): Promise<boolean> {
+  try {
+    if (STORAGE_PROVIDER === "local") {
+      const filePath = resolveLocalStoragePath(location);
+      if (!filePath) {
+        log_error(`Rejected local storage write outside storage dir: ${location}`);
+        return false;
+      }
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await fs.copyFile(sourcePath, filePath);
+      return true;
+    }
+
+    if (STORAGE_PROVIDER === "azure") {
+      if (!azureContainerClient) {
+        throw new Error("Azure Blob Storage not configured properly");
+      }
+      await azureContainerClient
+        .getBlockBlobClient(location)
+        .uploadFile(sourcePath, { blobHTTPHeaders: { blobContentType: type } });
+      return true;
+    }
+
+    await s3Client.send(
+      new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: location,
+        Body: createReadStream(sourcePath),
+        ContentLength: size,
+        ContentType: type,
+      }),
+    );
+    return true;
+  } catch (error) {
+    log_error(error);
+    return false;
+  }
+}
+
+/**
+ * Opens a read stream on a stored object, optionally limited to an inclusive
+ * byte range, so large files can be served (and seeked) without buffering them.
+ * Returns null if the object is missing or cannot be read.
+ */
+export async function getObjectStream(
+  key: string,
+  range?: { start: number; end: number },
+): Promise<Readable | null> {
+  try {
+    if (STORAGE_PROVIDER === "local") {
+      const filePath = resolveLocalStoragePath(key);
+      if (!filePath) {
+        log_error(`Rejected local storage read outside storage dir: ${key}`);
+        return null;
+      }
+      await fs.access(filePath);
+      return createReadStream(filePath, range);
+    }
+
+    if (STORAGE_PROVIDER === "azure") {
+      if (!azureContainerClient) return null;
+      const blobClient = azureContainerClient.getBlockBlobClient(key);
+      const response = range
+        ? await blobClient.download(range.start, range.end - range.start + 1)
+        : await blobClient.download();
+      return (response.readableStreamBody as Readable | undefined) ?? null;
+    }
+
+    const response = await s3Client.send(
+      new GetObjectCommand({
+        Bucket: BUCKET,
+        Key: key,
+        ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+      }),
+    );
+    return (response.Body as Readable | undefined) ?? null;
   } catch (error) {
     log_error(error);
     return null;

@@ -1,8 +1,26 @@
-export type ReferenceItemType = 'image' | 'text' | 'note' | 'shape' | 'frame' | 'line' | 'draw';
+export type ReferenceItemType =
+  | 'image'
+  | 'video'
+  | 'text'
+  | 'note'
+  | 'shape'
+  | 'frame'
+  | 'line'
+  | 'draw';
 
 /** Type-specific payload of a board item. Points are normalized (0..1) to the item's box. */
 export interface IReferenceItemData {
   image_id?: string;
+  /** Video items: the stored video file. */
+  video_id?: string;
+  /** Video items: a stored image of the first frame, shown until the video is played. */
+  poster_id?: string;
+  /** Video items: the original file name, used as a label and when exporting. */
+  video_name?: string;
+  /** Video items: size of the file in bytes, so an export can skip very large ones without downloading them. */
+  video_size?: number;
+  /** Video items: length in seconds, when the browser could read it. */
+  duration?: number;
   text?: string;
   fill?: string;
   stroke?: string;
