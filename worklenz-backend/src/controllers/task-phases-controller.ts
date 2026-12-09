@@ -8,6 +8,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import {TASK_STATUS_COLOR_ALPHA} from "../shared/constants";
 import {IO} from "../shared/io";
 import {isValidUuid} from "../shared/validation-helpers";
+import {buildPhaseHasMemberTasksClause, resolvePhaseVisibility} from "../shared/phase-visibility";
 import {SocketEvents} from "../socket.io/events";
 import {
   completeSprintRecord,
@@ -84,6 +85,12 @@ export default class TaskPhasesController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    // Members only see phases where they have tasks; Team Leads those where they or their team do.
+    const visibility = await resolvePhaseVisibility(req.user, req.query.id as string);
+    const visibilityClause = visibility.restricted
+      ? `AND ${buildPhaseHasMemberTasksClause("pp.id", "$2")}`
+      : "";
+
     const q = `
       SELECT
         pp.id,
@@ -185,6 +192,7 @@ export default class TaskPhasesController extends WorklenzControllerBase {
           AND pp.sprint_status = 'active'
       ) sprint_metrics ON TRUE
       WHERE pp.project_id = $1
+        ${visibilityClause}
       ORDER BY
         CASE COALESCE(pp.sprint_status, 'planned')
           WHEN 'active' THEN 0
@@ -194,7 +202,9 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         END,
         pp.sort_index DESC;
     `;
-    const result = await db.query(q, [req.query.id]);
+    const params: unknown[] = [req.query.id];
+    if (visibility.restricted) params.push(visibility.memberIds);
+    const result = await db.query(q, params);
 
     for (const phase of result.rows)
       phase.color_code = phase.color_code + TASK_STATUS_COLOR_ALPHA;

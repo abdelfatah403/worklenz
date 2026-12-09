@@ -54,6 +54,33 @@ export const buildMyTeamCondition = (leadParam: string): string => `
   )`;
 
 /**
+ * Ids of everyone who reports to the given Team Lead, directly or through other members
+ * (the Team Lead is not included). Same hierarchy and depth limit as `buildMyTeamCondition`.
+ */
+export const getMyTeamMemberIds = async (
+  leadMemberId: string,
+  teamId: string
+): Promise<string[]> => {
+  const result = await db.query(
+    `WITH RECURSIVE my_team(id, level) AS (
+       SELECT tm.id, 1
+       FROM team_members tm
+       WHERE tm.reports_to_member_id = $1::UUID
+         AND tm.team_id = $2::UUID
+       UNION
+       SELECT tm.id, mt.level + 1
+       FROM team_members tm
+              JOIN my_team mt ON tm.reports_to_member_id = mt.id
+       WHERE tm.team_id = $2::UUID
+         AND mt.level < ${MAX_HIERARCHY_DEPTH}
+     )
+     SELECT id FROM my_team`,
+    [leadMemberId, teamId]
+  );
+  return result.rows.map((row: { id: string }) => row.id);
+};
+
+/**
  * Decide whether the requesting user must be limited to their own team.
  * Owners are never restricted, whatever role row they sit on.
  */

@@ -1,0 +1,128 @@
+import db from "../config/db";
+import { IPassportSession } from "../interfaces/passport-session";
+import { getMyTeamMemberIds } from "./my-team-scope";
+import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
+
+/**
+ * Phase visibility: a Member only sees the phases (sprints) in which they have tasks, and a Team
+ * Lead only the phases in which they or their team have tasks.
+ *
+ * - "Has tasks" means a non-archived task in the phase that is assigned to the person (or, for a
+ *   Team Lead, to anyone who reports to them, directly or indirectly), or whose subtask is.
+ * - Owner and Admin always see every phase.
+ * - The project's Project Manager (and guests, who have their own restrictions) are not limited,
+ *   since a PM has to be able to manage every phase of the project.
+ *
+ * This is separate from the `restrict_tasks_to_assignee` project setting, which limits tasks, not
+ * phases, and always applies for Members/Team Leads regardless of that setting.
+ */
+
+export type PhaseVisibility =
+  | { restricted: false }
+  /** `memberIds`: the team members whose tasks decide which phases are shown. */
+  | { restricted: true; memberIds: string[] };
+
+const UNRESTRICTED: PhaseVisibility = { restricted: false };
+
+/**
+ * SQL boolean: the phase has at least one task for one of the given team members.
+ * `phaseIdExpression` is the phase id column (e.g. `pp.id`); `memberIdsParam` is the placeholder
+ * (e.g. `$2`) bound to a UUID[] of team member ids.
+ */
+export const buildPhaseHasMemberTasksClause = (
+  phaseIdExpression: string,
+  memberIdsParam: string
+): string => `EXISTS (
+  SELECT 1
+  FROM task_phase tp
+  JOIN tasks t ON t.id = tp.task_id AND t.archived IS FALSE
+  WHERE tp.phase_id = ${phaseIdExpression}
+    AND (
+      EXISTS (
+        SELECT 1 FROM tasks_assignees ta
+        WHERE ta.task_id = t.id
+          AND ta.team_member_id = ANY(${memberIdsParam}::UUID[])
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM tasks st
+        JOIN tasks_assignees ta ON ta.task_id = st.id
+        WHERE st.parent_task_id = t.id
+          AND st.archived IS FALSE
+          AND ta.team_member_id = ANY(${memberIdsParam}::UUID[])
+      )
+    )
+)`;
+
+interface IMembershipRow {
+  team_member_id: string;
+  role_name: string | null;
+  is_exempt: boolean;
+}
+
+export const resolvePhaseVisibility = async (
+  user: IPassportSession | undefined,
+  projectId: string | null | undefined
+): Promise<PhaseVisibility> => {
+  if (!user?.id || !projectId) return UNRESTRICTED;
+  if (user.owner) return UNRESTRICTED;
+
+  const result = await db.query(
+    `SELECT tm.id AS team_member_id,
+            r.name AS role_name,
+            (
+              COALESCE(tm.is_guest, FALSE) = TRUE
+              OR EXISTS (
+                SELECT 1
+                FROM project_members pm
+                       JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
+                WHERE pm.project_id = p.id
+                  AND pm.team_member_id = tm.id
+                  AND pal.key IN ('PROJECT_MANAGER', 'GUEST')
+              )
+            ) AS is_exempt
+     FROM projects p
+            JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1::UUID
+            LEFT JOIN roles r ON r.id = tm.role_id
+     WHERE p.id = $2::UUID
+       AND tm.active = TRUE
+     LIMIT 1`,
+    [user.id, projectId]
+  );
+
+  const row = result.rows[0] as IMembershipRow | undefined;
+  // Not a member of the project's team: they should not be here at all, so show them nothing.
+  if (!row) return { restricted: true, memberIds: [] };
+
+  const role = normalizeTeamRoleName(row.role_name);
+  if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN) return UNRESTRICTED;
+  if (row.is_exempt) return UNRESTRICTED;
+
+  if (role === TEAM_ROLE_NAMES.TEAM_LEAD && user.team_id) {
+    const reports = await getMyTeamMemberIds(row.team_member_id, user.team_id);
+    return { restricted: true, memberIds: [row.team_member_id, ...reports] };
+  }
+
+  return { restricted: true, memberIds: [row.team_member_id] };
+};
+
+/**
+ * The subset of `phaseIds` the requester may see. Everything is returned when the requester is
+ * not restricted.
+ */
+export const getVisiblePhaseIds = async (
+  visibility: PhaseVisibility,
+  phaseIds: string[]
+): Promise<Set<string>> => {
+  if (!visibility.restricted) return new Set(phaseIds);
+  if (visibility.memberIds.length === 0 || phaseIds.length === 0) return new Set();
+
+  const result = await db.query(
+    `SELECT pp.id
+     FROM project_phases pp
+     WHERE pp.id = ANY($1::UUID[])
+       AND ${buildPhaseHasMemberTasksClause("pp.id", "$2")}`,
+    [phaseIds, visibility.memberIds]
+  );
+  return new Set(result.rows.map((row: { id: string }) => row.id));
+};

@@ -28,6 +28,7 @@ import {
   buildAssigneeScopeReadonlyExpression,
   resolveAssigneeTaskScope,
 } from "../shared/assignee-task-scope";
+import { getVisiblePhaseIds, resolvePhaseVisibility } from "../shared/phase-visibility";
 import TasksControllerBase, {
   GroupBy,
   ITaskGroup,
@@ -1094,6 +1095,31 @@ export default class TasksControllerV2 extends TasksControllerBase {
     return { query: q, params: queryParams, isSubTasks };
   }
 
+  /**
+   * When grouping by phase, drops the phases the requester has no tasks in (Members: their own
+   * tasks; Team Leads: their own and their team's). Other groupings, and Owner/Admin/Project
+   * Manager, are returned untouched. `restricted` tells the caller to also hide the tasks that
+   * belong to a dropped phase instead of letting them fall into Backlog.
+   */
+  private static async scopeGroupsToVisiblePhases<G extends { id?: string }>(
+    groups: G[],
+    groupBy: string,
+    projectId: string,
+    user: IWorkLenzRequest["user"]
+  ): Promise<{ groups: G[]; restricted: boolean }> {
+    if (groupBy !== GroupBy.PHASE) return { groups, restricted: false };
+
+    const visibility = await resolvePhaseVisibility(user, projectId);
+    if (!visibility.restricted) return { groups, restricted: false };
+
+    const phaseIds = groups.map((group) => group.id).filter((id): id is string => !!id);
+    const visibleIds = await getVisiblePhaseIds(visibility, phaseIds);
+    return {
+      groups: groups.filter((group) => !!group.id && visibleIds.has(group.id)),
+      restricted: true,
+    };
+  }
+
   public static async getGroups(
     groupBy: string,
     projectId: string,
@@ -1228,7 +1254,12 @@ export default class TasksControllerV2 extends TasksControllerBase {
     const result = await db.query(q, params);
     const tasks = [...result.rows];
 
-    const groups = await this.getGroups(groupBy, req.params.id);
+    const { groups } = await this.scopeGroupsToVisiblePhases(
+      await this.getGroups(groupBy, req.params.id),
+      groupBy,
+      req.params.id,
+      req.user
+    );
     const map = groups.reduce((g: { [x: string]: ITaskGroup }, group) => {
       if (group.id) g[group.id] = new TaskListGroup(group);
       return g;
@@ -2353,7 +2384,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
     // the request does not pay for two sequential database round trips.
     let taskQueryTime = 0;
     let groupsQueryTime = 0;
-    const [result, groups] = await Promise.all([
+    const [result, allGroups] = await Promise.all([
       (async () => {
         const queryStart = performance.now();
         try {
@@ -2381,6 +2412,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
         }
       })(),
     ]);
+    const { groups, restricted: phaseGroupsRestricted } =
+      await this.scopeGroupsToVisiblePhases(allGroups, groupBy, req.params.id, req.user);
     const tasks = [...result.rows];
 
     // Create priority value to name mapping
@@ -2732,6 +2765,15 @@ export default class TasksControllerV2 extends TasksControllerBase {
         sort_index: (group as any).sort_index,
       };
     });
+
+    // A phase the requester may not see takes its tasks with it: they must not show up in a phase
+    // group, in Backlog, or in the flat task list.
+    if (phaseGroupsRestricted && groupBy === GroupBy.PHASE) {
+      filteredTransformedTasks = filteredTransformedTasks.filter((task: any) => {
+        const phaseName = typeof task.phase === "string" ? task.phase.trim() : "";
+        return !phaseName || !!groupedResponse[phaseName.toLowerCase().replace(/\s+/g, "_")];
+      });
+    }
 
     // Distribute tasks into groups
     const unmappedTasks: any[] = [];
