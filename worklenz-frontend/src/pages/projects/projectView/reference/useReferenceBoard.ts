@@ -5,6 +5,7 @@ import {
   IReferenceComment,
   IReferenceItem,
   IReferenceItemPatch,
+  IReferenceUploader,
 } from '@/types/project/reference-board.types';
 import logger from '@/utils/errorLogger';
 import { PinHosts, findPinHosts, followHosts } from './board-pins';
@@ -15,8 +16,13 @@ const SAVE_DELAY_MS = 400;
  * Loads a project's reference board and keeps it in sync with the server.
  * Changes are applied locally first; writes are sent in order, with rapid
  * updates (drag, resize, typing) merged into one request.
+ * Items added here are shown as added by `uploader` (the signed-in user), as the server records them.
  */
-export const useReferenceBoard = (projectId: string | null, onSaveError: () => void) => {
+export const useReferenceBoard = (
+  projectId: string | null,
+  onSaveError: () => void,
+  uploader: IReferenceUploader | null = null
+) => {
   const [items, setItemsState] = useState<IReferenceItem[]>([]);
   // Always the latest list, also between renders (several changes in one tick).
   const itemsRef = useRef<IReferenceItem[]>([]);
@@ -114,14 +120,25 @@ export const useReferenceBoard = (projectId: string | null, onSaveError: () => v
   const addItems = useCallback(
     (newItems: IReferenceItem[]) => {
       if (!projectId || !newItems.length) return Promise.resolve(null);
-      setItems(prev => [...prev, ...newItems]);
+      // The server records the signed-in user as the one who added them, and now as the time.
+      const createdAt = new Date().toISOString();
+      const added = uploader
+        ? newItems.map(item => ({
+            ...item,
+            created_by: uploader.id,
+            created_by_name: uploader.name,
+            created_by_avatar: uploader.avatar,
+            created_at: createdAt,
+          }))
+        : newItems;
+      setItems(prev => [...prev, ...added]);
       return enqueue(async () => {
         const res = await projectReferenceBoardApiService.createItems(projectId, newItems);
         if (!res.done) throw new Error(res.message || 'Create failed');
         return res.body;
       });
     },
-    [enqueue, projectId, setItems]
+    [enqueue, projectId, setItems, uploader]
   );
 
   /** Applies patches locally; with `persist` they are also saved (debounced). */

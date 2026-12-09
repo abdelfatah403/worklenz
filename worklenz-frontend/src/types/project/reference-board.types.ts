@@ -46,8 +46,19 @@ export interface IReferenceItem {
   z_index: number;
   data: IReferenceItemData;
   created_by?: string | null;
+  /** Name of the user who added the item; null when that user no longer exists. */
+  created_by_name?: string | null;
+  /** Avatar of the user who added the item, when they have one. */
+  created_by_avatar?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+/** The signed-in user, recorded on the items they add so the board can show who added them. */
+export interface IReferenceUploader {
+  id: string;
+  name: string | null;
+  avatar: string | null;
 }
 
 export type IReferenceItemPatch = Partial<Omit<IReferenceItem, 'id' | 'type'>> & { id: string };
