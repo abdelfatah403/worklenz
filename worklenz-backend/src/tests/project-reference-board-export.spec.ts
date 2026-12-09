@@ -876,17 +876,22 @@ describe("GET /projects/:projectId/reference-board/export", () => {
     const [boardQuery] = queriesOf("project_reference_items").filter(call => (call[0] as string).startsWith("SELECT"));
     mockQuery.mockClear();
 
+    // The rows carry who added each item (the board shows it); board.json leaves that out.
+    const uploader = { created_by_name: "Kareem Salah", created_by_avatar: "https://example.test/a.png" };
     itemRows = [
-      item("note", { text: "third" }, { z_index: 5 }),
-      item("note", { text: "first" }, { z_index: 9 }),
-      item("note", { text: "second" }, { z_index: 1 }),
+      { ...item("note", { text: "third" }, { z_index: 5 }), ...uploader },
+      { ...item("note", { text: "first" }, { z_index: 9 }), ...uploader },
+      { ...item("note", { text: "second" }, { z_index: 1 }), ...uploader },
     ];
     const res = await fetch(`${baseUrl}/export`);
     const { manifest } = openZip(Buffer.from(await res.arrayBuffer()));
 
     const [exportQuery] = queriesOf("project_reference_items");
     expect(exportQuery).toEqual(boardQuery);
-    expect(exportQuery[0]).toContain("ORDER BY z_index, created_at");
+    expect(exportQuery[0]).toContain("ORDER BY i.z_index, i.created_at");
+    for (const entry of manifest.items) {
+      expect(Object.keys(entry).sort()).toEqual(["data", "height", "type", "width", "x", "y", "z_index"]);
+    }
     // Rows are written in the order the query returned them, not sorted again.
     expect(manifest.items.map(entry => (entry.data as { text: string }).text)).toEqual(["third", "first", "second"]);
     // Without files to look up, the files table is not queried at all.

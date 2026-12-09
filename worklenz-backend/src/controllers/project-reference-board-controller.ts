@@ -186,11 +186,23 @@ function readItems(body: unknown, partial: boolean): IItemInput[] | null {
 
 const ITEM_COLUMNS = `id, type, x, y, width, height, z_index, data, created_by, created_at, updated_at`;
 
-/** The board's items from bottom to top, as the board shows them and as an export lists them. */
+/** The item columns read from `alias` (the items table or a CTE), plus who added each item from `users u`. */
+const uploaderColumns = (alias: string) => `
+  ${ITEM_COLUMNS.split(", ").map(column => `${alias}.${column}`).join(", ")},
+  u.name AS created_by_name, u.avatar_url AS created_by_avatar
+`;
+
+/**
+ * The board's items from bottom to top, as the board shows them and as an export lists them, each with
+ * the name and avatar of the user who added it (both null when that user no longer exists). One join
+ * reads them for all items at once. The export reads the same rows; its `board.json` leaves these out.
+ */
 const selectItems = (projectId: string) =>
   db.query(
-    `SELECT ${ITEM_COLUMNS} FROM project_reference_items
-     WHERE project_id = $1 ORDER BY z_index, created_at`,
+    `SELECT ${uploaderColumns("i")}
+     FROM project_reference_items i
+     LEFT JOIN users u ON u.id = i.created_by
+     WHERE i.project_id = $1 ORDER BY i.z_index, i.created_at`,
     [projectId]
   );
 
@@ -311,13 +323,18 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     const rows = items.map(item => ({ ...item, id: item.id ?? randomUUID() }));
 
     const q = `
-      INSERT INTO project_reference_items
-        (id, project_id, type, x, y, width, height, z_index, data, created_by, updated_by)
-      SELECT v.id, $2, v.type, v.x, v.y, v.width, v.height, v.z_index, v.data, $3, $3
-      FROM jsonb_to_recordset($1::jsonb)
-        AS v(id UUID, type TEXT, x FLOAT8, y FLOAT8, width FLOAT8, height FLOAT8, z_index INT, data JSONB)
-      ON CONFLICT (id) DO NOTHING
-      RETURNING ${ITEM_COLUMNS}
+      WITH inserted AS (
+        INSERT INTO project_reference_items
+          (id, project_id, type, x, y, width, height, z_index, data, created_by, updated_by)
+        SELECT v.id, $2, v.type, v.x, v.y, v.width, v.height, v.z_index, v.data, $3, $3
+        FROM jsonb_to_recordset($1::jsonb)
+          AS v(id UUID, type TEXT, x FLOAT8, y FLOAT8, width FLOAT8, height FLOAT8, z_index INT, data JSONB)
+        ON CONFLICT (id) DO NOTHING
+        RETURNING ${ITEM_COLUMNS}
+      )
+      SELECT ${uploaderColumns("ins")}
+      FROM inserted ins
+      LEFT JOIN users u ON u.id = ins.created_by
     `;
     const result = await db.query(q, [JSON.stringify(rows), projectId, req.user?.id]);
 

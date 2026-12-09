@@ -65,10 +65,12 @@ import {
   IReferenceItem,
   IReferenceItemData,
   IReferenceItemPatch,
+  IReferenceUploader,
   ReferenceItemType,
 } from '@/types/project/reference-board.types';
 import logger from '@/utils/errorLogger';
 import { BoardItemView } from './BoardItemView';
+import { BoardUploaderLabel } from './BoardUploaderLabel';
 import { BoardCommentsLayer, buildThreads } from './BoardComments';
 import { useReferenceBoard } from './useReferenceBoard';
 import { SnapGuide, computeSnap } from './board-snapping';
@@ -193,7 +195,15 @@ const ProjectViewReference = () => {
   const { t } = useTranslation('project-view');
   const { token } = theme.useToken();
   const authService = useAuthService();
-  const currentUserId = useMemo(() => authService.getCurrentSession()?.id, [authService]);
+  const session = useMemo(() => authService.getCurrentSession(), [authService]);
+  const currentUserId = session?.id;
+  const sessionName = session?.name ?? null;
+  const sessionAvatar = session?.avatar_url ?? null;
+  // Shown as the uploader of what is added in this session, until the server's answer is loaded.
+  const currentUser = useMemo<IReferenceUploader | null>(
+    () => (currentUserId ? { id: currentUserId, name: sessionName, avatar: sessionAvatar } : null),
+    [currentUserId, sessionName, sessionAvatar]
+  );
   const { projectId, project, refreshTimestamp } = useAppSelector(state => state.projectReducer);
   const canModerate = Boolean(project?.permissions?.settings);
 
@@ -204,7 +214,8 @@ const ProjectViewReference = () => {
       messageApi.error(
         t('referenceSaveError', { defaultValue: 'Could not save your change. Reload the board.' })
       );
-    }, [messageApi, t])
+    }, [messageApi, t]),
+    currentUser
   );
   const { items, itemsRef, comments, reload, addItems, patchItems, removeItems, replaceItems } = board;
 
@@ -224,6 +235,8 @@ const ProjectViewReference = () => {
 
   const [tool, setTool] = useState<Tool>('select');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // The item under the pointer, for the "uploaded by" label of images and videos.
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftRect, setDraftRect] = useState<IRect | null>(null);
   const [draftPoints, setDraftPoints] = useState<number[][] | null>(null);
@@ -314,6 +327,16 @@ const ProjectViewReference = () => {
   const selectedItems = useMemo(
     () => items.filter(item => selectedIds.includes(item.id)),
     [items, selectedIds]
+  );
+  // Images and videos show who added them while selected or under the pointer.
+  const uploaderLabelItems = useMemo(
+    () =>
+      sortedItems.filter(
+        item =>
+          (item.type === 'image' || item.type === 'video') &&
+          (selectedIds.includes(item.id) || (item.id === hoveredId && tool === 'select'))
+      ),
+    [sortedItems, selectedIds, hoveredId, tool]
   );
   const threads = useMemo(() => buildThreads(comments), [comments]);
   const visibleThreads = useMemo(
@@ -1382,6 +1405,11 @@ const ProjectViewReference = () => {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onPointerOver={e => {
+        const itemElement = (e.target as HTMLElement).closest('[data-item-id]');
+        setHoveredId(itemElement ? itemElement.getAttribute('data-item-id') : null);
+      }}
+      onPointerLeave={() => setHoveredId(null)}
       onKeyDown={handleKeyDown}
       onKeyUp={e => {
         if (e.key === ' ') isSpaceDownRef.current = false;
@@ -1438,6 +1466,10 @@ const ProjectViewReference = () => {
             onCommitText={commitText}
             isInteractive={tool === 'select'}
           />
+        ))}
+
+        {uploaderLabelItems.map(item => (
+          <BoardUploaderLabel key={`uploader-${item.id}`} item={item} scale={view.scale} currentUser={currentUser} />
         ))}
 
         {selectedItems.map(item => (
