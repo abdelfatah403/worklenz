@@ -109,6 +109,17 @@
   padding-right: 38px;
 }
 
+/* Job title after the sender's name: lighter than the name, with a dot between them */
+.chat-msg-author-title {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.chat-msg-author-title::before {
+  content: '·';
+  margin: 0 5px;
+}
+
 .theme-light .chat-msg-author {
   color: rgba(0, 0, 0, 0.45);
 }

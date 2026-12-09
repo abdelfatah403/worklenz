@@ -22,6 +22,7 @@ import {
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import path from "path";
+import { isSelfHostedDeployment } from "../shared/deployment-mode";
 import { randomUUID } from "crypto";
 
 // Blocked extensions — kept in sync with frontend and validator middleware
@@ -446,6 +447,49 @@ export default class AttachmentController extends WorklenzControllerBase {
           "Avatar updated.",
         ),
       );
+  }
+
+  /**
+   * Lets a team owner or admin set the profile photo of a member of their own team (for example from HR
+   * records). Self-hosted only: a user's photo is shared by every team they belong to, so on a multi-tenant
+   * deployment one team's admin must not be able to change it.
+   */
+  @HandleExceptions()
+  public static async createMemberAvatarAttachment(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse,
+  ): Promise<IWorkLenzResponse> {
+    if (!isSelfHostedDeployment())
+      return res.status(403).send(new ServerResponse(false, null, "Not available on this deployment"));
+
+    const { type, buffer } = req.body;
+    const memberResult = await db.query(
+      "SELECT user_id FROM team_members WHERE id = $1 AND team_id = $2;",
+      [req.params.id, req.user?.team_id],
+    );
+    const [member] = memberResult.rows;
+    if (!member)
+      return res.status(404).send(new ServerResponse(false, null, "Team member not found"));
+    if (!member.user_id)
+      return res
+        .status(200)
+        .send(new ServerResponse(false, null, "This member has not accepted the invitation yet"));
+
+    const s3Url = await uploadBuffer(buffer as Buffer, type, getAvatarKey(member.user_id as string, type));
+    if (!s3Url)
+      return res.status(200).send(new ServerResponse(false, null, "Avatar upload failed"));
+
+    const result = await db.query(
+      "UPDATE users SET avatar_url = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING avatar_url, updated_at;",
+      [member.user_id, `${s3Url}?v=${smallId(4)}`],
+    );
+    const [data] = result.rows;
+    if (!data)
+      return res.status(200).send(new ServerResponse(false, null, "Avatar upload failed"));
+
+    return res
+      .status(200)
+      .send(new ServerResponse(true, { url: data.avatar_url, updated_at: data.updated_at }, "Avatar updated."));
   }
 
   @HandleExceptions()

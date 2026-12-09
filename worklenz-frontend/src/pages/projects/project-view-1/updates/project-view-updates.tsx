@@ -840,6 +840,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                     {isUserComment && !isGrouped && authorLabel && (
                       <div className="chat-msg-author mine" title={item.created_by}>
                         {authorLabel}
+                        {item.job_title && <span className="chat-msg-author-title">{item.job_title}</span>}
                       </div>
                     )}
 
@@ -957,6 +958,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                         {!isGrouped && !isUserComment && (
                           <div className="chat-msg-author" title={item.created_by}>
                             {authorLabel}
+                            {item.job_title && <span className="chat-msg-author-title">{item.job_title}</span>}
                           </div>
                         )}
 

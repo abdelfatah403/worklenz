@@ -5,6 +5,7 @@ import AttachmentController from "../../controllers/attachment-controller";
 import imageToWebp from "../../middlewares/image-to-webp";
 import avatarValidator from "../../middlewares/validators/avatar-validator";
 import idParamValidator from "../../middlewares/validators/id-param-validator";
+import teamOwnerOrAdminValidator from "../../middlewares/validators/team-owner-or-admin-validator";
 import taskAttachmentsValidator from "../../middlewares/validators/task-attachments-validator";
 import safeControllerFunction from "../../shared/safe-controller-function";
 import verifyTaskAccess from "../../middlewares/verify-task-access";
@@ -25,6 +26,8 @@ attachmentsApiRouter.post("/tasks", taskAttachmentsValidator, verifyTaskAccess('
 // Avatar uploads
 attachmentsApiRouter.post("/avatar", avatarValidator, safeControllerFunction(imageToWebp), safeControllerFunction(AttachmentController.createAvatarAttachment));
 attachmentsApiRouter.delete("/avatar", safeControllerFunction(AttachmentController.deleteAvatarAttachment));
+// A team owner or admin sets a member's profile photo (self-hosted only)
+attachmentsApiRouter.post("/avatar/member/:id", teamOwnerOrAdminValidator, idParamValidator, avatarValidator, safeControllerFunction(imageToWebp), safeControllerFunction(AttachmentController.createMemberAvatarAttachment));
 
 // Get attachments
 attachmentsApiRouter.get("/tasks/:id", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(AttachmentController.get));

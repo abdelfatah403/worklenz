@@ -475,6 +475,12 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
         u.id AS user_id,
         u.name AS created_by,
         u.avatar_url,
+        (SELECT jt.name
+         FROM team_members tm
+                JOIN job_titles jt ON jt.id = tm.job_title_id
+         WHERE tm.user_id = u.id
+           AND tm.team_id = (SELECT team_id FROM projects WHERE id = pc.project_id)
+         LIMIT 1) AS job_title,
         pc.created_at,
         pc.updated_at,
         pc.edited,

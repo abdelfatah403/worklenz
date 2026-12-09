@@ -59,6 +59,7 @@ export interface IProjectCommentAttachment {
 export interface IProjectUpdateCommentViewModel extends IProjectUpdateComment {
   created_by?: string;
   avatar_url?: string;
+  job_title?: string | null;
   color_code?: string;
   mentions: [user_name?: string, user_email?: string];
   reactions?: any[];
