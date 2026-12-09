@@ -1,5 +1,3 @@
-import { unzipSync, strFromU8 } from 'fflate';
-
 import {
   IBoardView,
   IReferenceItem,
@@ -236,24 +234,15 @@ export interface IBoardArchiveItem extends Omit<IReferenceItem, 'id'> {
   poster?: string;
 }
 
-export interface IBoardArchive {
-  items: IBoardArchiveItem[];
-  files: Record<string, Uint8Array>;
-}
-
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
 /**
- * Reads a board archive (.zip with a `board.json` manifest and image files).
- * Throws when the archive is not a valid board export.
+ * Checks the items of a board archive's `board.json` and keeps the valid ones.
+ * `hasFile` tells whether a file an item points at is in the archive (see `openBoardArchive`).
+ * Throws when the manifest is not a board export.
  */
-export const parseBoardArchive = (buffer: ArrayBuffer): IBoardArchive => {
-  const files = unzipSync(new Uint8Array(buffer));
-  const manifest = files['board.json'];
-  if (!manifest) throw new Error('board.json missing');
-
-  const parsed: unknown = JSON.parse(strFromU8(manifest));
+export const readManifestItems = (parsed: unknown, hasFile: (name: string) => boolean): IBoardArchiveItem[] => {
   const rawItems = (parsed as { items?: unknown })?.items;
   if (!Array.isArray(rawItems)) throw new Error('Invalid board.json');
 
@@ -271,18 +260,18 @@ export const parseBoardArchive = (buffer: ArrayBuffer): IBoardArchive => {
       data: raw.data && typeof raw.data === 'object' ? (raw.data as IReferenceItemData) : {},
     };
     if (item.type === 'image') {
-      if (typeof raw.image !== 'string' || !files[raw.image]) return;
+      if (typeof raw.image !== 'string' || !hasFile(raw.image)) return;
       item.image = raw.image;
     }
     if (item.type === 'video') {
-      if (typeof raw.video !== 'string' || !files[raw.video]) return;
+      if (typeof raw.video !== 'string' || !hasFile(raw.video)) return;
       item.video = raw.video;
-      if (typeof raw.poster === 'string' && files[raw.poster]) item.poster = raw.poster;
+      if (typeof raw.poster === 'string' && hasFile(raw.poster)) item.poster = raw.poster;
     }
     items.push(item);
   });
 
-  return { items, files };
+  return items;
 };
 
 export const mimeFromName = (name: string): string => {

@@ -159,7 +159,7 @@
   "referenceRedo": "Rehacer (Ctrl+Shift+Z)",
   "referenceExporting": "Preparando la exportación…",
   "referenceExportFailed": "No se pudo exportar el tablero",
-  "referenceExportVideosSkipped": "{{count}} vídeo(s) grande(s) no se incluyeron en el archivo del tablero. Siguen en el tablero.",
+  "referenceExportStarted": "El archivo del tablero se está descargando. Con vídeos grandes puede tardar un poco.",
   "referenceUnlock": "Desbloquear",
   "referenceLock": "Bloquear",
   "referenceMenuBoard": "Tablero",

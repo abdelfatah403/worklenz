@@ -17,8 +17,6 @@ export interface IReferenceItemData {
   poster_id?: string;
   /** Video items: the original file name, used as a label and when exporting. */
   video_name?: string;
-  /** Video items: size of the file in bytes, so an export can skip very large ones without downloading them. */
-  video_size?: number;
   /** Video items: length in seconds, when the browser could read it. */
   duration?: number;
   text?: string;

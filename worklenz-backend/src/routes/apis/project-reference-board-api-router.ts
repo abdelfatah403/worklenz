@@ -55,6 +55,7 @@ const projectReferenceBoardApiRouter = express.Router({ mergeParams: true });
 projectReferenceBoardApiRouter.use(verifyNonGuestProjectAccess("params", "projectId"));
 
 projectReferenceBoardApiRouter.get("/", safeControllerFunction(ProjectReferenceBoardController.get));
+projectReferenceBoardApiRouter.get("/export", safeControllerFunction(ProjectReferenceBoardController.exportArchive));
 
 projectReferenceBoardApiRouter.post("/items", safeControllerFunction(ProjectReferenceBoardController.createItems));
 projectReferenceBoardApiRouter.put("/items", safeControllerFunction(ProjectReferenceBoardController.updateItems));

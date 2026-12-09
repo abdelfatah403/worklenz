@@ -159,7 +159,7 @@
   "referenceRedo": "Rétablir (Ctrl+Shift+Z)",
   "referenceExporting": "Préparation de l'exportation…",
   "referenceExportFailed": "Impossible d'exporter le tableau",
-  "referenceExportVideosSkipped": "{{count}} vidéo(s) volumineuse(s) n’ont pas été incluses dans le fichier du tableau. Elles restent sur le tableau.",
+  "referenceExportStarted": "Le fichier du tableau est en cours de téléchargement. Avec de grandes vidéos, cela peut prendre un moment.",
   "referenceUnlock": "Déverrouiller",
   "referenceLock": "Verrouiller",
   "referenceMenuBoard": "Tableau",

@@ -159,7 +159,7 @@
   "referenceRedo": "Redo (Ctrl+Shift+Z)",
   "referenceExporting": "Preparing export…",
   "referenceExportFailed": "Could not export the board",
-  "referenceExportVideosSkipped": "{{count}} large video(s) were left out of the board file. They stay on the board.",
+  "referenceExportStarted": "The board file is downloading. With large videos it can take a while.",
   "referenceUnlock": "Unlock",
   "referenceLock": "Lock",
   "referenceMenuBoard": "Board",

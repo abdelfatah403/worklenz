@@ -159,7 +159,7 @@
   "referenceRedo": "Ribëj (Ctrl+Shift+Z)",
   "referenceExporting": "Duke përgatitur eksportin…",
   "referenceExportFailed": "Tabela nuk mund të eksportohej",
-  "referenceExportVideosSkipped": "{{count}} video të mëdha u lanë jashtë skedarit të tabelës. Ato mbeten në tabelë.",
+  "referenceExportStarted": "Skedari i tabelës po shkarkohet. Me video të mëdha mund të zgjasë pak.",
   "referenceUnlock": "Shkyç",
   "referenceLock": "Kyç",
   "referenceMenuBoard": "Tabela",

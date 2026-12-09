@@ -75,7 +75,7 @@ import { SnapGuide, computeSnap } from './board-snapping';
 import { computePackPatches } from './board-layout';
 import { createBoardHistory } from './board-history';
 import { buildTemplateItems } from './board-template';
-import { buildBoardArchive, downloadBlob, renderBoardToPng, sortForDisplay } from './board-export';
+import { downloadBlob, renderBoardToPng, sortForDisplay } from './board-export';
 import {
   FILL_COLORS,
   IRect,
@@ -86,11 +86,9 @@ import {
   fitView,
   getBounds,
   isEditableTarget,
-  mimeFromName,
   newId,
   normalizeRect,
   paletteColor,
-  parseBoardArchive,
   pathFromPoints,
   pathItemFromPoints,
   prepareImage,
@@ -100,6 +98,7 @@ import {
   thinPoints,
   zoomAt,
 } from './board-utils';
+import { openBoardArchive } from './board-archive';
 import {
   MAX_VIDEO_GB,
   VIDEO_ACCEPT,
@@ -397,7 +396,6 @@ const ProjectViewReference = () => {
               videoId: res.body.id,
               posterId,
               name: file.name,
-              size: file.size,
               meta,
               origin,
               scale,
@@ -532,7 +530,8 @@ const ProjectViewReference = () => {
   const importArchive = async (file: File) => {
     if (!projectId) return;
     try {
-      const archive = parseBoardArchive(await file.arrayBuffer());
+      // Read a slice at a time: a board file with videos can be far larger than memory.
+      const archive = await openBoardArchive(file);
       if (!archive.items.length) throw new Error('Empty board');
 
       // Keep an existing board intact: place the import to its right.
@@ -549,16 +548,14 @@ const ProjectViewReference = () => {
       setImportProgress({ done: 0, total: imageNames.length + videoNames.length });
       const imageIds = new Map<string, string>();
       for (const name of imageNames) {
-        const blob = new Blob([archive.files[name] as BlobPart], { type: mimeFromName(name) });
-        const res = await projectReferenceBoardApiService.uploadImage(projectId, blob);
+        const res = await projectReferenceBoardApiService.uploadImage(projectId, await archive.getFile(name));
         if (!res.done) throw new Error(res.message || `Upload failed: ${name}`);
         imageIds.set(name, res.body.id);
         setImportProgress(p => (p ? { ...p, done: p.done + 1 } : p));
       }
       const videoIds = new Map<string, string>();
       for (const name of videoNames) {
-        const blob = new Blob([archive.files[name] as BlobPart], { type: mimeFromName(name) });
-        const res = await projectReferenceBoardApiService.uploadVideo(projectId, blob);
+        const res = await projectReferenceBoardApiService.uploadVideo(projectId, await archive.getFile(name));
         if (!res.done) throw new Error(res.message || `Upload failed: ${name}`);
         videoIds.set(name, res.body.id);
         setImportProgress(p => (p ? { ...p, done: p.done + 1 } : p));
@@ -1007,6 +1004,17 @@ const ProjectViewReference = () => {
 
   const runExport = async (kind: 'png' | 'zip') => {
     if (!itemsRef.current.length || isExporting) return;
+    if (kind === 'zip') {
+      // The server builds and streams the file, so it goes straight to disk whatever the size of the videos.
+      projectReferenceBoardApiService.downloadArchive(projectId as string);
+      messageApi.info(
+        t('referenceExportStarted', {
+          defaultValue: 'The board file is downloading. With large videos it can take a while.',
+        }),
+        6
+      );
+      return;
+    }
     setIsExporting(true);
     const key = 'reference-export';
     messageApi.open({
@@ -1016,38 +1024,14 @@ const ProjectViewReference = () => {
       content: t('referenceExporting', { defaultValue: 'Preparing export…' }),
     });
     try {
-      if (kind === 'png') {
-        const blob = await renderBoardToPng(itemsRef.current, {
-          getImage: getImageBlob,
-          videoLabel: t('referenceVideoLabel', { defaultValue: 'Video' }),
-          textColor: token.colorText,
-          background: token.colorBgLayout,
-          fontFamily: getComputedStyle(document.body).fontFamily || 'sans-serif',
-        });
-        setExportPreview({ url: URL.createObjectURL(blob), blob });
-      } else {
-        let skippedVideos = 0;
-        downloadBlob(
-          await buildBoardArchive(
-            itemsRef.current,
-            getImageBlob,
-            videoId => projectReferenceBoardApiService.getVideo(projectId as string, videoId),
-            count => {
-              skippedVideos = count;
-            }
-          ),
-          `${exportName()}.zip`
-        );
-        if (skippedVideos) {
-          messageApi.warning(
-            t('referenceExportVideosSkipped', {
-              defaultValue: '{{count}} large video(s) were left out of the board file. They stay on the board.',
-              count: skippedVideos,
-            }),
-            8
-          );
-        }
-      }
+      const blob = await renderBoardToPng(itemsRef.current, {
+        getImage: getImageBlob,
+        videoLabel: t('referenceVideoLabel', { defaultValue: 'Video' }),
+        textColor: token.colorText,
+        background: token.colorBgLayout,
+        fontFamily: getComputedStyle(document.body).fontFamily || 'sans-serif',
+      });
+      setExportPreview({ url: URL.createObjectURL(blob), blob });
     } catch (error) {
       logger.error('Reference board export failed', error);
       messageApi.error(t('referenceExportFailed', { defaultValue: 'Could not export the board' }));

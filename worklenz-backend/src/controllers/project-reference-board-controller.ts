@@ -20,6 +20,12 @@ import {
 } from "../shared/storage";
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { log_error } from "../shared/utils";
+import {
+  attachmentContentDisposition,
+  referenceBoardZipFileName,
+  referencedFileIds,
+  streamReferenceBoardZip,
+} from "../services/reference-board/reference-board-export.service";
 
 const ITEM_TYPES = new Set(["image", "video", "text", "note", "shape", "frame", "line", "draw"]);
 const MAX_ITEMS_PER_REQUEST = 1000;
@@ -180,6 +186,14 @@ function readItems(body: unknown, partial: boolean): IItemInput[] | null {
 
 const ITEM_COLUMNS = `id, type, x, y, width, height, z_index, data, created_by, created_at, updated_at`;
 
+/** The board's items from bottom to top, as the board shows them and as an export lists them. */
+const selectItems = (projectId: string) =>
+  db.query(
+    `SELECT ${ITEM_COLUMNS} FROM project_reference_items
+     WHERE project_id = $1 ORDER BY z_index, created_at`,
+    [projectId]
+  );
+
 const COMMENT_SELECT = `
   SELECT c.id, c.parent_id, c.x, c.y, c.body, c.is_resolved, c.created_by,
          c.created_at, c.updated_at,
@@ -225,15 +239,67 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     void purgeUnusedImages(projectId);
 
     const [items, comments] = await Promise.all([
-      db.query(
-        `SELECT ${ITEM_COLUMNS} FROM project_reference_items
-         WHERE project_id = $1 ORDER BY z_index, created_at`,
-        [projectId]
-      ),
+      selectItems(projectId),
       db.query(`${COMMENT_SELECT} WHERE c.project_id = $1 ORDER BY c.created_at`, [projectId]),
     ]);
 
     return res.status(200).send(new ServerResponse(true, { items: items.rows, comments: comments.rows }));
+  }
+
+  /**
+   * Downloads the whole board as one ZIP: `board.json` and every image, video and poster its items
+   * use, in the format the board's Import reads. The ZIP is written to the response as a stream, one
+   * stored file at a time, so a board with videos of several gigabytes never has to fit in memory.
+   */
+  @HandleExceptions()
+  public static async exportArchive(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse | void> {
+    const { projectId } = req.params;
+
+    const project = await db.query("SELECT name FROM projects WHERE id = $1", [projectId]);
+    if (!project.rowCount) {
+      return res.status(404).send(new ServerResponse(false, null, "Project not found"));
+    }
+
+    const items = await selectItems(projectId);
+    // Only this project's files: a file id that belongs to another project is not found here.
+    const fileIds = referencedFileIds(items.rows);
+    const files = fileIds.length
+      ? await db.query(
+          `SELECT id, storage_key, mime_type FROM project_reference_images
+           WHERE project_id = $1 AND id = ANY($2::uuid[])`,
+          [projectId, fileIds]
+        )
+      : { rows: [] };
+
+    // No Content-Length: the size is not known before the last file has been read.
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader(
+      "Content-Disposition",
+      attachmentContentDisposition(referenceBoardZipFileName(project.rows[0].name))
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    // Ask a reverse proxy (nginx) to pass the stream on instead of collecting it first.
+    res.setHeader("X-Accel-Buffering", "no");
+    res.status(200);
+
+    // A HEAD request gets the headers only: nothing is read from storage for it.
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+
+    try {
+      await streamReferenceBoardZip(res, items.rows, files.rows, {
+        getSize: getObjectSize,
+        openStream: key => getObjectStream(key),
+      });
+    } catch (error) {
+      // The download has started: cut it, so the browser reports a failed download instead of
+      // keeping a ZIP that looks complete but is not.
+      log_error(error);
+      if (!res.destroyed) res.destroy();
+    }
   }
 
   @HandleExceptions()

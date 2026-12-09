@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { strFromU8, unzipSync } from 'fflate';
 
 import { IReferenceItem } from '@/types/project/reference-board.types';
-import { buildBoardArchive, renderBoardToPng } from './board-export';
-import { mimeFromName, parseBoardArchive } from './board-utils';
+import { renderBoardToPng } from './board-export';
 import {
   MAX_VIDEO_BYTES,
   buildVideoItem,
@@ -142,101 +140,11 @@ describe('board export with videos', () => {
   };
   const blobOf = (text: string, type: string) => new Blob([text], { type });
   const getImage = vi.fn(async (id: string) => blobOf(`image:${id}`, id === 'p1' ? 'image/jpeg' : 'image/png'));
-  const getVideo = vi.fn(async (id: string) => blobOf(`video:${id}`, 'video/webm'));
-
-  const unpack = async (blob: Blob) => {
-    const buffer = await blob.arrayBuffer();
-    return { files: unzipSync(new Uint8Array(buffer)), buffer };
-  };
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     getImage.mockClear();
-    getVideo.mockClear();
-  });
-
-  it('packs the video file and its poster into the ZIP, like images', async () => {
-    const { files } = await unpack(await buildBoardArchive([image, video], getImage, getVideo));
-
-    expect(Object.keys(files).sort()).toEqual(['board.json', 'images/img1.png', 'images/p1.jpg', 'videos/v1.webm']);
-    expect(strFromU8(files['videos/v1.webm'])).toBe('video:v1');
-    const manifest = JSON.parse(strFromU8(files['board.json']));
-    const entry = manifest.items.find((item: { type: string }) => item.type === 'video');
-    expect(entry.video).toBe('videos/v1.webm');
-    expect(entry.poster).toBe('images/p1.jpg');
-    // Server ids stay out of the file; everything else about the item is kept.
-    expect(entry.data).toEqual({ video_name: 'walk.mp4', duration: 12, locked: true });
-    expect([entry.width, entry.height, entry.z_index]).toEqual([480, 270, 2]);
-  });
-
-  it('stores a video used by several items once', async () => {
-    const copy = { ...video, id: 'i-video-2', x: 50 };
-    const { files } = await unpack(await buildBoardArchive([video, copy], getImage, getVideo));
-    expect(getVideo).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(strFromU8(files['board.json'])).items).toHaveLength(2);
-  });
-
-  it('leaves out a video that cannot be downloaded and keeps the rest', async () => {
-    getVideo.mockRejectedValueOnce(new Error('gone'));
-    const { files } = await unpack(await buildBoardArchive([image, video], getImage, getVideo));
-    expect(Object.keys(files).sort()).toEqual(['board.json', 'images/img1.png']);
-    expect(JSON.parse(strFromU8(files['board.json'])).items.map((i: { type: string }) => i.type)).toEqual(['image']);
-  });
-
-  it('keeps a video whose poster is missing', async () => {
-    getImage.mockImplementation(async (id: string) => {
-      if (id === 'p1') throw new Error('gone');
-      return blobOf('x', 'image/png');
-    });
-    const { files } = await unpack(await buildBoardArchive([video], getImage, getVideo));
-    const entry = JSON.parse(strFromU8(files['board.json'])).items[0];
-    expect(entry.video).toBe('videos/v1.webm');
-    expect(entry.poster).toBeUndefined();
-    getImage.mockImplementation(async (id: string) => blobOf(`image:${id}`, id === 'p1' ? 'image/jpeg' : 'image/png'));
-  });
-
-  it('leaves a very large video out of the ZIP without downloading it, and reports it', async () => {
-    const huge = { ...video, id: 'i-huge', data: { ...video.data, video_id: 'v-huge', video_size: 3 * 1024 * 1024 * 1024 } };
-    const onSkipped = vi.fn();
-    const { files } = await unpack(await buildBoardArchive([image, video, huge], getImage, getVideo, onSkipped));
-
-    expect(getVideo).toHaveBeenCalledTimes(1);
-    expect(getVideo).toHaveBeenCalledWith('v1');
-    expect(onSkipped).toHaveBeenCalledWith(1);
-    const items = JSON.parse(strFromU8(files['board.json'])).items;
-    expect(items.filter((entry: { type: string }) => entry.type === 'video')).toHaveLength(1);
-  });
-
-  it('records the file size on a new video item', () => {
-    const item = buildVideoItem({
-      videoId: 'v9',
-      name: 'walk.mp4',
-      size: 1234,
-      meta: { width: 1920, height: 1080, duration: 3 },
-      origin: { x: 0, y: 0 },
-      scale: 1,
-      zIndex: 1,
-    });
-    expect(item.data.video_size).toBe(1234);
-  });
-
-  it('does not crash, and skips videos, when no video loader is given', async () => {
-    const { files } = await unpack(await buildBoardArchive([image, video], getImage));
-    expect(JSON.parse(strFromU8(files['board.json'])).items.map((i: { type: string }) => i.type)).toEqual(['image']);
-  });
-
-  it('exports a board that the importer reads back with its video', async () => {
-    const { buffer } = await unpack(await buildBoardArchive([image, video], getImage, getVideo));
-    const archive = parseBoardArchive(buffer);
-    const parsed = archive.items.find(item => item.type === 'video');
-    expect(parsed?.video).toBe('videos/v1.webm');
-    expect(parsed?.poster).toBe('images/p1.jpg');
-    expect(strFromU8(archive.files[parsed?.video as string])).toBe('video:v1');
-    expect(mimeFromName('videos/v1.webm')).toBe('video/webm');
-    expect(mimeFromName('videos/v1.mp4')).toBe('video/mp4');
-    expect(mimeFromName('videos/v1.mov')).toBe('video/quicktime');
-    expect(mimeFromName('images/p1.jpg')).toBe('image/jpeg');
   });
 
   describe('PNG', () => {

@@ -30,7 +30,6 @@ vi.mock('@/api/projects/project-reference-board.api.service', () => ({
     uploadImage: vi.fn(),
     getImage: vi.fn(),
     uploadVideo: vi.fn(),
-    getVideo: vi.fn(),
     getVideoUrl: (projectId: string, videoId: string) => `/api/v1/projects/${projectId}/reference-board/videos/${videoId}`,
     createComment: vi.fn(),
     updateComment: vi.fn(),

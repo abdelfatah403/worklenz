@@ -1,4 +1,3 @@
-import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,18 +5,12 @@ import {
   getBounds,
   isEditableTarget,
   normalizeRect,
-  parseBoardArchive,
   pathItemFromPoints,
   rectsIntersect,
   screenToWorld,
   shortcutLetter,
   zoomAt,
 } from './board-utils';
-
-const zip = (files: Record<string, Uint8Array>) => {
-  const bytes = zipSync(files);
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-};
 
 describe('board-utils', () => {
   it('keeps the point under the cursor fixed while zooming', () => {
@@ -53,31 +46,6 @@ describe('board-utils', () => {
     const line = pathItemFromPoints('line', [[100, 50], [100, 250]], {}, 3);
     expect(line).toMatchObject({ x: 100, y: 50, width: 0, height: 200, z_index: 3 });
     expect(line.data.points).toEqual([[0.5, 0], [0.5, 1]]);
-  });
-
-  it('reads a board archive and drops invalid items', () => {
-    const archive = parseBoardArchive(
-      zip({
-        'board.json': strToU8(
-          JSON.stringify({
-            items: [
-              { type: 'text', x: 1, y: 2, width: 3, height: 4, data: { text: 'Pan 01' } },
-              { type: 'image', x: 0, y: 0, width: 10, height: 10, image: 'images/a.jpg' },
-              { type: 'image', x: 0, y: 0, width: 10, height: 10, image: 'images/missing.jpg' },
-              { type: 'script', x: 0, y: 0, width: 1, height: 1 },
-              { type: 'note', x: 'NaN', y: 0, width: 1, height: 1 },
-            ],
-          })
-        ),
-        'images/a.jpg': new Uint8Array([1, 2, 3]),
-      })
-    );
-    expect(archive.items.map(item => item.type)).toEqual(['text', 'image']);
-    expect(archive.items[1].image).toBe('images/a.jpg');
-  });
-
-  it('rejects archives without a manifest', () => {
-    expect(() => parseBoardArchive(zip({ 'x.txt': strToU8('x') }))).toThrow();
   });
 });
 

@@ -159,7 +159,7 @@
   "referenceRedo": "Ripeti (Ctrl+Shift+Z)",
   "referenceExporting": "Preparazione dell'esportazione…",
   "referenceExportFailed": "Impossibile esportare la lavagna",
-  "referenceExportVideosSkipped": "{{count}} video di grandi dimensioni non sono stati inclusi nel file della lavagna. Restano sulla lavagna.",
+  "referenceExportStarted": "Il file della lavagna è in download. Con video di grandi dimensioni può volerci un po’.",
   "referenceUnlock": "Sblocca",
   "referenceLock": "Blocca",
   "referenceMenuBoard": "Lavagna",

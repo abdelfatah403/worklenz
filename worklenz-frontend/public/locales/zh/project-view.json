@@ -159,7 +159,7 @@
   "referenceRedo": "重做 (Ctrl+Shift+Z)",
   "referenceExporting": "正在准备导出…",
   "referenceExportFailed": "无法导出白板",
-  "referenceExportVideosSkipped": "{{count}} 个大视频未包含在看板文件中。它们仍保留在看板上。",
+  "referenceExportStarted": "正在下载看板文件。视频较大时可能需要一些时间。",
   "referenceUnlock": "解锁",
   "referenceLock": "锁定",
   "referenceMenuBoard": "白板",

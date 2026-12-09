@@ -137,8 +137,6 @@ interface IVideoItemInput {
   videoId: string;
   posterId?: string;
   name?: string;
-  /** File size in bytes. */
-  size?: number;
   meta: Pick<IVideoMeta, 'width' | 'height' | 'duration'>;
   /** Board point the video is centred on. */
   origin: { x: number; y: number };
@@ -154,7 +152,6 @@ export const buildVideoItem = ({
   videoId,
   posterId,
   name,
-  size,
   meta,
   origin,
   scale,
@@ -178,7 +175,6 @@ export const buildVideoItem = ({
       video_id: videoId,
       ...(posterId ? { poster_id: posterId } : {}),
       ...(name ? { video_name: name.slice(0, 200) } : {}),
-      ...(size !== undefined && size > 0 ? { video_size: size } : {}),
       ...(meta.duration !== undefined && Number.isFinite(meta.duration)
         ? { duration: Math.round(meta.duration * 10) / 10 }
         : {}),

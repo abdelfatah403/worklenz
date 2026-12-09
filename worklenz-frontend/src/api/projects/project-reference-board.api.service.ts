@@ -97,13 +97,17 @@ const projectReferenceBoardApiService = {
   getVideoUrl: (projectId: string, videoId: string): string =>
     `${config.apiUrl}${root(projectId)}/videos/${videoId}`,
 
-  /** Downloads a whole video (board export only; playback streams from `getVideoUrl`). */
-  getVideo: async (projectId: string, videoId: string): Promise<Blob> => {
-    const response = await apiClient.get<Blob>(`${root(projectId)}/videos/${videoId}`, {
-      responseType: 'blob',
-      timeout: 0,
-    });
-    return response.data;
+  /**
+   * Starts the download of the whole board as a .zip: its items with their images and videos.
+   * The server builds and streams the file, so it goes straight to disk whatever its size.
+   */
+  downloadArchive: (projectId: string): void => {
+    const link = document.createElement('a');
+    link.href = `${config.apiUrl}${root(projectId)}/export`;
+    link.download = '';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   },
 
   createComment: async (

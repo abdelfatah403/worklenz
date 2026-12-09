@@ -159,7 +159,7 @@
   "referenceRedo": "Ponów (Ctrl+Shift+Z)",
   "referenceExporting": "Przygotowywanie eksportu…",
   "referenceExportFailed": "Nie udało się wyeksportować tablicy",
-  "referenceExportVideosSkipped": "Duże filmy pominięte w pliku tablicy: {{count}}. Pozostają na tablicy.",
+  "referenceExportStarted": "Plik tablicy jest pobierany. Przy dużych filmach może to chwilę potrwać.",
   "referenceUnlock": "Odblokuj",
   "referenceLock": "Zablokuj",
   "referenceMenuBoard": "Tablica",

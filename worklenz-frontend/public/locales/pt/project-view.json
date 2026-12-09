@@ -159,7 +159,7 @@
   "referenceRedo": "Refazer (Ctrl+Shift+Z)",
   "referenceExporting": "Preparando a exportação…",
   "referenceExportFailed": "Não foi possível exportar o quadro",
-  "referenceExportVideosSkipped": "{{count}} vídeo(s) grande(s) ficaram de fora do arquivo do quadro. Eles continuam no quadro.",
+  "referenceExportStarted": "O arquivo do quadro está sendo baixado. Com vídeos grandes pode demorar um pouco.",
   "referenceUnlock": "Desbloquear",
   "referenceLock": "Bloquear",
   "referenceMenuBoard": "Quadro",
