@@ -40,6 +40,7 @@ import {
   CheckOutlined,
   CommentOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   DragOutlined,
   Drawer,
   Dropdown,
@@ -101,8 +102,23 @@ import {
   thinPoints,
   zoomAt,
 } from './board-utils';
+import {
+  IClipboardStamp,
+  canWriteImagesToClipboard,
+  imageFileName,
+  matchesClipboardStamp,
+  writeImageToClipboard,
+} from './board-clipboard';
 import { openBoardArchive } from './board-archive';
-import { ResizeHandle, groupResizeBox, resizeItem, scaleGroup } from './board-group-resize';
+import {
+  ItemHandle,
+  ResizeHandle,
+  SIDE_HANDLES,
+  groupResizeBox,
+  hasSideHandles,
+  resizeItem,
+  scaleGroup,
+} from './board-group-resize';
 import {
   MAX_VIDEO_GB,
   VIDEO_ACCEPT,
@@ -134,7 +150,7 @@ type DragState =
       dy: number;
       before: IReferenceItem[];
     }
-  | { kind: 'resize'; start: Point; handle: Handle; item: IReferenceItem; before: IReferenceItem[] }
+  | { kind: 'resize'; start: Point; handle: ItemHandle; item: IReferenceItem; before: IReferenceItem[] }
   // Several items scaled together from a corner of the box around them (locked ones stay put).
   | { kind: 'group-resize'; start: Point; handle: Handle; items: IReferenceItem[]; before: IReferenceItem[] }
   | { kind: 'marquee'; start: Point; isAdditive: boolean }
@@ -250,6 +266,8 @@ const ProjectViewReference = () => {
   const [exportPreview, setExportPreview] = useState<{ url: string; blob: Blob } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const clipboardRef = useRef<IReferenceItem[]>([]);
+  /** The picture this board last put on the system clipboard, to recognise it when pasted back. */
+  const clipboardStampRef = useRef<IClipboardStamp | null>(null);
   const pasteFallbackRef = useRef<number | undefined>(undefined);
 
   const updatePrefs = (change: Partial<IBoardPrefs>) => {
@@ -544,7 +562,13 @@ const ProjectViewReference = () => {
       pasteItems();
     } else if (hasMedia) {
       e.preventDefault();
-      void addImages(files);
+      const stamp = clipboardStampRef.current;
+      if (clipboardRef.current.length && stamp && files.length === 1) {
+        // The picture may be the one a board copy put on the clipboard: then paste the items themselves.
+        void matchesClipboardStamp(files[0], stamp).then(isOwn => (isOwn ? pasteItemsRef.current() : addImages(files)));
+      } else {
+        void addImages(files);
+      }
     }
   };
   const handlePasteRef = useRef(handlePaste);
@@ -682,7 +706,7 @@ const ProjectViewReference = () => {
     setCommentDraft(null);
     setActiveCommentId(null);
 
-    const handle = target.closest<HTMLElement>('[data-handle]')?.dataset.handle as Handle | undefined;
+    const handle = target.closest<HTMLElement>('[data-handle]')?.dataset.handle as ItemHandle | undefined;
     if (handle && selectedItems.length === 1) {
       dragRef.current = {
         kind: 'resize',
@@ -697,7 +721,7 @@ const ProjectViewReference = () => {
       dragRef.current = {
         kind: 'group-resize',
         start: world,
-        handle,
+        handle: handle as ResizeHandle,
         items: selectedItems,
         before: itemsRef.current,
       };
@@ -1000,11 +1024,78 @@ const ProjectViewReference = () => {
   const selectAll = () =>
     setSelectedIds(itemsRef.current.filter(item => !isLocked(item)).map(item => item.id));
 
+  // Marks the system clipboard so the next paste means these items (see handlePaste).
+  const writeClipboardMarker = () => {
+    clipboardStampRef.current = null;
+    void navigator.clipboard?.writeText(BOARD_CLIPBOARD_MARKER).catch(() => undefined);
+  };
+
+  /**
+   * Also puts the copied pictures on the system clipboard, so they paste into other
+   * programs: one picture as it is, several items as one picture of the selection.
+   */
+  const copyToSystemClipboard = (copied: IReferenceItem[]) => {
+    const pictures = copied.filter(item => item.type === 'image' && item.data.image_id);
+    if (!pictures.length || !canWriteImagesToClipboard()) {
+      writeClipboardMarker();
+      return;
+    }
+    const picture =
+      copied.length === 1
+        ? getImageBlob(pictures[0].data.image_id as string)
+        : renderBoardToPng(copied, {
+            getImage: getImageBlob,
+            videoLabel: t('referenceVideoLabel', { defaultValue: 'Video' }),
+            textColor: token.colorText,
+            background: token.colorBgLayout,
+            fontFamily: getComputedStyle(document.body).fontFamily || 'sans-serif',
+          });
+    clipboardStampRef.current = null;
+    writeImageToClipboard(picture)
+      .then(stamp => {
+        clipboardStampRef.current = stamp;
+      })
+      .catch(writeClipboardMarker);
+  };
+
   const copySelection = () => {
     if (!selectedItems.length) return;
     clipboardRef.current = selectedItems;
-    // Marks the system clipboard so the next paste means these items (see handlePaste).
-    void navigator.clipboard?.writeText(BOARD_CLIPBOARD_MARKER).catch(() => undefined);
+    copyToSystemClipboard(selectedItems);
+  };
+
+  const selectedImages = selectedItems.filter(item => item.type === 'image' && item.data.image_id);
+  const selectedVideos = selectedItems.filter(item => item.type === 'video' && item.data.video_id);
+  const hasDownloadable = selectedImages.length + selectedVideos.length > 0;
+
+  /** Saves the selected pictures (as stored) and videos to the user's device. */
+  const downloadSelection = async () => {
+    if (!projectId || !hasDownloadable) return;
+    let failed = 0;
+    for (const [index, item] of selectedImages.entries()) {
+      try {
+        const blob = await getImageBlob(item.data.image_id as string);
+        downloadBlob(blob, imageFileName(exportName(), index, selectedImages.length, blob.type));
+        // Browsers drop downloads started in the same instant.
+        await new Promise(resolve => setTimeout(resolve, 250));
+      } catch {
+        failed += 1;
+      }
+    }
+    for (const item of selectedVideos) {
+      const link = document.createElement('a');
+      link.href = projectReferenceBoardApiService.getVideoUrl(projectId, item.data.video_id as string);
+      link.download = item.data.video_name || 'video';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    if (failed) {
+      messageApi.error(
+        t('referenceDownloadFailed', { defaultValue: '{{count}} image(s) could not be downloaded.', count: failed })
+      );
+    }
   };
 
   const cutSelection = () => {
@@ -1014,7 +1105,7 @@ const ProjectViewReference = () => {
       return;
     }
     clipboardRef.current = movable;
-    void navigator.clipboard?.writeText(BOARD_CLIPBOARD_MARKER).catch(() => undefined);
+    copyToSystemClipboard(movable);
     deleteSelection();
   };
 
@@ -1318,6 +1409,7 @@ const ProjectViewReference = () => {
     'select-all': selectAll,
     lock: toggleLock,
     delete: deleteSelection,
+    download: () => void downloadSelection(),
     'zoom-in': () => zoomFromCenter(1.3),
     'zoom-out': () => zoomFromCenter(1 / 1.3),
     'zoom-100': () => zoomFromCenter(1 / viewRef.current.scale),
@@ -1352,6 +1444,11 @@ const ProjectViewReference = () => {
         { key: 'duplicate', disabled: !hasSelection, label: t('referenceDuplicate', { defaultValue: 'Duplicate (Ctrl+D)' }) },
         { key: 'select-all', disabled: !items.length, label: t('referenceSelectAll', { defaultValue: 'Select all (Ctrl+A)' }) },
         { type: 'divider' },
+        {
+          key: 'download',
+          disabled: !hasDownloadable,
+          label: t('referenceDownloadSelected', { defaultValue: 'Download selected images' }),
+        },
         { key: 'lock', disabled: !hasSelection, label: lockLabel },
         { key: 'delete', disabled: !hasSelection, danger: true, label: t('referenceDeleteKey', { defaultValue: 'Delete (Del)' }) },
       ],
@@ -1510,6 +1607,36 @@ const ProjectViewReference = () => {
               }}
             />
           ))}
+
+        {single &&
+          !isLocked(single) &&
+          editingId !== single.id &&
+          hasSideHandles(single) &&
+          SIDE_HANDLES.map(handle => {
+            const isHorizontal = handle === 'e' || handle === 'w';
+            return (
+              <div
+                key={handle}
+                data-handle={handle}
+                style={{
+                  position: 'absolute',
+                  left:
+                    (isHorizontal ? (handle === 'w' ? single.x : single.x + single.width) : single.x + single.width / 2) -
+                    (isHorizontal ? 3 : 8) * px,
+                  top:
+                    (isHorizontal ? single.y + single.height / 2 : handle === 'n' ? single.y : single.y + single.height) -
+                    (isHorizontal ? 8 : 3) * px,
+                  width: (isHorizontal ? 6 : 16) * px,
+                  height: (isHorizontal ? 16 : 6) * px,
+                  borderRadius: 3 * px,
+                  background: token.colorBgContainer,
+                  border: `${1.5 * px}px solid ${token.colorPrimary}`,
+                  boxSizing: 'border-box',
+                  cursor: isHorizontal ? 'ew-resize' : 'ns-resize',
+                }}
+              />
+            );
+          })}
 
         {groupBox && (
           <div
@@ -1817,6 +1944,17 @@ const ProjectViewReference = () => {
               onClick={() => reorderSelection(false)}
             />
           </Tooltip>
+          {hasDownloadable && (
+            <Tooltip title={t('referenceDownload', { defaultValue: 'Download' })}>
+              <Button
+                type="text"
+                size="small"
+                icon={<DownloadOutlined />}
+                aria-label={t('referenceDownload', { defaultValue: 'Download' })}
+                onClick={() => void downloadSelection()}
+              />
+            </Tooltip>
+          )}
           <Tooltip title={t('referenceDelete', { defaultValue: 'Delete' })}>
             <Button
               type="text"

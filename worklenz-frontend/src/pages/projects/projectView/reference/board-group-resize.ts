@@ -4,6 +4,18 @@ import { IRect, getBounds } from './board-utils';
 /** A corner handle of the selection box. */
 export type ResizeHandle = 'nw' | 'ne' | 'sw' | 'se';
 
+/** A handle in the middle of one side: it changes only the width or only the height. */
+export type SideHandle = 'n' | 's' | 'e' | 'w';
+
+/** Any handle of a single item. */
+export type ItemHandle = ResizeHandle | SideHandle;
+
+export const SIDE_HANDLES: SideHandle[] = ['n', 's', 'e', 'w'];
+
+/** A video keeps its proportions and a line or drawing has no sides to pull, so they get corners only. */
+export const hasSideHandles = (item: IReferenceItem): boolean =>
+  item.type !== 'video' && item.type !== 'line' && item.type !== 'draw';
+
 interface IPoint {
   x: number;
   y: number;
@@ -20,7 +32,7 @@ const isLocked = (item: IReferenceItem) => Boolean(item.data.locked);
 /** New geometry for `item` while one of its corner handles is dragged. */
 export const resizeItem = (
   item: IReferenceItem,
-  handle: ResizeHandle,
+  handle: ItemHandle,
   start: IPoint,
   current: IPoint,
   isShiftDown: boolean
@@ -28,11 +40,16 @@ export const resizeItem = (
   const dx = current.x - start.x;
   const dy = current.y - start.y;
   const min = Math.max(item.width, item.height) * MIN_RESIZE_FACTOR;
-  let width = Math.max(min, handle.includes('e') ? item.width + dx : item.width - dx);
-  let height = Math.max(min, handle.includes('s') ? item.height + dy : item.height - dy);
+  const isSide = handle.length === 1;
+  const movesX = handle.includes('e') || handle.includes('w');
+  const movesY = handle.includes('n') || handle.includes('s');
+  let width = movesX ? Math.max(min, handle.includes('e') ? item.width + dx : item.width - dx) : item.width;
+  let height = movesY ? Math.max(min, handle.includes('s') ? item.height + dy : item.height - dy) : item.height;
 
-  // Images and videos keep their proportions; hold Shift to do the same for anything else.
-  if ((item.type === 'image' || item.type === 'video' || isShiftDown) && item.width > 0 && item.height > 0) {
+  // Images resize freely like shapes; hold Shift to keep proportions. A video always keeps
+  // them, since a player cannot be stretched.
+  // A side handle stretches one direction only, so it never keeps proportions.
+  if (!isSide && (item.type === 'video' || isShiftDown) && item.width > 0 && item.height > 0) {
     const ratio = item.width / item.height;
     if (width / height > ratio) height = width / ratio;
     else width = height * ratio;

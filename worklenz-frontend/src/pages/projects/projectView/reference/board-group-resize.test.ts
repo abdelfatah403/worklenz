@@ -5,6 +5,7 @@ import {
   MIN_RESIZE_FACTOR,
   groupResizeBox,
   groupScaleFactor,
+  hasSideHandles,
   resizeItem,
   scaleGroup,
 } from './board-group-resize';
@@ -129,5 +130,33 @@ describe('board-group-resize', () => {
       { id: 'p', x: 0, y: 0, width: 0, height: 0 },
       { id: 'q', x: 0, y: 0, width: 0, height: 0 },
     ]);
+  });
+
+  it('resizes an image freely, and keeps its proportions only with Shift', () => {
+    const image = { id: 'img', type: 'image', x: 0, y: 0, width: 200, height: 100, z_index: 1, data: {} } as IReferenceItem;
+    const free = resizeItem(image, 'se', { x: 200, y: 100 }, { x: 300, y: 300 }, false);
+    expect(free).toMatchObject({ x: 0, y: 0, width: 300, height: 300 });
+    const kept = resizeItem(image, 'se', { x: 200, y: 100 }, { x: 300, y: 300 }, true);
+    expect((kept.width ?? 0) / (kept.height ?? 1)).toBeCloseTo(2);
+  });
+
+  it('always keeps the proportions of a video', () => {
+    const video = { id: 'v', type: 'video', x: 0, y: 0, width: 160, height: 90, z_index: 1, data: {} } as IReferenceItem;
+    const patch = resizeItem(video, 'se', { x: 160, y: 90 }, { x: 400, y: 100 }, false);
+    expect((patch.width ?? 0) / (patch.height ?? 1)).toBeCloseTo(16 / 9);
+  });
+
+  it('stretches one direction only from a side handle, even with Shift held', () => {
+    const frame = { id: 'f', type: 'frame', x: 10, y: 20, width: 200, height: 100, z_index: 1, data: {} } as IReferenceItem;
+    expect(resizeItem(frame, 's', { x: 0, y: 0 }, { x: 70, y: 50 }, true)).toEqual({ id: 'f', x: 10, y: 20, width: 200, height: 150 });
+    expect(resizeItem(frame, 'n', { x: 0, y: 0 }, { x: 70, y: 30 }, false)).toEqual({ id: 'f', x: 10, y: 50, width: 200, height: 70 });
+    expect(resizeItem(frame, 'e', { x: 0, y: 0 }, { x: 40, y: 99 }, false)).toEqual({ id: 'f', x: 10, y: 20, width: 240, height: 100 });
+    expect(resizeItem(frame, 'w', { x: 0, y: 0 }, { x: -40, y: 99 }, false)).toEqual({ id: 'f', x: -30, y: 20, width: 240, height: 100 });
+  });
+
+  it('offers side handles for everything but videos, lines and drawings', () => {
+    const of = (type: string) => ({ id: type, type, x: 0, y: 0, width: 1, height: 1, z_index: 1, data: {} }) as IReferenceItem;
+    expect(['image', 'frame', 'shape', 'note', 'text'].every(type => hasSideHandles(of(type)))).toBe(true);
+    expect(['video', 'line', 'draw'].some(type => hasSideHandles(of(type)))).toBe(false);
   });
 });
