@@ -17,6 +17,8 @@ export interface ILocalSession extends IUserType {
   is_guest?: boolean;
   /** Phase 5 — may create projects from templates (Owner/Admin always true). */
   can_create_projects_from_templates?: boolean;
+  /** Per-member exception: may assign Team Leads to projects they can access (Owner/Admin always true). */
+  can_assign_project_team_leads?: boolean;
   build_v?: string;
   is_google?: boolean;
   has_password?: boolean;

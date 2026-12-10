@@ -141,6 +141,8 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
   // Auth and permissions — keyed by the modal's project id (not team role / form PM field).
   const { permissions, isProjectManager, financeAccess } = useProjectPermissions(projectId);
   const isOwnerorAdmin = authService.isOwnerOrAdmin();
+  // Owner/Admin, or a member granted the "assign Team Leads" exception (server re-checks per project).
+  const canAssignTeamLeads = authService.canAssignProjectTeamLeads();
   const isTeamLead = isTeamLeadRole(authService.role);
   // Create mode (no project yet): Owner/Admin only. Edit mode: server permissions for that project.
   const isEditable = projectId ? permissions.settings : isOwnerorAdmin;
@@ -434,7 +436,7 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
             },
           ]
         : []),
-      ...(isOwnerorAdmin && editMode && projectId
+      ...(canAssignTeamLeads && editMode && projectId
         ? [
             {
               key: 'teamLeads',
@@ -565,6 +567,7 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
     projectId,
     isDeletingProject,
     isOwnerorAdmin,
+    canAssignTeamLeads,
     canDeleteProject,
     canAssignPm,
     canViewExport,

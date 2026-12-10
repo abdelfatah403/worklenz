@@ -833,7 +833,9 @@ export default class TeamMembersController extends WorklenzControllerBase {
                             WHERE team_member_info_view.team_member_id = team_members.reports_to_member_id) AS current_team_lead_name,
                             active,
                             COALESCE(team_members.can_create_projects_from_templates, FALSE)
-                              AS can_create_projects_from_templates
+                              AS can_create_projects_from_templates,
+                            COALESCE(team_members.can_assign_project_team_leads, FALSE)
+                              AS can_assign_project_team_leads
                     FROM team_members
                            LEFT JOIN users u ON team_members.user_id = u.id
                     WHERE ${searchQuery} team_id = $1
@@ -955,7 +957,8 @@ export default class TeamMembersController extends WorklenzControllerBase {
             EXISTS(SELECT id FROM roles WHERE id = team_members.role_id AND admin_role IS TRUE) AS is_admin,
             reports_to_member_id,
             active,
-            COALESCE(can_create_projects_from_templates, FALSE) AS can_create_projects_from_templates
+            COALESCE(can_create_projects_from_templates, FALSE) AS can_create_projects_from_templates,
+            COALESCE(can_assign_project_team_leads, FALSE) AS can_assign_project_team_leads
       FROM team_members
       WHERE id = $1
         AND team_id = $2;
@@ -1125,6 +1128,27 @@ export default class TeamMembersController extends WorklenzControllerBase {
            WHERE id = $2::UUID AND team_id = $3::UUID;`,
           [
             Boolean(req.body.can_create_projects_from_templates),
+            req.params.id,
+            teamId,
+          ]
+        );
+      }
+    }
+
+    // Per-member exception: Owner/Admin may let a member assign Team Leads to projects.
+    if (
+      Object.prototype.hasOwnProperty.call(
+        req.body,
+        "can_assign_project_team_leads"
+      )
+    ) {
+      if (hasTeamAdminPrivileges(req.user)) {
+        await db.query(
+          `UPDATE team_members
+           SET can_assign_project_team_leads = $1
+           WHERE id = $2::UUID AND team_id = $3::UUID;`,
+          [
+            req.body.can_assign_project_team_leads === true,
             req.params.id,
             teamId,
           ]

@@ -336,6 +336,12 @@ const UpdateMemberDrawer = ({
                 : accessValue === 'admin'
                   ? ROLE_NAMES.ADMIN
                   : ROLE_NAMES.MEMBER,
+          ...(canGrantTeamLeadAssign
+            ? {
+                can_assign_project_team_leads:
+                  form.getFieldValue('canAssignProjectTeamLeads') === true,
+              }
+            : {}),
         };
 
         const res = await teamMembersApiService.update(selectedMemberId, body, projectId);
@@ -445,6 +451,7 @@ const UpdateMemberDrawer = ({
         practiceId: teamMember.practice_id || null,
         access: accessLevel,
         manager: teamMember.reports_to_member_id || null,
+        canAssignProjectTeamLeads: teamMember.can_assign_project_team_leads === true,
       });
     }
   }, [teamMember, isDrawerOpen, initialRoleName, form]);
@@ -471,6 +478,15 @@ const UpdateMemberDrawer = ({
   }, [selectedMemberId, isDrawerOpen, getTeamMember]);
 
   const isTeamLeadMember = teamMember?.role_name === ROLE_NAMES.TEAM_LEAD;
+
+  // Per-member exception, granted by Owner/Admin only. Owners and Admins already have the right.
+  const canGrantTeamLeadAssign =
+    isOwnerOrAdmin &&
+    !allowProjectMemberManage &&
+    !isOwnAccount &&
+    Boolean(teamMember?.id) &&
+    teamMember?.role_name !== ROLE_NAMES.OWNER &&
+    teamMember?.role_name !== ROLE_NAMES.ADMIN;
 
   const canBeAssignedToManager = useMemo(() => {
     const roleName = teamMember?.role_name || '';
@@ -765,6 +781,27 @@ const UpdateMemberDrawer = ({
                   </Typography.Text>
                 )
               }
+            />
+          </Form.Item>
+        )}
+
+        {canGrantTeamLeadAssign && (
+          <Form.Item
+            label={t('canAssignProjectTeamLeadsLabel', {
+              defaultValue: 'Can assign Team Leads to projects',
+            })}
+            name="canAssignProjectTeamLeads"
+            valuePropName="checked"
+            initialValue={false}
+            extra={t('canAssignProjectTeamLeadsHint', {
+              defaultValue:
+                'Lets this member choose the Team Leads of the projects they are a member of, without making them an admin.',
+            })}
+          >
+            <Switch
+              aria-label={t('canAssignProjectTeamLeadsLabel', {
+                defaultValue: 'Can assign Team Leads to projects',
+              })}
             />
           </Form.Item>
         )}

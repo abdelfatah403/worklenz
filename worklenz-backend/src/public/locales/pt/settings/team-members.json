@@ -260,5 +260,7 @@
   "memberIdLabel": "ID do membro",
   "copyMemberIdTooltip": "Copiar ID",
   "memberIdCopied": "ID do membro copiado para a área de transferência",
-  "memberIdCopyFailed": "Falha ao copiar o ID do membro"
+  "memberIdCopyFailed": "Falha ao copiar o ID do membro",
+  "canAssignProjectTeamLeadsLabel": "Pode atribuir líderes de equipa a projetos",
+  "canAssignProjectTeamLeadsHint": "Permite que este membro escolha os líderes de equipa dos projetos de que é membro, sem o tornar administrador."
 }

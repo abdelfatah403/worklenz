@@ -260,5 +260,7 @@
   "memberIdLabel": "Member ID",
   "copyMemberIdTooltip": "Copy ID",
   "memberIdCopied": "Member ID copied to clipboard",
-  "memberIdCopyFailed": "Failed to copy Member ID"
+  "memberIdCopyFailed": "Failed to copy Member ID",
+  "canAssignProjectTeamLeadsLabel": "Can assign Team Leads to projects",
+  "canAssignProjectTeamLeadsHint": "Lets this member choose the Team Leads of the projects they are a member of, without making them an admin."
 }

@@ -20,7 +20,10 @@ const respondWithOutcome = (res: IWorkLenzResponse, outcome: AssignmentOutcome):
     .send(new ServerResponse(false, null, "The selection contains an item that cannot be assigned."));
 };
 
-/** Assigning Team Leads to projects. Owner/admin only (enforced by the router); scoped to the caller's team. */
+/**
+ * Assigning Team Leads to projects, scoped to the caller's team. Access is enforced by the router: owner/admin
+ * everywhere, plus members holding can_assign_project_team_leads on the project routes of projects they can access.
+ */
 export default class TeamLeadAssignmentController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async getProjectTeamLeads(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {

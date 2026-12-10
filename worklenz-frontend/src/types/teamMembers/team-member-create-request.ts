@@ -10,4 +10,6 @@ export interface ITeamMemberCreateRequest extends ITeamMember {
   role_name?: string; // Support for role selection (Admin, Team Lead, Member)
   /** Phase 5 — grant create-from-templates (Owner/Admin only). */
   can_create_projects_from_templates?: boolean;
+  /** Per-member exception: may assign Team Leads to projects (Owner/Admin only can grant). */
+  can_assign_project_team_leads?: boolean;
 }

@@ -1,5 +1,6 @@
 import { ILocalSession } from '@/types/auth/local-session.types';
 import { getSessionRoleName } from '@/utils/role-permissions.utils';
+import { canAssignProjectTeamLeads } from '@/utils/team-lead-assign-access';
 import { ROLE_NAMES } from '@/types/roles/role.types';
 import logger from '@/utils/errorLogger';
 import { deleteSession, getUserSession, hasSession, setSession } from '@/utils/session-helper';
@@ -49,6 +50,11 @@ class AuthService {
   /** Owner, Admin, and Team Lead may create projects from templates. */
   public canCreateProjectsFromTemplates(): boolean {
     return this.isOwnerOrAdmin() || this.isTeamLead();
+  }
+
+  /** Owner and Admin always; other members only with the per-member exception flag. */
+  public canAssignProjectTeamLeads(): boolean {
+    return canAssignProjectTeamLeads(this.getCurrentSession());
   }
 
   // Sign out methods

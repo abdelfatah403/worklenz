@@ -260,5 +260,7 @@
   "memberIdLabel": "ID członka",
   "copyMemberIdTooltip": "Kopiuj ID",
   "memberIdCopied": "Skopiowano ID członka do schowka",
-  "memberIdCopyFailed": "Nie udało się skopiować ID członka"
+  "memberIdCopyFailed": "Nie udało się skopiować ID członka",
+  "canAssignProjectTeamLeadsLabel": "Może przypisywać liderów zespołu do projektów",
+  "canAssignProjectTeamLeadsHint": "Pozwala temu członkowi wybierać liderów zespołu w projektach, do których należy, bez nadawania mu roli administratora."
 }

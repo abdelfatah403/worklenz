@@ -260,5 +260,7 @@
   "memberIdLabel": "成员 ID",
   "copyMemberIdTooltip": "复制 ID",
   "memberIdCopied": "成员 ID 已复制到剪贴板",
-  "memberIdCopyFailed": "复制成员 ID 失败"
+  "memberIdCopyFailed": "复制成员 ID 失败",
+  "canAssignProjectTeamLeadsLabel": "可为项目分配团队负责人",
+  "canAssignProjectTeamLeadsHint": "允许此成员为其所在的项目选择团队负责人，而无需将其设为管理员。"
 }

@@ -260,5 +260,7 @@
   "memberIdLabel": "Mitglieds-ID",
   "copyMemberIdTooltip": "ID kopieren",
   "memberIdCopied": "Mitglieds-ID in die Zwischenablage kopiert",
-  "memberIdCopyFailed": "Mitglieds-ID konnte nicht kopiert werden"
+  "memberIdCopyFailed": "Mitglieds-ID konnte nicht kopiert werden",
+  "canAssignProjectTeamLeadsLabel": "Kann Projekten Teamleiter zuweisen",
+  "canAssignProjectTeamLeadsHint": "Dieses Mitglied darf die Teamleiter der Projekte festlegen, in denen es Mitglied ist, ohne Admin zu werden."
 }

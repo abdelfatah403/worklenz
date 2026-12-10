@@ -260,5 +260,7 @@
   "memberIdLabel": "ID du membre",
   "copyMemberIdTooltip": "Copier l ID",
   "memberIdCopied": "ID du membre copié dans le presse-papiers",
-  "memberIdCopyFailed": "Échec de la copie de l ID du membre"
+  "memberIdCopyFailed": "Échec de la copie de l ID du membre",
+  "canAssignProjectTeamLeadsLabel": "Peut attribuer des chefs d'équipe aux projets",
+  "canAssignProjectTeamLeadsHint": "Permet à ce membre de choisir les chefs d'équipe des projets dont il est membre, sans en faire un administrateur."
 }

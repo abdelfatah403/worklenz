@@ -41,6 +41,7 @@ export interface ITeamMemberViewModel extends ITeamMember {
   finance_access?: boolean;
   /** Phase 5 — Owner/Admin toggle: may create projects from templates. */
   can_create_projects_from_templates?: boolean;
+  can_assign_project_team_leads?: boolean;
 }
 
 export interface ITeamMemberOverviewGetResponse extends ITeamMember {

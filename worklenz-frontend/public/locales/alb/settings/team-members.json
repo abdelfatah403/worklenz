@@ -260,5 +260,7 @@
   "memberIdLabel": "ID e anëtarit",
   "copyMemberIdTooltip": "Kopjo ID",
   "memberIdCopied": "ID e anëtarit u kopjua",
-  "memberIdCopyFailed": "Kopjimi i ID së anëtarit dështoi"
+  "memberIdCopyFailed": "Kopjimi i ID së anëtarit dështoi",
+  "canAssignProjectTeamLeadsLabel": "Mund të caktojë drejtues ekipi në projekte",
+  "canAssignProjectTeamLeadsHint": "I lejon këtij anëtari të zgjedhë drejtuesit e ekipit për projektet ku është anëtar, pa e bërë administrator."
 }

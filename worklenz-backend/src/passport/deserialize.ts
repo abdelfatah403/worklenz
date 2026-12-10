@@ -6,6 +6,7 @@ import {resolveEntitlements, runShadowComparison} from "../shared/entitlements";
 import {isEnforceMode} from "../shared/entitlements/gates";
 import { getDeploymentMode, isSelfHostedDeployment } from "../shared/deployment-mode";
 import {enrichSessionWithTemplateCreateAccess} from "../shared/template-create-access";
+import {enrichSessionWithTeamLeadAssignAccess} from "../shared/team-lead-assign-access";
 
 async function setLastActive(id: string) {
   try {
@@ -60,6 +61,7 @@ export async function deserialize(user: { id: string | null }, done: IDeserializ
         }
 
         await enrichSessionWithTemplateCreateAccess(data.user as IPassportSession);
+        await enrichSessionWithTeamLeadAssignAccess(data.user as IPassportSession);
 
         try {
           // Additive: resolved plan entitlements, plus shadow comparison against the legacy checks.
