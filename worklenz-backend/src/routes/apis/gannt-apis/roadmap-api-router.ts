@@ -13,7 +13,7 @@ function getList(req: Request, res: Response) {
   return RoadmapTasksControllerV2.getList(req, res);
 }
 
-roadmapApiRouter.get("/chart-dates/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(RoadmapTasksControllerV2.createDateRange));
-roadmapApiRouter.get("/task-groups/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(getList));
+roadmapApiRouter.get("/chart-dates/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), safeControllerFunction(RoadmapTasksControllerV2.createDateRange));
+roadmapApiRouter.get("/task-groups/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), safeControllerFunction(getList));
 
 export default roadmapApiRouter;

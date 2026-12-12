@@ -82,5 +82,10 @@
   "sprintDeleted": "Sprinti u fshi",
   "sprintDeleteError": "Nuk mund të fshihej sprinti",
   "completeSprintAutoStartHint": "Sprinti tjetër i planifikuar do të nisë sot dhe do të ruajë kohëzgjatjen e planifikuar.",
-  "nextSprintStarted": "{{name}} nisi ({{start}} – {{end}})"
+  "nextSprintStarted": "{{name}} nisi ({{start}} – {{end}})",
+  "phaseOnlyTag": "Vetëm faza",
+  "phaseOnlyHint": "Nuk është anëtar i projektit. Do të shohë vetëm fazat ku është caktuar.",
+  "loadingMembers": "Po ngarkohen anëtarët...",
+  "loadMembersError": "Anëtarët nuk u ngarkuan",
+  "retry": "Provo përsëri"
 }

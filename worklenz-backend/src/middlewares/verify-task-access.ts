@@ -98,12 +98,14 @@ const resolveTaskProjectTeamContext = async (
   const isOwnerOfProjectTeam = !!userTeamRole.owner;
   const isAdminOfProjectTeam = !!userTeamRole.admin_role;
 
+  // Phase-only assignees pass here: the task-level checks below limit them to their phases.
   const hasProjectAccessInTeam = await userHasProjectAccessInTeam(
     projectId,
     userId,
     projectTeamId,
     isOwnerOfProjectTeam,
-    isAdminOfProjectTeam
+    isAdminOfProjectTeam,
+    true
   );
 
   if (!hasProjectAccessInTeam) {

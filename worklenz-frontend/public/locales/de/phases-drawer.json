@@ -82,5 +82,10 @@
   "sprintDeleted": "Sprint gelöscht",
   "sprintDeleteError": "Sprint konnte nicht gelöscht werden",
   "completeSprintAutoStartHint": "Der nächste geplante Sprint startet heute und behält seine geplante Dauer.",
-  "nextSprintStarted": "{{name}} gestartet ({{start}} – {{end}})"
+  "nextSprintStarted": "{{name}} gestartet ({{start}} – {{end}})",
+  "phaseOnlyTag": "Nur Phase",
+  "phaseOnlyHint": "Kein Projektmitglied. Sieht nur die Phasen, denen die Person zugewiesen ist.",
+  "loadingMembers": "Mitglieder werden geladen...",
+  "loadMembersError": "Mitglieder konnten nicht geladen werden",
+  "retry": "Erneut versuchen"
 }

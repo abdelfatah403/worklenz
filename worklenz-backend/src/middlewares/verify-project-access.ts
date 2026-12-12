@@ -7,6 +7,16 @@ import {log_error} from "../shared/utils";
 import {NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE} from "../shared/guest-access-sql";
 import { checkProjectRolePermission } from "../shared/project-role-permissions";
 import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "../shared/organization-permissions";
+import { resolvePhaseOnlyAccess } from "../shared/phase-only-access";
+
+export interface VerifyProjectAccessOptions {
+  /**
+   * Also let in people with phase-only access (not project members, assigned to phases of the
+   * project). Only for endpoints that scope their data to the caller's phases (task list, board,
+   * roadmap tasks, phase list) or that hold no whole-project data. Off by default.
+   */
+  allowPhaseOnly?: boolean;
+}
 
 /**
  * Middleware to verify user has access to a project
@@ -16,6 +26,8 @@ import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "../shared/organ
  * - Admin: Can access all projects in their team
  * - Team Lead: Can only access the projects they are assigned to (project members)
  * - Member: Can only access projects they are explicitly added to as project members
+ * - Phase-only assignee (not a project member, assigned to phases of the project): only where the
+ *   route opts in with `{ allowPhaseOnly: true }` (endpoints scoped to their phases)
  *
  * Usage:
  * - For project ID in URL params: verifyProjectAccess('params', 'id')
@@ -27,8 +39,10 @@ import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "../shared/organ
  */
 export default function verifyProjectAccess(
   location: 'params' | 'body' | 'query' = 'params',
-  fieldName: string = 'id'
+  fieldName: string = 'id',
+  options: VerifyProjectAccessOptions = {}
 ) {
+  const allowPhaseOnly = options.allowPhaseOnly === true;
   return async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
     const teamId = req.user?.team_id;
     const userId = req.user?.id;
@@ -105,7 +119,7 @@ export default function verifyProjectAccess(
           const isAdminOfProjectTeam = userTeamRole.admin_role;
 
           // Before switching teams, verify user would actually have access to the project in that team
-          const hasProjectAccessInTeam = await checkProjectAccessInTeam(projectId, userId, projectTeamId, isOwnerOfProjectTeam, isAdminOfProjectTeam);
+          const hasProjectAccessInTeam = await checkProjectAccessInTeam(projectId, userId, projectTeamId, isOwnerOfProjectTeam, isAdminOfProjectTeam, allowPhaseOnly);
 
           if (hasProjectAccessInTeam) {
             try {
@@ -184,6 +198,11 @@ export default function verifyProjectAccess(
       const projectMemberResult = await db.query(projectMemberQuery, [projectId, userId, teamId]);
 
       if (projectMemberResult.rowCount && projectMemberResult.rowCount > 0) {
+        return next();
+      }
+
+      // Phase-only access (assigned to phases, not a project member), on routes that allow it.
+      if (allowPhaseOnly && (await resolvePhaseOnlyAccess(userId, projectId))) {
         return next();
       }
 
@@ -288,7 +307,8 @@ export async function userHasProjectAccessInTeam(
   userId: string,
   teamId: string,
   isOwner: boolean,
-  isAdmin: boolean
+  isAdmin: boolean,
+  allowPhaseOnly = false
 ): Promise<boolean> {
   try {
     // If user is Owner or Admin of the team, they can access all projects in that team
@@ -326,7 +346,10 @@ export async function userHasProjectAccessInTeam(
     `;
     const projectMemberResult = await db.query(projectMemberQuery, [projectId, userId, teamId]);
 
-    return projectMemberResult.rowCount ? projectMemberResult.rowCount > 0 : false;
+    if (projectMemberResult.rowCount && projectMemberResult.rowCount > 0) return true;
+
+    // Phase-only assignees, where the caller scopes what they see to their phases.
+    return allowPhaseOnly && !!(await resolvePhaseOnlyAccess(userId, projectId));
   } catch (error) {
     log_error(error);
     return false;
@@ -342,9 +365,10 @@ async function checkProjectAccessInTeam(
   userId: string,
   teamId: string,
   isOwner: boolean,
-  isAdmin: boolean
+  isAdmin: boolean,
+  allowPhaseOnly = false
 ): Promise<boolean> {
-  return userHasProjectAccessInTeam(projectId, userId, teamId, isOwner, isAdmin);
+  return userHasProjectAccessInTeam(projectId, userId, teamId, isOwner, isAdmin, allowPhaseOnly);
 }
 
 /**

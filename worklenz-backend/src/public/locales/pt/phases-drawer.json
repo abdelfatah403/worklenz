@@ -26,5 +26,10 @@
   "sprintDeleted": "Sprint excluído",
   "sprintDeleteError": "Não foi possível excluir o sprint",
   "completeSprintAutoStartHint": "O próximo sprint planejado começará hoje e manterá sua duração prevista.",
-  "nextSprintStarted": "{{name}} iniciado ({{start}} – {{end}})"
+  "nextSprintStarted": "{{name}} iniciado ({{start}} – {{end}})",
+  "phaseOnlyTag": "Apenas fase",
+  "phaseOnlyHint": "Não é membro do projeto. Verá apenas as fases às quais foi atribuído.",
+  "loadingMembers": "Carregando membros...",
+  "loadMembersError": "Não foi possível carregar os membros",
+  "retry": "Tentar novamente"
 }

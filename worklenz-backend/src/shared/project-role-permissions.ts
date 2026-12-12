@@ -1,6 +1,7 @@
 import db from "../config/db";
 import { log_error } from "./utils";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
+import { buildIsPhaseOnlyAssigneeSql, buildTaskInAssignedPhasesSql } from "./phase-only-access";
 import {
   DEFAULT_GRANTS,
   getProjectSchemeRoleGrants,
@@ -18,6 +19,9 @@ import {
  *   project through "View all projects". Task changes require project membership.
  * - Project settings such as restrict_task_creation are enforced separately and
  *   take priority over these grants.
+ * - Phase-only assignees (not project members, assigned to phases of the project; see
+ *   phase-only-access.ts) are handled as a plain Member: they may view the project, and they hold
+ *   the Member task grants only on the tasks of their phases (never project-wide).
  */
 
 export interface IProjectRoleContext {
@@ -27,6 +31,8 @@ export interface IProjectRoleContext {
   isProjectMember: boolean;
   /** Holds the PROJECT_MANAGER access level on this project (never true for guests). */
   isProjectManager?: boolean;
+  /** Not a project member, but assigned to phases of the project (phase-only access). */
+  isPhaseOnly?: boolean;
   assignedRoles: string[];
 }
 
@@ -50,6 +56,7 @@ const ROLE_CONTEXT_SELECT = `
          COALESCE(pal.key = 'GUEST', FALSE) AS is_project_guest,
          COALESCE(pal.key = 'PROJECT_MANAGER', FALSE) AS is_project_manager,
          psa.scheme_id AS assigned_scheme_id,
+         ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
          ARRAY(
            SELECT DISTINCT srm.role_name
            FROM project_scheme_assignments psa
@@ -78,12 +85,26 @@ interface IRoleContextRow {
   is_project_member: boolean;
   is_project_guest: boolean;
   is_project_manager?: boolean;
+  is_phase_only?: boolean;
   assigned_roles: string[] | null;
   assigned_scheme_id: string | null;
 }
 
 /** Maps a role-context query row to the permission check context. */
 const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
+  // Phase-only assignees act as a plain Member who is not (yet) a project member; the task-level
+  // context lifts that for the tasks of their phases (getProjectRoleContextForTask).
+  if (row.is_phase_only === true && !row.is_project_member) {
+    return {
+      teamId: row.team_id,
+      projectId: row.project_id,
+      roleName: TEAM_ROLE_NAMES.MEMBER,
+      isProjectMember: false,
+      isProjectManager: false,
+      isPhaseOnly: true,
+      assignedRoles: [],
+    };
+  }
   const teamRole = row.owner ? TEAM_ROLE_NAMES.OWNER : normalizeTeamRoleName(row.role_name);
   const isGuest = (teamRole as string) === GUEST_ROLE_NAME || (teamRole === TEAM_ROLE_NAMES.MEMBER && (row.is_team_guest || row.is_project_guest));
   return {
@@ -96,12 +117,26 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
   };
 };
 
+export interface IVisibleProjectIdsOptions {
+  /**
+   * Include projects the user only reaches through phase-only access (project lists). Off by default
+   * so aggregate/report endpoints keep their member-based scope.
+   */
+  includePhaseOnly?: boolean;
+}
+
 /** Resolve visible project IDs in two queries for aggregate endpoints. */
-export async function getVisibleProjectIds(userId: string | undefined, teamId: string | undefined): Promise<string[]> {
+export async function getVisibleProjectIds(
+  userId: string | undefined,
+  teamId: string | undefined,
+  options: IVisibleProjectIdsOptions = {}
+): Promise<string[]> {
   if (!userId || !teamId) return [];
 
   const contexts = await db.query(`${ROLE_CONTEXT_SELECT} WHERE p.team_id = $2`, [userId, teamId]);
-  const rows = contexts.rows as IRoleContextRow[];
+  const rows = (contexts.rows as IRoleContextRow[]).map(row =>
+    options.includePhaseOnly ? row : { ...row, is_phase_only: false }
+  );
   if (!rows.length) return [];
 
   const schemeIds = [...new Set(rows.map(row => row.assigned_scheme_id).filter((id): id is string => !!id))];
@@ -164,6 +199,8 @@ const isTaskOfManagedMember = async (userId: string, taskId: string): Promise<bo
  * Role and membership for the project that owns a task.
  * A Team Lead only reaches the projects they are assigned to, but they keep access to the tasks
  * of the members they manage, wherever those tasks live.
+ * A phase-only assignee is a project Member on the tasks of their phases and has no context
+ * (no grant at all) on the other tasks of the project.
  */
 export async function getProjectRoleContextForTask(
   userId: string,
@@ -173,18 +210,43 @@ export async function getProjectRoleContextForTask(
     `${ROLE_CONTEXT_SELECT} WHERE p.id = (SELECT project_id FROM tasks WHERE id = $2) LIMIT 1`,
     [userId, taskId]
   );
-  if (!result.rows[0]) return null;
+  const row = result.rows[0] as IRoleContextRow | undefined;
+  if (!row) return null;
 
-  const context = toRoleContext(result.rows[0]);
-  if (
-    context.roleName === TEAM_ROLE_NAMES.TEAM_LEAD &&
-    !context.isProjectMember &&
-    (await isTaskOfManagedMember(userId, taskId))
-  ) {
+  const context = toRoleContext(row);
+  // Phase-only assignees work on the tasks of their phases like a project Member.
+  if (context.isPhaseOnly && (await isTaskInAssignedPhases(userId, taskId))) {
     return { ...context, isProjectMember: true };
   }
+
+  const baseContext = context.isPhaseOnly ? toRoleContext({ ...row, is_phase_only: false }) : context;
+  if (
+    baseContext.roleName === TEAM_ROLE_NAMES.TEAM_LEAD &&
+    !baseContext.isProjectMember &&
+    (await isTaskOfManagedMember(userId, taskId))
+  ) {
+    return { ...baseContext, isProjectMember: true };
+  }
+  // A task outside their phases is not theirs to see at all.
+  if (context.isPhaseOnly) return null;
   return context;
 }
+
+/** Whether the task (or its parent) is in a phase the user is assigned to in the task's project. */
+const isTaskInAssignedPhases = async (userId: string, taskId: string): Promise<boolean> => {
+  const result = await db.query(
+    `SELECT EXISTS(
+       SELECT 1
+       FROM tasks t
+       JOIN projects p ON p.id = t.project_id
+       JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1 AND tm.active = TRUE
+       WHERE t.id = $2
+         AND ${buildTaskInAssignedPhasesSql("t.id", "p.id", "tm.id")}
+     ) AS in_phase`,
+    [userId, taskId]
+  );
+  return result.rows[0]?.in_phase === true;
+};
 
 /** Permissions from the list that the role actually holds on this project. */
 const getGrantedPermissions = async (
@@ -273,8 +335,13 @@ export async function getProjectRolePermissionFlags(
   if (!userId || !projectId) return denied;
 
   try {
-    const context = await getProjectRoleContext(userId, projectId);
-    if (!context) return denied;
+    const projectContext = await getProjectRoleContext(userId, projectId);
+    if (!projectContext) return denied;
+    // Phase-only assignees get the Member task grants, which the task-level checks limit to the
+    // tasks of their phases. They do not create tasks at project level (no phase would hold them).
+    const context = projectContext.isPhaseOnly
+      ? { ...projectContext, isProjectMember: true }
+      : projectContext;
 
     const granted = await getGrantedPermissions(context, [
       PROJECT_ROLE_PERMISSIONS.CREATE_TASKS,
@@ -284,7 +351,7 @@ export async function getProjectRolePermissionFlags(
     ]);
 
     return {
-      create_tasks: granted.includes(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS),
+      create_tasks: !projectContext.isPhaseOnly && granted.includes(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS),
       edit_tasks: granted.includes(PROJECT_ROLE_PERMISSIONS.EDIT_TASKS),
       delete_tasks: granted.includes(PROJECT_ROLE_PERMISSIONS.DELETE_TASKS),
       comment: granted.includes(PROJECT_ROLE_PERMISSIONS.COMMENT),

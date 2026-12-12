@@ -26,5 +26,10 @@
   "sprintDeleted": "已删除迭代",
   "sprintDeleteError": "无法删除迭代",
   "completeSprintAutoStartHint": "下一个计划迭代将于今天开始，并保持原计划时长。",
-  "nextSprintStarted": "{{name}} 已开始（{{start}} – {{end}}）"
+  "nextSprintStarted": "{{name}} 已开始（{{start}} – {{end}}）",
+  "phaseOnlyTag": "仅限阶段",
+  "phaseOnlyHint": "不是项目成员。只能看到分配给其的阶段。",
+  "loadingMembers": "正在加载成员...",
+  "loadMembersError": "无法加载成员",
+  "retry": "重试"
 }

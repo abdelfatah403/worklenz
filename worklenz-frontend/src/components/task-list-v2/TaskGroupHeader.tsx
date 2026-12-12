@@ -97,6 +97,9 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
   const phaseAssigneesEnabled = project?.phase_assignees_enabled || false;
   const isGuest = project?.is_guest === true;
+  // Only people who manage the project's phases change phase assignees (the API enforces it too).
+  // Without permissions loaded yet, keep the control as before.
+  const canManagePhaseAssignees = !project?.permissions || project.permissions.phases === true;
 
   const currentPhaseData = useMemo(() => {
     if (currentGrouping !== 'phase') return null;
@@ -464,7 +467,13 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
   const phaseAssigneeControl =
     currentGrouping === 'phase' && currentPhaseData && phaseAssigneesEnabled ? (
       <div ref={assigneeButtonRef} className="flex items-center ml-2">
-        {phaseAssignees.length > 0 ? (
+        {!canManagePhaseAssignees ? (
+          phaseAssignees.length > 0 ? (
+            <div style={{ pointerEvents: 'none' }}>
+              <AvatarGroup members={phaseAssignees} maxCount={3} size={24} isDarkMode={false} />
+            </div>
+          ) : null
+        ) : phaseAssignees.length > 0 ? (
           // When assignees exist: show avatar group, clicking opens multi-select dropdown
           <button
             className="flex items-center hover:opacity-80 transition-opacity focus:outline-none cursor-pointer"
@@ -494,7 +503,8 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
               e.stopPropagation();
               setIsPhaseAssigneeSelectorOpen(true);
             }}
-            title="Manage phase assignee"
+            title={t('phases-drawer:manageAssignee', { defaultValue: 'Manage phase assignees' })}
+            aria-label={t('phases-drawer:manageAssignee', { defaultValue: 'Manage phase assignees' })}
           >
             <div
               className="text-xs font-semibold rounded-full flex items-center justify-center cursor-pointer transition-all hover:scale-110"
@@ -516,6 +526,7 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     currentGrouping === 'phase' &&
     currentPhaseData &&
     phaseAssigneesEnabled &&
+    canManagePhaseAssignees &&
     isPhaseAssigneeSelectorOpen ? (
       <PhaseAssigneeSelector
         phase={currentPhaseData}

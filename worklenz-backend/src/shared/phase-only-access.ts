@@ -1,0 +1,201 @@
+import db from "../config/db";
+
+/**
+ * Phase-only project access.
+ *
+ * A person who is NOT a member of a project (no `project_members` row) can still be assigned to one
+ * or more of its phases (`project_phase_assignees`, plus the legacy `project_phases.default_assignee_id`).
+ * Such a person gets "phase-scoped" access to the project:
+ *
+ * - the project shows up in their project lists and can be opened;
+ * - they only see the tasks (and subtasks) of the phases they are assigned to, in every task surface;
+ * - in the phase list / Phase grouping they only see those phases;
+ * - they work on those tasks like a plain project Member, with no settings, members, finance,
+ *   phase management or Insights.
+ *
+ * Who qualifies (all must hold, re-read on every request):
+ * - an active, non-guest member of the project's team who is not the team owner, an Owner or an Admin
+ *   (those already see every project);
+ * - not a project member (a project member, e.g. a Team Lead added through Settings > Team Leads, keeps
+ *   seeing the whole project as before);
+ * - the project has phase assignees turned on (`projects.phase_assignees_enabled`): turning the feature
+ *   off removes phase-only access, so hidden leftover assignments never grant anything;
+ * - they are an assignee of at least one phase of that project.
+ *
+ * Removing someone from a phase removes their access to it at once (nothing is cached across requests).
+ */
+
+/**
+ * SQL that selects the phase ids of project `projectIdExpression` that team member `teamMemberIdExpression`
+ * is assigned to (junction table + legacy single default assignee). Only phases of a project with phase
+ * assignees enabled are returned. Use inside `IN (...)`, `EXISTS (...)` or `ARRAY(...)`.
+ */
+export const buildAssignedPhaseIdsSql = (
+  projectIdExpression: string,
+  teamMemberIdExpression: string
+): string => `
+  SELECT pp_pa.id
+  FROM project_phases pp_pa
+  JOIN projects p_pa ON p_pa.id = pp_pa.project_id
+  WHERE pp_pa.project_id = ${projectIdExpression}
+    AND p_pa.phase_assignees_enabled IS TRUE
+    AND (
+      pp_pa.default_assignee_id = ${teamMemberIdExpression}
+      OR EXISTS (
+        SELECT 1 FROM project_phase_assignees ppa_pa
+        WHERE ppa_pa.phase_id = pp_pa.id
+          AND ppa_pa.team_member_id = ${teamMemberIdExpression}
+      )
+    )
+`;
+
+/**
+ * SQL boolean: team member `teamMemberAlias` (a `team_members` row of the project's team, joined with its
+ * `roles` row as `roleAlias`) has phase-only access to project `projectIdExpression`.
+ * The Owner role (`roles.owner`) and the Admin role are excluded: they already see every project.
+ */
+export const buildIsPhaseOnlyAssigneeSql = (
+  projectIdExpression: string,
+  teamMemberAlias: string,
+  roleAlias: string
+): string => `(
+  ${teamMemberAlias}.id IS NOT NULL
+  AND COALESCE(${teamMemberAlias}.active, FALSE) = TRUE
+  AND COALESCE(${teamMemberAlias}.is_guest, FALSE) = FALSE
+  AND COALESCE(${roleAlias}.owner, FALSE) = FALSE
+  AND COALESCE(${roleAlias}.name, '') NOT IN ('Owner', 'Admin')
+  AND NOT EXISTS (
+    SELECT 1 FROM project_members pm_pa
+    WHERE pm_pa.project_id = ${projectIdExpression}
+      AND pm_pa.team_member_id = ${teamMemberAlias}.id
+  )
+  AND EXISTS (${buildAssignedPhaseIdsSql(projectIdExpression, `${teamMemberAlias}.id`)})
+)`;
+
+/**
+ * SQL boolean: the user (`userIdExpression`) has phase-only access to project `projectIdExpression`
+ * in team `teamIdExpression`. Self-contained, for project list filters such as
+ * `AND (is_member_of_project(...) OR <this>)`.
+ */
+export const buildUserIsPhaseOnlyAssigneeSql = (
+  projectIdExpression: string,
+  userIdExpression: string,
+  teamIdExpression: string
+): string => `EXISTS (
+  SELECT 1
+  FROM team_members tm_po
+  JOIN roles r_po ON r_po.id = tm_po.role_id
+  WHERE tm_po.user_id = ${userIdExpression}
+    AND tm_po.team_id = ${teamIdExpression}
+    AND ${buildIsPhaseOnlyAssigneeSql(projectIdExpression, "tm_po", "r_po")}
+)`;
+
+/**
+ * SQL boolean: the task is in one of the phases bound to `phaseIdsParam` (a `UUID[]` placeholder such as
+ * `$3`), either through its own phase or, for a subtask, through its parent task's phase.
+ */
+export const buildTaskInPhasesClause = (
+  taskIdExpression: string,
+  phaseIdsParam: string
+): string => `(
+  EXISTS (
+    SELECT 1 FROM task_phase tp_ps
+    WHERE tp_ps.task_id = ${taskIdExpression}
+      AND tp_ps.phase_id = ANY(${phaseIdsParam}::UUID[])
+  )
+  OR EXISTS (
+    SELECT 1
+    FROM tasks t_ps
+    JOIN task_phase tp_ps2 ON tp_ps2.task_id = t_ps.parent_task_id
+    WHERE t_ps.id = ${taskIdExpression}
+      AND tp_ps2.phase_id = ANY(${phaseIdsParam}::UUID[])
+  )
+)`;
+
+/**
+ * SQL boolean: the task (`taskIdExpression`) is in a phase that team member `teamMemberIdExpression` is
+ * assigned to (own phase or the parent task's phase). `projectIdExpression` is the task's project.
+ */
+export const buildTaskInAssignedPhasesSql = (
+  taskIdExpression: string,
+  projectIdExpression: string,
+  teamMemberIdExpression: string
+): string => `(
+  EXISTS (
+    SELECT 1 FROM task_phase tp_as
+    WHERE tp_as.task_id = ${taskIdExpression}
+      AND tp_as.phase_id IN (${buildAssignedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
+  )
+  OR EXISTS (
+    SELECT 1
+    FROM tasks t_as
+    JOIN task_phase tp_as2 ON tp_as2.task_id = t_as.parent_task_id
+    WHERE t_as.id = ${taskIdExpression}
+      AND tp_as2.phase_id IN (${buildAssignedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
+  )
+)`;
+
+/**
+ * SQL boolean: at least one person has phase-only access to the project aliased `projectAlias`
+ * (needs `team_id`). Used to decide whether a project-room broadcast must be filtered per viewer.
+ */
+export const buildProjectHasPhaseOnlyAssigneesSql = (projectAlias: string): string => `EXISTS (
+  SELECT 1
+  FROM team_members tm_hp
+  JOIN roles r_hp ON r_hp.id = tm_hp.role_id
+  WHERE tm_hp.team_id = ${projectAlias}.team_id
+    AND tm_hp.id IN (
+      SELECT ppa_hp.team_member_id
+      FROM project_phase_assignees ppa_hp
+      JOIN project_phases pp_hp ON pp_hp.id = ppa_hp.phase_id
+      WHERE pp_hp.project_id = ${projectAlias}.id
+      UNION
+      SELECT pp_hp2.default_assignee_id
+      FROM project_phases pp_hp2
+      WHERE pp_hp2.project_id = ${projectAlias}.id
+        AND pp_hp2.default_assignee_id IS NOT NULL
+    )
+    AND ${buildIsPhaseOnlyAssigneeSql(`${projectAlias}.id`, "tm_hp", "r_hp")}
+)`;
+
+export interface IPhaseOnlyAccess {
+  teamMemberId: string;
+  /** Phases of the project the person is assigned to (never empty). */
+  phaseIds: string[];
+}
+
+interface IPhaseOnlyRow {
+  team_member_id: string;
+  phase_ids: string[] | null;
+}
+
+/**
+ * The phase-only access the user has to a project, or null when they have none (they are a project
+ * member, an Owner/Admin, a guest, inactive, outside the team, or not assigned to any of its phases).
+ * Always read from the database: the result reflects the current assignments.
+ */
+export const resolvePhaseOnlyAccess = async (
+  userId: string | null | undefined,
+  projectId: string | null | undefined
+): Promise<IPhaseOnlyAccess | null> => {
+  if (!userId || !projectId) return null;
+
+  const result = await db.query(
+    `SELECT tm.id AS team_member_id,
+            ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) AS phase_ids
+     FROM projects p
+     JOIN teams t ON t.id = p.team_id
+     JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1::UUID
+     LEFT JOIN roles r ON r.id = tm.role_id
+     WHERE p.id = $2::UUID
+       AND p.deleted_at IS NULL
+       AND t.user_id <> $1::UUID
+       AND ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")}
+     LIMIT 1`,
+    [userId, projectId]
+  );
+
+  const row = result.rows[0] as IPhaseOnlyRow | undefined;
+  if (!row?.team_member_id || !row.phase_ids?.length) return null;
+  return { teamMemberId: row.team_member_id, phaseIds: row.phase_ids };
+};

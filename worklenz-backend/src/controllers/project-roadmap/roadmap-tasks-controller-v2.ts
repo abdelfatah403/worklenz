@@ -10,7 +10,7 @@ import { getColor } from "../../shared/utils";
 import {
   AssigneeTaskScope,
   buildAssigneeScopeFilter,
-  buildAssigneeVisibleTasksClause,
+  buildScopeVisibleTasksClause,
   resolveAssigneeTaskScope,
 } from "../../shared/assignee-task-scope";
 import RoadmapTasksControllerV2Base, { GroupBy, IRMTaskGroup } from "./roadmap-tasks-contoller-v2-base";
@@ -176,12 +176,12 @@ export default class RoadmapTasksControllerV2 extends RoadmapTasksControllerV2Ba
     const visibleSubtaskPredicate = !scopeFilter.clause
       ? ""
       : scopeFilter.params.length > 0
-        ? `AND ${buildAssigneeVisibleTasksClause("id", scopeParamIndex)}`
+        ? `AND ${buildScopeVisibleTasksClause(assigneeScope || { applyFilter: false, teamMemberId: null }, "id", scopeParamIndex)}`
         : "AND 1 = 0";
     const visibleCompletedSubtaskPredicate = !scopeFilter.clause
       ? ""
       : scopeFilter.params.length > 0
-        ? `AND ${buildAssigneeVisibleTasksClause("tt.task_id", scopeParamIndex)}`
+        ? `AND ${buildScopeVisibleTasksClause(assigneeScope || { applyFilter: false, teamMemberId: null }, "tt.task_id", scopeParamIndex)}`
         : "AND 1 = 0";
 
     const filters = [

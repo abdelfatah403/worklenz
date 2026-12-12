@@ -82,5 +82,10 @@
   "sprintDeleted": "Sprint eliminado",
   "sprintDeleteError": "No se pudo eliminar el sprint",
   "completeSprintAutoStartHint": "El siguiente sprint planificado comenzará hoy y conservará su duración prevista.",
-  "nextSprintStarted": "{{name}} iniciado ({{start}} – {{end}})"
+  "nextSprintStarted": "{{name}} iniciado ({{start}} – {{end}})",
+  "phaseOnlyTag": "Solo fase",
+  "phaseOnlyHint": "No es miembro del proyecto. Solo verá las fases que tiene asignadas.",
+  "loadingMembers": "Cargando miembros...",
+  "loadMembersError": "No se pudieron cargar los miembros",
+  "retry": "Reintentar"
 }

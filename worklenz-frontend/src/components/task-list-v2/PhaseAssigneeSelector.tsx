@@ -1,12 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useSelector } from 'react-redux';
 import { UserAddOutlined } from '@/shared/antd-imports';
-import { RootState } from '@/app/store';
-import { ITeamMembersViewModel } from '@/types/teamMembers/teamMembersViewModel.types';
-import { useAuthService } from '@/hooks/useAuth';
-import { Avatar, Button, Checkbox } from '@/components';
-import { sortTeamMembers } from '@/utils/sort-team-members';
+import { Avatar, Checkbox } from '@/components';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import {
   setIsFromAssigner,
@@ -14,10 +9,11 @@ import {
 } from '@/features/projects/singleProject/members/projectMembersSlice';
 import useIsProjectManager from '@/hooks/useIsProjectManager';
 import { useAuthStatus } from '@/hooks/useAuthStatus';
-import { ITaskPhase } from '@/types/tasks/taskPhase.types';
+import { IPhaseAssigneeCandidate, ITaskPhase } from '@/types/tasks/taskPhase.types';
 import { phasesApiService } from '@/api/taskAttributes/phases/phases.api.service';
 import { fetchPhasesByProjectId } from '@/features/projects/singleProject/phase/phases.slice';
 import { useTranslation } from 'react-i18next';
+import { usePhaseAssigneeCandidates } from '@/hooks/usePhaseAssigneeCandidates';
 
 interface PhaseAssigneeSelectorProps {
   phase: ITaskPhase;
@@ -47,24 +43,23 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   );
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [teamMembers, setTeamMembers] = useState<ITeamMembersViewModel>({ data: [], total: 0 });
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
-  const [openUpward, setOpenUpward] = useState(false);
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const members = useSelector((state: RootState) => state.teamMembersReducer.teamMembers);
   const dispatch = useAppDispatch();
   const { isAdmin } = useAuthStatus();
   const isProjectManager = useIsProjectManager();
   const { t } = useTranslation('phases-drawer');
 
-  const filteredMembers = useMemo(() => {
-    return teamMembers?.data?.filter(member =>
-      member.name?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [teamMembers, searchQuery]);
+  // Any active, non-guest member of the team can be assigned to a phase, not only project members.
+  const { candidates, isLoading, hasError, reload } = usePhaseAssigneeCandidates(projectId, isOpen);
+
+  const filteredMembers = useMemo(
+    () => orderCandidates(filterCandidates(candidates, searchQuery), initialAssigneeIds),
+    [candidates, searchQuery, initialAssigneeIds]
+  );
 
   const updateDropdownPosition = useCallback(() => {
     const buttonElement = triggerRef?.current;
@@ -76,7 +71,6 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
       const spaceAbove = rect.top;
 
       const shouldOpenUpward = spaceBelow < dropdownHeight && spaceAbove >= dropdownHeight;
-      setOpenUpward(shouldOpenUpward);
 
       if (shouldOpenUpward) {
         setDropdownPosition({
@@ -149,19 +143,12 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
     dispatch(toggleProjectMemberDrawer());
   };
 
-  // Initialize/update team members when dropdown opens or phase/members change
+  // Sync the selection with the phase whenever the dropdown opens or the phase changes
   useEffect(() => {
-    if (isOpen && members?.data && members.data.length > 0) {
-      const selectedSet = new Set(initialAssigneeIds);
-      const membersData = members.data.map(member => ({
-        ...member,
-        selected: Boolean(member.id && selectedSet.has(member.id)),
-      }));
-      const sortedMembers = sortTeamMembers(membersData);
-      setTeamMembers({ data: sortedMembers });
+    if (isOpen) {
       setSelectedAssigneeIds(initialAssigneeIds);
     }
-  }, [isOpen, members, initialAssigneeIds]);
+  }, [isOpen, initialAssigneeIds]);
 
   if (!isOpen) return null;
 
@@ -199,8 +186,31 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
       </div>
 
       {/* Members List */}
-      <div className="max-h-48 overflow-y-auto">
-        {filteredMembers && filteredMembers.length > 0 ? (
+      <div className="max-h-48 overflow-y-auto" aria-busy={isLoading}>
+        {isLoading && candidates.length === 0 ? (
+          <div
+            className={`p-4 text-center text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}
+            role="status"
+          >
+            {t('loadingMembers', { defaultValue: 'Loading members...' })}
+          </div>
+        ) : hasError && candidates.length === 0 ? (
+          <div
+            className={`p-4 text-center text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}
+            role="alert"
+          >
+            <div>{t('loadMembersError', { defaultValue: 'Could not load members' })}</div>
+            <button
+              type="button"
+              className={`mt-2 px-2 py-1 rounded font-medium ${
+                isDarkMode ? 'text-blue-400 hover:bg-gray-700' : 'text-blue-600 hover:bg-blue-50'
+              }`}
+              onClick={reload}
+            >
+              {t('retry', { defaultValue: 'Retry' })}
+            </button>
+          </div>
+        ) : filteredMembers.length > 0 ? (
           filteredMembers.map(member => (
             <div
               key={member.id}
@@ -230,17 +240,35 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
               </div>
 
               <Avatar
-                src={member.avatar_url}
-                name={member.name || ''}
+                src={member.avatar_url || undefined}
+                name={member.name || member.email || ''}
                 size={28}
                 isDarkMode={isDarkMode}
               />
 
               <div className="flex-1 min-w-0">
-                <div
-                  className={`text-xs font-medium truncate ${isDarkMode ? 'text-gray-100' : 'text-gray-900'}`}
-                >
-                  {member.name}
+                <div className="flex items-center gap-1 min-w-0">
+                  <span
+                    className={`text-xs font-medium truncate ${isDarkMode ? 'text-gray-100' : 'text-gray-900'}`}
+                  >
+                    {member.name || member.email}
+                  </span>
+                  {!member.is_project_member && (
+                    // Native title: an antd Tooltip would open behind this portal (z-index).
+                    <span
+                      className={`flex-shrink-0 rounded px-1 text-[10px] leading-4 border ${
+                        isDarkMode
+                          ? 'border-gray-500 text-gray-300'
+                          : 'border-gray-300 text-gray-600'
+                      }`}
+                      title={t('phaseOnlyHint', {
+                        defaultValue:
+                          'Not a project member. They will see only the phases they are assigned to.',
+                      })}
+                    >
+                      {t('phaseOnlyTag', { defaultValue: 'Phase only' })}
+                    </span>
+                  )}
                 </div>
                 <div
                   className={`text-xs truncate ${isDarkMode ? 'text-gray-500' : 'text-gray-600'}`}
@@ -287,6 +315,33 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
     </div>,
     document.body
   );
+};
+
+// Helper functions
+const filterCandidates = (
+  candidates: IPhaseAssigneeCandidate[],
+  searchQuery: string
+): IPhaseAssigneeCandidate[] => {
+  const query = searchQuery.trim().toLowerCase();
+  if (!query) return candidates;
+  return candidates.filter(
+    candidate =>
+      (candidate.name || '').toLowerCase().includes(query) ||
+      (candidate.email || '').toLowerCase().includes(query)
+  );
+};
+
+/** Selected first, then project members, then the rest; pending invitations last. */
+const orderCandidates = (
+  candidates: IPhaseAssigneeCandidate[],
+  selectedIds: string[]
+): IPhaseAssigneeCandidate[] => {
+  const selected = new Set(selectedIds);
+  const rank = (candidate: IPhaseAssigneeCandidate) =>
+    (selected.has(candidate.id) ? 0 : 4) +
+    (candidate.is_project_member ? 0 : 2) +
+    (candidate.pending_invitation ? 1 : 0);
+  return [...candidates].sort((a, b) => rank(a) - rank(b));
 };
 
 export default PhaseAssigneeSelector;

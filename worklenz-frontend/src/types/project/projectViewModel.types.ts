@@ -123,6 +123,11 @@ export interface IProjectViewModel extends IProject {
   /** Current user's project-scoped permissions (from GET project). Key UI by project id. */
   permissions?: IProjectPermissions | null;
   is_project_manager?: boolean;
+  /**
+   * Phase-only access: not a project member, but assigned to phases of the project. Only the
+   * tasks of those phases are returned by the API, and only the task views are shown.
+   */
+  is_phase_only?: boolean;
   /** Current user's finance access on this project. */
   finance_access?: boolean;
   can_create_projects_from_templates?: boolean;

@@ -20,6 +20,7 @@ import { ActivityLoggingService } from "../services/activity-logging.service";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { getProjectRolePermissionFlags, getVisibleProjectIds } from "../shared/project-role-permissions";
+import { buildUserIsPhaseOnlyAssigneeSql } from "../shared/phase-only-access";
 import { isTeamLeadFromSession } from "../shared/team-permissions";
 import { stripProjectFinanceFields } from "../shared/strip-finance-fields";
 import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
@@ -272,7 +273,8 @@ export default class ProjectsController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async getMyProjects(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id);
+    // Phase-only assignees (assigned to phases, not project members) also see the project.
+    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id, { includePhaseOnly: true });
     const {searchQuery, searchParams = [], size, offset} = this.toPaginationOptions(req.query, "name", false, 1);
     const userId = req.user?.id;
     
@@ -337,16 +339,18 @@ export default class ProjectsController extends WorklenzControllerBase {
                                            ELSE updated_at END) AS updated_at
                           FROM projects
                           WHERE team_id = $${teamIdParam} AND projects.id = ANY($${offsetParam + 1}::UUID[]) ${isArchived} ${isFavorites} ${searchQuery}
-                            AND is_member_of_project(projects.id
+                            AND (is_member_of_project(projects.id
                               , $${userIdParam}
                               , $${teamIdParam})
+                              OR ${buildUserIsPhaseOnlyAssigneeSql("projects.id", `$${userIdParam}`, `$${teamIdParam}`)})
                           ORDER BY updated_at DESC
                           LIMIT $${limitParam} OFFSET $${offsetParam}) t) AS data
             FROM projects
             WHERE team_id = $${teamIdParam} AND projects.id = ANY($${offsetParam + 1}::UUID[]) ${isArchived} ${isFavorites} ${searchQuery}
-              AND is_member_of_project(projects.id
+              AND (is_member_of_project(projects.id
                 , $${userIdParam}
-                , $${teamIdParam})) rec;
+                , $${teamIdParam})
+                OR ${buildUserIsPhaseOnlyAssigneeSql("projects.id", `$${userIdParam}`, `$${teamIdParam}`)})) rec;
     `;
     const result = await db.query(q, [req.user?.team_id || null, ...searchParams, userId, size, offset, visibleProjectIds]);
     const [data] = result.rows;
@@ -583,7 +587,8 @@ export default class ProjectsController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id);
+    // Phase-only assignees (assigned to phases, not project members) also see the project.
+    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id, { includePhaseOnly: true });
     // userId is pushed once, unconditionally, as $2 — every clause below that
     // needs it (member check, favorites, archived, and the per-row EXISTS
     // checks in the SELECT list) references that same parameter instead of
@@ -598,7 +603,7 @@ export default class ProjectsController extends WorklenzControllerBase {
     let isArchived = "";
 
     if (!req.user?.owner && !req.user?.is_admin) {
-      filterByMember = ` AND is_member_of_project(projects.id, $2, $1) `;
+      filterByMember = ` AND (is_member_of_project(projects.id, $2, $1) OR ${buildUserIsPhaseOnlyAssigneeSql("projects.id", "$2", "$1")}) `;
     }
 
     if (req.query.filter === "1") {
@@ -1021,6 +1026,8 @@ export default class ProjectsController extends WorklenzControllerBase {
         data.permissions = access.permissions;
         data.task_role_permissions = await getProjectRolePermissionFlags(req.user?.id, req.params.id);
         data.is_project_manager = access.isProjectManager;
+        // Phase-only access: the UI shows only the task views (List, Board, Roadmap).
+        data.is_phase_only = access.isPhaseOnly === true;
         data.finance_access = access.financeAccess;
         data.can_create_projects_from_templates =
           access.canCreateProjectsFromTemplates;
@@ -1039,6 +1046,7 @@ export default class ProjectsController extends WorklenzControllerBase {
         data.permissions = null;
         data.task_role_permissions = { create_tasks: false, edit_tasks: false, delete_tasks: false, comment: false };
         data.is_project_manager = false;
+        data.is_phase_only = false;
         data.finance_access = false;
         data.can_create_projects_from_templates = false;
         const stripped = stripProjectFinanceFields(
@@ -1798,7 +1806,8 @@ export default class ProjectsController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async getGrouped(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id);
+    // Phase-only assignees (assigned to phases, not project members) also see the project.
+    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id, { includePhaseOnly: true });
     // Use qualified field name for projects to avoid ambiguity
     const {searchQuery, searchParams = [], sortField, sortOrder, size, offset} = this.toPaginationOptions(req.query, ["projects.name"], false, 2);
     const groupBy = req.query.groupBy as string || "priority";
@@ -1843,7 +1852,7 @@ export default class ProjectsController extends WorklenzControllerBase {
     paramOffset++;
     
     const filterByMember = !req.user?.owner && !req.user?.is_admin ?
-      ` AND is_member_of_project(projects.id, $${userIdParam}, $${teamIdParam}) ` : "";
+      ` AND (is_member_of_project(projects.id, $${userIdParam}, $${teamIdParam}) OR ${buildUserIsPhaseOnlyAssigneeSql("projects.id", `$${userIdParam}`, `$${teamIdParam}`)}) ` : "";
 
     const isFavorites = req.query.filter === "1" ? ` AND EXISTS(SELECT user_id FROM favorite_projects WHERE user_id = $${userIdParam} AND project_id = projects.id)` : "";
     // Projects in the trash only ever show up in the trash, never in the active or archived lists.

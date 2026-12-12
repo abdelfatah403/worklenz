@@ -15,7 +15,7 @@ const requirePhases = requireProjectPermission("phases", {
   sources: ["body.project_id", "query.project_id", "query.current_project_id"],
 });
 
-ganttApiRouter.get("/project-phase-label", verifyProjectAccess('query', 'project_id'), safeControllerFunction(GanttController.getPhaseLabel));
+ganttApiRouter.get("/project-phase-label", verifyProjectAccess('query', 'project_id', { allowPhaseOnly: true }), safeControllerFunction(GanttController.getPhaseLabel));
 
 ganttApiRouter.get("/project-roadmap", verifyProjectAccess('query', 'project_id'), safeControllerFunction(GanttController.get));
 ganttApiRouter.get("/project-phases/:id", verifyProjectAccess('params', 'id'), safeControllerFunction(GanttController.getPhasesByProject));
@@ -23,9 +23,9 @@ ganttApiRouter.get("/project-phases/:id", verifyProjectAccess('params', 'id'), s
 ganttApiRouter.get("/project-workload", verifyProjectAccess('query', 'project_id'), safeControllerFunction(GanttController.getWorkload));
 
 // New roadmap Gantt APIs
-ganttApiRouter.get("/roadmap-tasks", verifyProjectAccess('query', 'project_id'), verifyGuestViewAccess('query', 'project_id', 'roadmap'), safeControllerFunction(GanttController.getRoadmapTasks));
+ganttApiRouter.get("/roadmap-tasks", verifyProjectAccess('query', 'project_id', { allowPhaseOnly: true }), verifyGuestViewAccess('query', 'project_id', 'roadmap'), safeControllerFunction(GanttController.getRoadmapTasks));
 ganttApiRouter.post("/export", roadmapExportRateLimiter, verifyProjectAccess('body', 'project_id'), verifyGuestViewAccess('body', 'project_id', 'roadmap'), safeControllerFunction(GanttController.exportRoadmap));
-ganttApiRouter.get("/project-phases", verifyProjectAccess('query', 'project_id'), verifyGuestViewAccess('query', 'project_id', 'roadmap'), safeControllerFunction(GanttController.getProjectPhases));
+ganttApiRouter.get("/project-phases", verifyProjectAccess('query', 'project_id', { allowPhaseOnly: true }), verifyGuestViewAccess('query', 'project_id', 'roadmap'), safeControllerFunction(GanttController.getProjectPhases));
 ganttApiRouter.post("/update-task-dates", verifyTaskAccess("body", "task_id"), verifyNonGuestTaskAccess('body', 'task_id'), safeControllerFunction(GanttController.updateTaskDates));
 ganttApiRouter.post("/create-task", verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), safeControllerFunction(GanttController.createTask));
 ganttApiRouter.post("/create-phase", requirePhases, safeControllerFunction(GanttController.createPhase));

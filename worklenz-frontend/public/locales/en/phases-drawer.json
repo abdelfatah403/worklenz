@@ -82,5 +82,10 @@
   "sprintDeleted": "Sprint deleted",
   "sprintDeleteError": "Could not delete sprint",
   "completeSprintAutoStartHint": "The next planned sprint will start today and keep its planned length.",
-  "nextSprintStarted": "{{name}} started ({{start}} – {{end}})"
+  "nextSprintStarted": "{{name}} started ({{start}} – {{end}})",
+  "phaseOnlyTag": "Phase only",
+  "phaseOnlyHint": "Not a project member. They will see only the phases they are assigned to.",
+  "loadingMembers": "Loading members...",
+  "loadMembersError": "Could not load members",
+  "retry": "Retry"
 }

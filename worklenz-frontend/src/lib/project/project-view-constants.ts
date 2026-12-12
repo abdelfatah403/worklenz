@@ -312,6 +312,14 @@ const GUEST_RESTRICTED_VIEWS = [
 ];
 
 /**
+ * Views shown to someone with phase-only access (assigned to phases, not a project member):
+ * only the task views, which the API scopes to their phases. Every other tab covers the whole
+ * project (members, files, updates, docs, insights, finance, workload, ...) and is hidden; the API
+ * refuses those endpoints for them as well.
+ */
+const PHASE_ONLY_ALLOWED_VIEWS = ['backlog', 'tasks-list', 'board', 'roadmap'];
+
+/**
  * Tabs hidden for software projects. Links to a hidden tab (e.g. `tab=finance`)
  * fall back to the first available tab, which is the Backlog.
  */
@@ -350,6 +358,10 @@ export const getFilteredTabItems = (
   const filtered = tabItems
     .map(item => {
       if (SOFTWARE_ONLY_VIEWS.includes(item.key) && !isSoftware) {
+        return null;
+      }
+
+      if (currentProject?.is_phase_only === true && !PHASE_ONLY_ALLOWED_VIEWS.includes(item.key)) {
         return null;
       }
 

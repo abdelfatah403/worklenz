@@ -7,6 +7,13 @@ import {
   isTeamLeadFromSession,
 } from "./team-permissions";
 import { teamMemberIsGuestPredicate } from "./guest-access-sql";
+import {
+  buildAssignedPhaseIdsSql,
+  buildIsPhaseOnlyAssigneeSql,
+  buildProjectHasPhaseOnlyAssigneesSql,
+  buildTaskInAssignedPhasesSql,
+  buildTaskInPhasesClause,
+} from "./phase-only-access";
 
 /**
  * Assignee-scope enforcement for `projects.restrict_tasks_to_assignee`.
@@ -31,6 +38,12 @@ import { teamMemberIsGuestPredicate } from "./guest-access-sql";
  *            controllers without a new product decision. Task-detail access checks
  *            (TVR-11) still apply if a restricted member opens a specific task from
  *            an excluded surface.
+ *
+ * Phase-only access (see phase-only-access.ts): a person who is not a project member but is
+ * assigned to phases of the project only sees the tasks (and subtasks) of those phases, on the
+ * same surfaces, whatever `restrict_tasks_to_assignee` says. A Team Lead is exempt from the
+ * assignee scope only where they are a project member, so the Team Lead session shortcut is
+ * not used for that check: it is resolved from the database on every request.
  */
 
 /** Documented surfaces that intentionally do NOT apply assignee-scope filtering (TVR-18). */
@@ -49,16 +62,23 @@ export interface AssigneeTaskScope {
   /** When true, SQL must filter to the requester's visible tasks */
   applyFilter: boolean;
   teamMemberId: string | null;
+  /**
+   * Phase-only access: the requester is not a project member and only sees the tasks of these
+   * phases. When set (with applyFilter), the filter is by phase, not by assignee.
+   */
+  phaseIds?: string[];
 }
 
 export interface AssigneeScopeSqlFragment {
   clause: string;
-  params: string[];
+  params: Array<string | string[]>;
 }
 
 /**
  * Fast session-only exemption (Owner / Admin / Team Lead / Guest).
  * Project Manager still requires a DB check (per-project).
+ * Single-project checks use isSessionExemptForProject first instead: a Team Lead who is
+ * not a project member may have phase-only access there.
  */
 export const isAssigneeScopeSessionExempt = (
   session?: IPassportSession | null
@@ -66,6 +86,17 @@ export const isAssigneeScopeSessionExempt = (
   if (!session) return false;
   if (hasTeamAdminPrivileges(session)) return true;
   if (isTeamLeadFromSession(session)) return true;
+  if (session.is_guest === true) return true;
+  return false;
+};
+
+/**
+ * Session-only exemption that is safe for single-project checks: Owner / Admin / Guest.
+ * (A guest never has phase-only access, an Owner/Admin always sees everything.)
+ */
+const isSessionExemptForProject = (session?: IPassportSession | null): boolean => {
+  if (!session) return false;
+  if (hasTeamAdminPrivileges(session)) return true;
   if (session.is_guest === true) return true;
   return false;
 };
@@ -152,6 +183,19 @@ export const buildAssigneeVisibleTasksClause = (
 };
 
 /**
+ * The visibility predicate for an active scope whose single param sits at `paramIndex`:
+ * by phase for phase-only access, by assignee otherwise.
+ */
+export const buildScopeVisibleTasksClause = (
+  scope: AssigneeTaskScope,
+  taskIdExpression: string,
+  paramIndex: number
+): string =>
+  scope.phaseIds
+    ? buildTaskInPhasesClause(taskIdExpression, `$${paramIndex}`)
+    : buildAssigneeVisibleTasksClause(taskIdExpression, paramIndex);
+
+/**
  * TVR-13: true when the member sees the task only as parent-of-assigned-subtask
  * (not directly assigned). Used as a SELECT expression when assignee-scope filter applies.
  */
@@ -187,6 +231,14 @@ export const buildAssigneeScopeFilter = (
 ): AssigneeScopeSqlFragment => {
   if (!scope.applyFilter) {
     return { clause: "", params: [] };
+  }
+
+  if (scope.phaseIds) {
+    if (scope.phaseIds.length === 0) return { clause: "1 = 0", params: [] };
+    return {
+      clause: buildTaskInPhasesClause(taskIdExpression, `$${paramOffset}`),
+      params: [scope.phaseIds],
+    };
   }
 
   if (!scope.teamMemberId) {
@@ -311,8 +363,9 @@ export const resolveAssigneeTaskScope = async (
     return { applyFilter: false, teamMemberId: null };
   }
 
-  // TVR-17: Owner / Admin / Team Lead / Guest bypass from session immediately
-  if (isAssigneeScopeSessionExempt(session)) {
+  // TVR-17: Owner / Admin / Guest bypass from session immediately. A Team Lead is checked
+  // in the database: outside the projects they are a member of they may be phase-only.
+  if (isSessionExemptForProject(session)) {
     return { applyFilter: false, teamMemberId: session?.team_member_id || null };
   }
 
@@ -331,11 +384,15 @@ export const resolveAssigneeTaskScope = async (
           WHERE pm.project_id = p.id
             AND pm.team_member_id = tm.id
             AND pal.key = 'PROJECT_MANAGER'
-        ) AS is_project_manager
+        ) AS is_project_manager,
+        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r_scope")} AS is_phase_only,
+        CASE WHEN tm.id IS NULL THEN ARRAY[]::UUID[]
+             ELSE ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) END AS assigned_phase_ids
       FROM projects p
       LEFT JOIN team_members tm
         ON tm.team_id = p.team_id
        AND tm.user_id = $1
+      LEFT JOIN roles r_scope ON r_scope.id = tm.role_id
       WHERE p.id = $2
       LIMIT 1;
       `,
@@ -343,6 +400,19 @@ export const resolveAssigneeTaskScope = async (
     );
 
     const row = result.rows[0];
+    // Phase-only access: not a project member, assigned to phases → only those phases' tasks.
+    if (row?.is_phase_only === true) {
+      return {
+        applyFilter: true,
+        teamMemberId: row.team_member_id || null,
+        phaseIds: (row.assigned_phase_ids as string[] | null) || [],
+      };
+    }
+
+    if (isAssigneeScopeSessionExempt(session)) {
+      return { applyFilter: false, teamMemberId: row?.team_member_id || session?.team_member_id || null };
+    }
+
     if (!row || row.restrict_on !== true) {
       return { applyFilter: false, teamMemberId: row?.team_member_id || null };
     }
@@ -381,7 +451,7 @@ export const canUserViewTask = async (
 ): Promise<boolean> => {
   if (!userId || !taskId) return false;
 
-  if (isAssigneeScopeSessionExempt(session)) {
+  if (isSessionExemptForProject(session)) {
     return true;
   }
 
@@ -391,6 +461,8 @@ export const canUserViewTask = async (
       SELECT
         COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
         tm.id AS team_member_id,
+        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
+        (tm.id IS NOT NULL AND ${buildTaskInAssignedPhasesSql("t.id", "p.id", "tm.id")}) AS in_assigned_phase,
         ${buildGuestExemptSql("$1", "tm")} AS is_guest,
         (
           t_team.user_id = $1
@@ -432,6 +504,8 @@ export const canUserViewTask = async (
 
     const row = result.rows[0];
     if (!row) return false;
+    if (row.is_phase_only === true) return row.in_assigned_phase === true;
+    if (isAssigneeScopeSessionExempt(session)) return true;
     if (row.restrict_on !== true) return true;
     if (
       row.is_guest === true ||
@@ -470,6 +544,8 @@ export const getUsersWhoCanViewTask = async (
       SELECT
         tm.user_id,
         COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
+        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
+        ${buildTaskInAssignedPhasesSql("t.id", "p.id", "tm.id")} AS in_assigned_phase,
         ${buildGuestExemptSql("tm.user_id", "tm")} AS is_guest,
         (
           t_team.user_id = tm.user_id
@@ -509,6 +585,10 @@ export const getUsersWhoCanViewTask = async (
     );
 
     for (const row of result.rows) {
+      if (row.is_phase_only === true) {
+        if (row.in_assigned_phase === true) viewable.add(row.user_id);
+        continue;
+      }
       const canView =
         row.restrict_on !== true ||
         row.is_guest === true ||
@@ -540,7 +620,7 @@ export const canUserEditTasks = async (
 ): Promise<boolean> => {
   if (!userId || !Array.isArray(taskIds) || taskIds.length === 0) return false;
 
-  if (isAssigneeScopeSessionExempt(session)) {
+  if (isSessionExemptForProject(session)) {
     return true;
   }
 
@@ -551,6 +631,8 @@ export const canUserEditTasks = async (
         t.id,
         COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
         tm.id AS team_member_id,
+        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
+        (tm.id IS NOT NULL AND ${buildTaskInAssignedPhasesSql("t.id", "p.id", "tm.id")}) AS in_assigned_phase,
         ${buildGuestExemptSql("$1", "tm")} AS is_guest,
         (
           t_team.user_id = $1
@@ -582,7 +664,14 @@ export const canUserEditTasks = async (
 
     if (result.rows.length !== taskIds.length) return false;
 
+    const isSessionExempt = isAssigneeScopeSessionExempt(session);
     for (const row of result.rows) {
+      // Phase-only access: may work on the tasks of their phases, nothing else.
+      if (row.is_phase_only === true) {
+        if (row.in_assigned_phase !== true) return false;
+        continue;
+      }
+      if (isSessionExempt) continue;
       if (row.restrict_on !== true) continue;
       if (
         row.is_guest === true ||
@@ -638,7 +727,7 @@ export const isAssigneeScopeReadonlyForTask = async (
 ): Promise<boolean> => {
   if (!userId || !taskId) return false;
 
-  if (isAssigneeScopeSessionExempt(session)) {
+  if (isSessionExemptForProject(session)) {
     return false;
   }
 
@@ -648,6 +737,7 @@ export const isAssigneeScopeReadonlyForTask = async (
       SELECT
         COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
         tm.id AS team_member_id,
+        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
         ${buildGuestExemptSql("$1", "tm")} AS is_guest,
         (
           t_team.user_id = $1
@@ -686,6 +776,9 @@ export const isAssigneeScopeReadonlyForTask = async (
     );
 
     const row = result.rows[0];
+    // Phase-only viewers work on every task of their phases; other tasks are not visible at all.
+    if (row?.is_phase_only === true) return false;
+    if (isAssigneeScopeSessionExempt(session)) return false;
     if (!row || row.restrict_on !== true) return false;
     if (
       row.is_guest === true ||
@@ -814,9 +907,14 @@ export const emitToTaskVisibleProjectMembers = async (
   if (!projectId || !taskId || !event) return;
 
   try {
+    // Filter per viewer when the assignee scope is on, or when someone has phase-only access
+    // (they must not receive payloads of tasks outside their phases).
     const restrictResult = await db.query(
-      `SELECT COALESCE(restrict_tasks_to_assignee, FALSE) AS restrict_on
-       FROM projects WHERE id = $1 LIMIT 1;`,
+      `SELECT (
+         COALESCE(p.restrict_tasks_to_assignee, FALSE)
+         OR ${buildProjectHasPhaseOnlyAssigneesSql("p")}
+       ) AS restrict_on
+       FROM projects p WHERE p.id = $1 LIMIT 1;`,
       [projectId]
     );
     const restrictOn = restrictResult.rows[0]?.restrict_on === true;

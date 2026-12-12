@@ -23,7 +23,7 @@ teamMembersApiRouter.get("/tree-map", safeControllerFunction(TeamMembersControll
 teamMembersApiRouter.get("/tree-map-by-member", safeControllerFunction(TeamMembersController.getTreeDataByMember));
 teamMembersApiRouter.get("/tasks-by-members", safeControllerFunction(TeamMembersController.getTasksByMembers));
 teamMembersApiRouter.get("/all", safeControllerFunction(TeamMembersController.getAllMembers)); // Task list assignees list
-teamMembersApiRouter.get("/project/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(TeamMembersController.getTeamMembersByProject));
+teamMembersApiRouter.get("/project/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), safeControllerFunction(TeamMembersController.getTeamMembersByProject));
 teamMembersApiRouter.get("/projects/:id", idParamValidator, safeControllerFunction(TeamMembersController.getProjectsByTeamMember));
 teamMembersApiRouter.get("/overview/:id", teamOwnerOrAdminValidator, idParamValidator, safeControllerFunction(TeamMembersController.getOverview));
 teamMembersApiRouter.get("/overview-chart/:id", teamOwnerOrAdminValidator, idParamValidator, safeControllerFunction(TeamMembersController.getOverviewChart));

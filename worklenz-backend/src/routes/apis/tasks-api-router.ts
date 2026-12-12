@@ -57,17 +57,17 @@ tasksApiRouter.post("/convert", verifyTaskAccess('body', 'id'), verifyTaskRolePe
 tasksApiRouter.get("/kanban/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'kanban'), safeControllerFunction(TasksController.getProjectTasksByStatus));
 
 // Allowed views for guests - list views (v2/v3)
-tasksApiRouter.get("/list/columns/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(TaskListColumnsController.getProjectTaskListColumns));
+tasksApiRouter.get("/list/columns/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(TaskListColumnsController.getProjectTaskListColumns));
 tasksApiRouter.put("/list/columns/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(TaskListColumnsController.toggleColumn));
 
-tasksApiRouter.get("/list/v2/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(getList));
-tasksApiRouter.get("/list/v3/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(TasksControllerV2.getTasksV3));
+tasksApiRouter.get("/list/v2/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(getList));
+tasksApiRouter.get("/list/v3/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), verifyGuestViewAccess('params', 'id', 'list'), safeControllerFunction(TasksControllerV2.getTasksV3));
 
 // Progress routes restricted for guests
 tasksApiRouter.post("/refresh-progress/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'reporting'), safeControllerFunction(TasksControllerV2.refreshTaskProgress));
 tasksApiRouter.get("/progress-status/:id", idParamValidator, verifyProjectAccess('params', 'id'), verifyGuestViewAccess('params', 'id', 'reporting'), safeControllerFunction(TasksControllerV2.getTaskProgressStatus));
 
-tasksApiRouter.get("/assignees/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(TasksController.getProjectTaskAssignees));
+tasksApiRouter.get("/assignees/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), safeControllerFunction(TasksController.getProjectTaskAssignees));
 
 tasksApiRouter.put("/bulk/status", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStatusValidator, safeControllerFunction(TasksController.bulkChangeStatus));
 tasksApiRouter.put("/bulk/priority", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPriorityValidator, safeControllerFunction(TasksController.bulkChangePriority));
@@ -91,7 +91,7 @@ tasksApiRouter.post("/home-task", homeTaskBodyValidator, verifyNonGuestProjectAc
 tasksApiRouter.post("/convert-to-subtask", verifyNonGuestTaskAccess('body', 'id'), safeControllerFunction(TasksControllerV2.convertToSubtask));
 tasksApiRouter.post("/move-subtask", verifyNonGuestTaskAccess('body', 'id'), safeControllerFunction(TasksControllerV2.moveSubtask));
 tasksApiRouter.get("/subscribers/:id", verifyTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.getSubscribers));
-tasksApiRouter.get("/search", verifyProjectAccess('query', 'projectId'), safeControllerFunction(TasksControllerV2.searchTasks));
+tasksApiRouter.get("/search", verifyProjectAccess('query', 'projectId', { allowPhaseOnly: true }), safeControllerFunction(TasksControllerV2.searchTasks));
 tasksApiRouter.get("/dependency-status", verifyTaskAccess('query', 'taskId'), safeControllerFunction(TasksControllerV2.getTaskDependencyStatus));
 
 tasksApiRouter.put("/labels/:id", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.assignLabelsToTask));

@@ -6,6 +6,21 @@ export interface ITaskPhaseAssignee {
   avatar_url?: string | null;
 }
 
+/**
+ * Someone who can be assigned to a phase: any active, non-guest member of the project's team.
+ * Not a project member → they get phase-only access (they see only the phases they are assigned to).
+ */
+export interface IPhaseAssigneeCandidate {
+  /** team_members.id */
+  id: string;
+  name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  role_name: string | null;
+  pending_invitation: boolean;
+  is_project_member: boolean;
+}
+
 export interface ITaskPhase {
   id: string;
   name: string;

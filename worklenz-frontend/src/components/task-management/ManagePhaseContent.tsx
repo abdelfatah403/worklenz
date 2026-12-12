@@ -29,7 +29,8 @@ import {
 import { useSprintActions } from '@/hooks/useSprintActions';
 import { mergeProject, updatePhaseLabel } from '@/features/project/project.slice';
 import { phasesApiService } from '@/api/taskAttributes/phases/phases.api.service';
-import { ITaskPhase, SprintStatus } from '@/types/tasks/taskPhase.types';
+import { IPhaseAssigneeCandidate, ITaskPhase, SprintStatus } from '@/types/tasks/taskPhase.types';
+import { usePhaseAssigneeCandidates } from '@/hooks/usePhaseAssigneeCandidates';
 import { fetchTasksV3 } from '@/features/task-management/task-management.slice';
 import { fetchEnhancedKanbanGroups } from '@/features/enhanced-kanban/enhanced-kanban.slice';
 import { PhaseColorCodes } from '@/shared/constants';
@@ -54,7 +55,16 @@ interface PhaseItemProps {
   phaseAssigneesEnabled: boolean;
   isSoftware?: boolean;
   members: IProjectMemberViewModel[];
+  /** People who can be assigned to a phase (any active, non-guest team member). */
+  assigneeCandidates: IAssigneeCandidateState;
   disabled?: boolean;
+}
+
+interface IAssigneeCandidateState {
+  candidates: IPhaseAssigneeCandidate[];
+  isLoading: boolean;
+  hasError: boolean;
+  reload: () => void;
 }
 
 const sprintStatusColor = (status?: SprintStatus): string => {
@@ -66,7 +76,7 @@ const sprintStatusColor = (status?: SprintStatus): string => {
 // Phase Assignee Dropdown with Phase Name Header (Portal-based like PhaseAssigneeSelector)
 interface PhaseAssigneeDropdownProps {
   phase: ITaskPhase;
-  members: IProjectMemberViewModel[];
+  assigneeCandidates: IAssigneeCandidateState;
   isOpen: boolean;
   onClose: () => void;
   onAssigneeSelect: (assigneeIds: string[]) => void;
@@ -75,7 +85,7 @@ interface PhaseAssigneeDropdownProps {
 
 const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   phase,
-  members,
+  assigneeCandidates,
   isOpen,
   onClose,
   onAssigneeSelect,
@@ -104,9 +114,23 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
     }
   }, [isOpen, initialAssigneeIds]);
 
-  const filteredMembers = members.filter(member =>
-    (member.name || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const { candidates, isLoading, hasError, reload } = assigneeCandidates;
+  const filteredMembers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const selected = new Set(initialAssigneeIds);
+    const rank = (candidate: IPhaseAssigneeCandidate) =>
+      (selected.has(candidate.id) ? 0 : 4) +
+      (candidate.is_project_member ? 0 : 2) +
+      (candidate.pending_invitation ? 1 : 0);
+    return candidates
+      .filter(
+        candidate =>
+          !query ||
+          (candidate.name || '').toLowerCase().includes(query) ||
+          (candidate.email || '').toLowerCase().includes(query)
+      )
+      .sort((a, b) => rank(a) - rank(b));
+  }, [candidates, searchQuery, initialAssigneeIds]);
 
   const updateDropdownPosition = useCallback(() => {
     const buttonElement = triggerRef?.current;
@@ -197,14 +221,34 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
         />
       </div>
 
-      <div style={{ maxHeight: 192, overflowY: 'auto' }}>
-        {filteredMembers && filteredMembers.length > 0 ? (
+      <div style={{ maxHeight: 192, overflowY: 'auto' }} aria-busy={isLoading}>
+        {isLoading && candidates.length === 0 ? (
+          <div style={{ padding: 16, textAlign: 'center' }} role="status">
+            <Spin size="small" />
+            <div>
+              <Text style={{ fontSize: 12 }} type="secondary">
+                {t('loadingMembers', { defaultValue: 'Loading members...' })}
+              </Text>
+            </div>
+          </div>
+        ) : hasError && candidates.length === 0 ? (
+          <div style={{ padding: 16, textAlign: 'center' }} role="alert">
+            <Text style={{ fontSize: 12 }} type="secondary">
+              {t('loadMembersError', { defaultValue: 'Could not load members' })}
+            </Text>
+            <div>
+              <Button size="small" type="link" onClick={reload}>
+                {t('retry', { defaultValue: 'Retry' })}
+              </Button>
+            </div>
+          </div>
+        ) : filteredMembers.length > 0 ? (
           filteredMembers.map(member => (
             <div
-              key={member.id || member.team_member_id}
+              key={member.id}
               onClick={() => {
                 if (!member.pending_invitation) {
-                  handleMemberToggle(member.team_member_id || member.id || '');
+                  handleMemberToggle(member.id);
                 }
               }}
               style={{
@@ -217,12 +261,12 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
               }}
             >
               <Checkbox
-                checked={selectedAssigneeIds.includes(member.team_member_id || member.id || '')}
+                checked={selectedAssigneeIds.includes(member.id)}
                 disabled={member.pending_invitation}
                 onClick={e => e.stopPropagation()}
                 onChange={() => {
                   if (!member.pending_invitation) {
-                    handleMemberToggle(member.team_member_id || member.id || '');
+                    handleMemberToggle(member.id);
                   }
                 }}
               />
@@ -234,12 +278,36 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
               />
 
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 500 }}>{member.name}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 500,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {member.name || member.email}
+                  </span>
+                  {!member.is_project_member && (
+                    // Native title: an antd Tooltip would open behind this portal (z-index).
+                    <Tag
+                      style={{ marginInlineEnd: 0, fontSize: 10, lineHeight: '16px', paddingInline: 4 }}
+                      title={t('phaseOnlyHint', {
+                        defaultValue:
+                          'Not a project member. They will see only the phases they are assigned to.',
+                      })}
+                    >
+                      {t('phaseOnlyTag', { defaultValue: 'Phase only' })}
+                    </Tag>
+                  )}
+                </div>
                 <div style={{ fontSize: 11, color: token.colorTextSecondary }}>
                   {member.email}
                   {member.pending_invitation && (
                     <span style={{ marginLeft: 4, color: token.colorError }}>
-                      {t('pendingMemberLabel')}
+                      {t('pendingMemberLabel', { defaultValue: '(Pending)' })}
                     </span>
                   )}
                 </div>
@@ -273,6 +341,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
   phaseAssigneesEnabled,
   isSoftware = false,
   members,
+  assigneeCandidates,
   disabled = false,
 }) => {
   const { t } = useTranslation('phases-drawer');
@@ -365,6 +434,15 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
           avatar_url: fromMembers.avatar_url,
         };
       }
+      // Phase-only assignees are not project members: take them from the candidates.
+      const fromCandidates = assigneeCandidates.candidates.find(c => c.id === assigneeId);
+      if (fromCandidates) {
+        return {
+          id: fromCandidates.id,
+          name: fromCandidates.name || fromCandidates.email || '',
+          avatar_url: fromCandidates.avatar_url || undefined,
+        };
+      }
       const fromPhase = phase.default_assignees?.find(a => a.id === assigneeId);
       return {
         id: assigneeId,
@@ -372,7 +450,14 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
         avatar_url: fromPhase?.avatar_url || undefined,
       };
     });
-  }, [phase.default_assignee_ids, phase.default_assignee_id, phase.default_assignees, phase.default_assignee_name, members]);
+  }, [
+    phase.default_assignee_ids,
+    phase.default_assignee_id,
+    phase.default_assignees,
+    phase.default_assignee_name,
+    members,
+    assigneeCandidates.candidates,
+  ]);
 
   return (
     <>
@@ -620,7 +705,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
       {!disabled && (
         <PhaseAssigneeDropdown
           phase={phase}
-          members={members}
+          assigneeCandidates={assigneeCandidates}
           isOpen={isPhaseAssigneeDropdownOpen}
           onClose={() => setIsPhaseAssigneeDropdownOpen(false)}
           onAssigneeSelect={(assigneeIds: string[]) => {
@@ -688,6 +773,14 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
     phaseAssigneesEnabledProp !== undefined
       ? Boolean(phaseAssigneesEnabledProp)
       : Boolean(project?.phase_assignees_enabled);
+
+  // Phase assignees can be any active, non-guest team member (not only project members).
+  const { candidates, isLoading: isLoadingCandidates, hasError: hasCandidatesError, reload } =
+    usePhaseAssigneeCandidates(finalProjectId, phaseAssigneesEnabled && !disabled);
+  const assigneeCandidateState = useMemo<IAssigneeCandidateState>(
+    () => ({ candidates, isLoading: isLoadingCandidates, hasError: hasCandidatesError, reload }),
+    [candidates, isLoadingCandidates, hasCandidatesError, reload]
+  );
 
   // DnD sensors
   const sensors = useSensors(
@@ -1229,6 +1322,7 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
                     phaseAssigneesEnabled={phaseAssigneesEnabled}
                     isSoftware={isSoftware}
                     members={currentMembersList as IProjectMemberViewModel[]}
+                    assigneeCandidates={assigneeCandidateState}
                     disabled={disabled}
                   />
                 ))}

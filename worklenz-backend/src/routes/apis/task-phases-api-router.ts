@@ -14,7 +14,8 @@ const requireQueryProjectPhases = requireProjectPermission("phases", { sources: 
 const requireBodyProjectPhases = requireProjectPermission("phases", { sources: ["body.project_id"] });
 
 taskPhasesApiRouter.post("/", requireQueryProjectPhases, safeControllerFunction(TaskPhasesController.create));
-taskPhasesApiRouter.get("/", verifyProjectAccess("query", "id"), safeControllerFunction(TaskPhasesController.get));
+taskPhasesApiRouter.get("/", verifyProjectAccess("query", "id", { allowPhaseOnly: true }), safeControllerFunction(TaskPhasesController.get));
+taskPhasesApiRouter.get("/assignee-candidates", requireQueryProjectPhases, safeControllerFunction(TaskPhasesController.getAssigneeCandidates));
 taskPhasesApiRouter.put("/update-sort-order", requireBodyProjectPhases, safeControllerFunction(TaskPhasesController.updateSortOrder));
 taskPhasesApiRouter.put(
   "/label/:id",

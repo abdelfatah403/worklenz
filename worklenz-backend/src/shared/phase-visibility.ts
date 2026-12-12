@@ -1,6 +1,7 @@
 import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
 import { getMyTeamMemberIds } from "./my-team-scope";
+import { resolvePhaseOnlyAccess } from "./phase-only-access";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
 
 /**
@@ -15,12 +16,18 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
  *
  * This is separate from the `restrict_tasks_to_assignee` project setting, which limits tasks, not
  * phases, and always applies for Members/Team Leads regardless of that setting.
+ *
+ * Phase-only access (phase-only-access.ts): someone who is not a project member but is assigned to
+ * phases of the project sees exactly those phases (whether or not they have tasks in them).
  */
 
 export type PhaseVisibility =
   | { restricted: false }
-  /** `memberIds`: the team members whose tasks decide which phases are shown. */
-  | { restricted: true; memberIds: string[] };
+  /**
+   * `memberIds`: the team members whose tasks decide which phases are shown.
+   * `phaseIds`: phase-only access — exactly these phases are shown (memberIds is then empty).
+   */
+  | { restricted: true; memberIds: string[]; phaseIds?: string[] };
 
 const UNRESTRICTED: PhaseVisibility = { restricted: false };
 
@@ -98,6 +105,9 @@ export const resolvePhaseVisibility = async (
   if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN) return UNRESTRICTED;
   if (row.is_exempt) return UNRESTRICTED;
 
+  const phaseOnly = await resolvePhaseOnlyAccess(user.id, projectId);
+  if (phaseOnly) return { restricted: true, memberIds: [], phaseIds: phaseOnly.phaseIds };
+
   if (role === TEAM_ROLE_NAMES.TEAM_LEAD && user.team_id) {
     const reports = await getMyTeamMemberIds(row.team_member_id, user.team_id);
     return { restricted: true, memberIds: [row.team_member_id, ...reports] };
@@ -110,11 +120,34 @@ export const resolvePhaseVisibility = async (
  * The subset of `phaseIds` the requester may see. Everything is returned when the requester is
  * not restricted.
  */
+/**
+ * SQL fragment (starting with `AND`) that limits `phaseIdExpression` to the visible phases, bound to
+ * `param` (e.g. `$2`), plus the value to bind. Empty clause when unrestricted.
+ */
+export const buildPhaseVisibilityFilter = (
+  visibility: PhaseVisibility,
+  phaseIdExpression: string,
+  param: string
+): { clause: string; value: string[] | null } => {
+  if (!visibility.restricted) return { clause: "", value: null };
+  if (visibility.phaseIds) {
+    return { clause: `AND ${phaseIdExpression} = ANY(${param}::UUID[])`, value: visibility.phaseIds };
+  }
+  return {
+    clause: `AND ${buildPhaseHasMemberTasksClause(phaseIdExpression, param)}`,
+    value: visibility.memberIds,
+  };
+};
+
 export const getVisiblePhaseIds = async (
   visibility: PhaseVisibility,
   phaseIds: string[]
 ): Promise<Set<string>> => {
   if (!visibility.restricted) return new Set(phaseIds);
+  if (visibility.phaseIds) {
+    const allowed = new Set(visibility.phaseIds);
+    return new Set(phaseIds.filter((id) => allowed.has(id)));
+  }
   if (visibility.memberIds.length === 0 || phaseIds.length === 0) return new Set();
 
   const result = await db.query(

@@ -8,7 +8,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import {TASK_STATUS_COLOR_ALPHA} from "../shared/constants";
 import {IO} from "../shared/io";
 import {isValidUuid} from "../shared/validation-helpers";
-import {buildPhaseHasMemberTasksClause, resolvePhaseVisibility} from "../shared/phase-visibility";
+import {buildPhaseVisibilityFilter, resolvePhaseVisibility} from "../shared/phase-visibility";
 import {SocketEvents} from "../socket.io/events";
 import {
   completeSprintRecord,
@@ -86,10 +86,10 @@ export default class TaskPhasesController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     // Members only see phases where they have tasks; Team Leads those where they or their team do.
+    // Phase-only assignees (not project members) see exactly the phases they are assigned to.
     const visibility = await resolvePhaseVisibility(req.user, req.query.id as string);
-    const visibilityClause = visibility.restricted
-      ? `AND ${buildPhaseHasMemberTasksClause("pp.id", "$2")}`
-      : "";
+    const visibilityFilter = buildPhaseVisibilityFilter(visibility, "pp.id", "$2");
+    const visibilityClause = visibilityFilter.clause;
 
     const q = `
       SELECT
@@ -203,12 +203,50 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         pp.sort_index DESC;
     `;
     const params: unknown[] = [req.query.id];
-    if (visibility.restricted) params.push(visibility.memberIds);
+    if (visibilityFilter.value) params.push(visibilityFilter.value);
     const result = await db.query(q, params);
 
     for (const phase of result.rows)
       phase.color_code = phase.color_code + TASK_STATUS_COLOR_ALPHA;
 
+    return res.status(200).send(new ServerResponse(true, result.rows));
+  }
+
+  /**
+   * People who can be assigned to a phase of the project: every active, non-guest member of the
+   * project's team (Owners, Admins, Team Leads and Members), not only project members.
+   * `is_project_member` tells the UI who would get phase-only access (they are not project members).
+   */
+  @HandleExceptions()
+  public static async getAssigneeCandidates(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const projectId = req.query.id as string;
+    if (!projectId || !isValidUuid(projectId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid request"));
+    }
+
+    const q = `
+      SELECT tm.id,
+             tmiv.name,
+             tmiv.email,
+             tmiv.avatar_url,
+             r.name AS role_name,
+             (tm.user_id IS NULL) AS pending_invitation,
+             EXISTS (
+               SELECT 1 FROM project_members pm
+               WHERE pm.project_id = p.id
+                 AND pm.team_member_id = tm.id
+             ) AS is_project_member
+      FROM projects p
+      JOIN team_members tm ON tm.team_id = p.team_id
+      LEFT JOIN roles r ON r.id = tm.role_id
+      LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = tm.id
+      WHERE p.id = $1
+        AND p.team_id = $2
+        AND COALESCE(tm.active, FALSE) = TRUE
+        AND COALESCE(tm.is_guest, FALSE) = FALSE
+      ORDER BY LOWER(COALESCE(tmiv.name, tmiv.email, '')) ASC;
+    `;
+    const result = await db.query(q, [projectId, req.user?.team_id ?? null]);
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
@@ -244,9 +282,7 @@ export default class TaskPhasesController extends WorklenzControllerBase {
       }
     }
 
-    const primaryAssigneeId = assigneeIds[0] || null;
-
-    // Validate phase belongs to project, phase_assignees_enabled is ON, and all assignees are project members
+    // Validate phase belongs to project and phase_assignees_enabled is ON
     const validateQ = `
       SELECT pp.id, p.team_id
       FROM project_phases pp
@@ -263,20 +299,51 @@ export default class TaskPhasesController extends WorklenzControllerBase {
 
     const teamId = validateRes.rows[0].team_id;
 
+    // A phase can be assigned to any active, non-guest member of the project's team, not only to
+    // project members: someone who is not a project member gets phase-only access (they see only
+    // the phases they are assigned to). They are NOT added to the project members.
+    // Someone already on the phase who no longer qualifies (deactivated, made a guest, removed
+    // from the team) is dropped quietly instead of failing the whole save, so a stale name on the
+    // phase can never block editing it. New ids must qualify.
     if (assigneeIds.length > 0) {
       const validMembersRes = await db.query(
-        `SELECT pm.team_member_id
-         FROM project_members pm
-         JOIN team_members tm ON tm.id = pm.team_member_id
-         WHERE pm.project_id = $1
-           AND tm.team_id = $2
-           AND pm.team_member_id = ANY($3::UUID[])`,
-        [projectId, teamId, assigneeIds]
+        `SELECT tm.id AS team_member_id,
+                (
+                  COALESCE(tm.active, FALSE) = TRUE
+                  AND COALESCE(tm.is_guest, FALSE) = FALSE
+                ) AS is_eligible,
+                EXISTS (
+                  SELECT 1 FROM project_phase_assignees ppa
+                  WHERE ppa.phase_id = $3 AND ppa.team_member_id = tm.id
+                ) OR EXISTS (
+                  SELECT 1 FROM project_phases pp
+                  WHERE pp.id = $3 AND pp.default_assignee_id = tm.id
+                ) AS is_current
+         FROM team_members tm
+         WHERE tm.team_id = $1
+           AND tm.id = ANY($2::UUID[])`,
+        [teamId, assigneeIds, phaseId]
       );
-      if (validMembersRes.rows.length !== assigneeIds.length) {
-        return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+      const rows = validMembersRes.rows as Array<{
+        team_member_id: string;
+        is_eligible: boolean;
+        is_current: boolean;
+      }>;
+      const byId = new Map(rows.map((row) => [row.team_member_id, row]));
+      const kept: string[] = [];
+      for (const id of assigneeIds) {
+        const row = byId.get(id);
+        if (row?.is_eligible) {
+          kept.push(id);
+        } else if (!row?.is_current) {
+          // Unknown, from another team, a guest or inactive, and not already on the phase.
+          return res.status(400).send(new ServerResponse(false, null, "Invalid phase assignee"));
+        }
       }
+      assigneeIds = kept;
     }
+
+    const primaryAssigneeId = assigneeIds[0] || null;
 
     const client = await db.connect();
     try {

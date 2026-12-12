@@ -8,7 +8,7 @@ const projectSavedViewsApiRouter = express.Router({ mergeParams: true });
 
 projectSavedViewsApiRouter.get(
   "/",
-  verifyProjectAccess("params", "projectId"),
+  verifyProjectAccess("params", "projectId", { allowPhaseOnly: true }),
   safeControllerFunction(ProjectSavedViewsController.list),
 );
 

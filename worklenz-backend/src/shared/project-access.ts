@@ -3,6 +3,7 @@ import { IPassportSession } from "../interfaces/passport-session";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { getProjectRolePermissions } from "./project-role-permissions";
 import { PROJECT_ROLE_PERMISSIONS } from "./organization-permissions";
+import { buildIsPhaseOnlyAssigneeSql } from "./phase-only-access";
 import {
   getEffectiveTeamRole,
   hasTeamAdminPrivileges,
@@ -190,6 +191,17 @@ const guestPermissions = (): IProjectPermissions => ({
   workload: true,
 });
 
+/**
+ * Phase-only assignee (not a project member, assigned to phases): reads and works on the tasks of
+ * their phases (List, Board, Roadmap). No settings, statuses, phases, custom columns, members,
+ * finance, Insights, files, updates, docs or workload, which all cover the whole project.
+ */
+const phaseOnlyPermissions = (): IProjectPermissions => ({
+  ...DENIED_PERMISSIONS,
+  tasks: true,
+  roadmap: true,
+});
+
 const isProjectManagerAccessLevel = (accessLevel: string | null): boolean =>
   (accessLevel || "").toUpperCase() === "PROJECT_MANAGER";
 
@@ -241,6 +253,17 @@ export const buildProjectAccess = (
         financeAccess: true,
         canCreateProjectsFromTemplates: true,
         permissions: adminPermissions(),
+      };
+    }
+
+    // Not a project member but assigned to phases of the project: phase-only access, whatever the
+    // team role (a Team Lead included). Guests never get it.
+    if (ctx.isPhaseOnly === true && !isGuest) {
+      return {
+        ...base,
+        isPhaseOnly: true,
+        canCreateProjectsFromTemplates: false,
+        permissions: phaseOnlyPermissions(),
       };
     }
 
@@ -300,6 +323,7 @@ interface IMembershipRow {
   finance_access: boolean;
   can_create_projects_from_templates: boolean;
   is_project_member: boolean;
+  is_phase_only: boolean;
   project_team_id: string | null;
 }
 
@@ -336,6 +360,7 @@ export const getProjectAccess = async (
       COALESCE(tm.can_create_projects_from_templates, FALSE)
         AS can_create_projects_from_templates,
       (pm.id IS NOT NULL) AS is_project_member,
+      ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
       p.team_id AS project_team_id
     FROM projects p
     LEFT JOIN team_members tm
@@ -379,6 +404,7 @@ export const getProjectAccess = async (
     financeAccess: !!row.finance_access,
     canCreateProjectsFromTemplates: !!row.can_create_projects_from_templates,
     isProjectMember: !!row.is_project_member,
+    isPhaseOnly: !!row.is_phase_only,
   });
   if (!row.active || teamRole === TEAM_ROLE_NAMES.OWNER || teamRole === TEAM_ROLE_NAMES.ADMIN) {
     return access;
@@ -394,8 +420,8 @@ export const getProjectAccess = async (
   ];
   const granted = new Set(await getProjectRolePermissions(user.id, projectId, controlled));
   if (!granted.has(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)) {
-    return { ...access, isProjectMember: false, isProjectManager: false, financeAccess: false,
-      permissions: { ...DENIED_PERMISSIONS } };
+    return { ...access, isProjectMember: false, isProjectManager: false, isPhaseOnly: false,
+      financeAccess: false, permissions: { ...DENIED_PERMISSIONS } };
   }
   if (access.isGuest || !access.isProjectMember) return access;
   const hasMembers = granted.has(PROJECT_ROLE_PERMISSIONS.MANAGE_MEMBERS);

@@ -1,7 +1,7 @@
 import { IServerResponse } from '@/types/common.types';
 import apiClient from '@api/api-client';
 import { API_BASE_URL } from '@/shared/constants';
-import { ITaskPhase } from '@/types/tasks/taskPhase.types';
+import { IPhaseAssigneeCandidate, ITaskPhase } from '@/types/tasks/taskPhase.types';
 import { toQueryString } from '@/utils/toQueryString';
 
 const rootUrl = `${API_BASE_URL}/task-phases`;
@@ -72,6 +72,15 @@ export const phasesApiService = {
     const response = await apiClient.put<IServerResponse<ITaskPhase>>(
       `${rootUrl}/label/${projectId}${q}`,
       { name: phaseLabel }
+    );
+    return response.data;
+  },
+
+  /** Active, non-guest team members who can be assigned to the project's phases. */
+  getAssigneeCandidates: async (projectId: string) => {
+    const q = toQueryString({ id: projectId, current_project_id: projectId });
+    const response = await apiClient.get<IServerResponse<IPhaseAssigneeCandidate[]>>(
+      `${rootUrl}/assignee-candidates${q}`
     );
     return response.data;
   },

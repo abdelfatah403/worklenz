@@ -1,3 +1,4 @@
+import { buildUserIsPhaseOnlyAssigneeSql } from "../shared/phase-only-access";
 import momentTime from "moment-timezone";
 import db from "../config/db";
 import HandleExceptions from "../decorators/handle-exceptions";
@@ -1188,8 +1189,9 @@ export default class HomePageController extends WorklenzControllerBase {
                                           AND project_id = projects.id)
                                 ELSE updated_at END) AS updated_at
                FROM projects
-               WHERE team_id = $1 ${isArchived} ${isFavorites} AND is_member_of_project(projects.id , $2
-                   , $1)
+               WHERE team_id = $1 ${isArchived} ${isFavorites}
+                 AND (is_member_of_project(projects.id, $2, $1)
+                      OR ${buildUserIsPhaseOnlyAssigneeSql("projects.id", "$2", "$1")})
                ORDER BY updated_at DESC
                ${limitClause}`;
 

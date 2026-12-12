@@ -15,10 +15,10 @@ customColumnsApiRouter.post(
   }),
   CustomcolumnsController.create
 );
-customColumnsApiRouter.get("/", verifyProjectAccess("query", "project_id"), CustomcolumnsController.get);
+customColumnsApiRouter.get("/", verifyProjectAccess("query", "project_id", { allowPhaseOnly: true }), CustomcolumnsController.get);
 customColumnsApiRouter.get(
   "/project/:project_id/columns",
-  verifyProjectAccess("params", "project_id"),
+  verifyProjectAccess("params", "project_id", { allowPhaseOnly: true }),
   CustomcolumnsController.getProjectColumns
 );
 customColumnsApiRouter.get("/:id", verifyCustomColumnAccess("params", "id"), CustomcolumnsController.getById);

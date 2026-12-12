@@ -11,6 +11,23 @@ import db from "../config/db";
  * when it is blocked.
  */
 
+/**
+ * A phase assignee counts when they are a project member, or an active non-guest member of the
+ * project's team (phase-only access: assigned to the phase without being a project member).
+ * Expects `phase_tm` (team_members) and `p` (projects) in scope.
+ */
+const PHASE_ASSIGNEE_COUNTS_SQL = `(
+  EXISTS (
+    SELECT 1 FROM project_members phase_pm
+    WHERE phase_pm.project_id = p.id
+      AND phase_pm.team_member_id = phase_tm.id
+  )
+  OR (
+    COALESCE(phase_tm.active, FALSE) = TRUE
+    AND COALESCE(phase_tm.is_guest, FALSE) = FALSE
+  )
+)`;
+
 interface PhaseGuardResult {
   blocked: boolean;
   blockerName: string | null; // Display name of the phase assignee who should complete it
@@ -43,12 +60,13 @@ export async function checkPhaseCompletionGuard(
         -- All team member IDs assigned to the phase (empty array if none)
         COALESCE(
           (
-            SELECT ARRAY_AGG(DISTINCT phase_pm.team_member_id)
+            SELECT ARRAY_AGG(DISTINCT phase_tm.id)
             FROM project_phase_assignees ppa
-            JOIN project_members phase_pm
-              ON phase_pm.project_id = p.id
-             AND phase_pm.team_member_id = ppa.team_member_id
+            JOIN team_members phase_tm
+              ON phase_tm.id = ppa.team_member_id
+             AND phase_tm.team_id = p.team_id
             WHERE ppa.phase_id = pp.id
+              AND ${PHASE_ASSIGNEE_COUNTS_SQL}
           ),
           ARRAY[]::UUID[]
         )                                              AS phase_assignee_team_member_ids,
@@ -57,12 +75,12 @@ export async function checkPhaseCompletionGuard(
         (
           SELECT STRING_AGG(phase_u.name, ', ' ORDER BY phase_u.name)
           FROM project_phase_assignees ppa
-          JOIN project_members phase_pm
-            ON phase_pm.project_id = p.id
-           AND phase_pm.team_member_id = ppa.team_member_id
-          JOIN team_members phase_tm ON phase_tm.id = phase_pm.team_member_id
+          JOIN team_members phase_tm
+            ON phase_tm.id = ppa.team_member_id
+           AND phase_tm.team_id = p.team_id
           JOIN users phase_u ON phase_u.id = phase_tm.user_id
           WHERE ppa.phase_id = pp.id
+            AND ${PHASE_ASSIGNEE_COUNTS_SQL}
         )                                              AS phase_assignee_names,
 
         -- Team member ID of the current user (in this project's team)

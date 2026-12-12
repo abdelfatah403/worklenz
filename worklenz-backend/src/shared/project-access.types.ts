@@ -35,6 +35,11 @@ export interface IProjectAccess {
   financeAccess: boolean;
   isGuest: boolean;
   isProjectMember: boolean;
+  /**
+   * Phase-only access: not a project member, but assigned to phases of the project. They only see
+   * the tasks of those phases and hold no project management permissions.
+   */
+  isPhaseOnly?: boolean;
   canCreateProjectsFromTemplates: boolean;
   permissions: IProjectPermissions;
 }
@@ -48,4 +53,6 @@ export interface IProjectMembershipContext {
   financeAccess: boolean;
   canCreateProjectsFromTemplates: boolean;
   isProjectMember: boolean;
+  /** Not a project member, but an assignee of phases of the project (see phase-only-access.ts). */
+  isPhaseOnly?: boolean;
 }

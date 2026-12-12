@@ -14,6 +14,7 @@ import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
 import {
   buildPhaseHasMemberTasksClause,
+  buildPhaseVisibilityFilter,
   getVisiblePhaseIds,
   resolvePhaseVisibility,
 } from "../shared/phase-visibility";
@@ -33,7 +34,10 @@ beforeEach(() => {
 
 describe("resolvePhaseVisibility", () => {
   it("restricts a Member to their own tasks", async () => {
-    mockedQuery.mockResolvedValueOnce(membership("Member"));
+    mockedQuery
+      .mockResolvedValueOnce(membership("Member"))
+      // No phase-only access (a project member, or not assigned to any phase)
+      .mockResolvedValueOnce({ rows: [] });
 
     await expect(resolvePhaseVisibility(session(), "project-1")).resolves.toEqual({
       restricted: true,
@@ -44,6 +48,7 @@ describe("resolvePhaseVisibility", () => {
   it("restricts a Team Lead to their own tasks and their team's", async () => {
     mockedQuery
       .mockResolvedValueOnce(membership("Team Lead"))
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: "tm-a" }, { id: "tm-b" }] });
 
     await expect(resolvePhaseVisibility(session(), "project-1")).resolves.toEqual({
@@ -77,6 +82,24 @@ describe("resolvePhaseVisibility", () => {
     await expect(resolvePhaseVisibility(session(), "project-1")).resolves.toEqual({
       restricted: false,
     });
+  });
+
+  it("shows exactly the assigned phases to a phase-only assignee (not a project member)", async () => {
+    mockedQuery
+      .mockResolvedValueOnce(membership("Team Lead"))
+      .mockResolvedValueOnce({ rows: [{ team_member_id: "tm-me", phase_ids: ["ph-1", "ph-2"] }] });
+
+    await expect(resolvePhaseVisibility(session(), "project-1")).resolves.toEqual({
+      restricted: true,
+      memberIds: [],
+      phaseIds: ["ph-1", "ph-2"],
+    });
+    // The phase-only lookup excludes project members, guests and Owner/Admin in SQL.
+    const [phaseOnlySql, phaseOnlyParams] = mockedQuery.mock.calls[1];
+    expect(phaseOnlySql).toContain("project_phase_assignees");
+    expect(phaseOnlySql).toContain("NOT EXISTS");
+    expect(phaseOnlySql).toContain("phase_assignees_enabled IS TRUE");
+    expect(phaseOnlyParams).toEqual(["user-1", "project-1"]);
   });
 
   it("shows nothing to someone with no active membership in the project's team", async () => {
@@ -114,6 +137,32 @@ describe("getVisiblePhaseIds", () => {
       getVisiblePhaseIds({ restricted: true, memberIds: [] }, ["p1"])
     ).resolves.toEqual(new Set());
     expect(mockedQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("getVisiblePhaseIds — phase-only access", () => {
+  it("keeps only the assigned phases, without querying", async () => {
+    await expect(
+      getVisiblePhaseIds({ restricted: true, memberIds: [], phaseIds: ["p2"] }, ["p1", "p2", "p3"])
+    ).resolves.toEqual(new Set(["p2"]));
+    expect(mockedQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("buildPhaseVisibilityFilter", () => {
+  it("filters by phase id for phase-only access and by member tasks otherwise", () => {
+    expect(
+      buildPhaseVisibilityFilter({ restricted: true, memberIds: [], phaseIds: ["p1"] }, "pp.id", "$2")
+    ).toEqual({ clause: "AND pp.id = ANY($2::UUID[])", value: ["p1"] });
+
+    const byMember = buildPhaseVisibilityFilter({ restricted: true, memberIds: ["tm"] }, "pp.id", "$2");
+    expect(byMember.clause).toContain("tasks_assignees");
+    expect(byMember.value).toEqual(["tm"]);
+
+    expect(buildPhaseVisibilityFilter({ restricted: false }, "pp.id", "$2")).toEqual({
+      clause: "",
+      value: null,
+    });
   });
 });
 

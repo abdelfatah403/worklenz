@@ -47,7 +47,7 @@ projectMembersApiRouter.get("/guests", teamOwnerOrAdminValidator, safeController
 projectMembersApiRouter.patch("/guests/deactivate/:id", teamOwnerOrAdminValidator, safeControllerFunction(ProjectMembersController.toggleGuestStatus));
 projectMembersApiRouter.delete("/guests/:id", teamOwnerOrAdminValidator, safeControllerFunction(ProjectMembersController.deleteGuest));
 
-projectMembersApiRouter.get("/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(ProjectMembersController.get)); // id = project id
+projectMembersApiRouter.get("/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), safeControllerFunction(ProjectMembersController.get)); // id = project id
 projectMembersApiRouter.delete(
   "/:id",
   requireProjectPermission("members.removeMember", {

@@ -90,11 +90,10 @@ describe("TVR-19 assignee-scope permission matrix", () => {
   });
 
   describe("role matrix — resolveAssigneeTaskScope when setting ON", () => {
-    it("Owner/Admin/Team Lead/Guest never apply filter (session short-circuit)", async () => {
+    it("Owner/Admin/Guest never apply filter (session short-circuit)", async () => {
       const roles = [
         session({ owner: true, role_name: "Owner" }),
         session({ is_admin: true, role_name: "Admin" }),
-        session({ role_name: "Team Lead" }),
         session({ is_guest: true }),
       ];
 
@@ -104,6 +103,31 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         expect(mockedDb.query).not.toHaveBeenCalled();
         mockedDb.query.mockClear();
       }
+    });
+
+    it("Team Lead who is a project member never applies the filter (checked in the DB for phase-only access)", async () => {
+      mockedDb.query.mockResolvedValueOnce(
+        mockQueryResult([
+          {
+            restrict_on: true,
+            team_member_id: TEAM_MEMBER_ID,
+            is_privileged_role: true,
+            is_guest: false,
+            is_project_manager: false,
+            is_phase_only: false,
+            assigned_phase_ids: [],
+          },
+        ])
+      );
+
+      const scope = await resolveAssigneeTaskScope(
+        USER_ID,
+        PROJECT_ID,
+        session({ role_name: "Team Lead" })
+      );
+      expect(scope.applyFilter).toBe(false);
+      expect(scope.phaseIds).toBeUndefined();
+      expect(mockedDb.query).toHaveBeenCalledTimes(1);
     });
 
     it("Member applies filter when setting ON and not PM/guest/privileged in DB", async () => {
@@ -417,12 +441,32 @@ describe("TVR-19 assignee-scope permission matrix", () => {
     it.each([
       ["Owner", session({ owner: true, role_name: "Owner" })],
       ["Admin", session({ is_admin: true, role_name: "Admin" })],
-      ["Team Lead", session({ role_name: "Team Lead" })],
       ["Guest", session({ is_guest: true })],
     ] as const)("%s bypasses view/edit without DB visibility check", async (_label, user) => {
       expect(await canUserViewTask(USER_ID, TASK_ID, user)).toBe(true);
       expect(await canUserEditTask(USER_ID, TASK_ID, user)).toBe(true);
       expect(mockedDb.query).not.toHaveBeenCalled();
+    });
+
+    it("Team Lead (project member) sees and edits any task even when not assigned", async () => {
+      const row = {
+        id: TASK_ID,
+        restrict_on: true,
+        team_member_id: TEAM_MEMBER_ID,
+        is_phase_only: false,
+        in_assigned_phase: false,
+        is_guest: false,
+        is_privileged_role: true,
+        is_project_manager: false,
+        is_visible: false,
+        is_directly_assigned: false,
+      };
+      mockedDb.query
+        .mockResolvedValueOnce(mockQueryResult([row]))
+        .mockResolvedValueOnce(mockQueryResult([row]));
+      const teamLead = session({ role_name: "Team Lead" });
+      expect(await canUserViewTask(USER_ID, TASK_ID, teamLead)).toBe(true);
+      expect(await canUserEditTask(USER_ID, TASK_ID, teamLead)).toBe(true);
     });
   });
 

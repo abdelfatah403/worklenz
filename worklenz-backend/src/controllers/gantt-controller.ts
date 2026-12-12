@@ -318,6 +318,7 @@ export default class GanttController extends WorklenzControllerBase {
       LEFT JOIN task_statuses ts ON t.status_id = ts.id
       LEFT JOIN sys_task_status_categories stsc ON ts.category_id = stsc.id
       WHERE pp.project_id = $1
+        ${assigneeScope.applyFilter && assigneeScope.phaseIds?.length ? "AND pp.id = ANY($2::UUID[])" : ""}
       GROUP BY pp.id
       ORDER BY pp.sort_index DESC, pp.created_at DESC;
     `;

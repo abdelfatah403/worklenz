@@ -59,7 +59,7 @@ projectsApiRouter.get(
 projectsApiRouter.get(
   "/members/:id",
   idParamValidator,
-  verifyProjectAccess("params", "id"),
+  verifyProjectAccess("params", "id", { allowPhaseOnly: true }),
   safeControllerFunction(ProjectsController.getMembersByProjectId),
 );
 projectsApiRouter.get(
@@ -77,7 +77,7 @@ projectsApiRouter.get(
 projectsApiRouter.get(
   "/favorite/:id",
   idParamValidator,
-  verifyProjectAccess("params", "id"),
+  verifyProjectAccess("params", "id", { allowPhaseOnly: true }),
   safeControllerFunction(ProjectsController.toggleFavorite),
 );
 projectsApiRouter.get(
@@ -101,7 +101,7 @@ projectsApiRouter.patch(
 projectsApiRouter.get(
   "/:id",
   idParamValidator,
-  verifyProjectAccess("params", "id"),
+  verifyProjectAccess("params", "id", { allowPhaseOnly: true }),
   safeControllerFunction(ProjectsController.getById),
 );
 projectsApiRouter.put(

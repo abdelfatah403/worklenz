@@ -26,6 +26,7 @@ import {
   buildAssigneeScopeFilter,
   buildAssigneeScopedProgressExpression,
   buildAssigneeScopeReadonlyExpression,
+  buildScopeVisibleTasksClause,
   resolveAssigneeTaskScope,
 } from "../shared/assignee-task-scope";
 import { getVisiblePhaseIds, resolvePhaseVisibility } from "../shared/phase-visibility";
@@ -418,8 +419,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
       paramOffset += membersResult.params.length;
     }
 
+    // Phase-only access filters by phase: no per-assignee read-only flag or scoped progress.
     const assigneeScopeMemberParamIndex =
-      assigneeScope?.applyFilter && assigneeScope.teamMemberId
+      assigneeScope?.applyFilter && assigneeScope.teamMemberId && !assigneeScope.phaseIds
         ? paramOffset
         : null;
     const assigneeScopeResult = buildAssigneeScopeFilter(
@@ -717,15 +719,13 @@ export default class TasksControllerV2 extends TasksControllerBase {
         assigneeParamStart += statusesResult.params.length;
         assigneeParamStart += labelsResult.params.length;
         assigneeParamStart += membersResult.params.length;
+        // Phase-only access filters subtasks by phase (own or parent's), others by assignee.
         subtaskFilters.push(
-          `(
-            subtask.id IN (SELECT task_id FROM tasks_assignees WHERE team_member_id = $${assigneeParamStart}::UUID)
-            OR subtask.id IN (
-              SELECT parent_task_id FROM tasks
-              WHERE parent_task_id IS NOT NULL
-                AND id IN (SELECT task_id FROM tasks_assignees WHERE team_member_id = $${assigneeParamStart}::UUID)
-            )
-          )`
+          buildScopeVisibleTasksClause(
+            assigneeScope || { applyFilter: false, teamMemberId: null },
+            "subtask.id",
+            assigneeParamStart
+          )
         );
       } else {
         subtaskFilters.push("1 = 0");
@@ -2854,7 +2854,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
     // Always include the Backlog (Unmapped) section when grouping by phase,
     // even when it has no issues — Create sprint must not remove it.
     // Stored under a reserved key so a real phase named "Unmapped" is not overwritten.
-    if (groupBy === GroupBy.PHASE) {
+    // Not for phase-only access: they only see their phases, never the Backlog.
+    if (groupBy === GroupBy.PHASE && !assigneeScope.phaseIds) {
       const unmappedGroup = {
         id: UNMAPPED,
         title: UNMAPPED,
