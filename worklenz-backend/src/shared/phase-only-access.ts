@@ -1,4 +1,11 @@
 import db from "../config/db";
+import {
+  ACCESS_OVERRIDE_LEVELS,
+  AccessOverrideLevel,
+  buildEffectiveOverrideLevelSql,
+  buildGrantedPhaseIdsSql,
+  toAccessOverrideLevel,
+} from "./project-access-overrides";
 
 /**
  * Phase-only project access.
@@ -23,6 +30,10 @@ import db from "../config/db";
  * - they are an assignee of at least one phase of that project.
  *
  * Removing someone from a phase removes their access to it at once (nothing is cached across requests).
+ *
+ * Access overrides (project-access-overrides.ts) take precedence: a 'phases' override gives the same
+ * phase-scoped access (member or not) to the granted phases plus the phases they are an assignee of,
+ * and any other override ('whole_project', 'tasks', 'none') turns phase-only access off.
  */
 
 /**
@@ -50,27 +61,86 @@ export const buildAssignedPhaseIdsSql = (
 `;
 
 /**
+ * SQL selecting the phases team member `teamMemberIdExpression` sees through phase-scoped access to
+ * project `projectIdExpression`: the phases they are an assignee of (buildAssignedPhaseIdsSql) plus the
+ * phases granted by a 'phases' access override. Use inside `IN (...)`, `EXISTS (...)` or `ARRAY(...)`.
+ */
+export const buildScopedPhaseIdsSql = (
+  projectIdExpression: string,
+  teamMemberIdExpression: string
+): string => `
+  ${buildAssignedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)}
+  UNION
+  ${buildGrantedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)}
+`;
+
+/**
  * SQL boolean: team member `teamMemberAlias` (a `team_members` row of the project's team, joined with its
- * `roles` row as `roleAlias`) has phase-only access to project `projectIdExpression`.
+ * `roles` row as `roleAlias`) has phase-scoped access to project `projectIdExpression`: a 'phases' access
+ * override (member or not), or, with no override, phase-only access (not a project member, not a guest,
+ * an assignee of phases of the project).
  * The Owner role (`roles.owner`) and the Admin role are excluded: they already see every project.
  */
 export const buildIsPhaseOnlyAssigneeSql = (
   projectIdExpression: string,
   teamMemberAlias: string,
   roleAlias: string
-): string => `(
+): string => {
+  const override = buildEffectiveOverrideLevelSql(projectIdExpression, teamMemberAlias, roleAlias);
+  return `(
   ${teamMemberAlias}.id IS NOT NULL
   AND COALESCE(${teamMemberAlias}.active, FALSE) = TRUE
-  AND COALESCE(${teamMemberAlias}.is_guest, FALSE) = FALSE
   AND COALESCE(${roleAlias}.owner, FALSE) = FALSE
   AND COALESCE(${roleAlias}.name, '') NOT IN ('Owner', 'Admin')
-  AND NOT EXISTS (
-    SELECT 1 FROM project_members pm_pa
-    WHERE pm_pa.project_id = ${projectIdExpression}
-      AND pm_pa.team_member_id = ${teamMemberAlias}.id
+  AND (
+    COALESCE(${override} = '${ACCESS_OVERRIDE_LEVELS.PHASES}', FALSE)
+    OR (
+      ${override} IS NULL
+      AND COALESCE(${teamMemberAlias}.is_guest, FALSE) = FALSE
+      AND NOT EXISTS (
+        SELECT 1 FROM project_members pm_pa
+        WHERE pm_pa.project_id = ${projectIdExpression}
+          AND pm_pa.team_member_id = ${teamMemberAlias}.id
+      )
+      AND EXISTS (${buildAssignedPhaseIdsSql(projectIdExpression, `${teamMemberAlias}.id`)})
+    )
   )
-  AND EXISTS (${buildAssignedPhaseIdsSql(projectIdExpression, `${teamMemberAlias}.id`)})
 )`;
+};
+
+/**
+ * SQL boolean: the user may see project `projectIdExpression` in their project lists (and open it):
+ * an access override other than 'none', or, with no override, project membership or phase-only access.
+ * Replaces `is_member_of_project(...) OR <phase-only>` in project list filters for non-admins.
+ */
+export const buildUserCanListProjectSql = (
+  projectIdExpression: string,
+  userIdExpression: string,
+  teamIdExpression: string
+): string => {
+  const override = buildEffectiveOverrideLevelSql(projectIdExpression, "tm_cl", "r_cl");
+  return `EXISTS (
+  SELECT 1
+  FROM team_members tm_cl
+  LEFT JOIN roles r_cl ON r_cl.id = tm_cl.role_id
+  WHERE tm_cl.user_id = ${userIdExpression}
+    AND tm_cl.team_id = ${teamIdExpression}
+    AND (
+      COALESCE(${override} IN ('${ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT}', '${ACCESS_OVERRIDE_LEVELS.PHASES}', '${ACCESS_OVERRIDE_LEVELS.TASKS}'), FALSE)
+      OR (
+        ${override} IS NULL
+        AND (
+          EXISTS (
+            SELECT 1 FROM project_members pm_cl
+            WHERE pm_cl.project_id = ${projectIdExpression}
+              AND pm_cl.team_member_id = tm_cl.id
+          )
+          OR ${buildIsPhaseOnlyAssigneeSql(projectIdExpression, "tm_cl", "r_cl")}
+        )
+      )
+    )
+)`;
+};
 
 /**
  * SQL boolean: the user (`userIdExpression`) has phase-only access to project `projectIdExpression`
@@ -113,8 +183,8 @@ export const buildTaskInPhasesClause = (
 )`;
 
 /**
- * SQL boolean: the task (`taskIdExpression`) is in a phase that team member `teamMemberIdExpression` is
- * assigned to (own phase or the parent task's phase). `projectIdExpression` is the task's project.
+ * SQL boolean: the task (`taskIdExpression`) is in a phase that team member `teamMemberIdExpression` sees
+ * through phase-scoped access (assigned or granted; own phase or the parent task's phase). `projectIdExpression` is the task's project.
  */
 export const buildTaskInAssignedPhasesSql = (
   taskIdExpression: string,
@@ -124,14 +194,14 @@ export const buildTaskInAssignedPhasesSql = (
   EXISTS (
     SELECT 1 FROM task_phase tp_as
     WHERE tp_as.task_id = ${taskIdExpression}
-      AND tp_as.phase_id IN (${buildAssignedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
+      AND tp_as.phase_id IN (${buildScopedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
   )
   OR EXISTS (
     SELECT 1
     FROM tasks t_as
     JOIN task_phase tp_as2 ON tp_as2.task_id = t_as.parent_task_id
     WHERE t_as.id = ${taskIdExpression}
-      AND tp_as2.phase_id IN (${buildAssignedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
+      AND tp_as2.phase_id IN (${buildScopedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
   )
 )`;
 
@@ -160,13 +230,19 @@ export const buildProjectHasPhaseOnlyAssigneesSql = (projectAlias: string): stri
 
 export interface IPhaseOnlyAccess {
   teamMemberId: string;
-  /** Phases of the project the person is assigned to (never empty). */
+  /**
+   * Phases of the project the person sees: assigned to (never empty without an override) plus, with a
+   * 'phases' access override, the granted phases (may then be empty: they see no task).
+   */
   phaseIds: string[];
+  /** The access override behind it, if any ('phases'). */
+  overrideLevel?: AccessOverrideLevel | null;
 }
 
 export interface IPhaseOnlyRow {
   team_member_id: string;
   phase_ids: string[] | null;
+  override_level?: string | null;
 }
 
 /**
@@ -182,7 +258,8 @@ export const resolvePhaseOnlyAccess = async (
 
   const result = await db.query(
     `SELECT tm.id AS team_member_id,
-            ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) AS phase_ids
+            ARRAY(${buildScopedPhaseIdsSql("p.id", "tm.id")}) AS phase_ids,
+            ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level
      FROM projects p
      JOIN teams t ON t.id = p.team_id
      JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1::UUID
@@ -208,6 +285,11 @@ export const buildPhaseOnlyAccessConditionSql = (userIdExpression: string): stri
 
 /** resolvePhaseOnlyAccess's result from its row (pure). */
 export const phaseOnlyAccessFromRow = (row: IPhaseOnlyRow | undefined): IPhaseOnlyAccess | null => {
-  if (!row?.team_member_id || !row.phase_ids?.length) return null;
+  if (!row?.team_member_id) return null;
+  const overrideLevel = toAccessOverrideLevel(row.override_level);
+  if (overrideLevel === ACCESS_OVERRIDE_LEVELS.PHASES) {
+    return { teamMemberId: row.team_member_id, phaseIds: row.phase_ids ?? [], overrideLevel };
+  }
+  if (overrideLevel || !row.phase_ids?.length) return null;
   return { teamMemberId: row.team_member_id, phaseIds: row.phase_ids };
 };

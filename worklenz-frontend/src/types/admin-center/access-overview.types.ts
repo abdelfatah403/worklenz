@@ -9,6 +9,7 @@ export type ProjectAccessKind =
   | 'member_whole_project'
   | 'member_assigned_tasks'
   | 'phase_only'
+  | 'selected_tasks'
   | 'guest'
   | 'no_access';
 
@@ -19,6 +20,17 @@ export type OverviewRole = 'Owner' | 'Admin' | 'Team Lead' | 'Member' | 'Guest';
 export interface IAccessOverviewPhase {
   id: string;
   name: string;
+}
+
+/** Access set by an Owner/Admin for one person on one project (backend shared/project-access-overrides.ts). */
+export type AccessOverrideLevel = 'whole_project' | 'phases' | 'tasks' | 'none';
+
+/** An override behind a project line ("Set by admin"). */
+export interface IAccessOverviewOverride {
+  level: AccessOverrideLevel;
+  updated_at: string;
+  updated_by_name: string | null;
+  granted_task_count: number;
 }
 
 export interface IAccessOverviewProject {
@@ -35,6 +47,8 @@ export interface IAccessOverviewProject {
     insights: boolean;
     files: boolean;
   };
+  /** The override behind this line; null/absent = access comes from membership ("Automatic"). */
+  override?: IAccessOverviewOverride | null;
 }
 
 export interface IAccessOverviewMember {
@@ -75,4 +89,71 @@ export interface IViewAsSessionInfo {
   target_user_id: string;
   target_name: string | null;
   started_at: string;
+}
+
+/** A task in the Edit drawer's picker and lists (backend services/project-access-override.service.ts). */
+export interface IAccessOverrideTask {
+  id: string;
+  task_key: string;
+  name: string;
+  parent_task_id: string | null;
+  phase_id: string | null;
+  phase_name: string | null;
+  phase_color: string | null;
+  status_name: string | null;
+  status_color: string | null;
+}
+
+export interface IAccessOverridePhase {
+  id: string;
+  name: string;
+  color_code: string | null;
+  granted: boolean;
+  /** The person is an assignee of this phase: they see it under a 'phases' override anyway. */
+  assigned: boolean;
+}
+
+/** GET/PUT/DELETE /admin-center/access-overview/members/:teamMemberId/projects/:projectId */
+export interface IAccessOverrideDetails {
+  member: {
+    team_member_id: string;
+    user_id: string;
+    name: string | null;
+    email: string | null;
+    avatar_url: string | null;
+    role: OverviewRole;
+    is_guest: boolean;
+  };
+  project: { id: string; name: string; key: string | null; color_code: string | null };
+  is_project_member: boolean;
+  current: {
+    kind: ProjectAccessKind;
+    level: AccessLevel | null;
+    phase_ids: string[];
+    phase_grouping_limited: boolean;
+  };
+  override: {
+    level: AccessOverrideLevel;
+    created_at: string;
+    updated_at: string;
+    updated_by_name: string | null;
+  } | null;
+  phase_assignees_enabled: boolean;
+  phases: IAccessOverridePhase[];
+  granted_tasks: IAccessOverrideTask[];
+  assigned_tasks: IAccessOverrideTask[];
+  assigned_task_count: number;
+}
+
+export interface IAccessOverridePayload {
+  level: AccessOverrideLevel;
+  phase_ids?: string[];
+  task_ids?: string[];
+}
+
+export interface IAccessOverrideProjectOption {
+  id: string;
+  name: string;
+  key: string | null;
+  color_code: string | null;
 }

@@ -38,6 +38,7 @@
   "eventProjectMemberRemoved": "U hoq nga projekti",
   "eventProjectSettingChanged": "Cilësimi i projektit u ndryshua",
   "eventMemberPermissionChanged": "Leja e anëtarit u ndryshua",
+  "eventProjectAccessChanged": "Qasja në projekt u ndryshua",
   "statEvents": "Ngjarjet ({{range}})",
   "statFailedLogins": "Hyrje të dështuara",
   "statPermissionChanges": "Ndryshime të lejeve",

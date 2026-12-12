@@ -1,4 +1,4 @@
-import { buildUserIsPhaseOnlyAssigneeSql } from "../shared/phase-only-access";
+import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import momentTime from "moment-timezone";
 import db from "../config/db";
 import HandleExceptions from "../decorators/handle-exceptions";
@@ -25,7 +25,7 @@ import {
   buildMultiProjectAssigneeScopeClause,
   isAssigneeScopeSessionExempt,
 } from "../shared/assignee-task-scope";
-import { isTeamLeadFromSession } from "../shared/team-permissions";
+import { hasTeamAdminPrivileges, isTeamLeadFromSession } from "../shared/team-permissions";
 
 export default class HomePageController extends WorklenzControllerBase {
 
@@ -56,11 +56,13 @@ export default class HomePageController extends WorklenzControllerBase {
   private static readonly BASE_PARAM_OFFSET = 3;
 
   private static getAssigneeScopeClauseForUser(user: IWorkLenzRequest["user"]): string {
-    // TVR-17: Owner / Admin / Team Lead / Guest skip multi-project filter entirely
+    // TVR-17: Owner / Admin / Team Lead / Guest skip the assignee filter; only Owner / Admin also
+    // skip access overrides (project-access-overrides.ts).
     return buildMultiProjectAssigneeScopeClause(
       "t.id",
       2,
-      isAssigneeScopeSessionExempt(user)
+      isAssigneeScopeSessionExempt(user),
+      hasTeamAdminPrivileges(user)
     );
   }
 
@@ -1190,8 +1192,7 @@ export default class HomePageController extends WorklenzControllerBase {
                                 ELSE updated_at END) AS updated_at
                FROM projects
                WHERE team_id = $1 ${isArchived} ${isFavorites}
-                 AND (is_member_of_project(projects.id, $2, $1)
-                      OR ${buildUserIsPhaseOnlyAssigneeSql("projects.id", "$2", "$1")})
+                 AND (${buildUserCanListProjectSql("projects.id", "$2", "$1")})
                ORDER BY updated_at DESC
                ${limitClause}`;
 

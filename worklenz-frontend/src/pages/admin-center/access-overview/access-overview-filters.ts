@@ -10,12 +10,15 @@ export interface IAccessOverviewFilters {
   search: string;
   role: OverviewRole | typeof ALL_FILTER;
   accessType: MemberAccessType | typeof ALL_FILTER;
+  /** Only people with at least one project line set by an admin (access override). */
+  overriddenOnly: boolean;
 }
 
 export const DEFAULT_FILTERS: IAccessOverviewFilters = {
   search: '',
   role: ALL_FILTER,
   accessType: ALL_FILTER,
+  overriddenOnly: false,
 };
 
 export const ROLE_OPTIONS: OverviewRole[] = ['Owner', 'Admin', 'Team Lead', 'Member', 'Guest'];
@@ -40,7 +43,11 @@ const matchesSearch = (member: IAccessOverviewMember, term: string): boolean => 
   return haystack.some(value => (value || '').toLowerCase().includes(term));
 };
 
-/** Search (name, email, project or phase name), role filter and access type filter. */
+/** True when an admin set the access of at least one of the person's project lines. */
+export const hasOverriddenProject = (member: IAccessOverviewMember): boolean =>
+  member.projects.some(project => !!project.override);
+
+/** Search (name, email, project or phase name), role, access type and "Overridden only" filters. */
 export const filterAccessOverviewMembers = (
   members: IAccessOverviewMember[],
   filters: IAccessOverviewFilters
@@ -50,6 +57,7 @@ export const filterAccessOverviewMembers = (
     member =>
       (filters.role === ALL_FILTER || member.role === filters.role) &&
       (filters.accessType === ALL_FILTER || member.access_type === filters.accessType) &&
+      (!filters.overriddenOnly || hasOverriddenProject(member)) &&
       matchesSearch(member, term)
   );
 };

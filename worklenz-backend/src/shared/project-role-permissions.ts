@@ -3,6 +3,14 @@ import { log_error } from "./utils";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
 import { buildIsPhaseOnlyAssigneeSql, buildTaskInAssignedPhasesSql } from "./phase-only-access";
 import {
+  ACCESS_OVERRIDE_LEVELS,
+  AccessOverrideLevel,
+  buildEffectiveOverrideLevelSql,
+  buildMemberVisibleTasksSql,
+  isScopedOverrideLevel,
+  toAccessOverrideLevel,
+} from "./project-access-overrides";
+import {
   DEFAULT_GRANTS,
   createTeamSchemeGrantsResolver,
   getProjectSchemeRoleGrants,
@@ -24,6 +32,10 @@ import {
  * - Phase-only assignees (not project members, assigned to phases of the project; see
  *   phase-only-access.ts) are handled as a plain Member: they may view the project, and they hold
  *   the Member task grants only on the tasks of their phases (never project-wide).
+ * - Access overrides (project-access-overrides.ts; never for Owner/Admin): 'none' holds no grant at
+ *   all; 'whole_project' makes a non-member a plain project Member; 'phases'/'tasks' act as a plain
+ *   Member (a Team Lead or Project Manager included) who holds the task grants only on the tasks they
+ *   see (phase-only context for a non-member).
  */
 
 export interface IProjectRoleContext {
@@ -35,6 +47,10 @@ export interface IProjectRoleContext {
   isProjectManager?: boolean;
   /** Not a project member, but assigned to phases of the project (phase-only access). */
   isPhaseOnly?: boolean;
+  /** Effective access override level on this project (project-access-overrides.ts). */
+  overrideLevel?: AccessOverrideLevel | null;
+  /** Access override 'none': no grant at all on this project. */
+  isDenied?: boolean;
   assignedRoles: string[];
 }
 
@@ -68,6 +84,7 @@ const buildRoleContextSelect = (
          COALESCE(pal.key = 'PROJECT_MANAGER', FALSE) AS is_project_manager,
          psa.scheme_id AS assigned_scheme_id,
          ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
+         ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level,
          ARRAY(
            SELECT DISTINCT srm.role_name
            FROM project_scheme_assignments psa
@@ -99,12 +116,15 @@ interface IRoleContextRow {
   is_project_guest: boolean;
   is_project_manager?: boolean;
   is_phase_only?: boolean;
+  override_level?: string | null;
   assigned_roles: string[] | null;
   assigned_scheme_id: string | null;
 }
 
 /** Maps a role-context query row to the permission check context. */
 const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
+  const overrideLevel = toAccessOverrideLevel(row.override_level);
+  if (overrideLevel) return toOverrideRoleContext(row, overrideLevel);
   // Phase-only assignees act as a plain Member who is not (yet) a project member; the task-level
   // context lifts that for the tasks of their phases (getProjectRoleContextForTask).
   if (row.is_phase_only === true && !row.is_project_member) {
@@ -130,6 +150,32 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
   };
 };
 
+/** Role context under an access override (set by an Owner/Admin; never on Owners/Admins). */
+const toOverrideRoleContext = (row: IRoleContextRow, overrideLevel: AccessOverrideLevel): IProjectRoleContext => {
+  const teamRole = row.owner ? TEAM_ROLE_NAMES.OWNER : normalizeTeamRoleName(row.role_name);
+  const isGuest = (teamRole as string) === GUEST_ROLE_NAME || (teamRole === TEAM_ROLE_NAMES.MEMBER && (row.is_team_guest || row.is_project_guest));
+  const common = { teamId: row.team_id, projectId: row.project_id, overrideLevel };
+  if (overrideLevel === ACCESS_OVERRIDE_LEVELS.NONE) {
+    return { ...common, roleName: isGuest ? GUEST_ROLE_NAME : teamRole, isProjectMember: false, isProjectManager: false, isDenied: true, assignedRoles: [] };
+  }
+  if (overrideLevel === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) {
+    if (row.is_project_member) return { ...toRoleContext({ ...row, override_level: null }), overrideLevel };
+    // Not a project member: a plain project Member there.
+    return { ...common, roleName: isGuest ? GUEST_ROLE_NAME : TEAM_ROLE_NAMES.MEMBER, isProjectMember: true, isProjectManager: false, assignedRoles: [] };
+  }
+  // 'phases' / 'tasks': a plain Member on the tasks they see (getProjectRoleContextForTask).
+  if (!row.is_project_member) {
+    return { ...common, roleName: TEAM_ROLE_NAMES.MEMBER, isProjectMember: false, isProjectManager: false, isPhaseOnly: true, assignedRoles: [] };
+  }
+  return {
+    ...common,
+    roleName: isGuest ? GUEST_ROLE_NAME : TEAM_ROLE_NAMES.MEMBER,
+    isProjectMember: true,
+    isProjectManager: false,
+    assignedRoles: row.assigned_roles || [],
+  };
+};
+
 export interface IVisibleProjectIdsOptions {
   /**
    * Include projects the user only reaches through phase-only access (project lists). Off by default
@@ -147,8 +193,18 @@ export async function getVisibleProjectIds(
   if (!userId || !teamId) return [];
 
   const contexts = await db.query(`${ROLE_CONTEXT_SELECT} WHERE p.team_id = $2`, [userId, teamId]);
+  // Without includePhaseOnly, phase-scoped access of a non-member (phase-only, or a 'phases'/'tasks'
+  // access override) does not count, so aggregate/report endpoints keep their member-based scope.
   const rows = (contexts.rows as IRoleContextRow[]).map(row =>
-    options.includePhaseOnly ? row : { ...row, is_phase_only: false }
+    options.includePhaseOnly
+      ? row
+      : {
+        ...row,
+        is_phase_only: false,
+        override_level: !row.is_project_member && isScopedOverrideLevel(toAccessOverrideLevel(row.override_level))
+          ? null
+          : row.override_level,
+      }
   );
   if (!rows.length) return [];
 
@@ -172,6 +228,7 @@ export async function getVisibleProjectIds(
 
   return rows.filter(row => {
     const context = toRoleContext(row);
+    if (context.isDenied) return false;
     if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) return true;
     if (context.roleName === TEAM_ROLE_NAMES.TEAM_LEAD && !context.isProjectMember) return false;
     const roles = context.assignedRoles.length ? context.assignedRoles : [context.roleName];
@@ -227,6 +284,14 @@ export async function getProjectRoleContextForTask(
   if (!row) return null;
 
   const context = toRoleContext(row);
+  if (context.isDenied) return context;
+  // A 'phases'/'tasks' access override: a project Member on the tasks they see, nothing on the others.
+  if (isScopedOverrideLevel(context.overrideLevel)) {
+    return (await isTaskInOverrideScope(userId, taskId, context.overrideLevel))
+      ? { ...context, isProjectMember: true }
+      : null;
+  }
+  if (context.overrideLevel === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) return context;
   // Phase-only assignees work on the tasks of their phases like a project Member.
   if (context.isPhaseOnly && (await isTaskInAssignedPhases(userId, taskId))) {
     return { ...context, isProjectMember: true };
@@ -261,12 +326,34 @@ const isTaskInAssignedPhases = async (userId: string, taskId: string): Promise<b
   return result.rows[0]?.in_phase === true;
 };
 
+/** Whether the task is one the user sees under their 'phases' / 'tasks' access override. */
+const isTaskInOverrideScope = async (
+  userId: string,
+  taskId: string,
+  level: typeof ACCESS_OVERRIDE_LEVELS.PHASES | typeof ACCESS_OVERRIDE_LEVELS.TASKS
+): Promise<boolean> => {
+  if (level === ACCESS_OVERRIDE_LEVELS.PHASES) return isTaskInAssignedPhases(userId, taskId);
+  const result = await db.query(
+    `SELECT EXISTS(
+       SELECT 1
+       FROM tasks t
+       JOIN projects p ON p.id = t.project_id
+       JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1 AND tm.active = TRUE
+       WHERE t.id = $2
+         AND ${buildMemberVisibleTasksSql("t.id", "tm.id")}
+     ) AS in_scope`,
+    [userId, taskId]
+  );
+  return result.rows[0]?.in_scope === true;
+};
+
 /** Permissions from the list that the role actually holds on this project. */
 const getGrantedPermissions = async (
   context: IProjectRoleContext,
   permissions: ProjectRolePermission[],
   resolveGrants: ProjectSchemeRoleGrantsResolver = getProjectSchemeRoleGrants
 ): Promise<ProjectRolePermission[]> => {
+  if (context.isDenied) return [];
   if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) {
     return permissions;
   }

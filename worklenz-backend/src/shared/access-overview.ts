@@ -2,6 +2,7 @@ import { IProjectAccess } from "./project-access.types";
 import { AssigneeTaskScope } from "./assignee-task-scope";
 import { PhaseVisibility } from "./phase-visibility";
 import { TEAM_ROLE_NAMES } from "./team-permissions";
+import { ACCESS_OVERRIDE_LEVELS } from "./project-access-overrides";
 
 /**
  * Access Overview (Admin Center): what one member can see in one project, classified from the
@@ -15,7 +16,7 @@ export const ACCESS_LEVELS = {
   WHOLE_PROJECT: "whole_project",
   /** Only some phases (phase-only access). */
   PHASES: "phases",
-  /** Only some tasks (restrict_tasks_to_assignee: their assigned tasks). */
+  /** Only some tasks (restrict_tasks_to_assignee: their assigned tasks; or a 'tasks' access override). */
   TASKS: "tasks",
 } as const;
 
@@ -29,8 +30,13 @@ export const PROJECT_ACCESS_KINDS = {
   MEMBER_WHOLE_PROJECT: "member_whole_project",
   MEMBER_ASSIGNED_TASKS: "member_assigned_tasks",
   PHASE_ONLY: "phase_only",
+  /** A 'tasks' access override: the granted tasks plus their assigned tasks. */
+  SELECTED_TASKS: "selected_tasks",
   GUEST: "guest",
-  /** A project member whose permission scheme denies "View project": the project is hidden. */
+  /**
+   * Hidden: a project member whose permission scheme denies "View project", or an access override
+   * of 'none'.
+   */
   NO_ACCESS: "no_access",
 } as const;
 
@@ -97,16 +103,24 @@ export const classifyProjectAccess = (
     return result(PROJECT_ACCESS_KINDS.ADMIN, ACCESS_LEVELS.WHOLE_PROJECT);
   }
 
-  if (access.isPhaseOnly) {
-    const phaseIds = scope.phaseIds?.length
-      ? scope.phaseIds
-      : visibility.restricted && visibility.phaseIds
-        ? visibility.phaseIds
-        : [];
-    return result(PROJECT_ACCESS_KINDS.PHASE_ONLY, ACCESS_LEVELS.PHASES, phaseIds);
-  }
+  const phaseScopeIds = (): string[] => scope.phaseIds?.length
+    ? scope.phaseIds
+    : visibility.restricted && visibility.phaseIds
+      ? visibility.phaseIds
+      : [];
 
-  if (!access.isProjectMember) return result(PROJECT_ACCESS_KINDS.NO_ACCESS, null);
+  if (!access.isProjectMember && !access.isPhaseOnly) return result(PROJECT_ACCESS_KINDS.NO_ACCESS, null);
+
+  // Phase-scoped: phase-only access, or a 'phases' access override (member or not).
+  if (access.isPhaseOnly && access.overrideLevel !== ACCESS_OVERRIDE_LEVELS.TASKS) {
+    return result(PROJECT_ACCESS_KINDS.PHASE_ONLY, ACCESS_LEVELS.PHASES, phaseScopeIds());
+  }
+  if (scope.applyFilter && scope.phaseIds) {
+    return result(PROJECT_ACCESS_KINDS.PHASE_ONLY, ACCESS_LEVELS.PHASES, phaseScopeIds());
+  }
+  if (access.overrideLevel === ACCESS_OVERRIDE_LEVELS.TASKS) {
+    return result(PROJECT_ACCESS_KINDS.SELECTED_TASKS, ACCESS_LEVELS.TASKS);
+  }
 
   if (access.isGuest) return result(PROJECT_ACCESS_KINDS.GUEST, ACCESS_LEVELS.WHOLE_PROJECT);
   if (access.isProjectManager) return result(PROJECT_ACCESS_KINDS.PROJECT_MANAGER, ACCESS_LEVELS.WHOLE_PROJECT);

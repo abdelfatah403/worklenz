@@ -1,3 +1,5 @@
+import { hasTeamAdminPrivileges } from "../shared/team-permissions";
+import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import { trashTasks } from "../services/trash-service";
 import moment from "moment";
 
@@ -734,7 +736,9 @@ export default class TasksController extends TasksControllerBase {
     let filterByMember = "";
     if (!req.user?.owner && !req.user?.is_admin) {
       queryParams.push(req.user?.id || null);
-      filterByMember = ` AND is_member_of_project(p.id, $${paramOffset}, $1) `;
+      // Project members, people with phase-only access and people an access override lets in; the
+      // assignee scope clause below limits which of those projects' tasks they see.
+      filterByMember = ` AND ${buildUserCanListProjectSql("p.id", `$${paramOffset}`, "$1")} `;
       paramOffset++;
     }
 
@@ -750,7 +754,8 @@ export default class TasksController extends TasksControllerBase {
     const assigneeScopeClause = buildMultiProjectAssigneeScopeClause(
       "t.id",
       2,
-      isAssigneeScopeSessionExempt(req.user)
+      isAssigneeScopeSessionExempt(req.user),
+      hasTeamAdminPrivileges(req.user)
     );
 
     const q = `

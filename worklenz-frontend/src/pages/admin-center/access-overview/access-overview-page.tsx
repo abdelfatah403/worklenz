@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Empty,
   Flex,
   Input,
@@ -14,7 +15,7 @@ import {
   Tooltip,
   Typography,
 } from '@/shared/antd-imports';
-import { EyeOutlined, SearchOutlined, SyncOutlined } from '@/shared/antd-imports';
+import { EditOutlined, EyeOutlined, PlusOutlined, SearchOutlined, SyncOutlined } from '@/shared/antd-imports';
 import WorklenzPageHeader from '@/components/common/WorklenzPageHeader';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { accessOverviewApiService } from '@/api/admin-center/access-overview.api.service';
@@ -29,6 +30,8 @@ import { startViewAs } from '@/utils/view-as';
 import { formatDateTimeWithLocale } from '@/utils/format-date-time-with-locale';
 import logger from '@/utils/errorLogger';
 import { ACCESS_OVERVIEW_NAMESPACE, AccessLegend, AccessTypeBadge, LevelBadge } from './access-badges';
+import { AccessEditDrawer, OverrideMarker } from './access-edit-drawer';
+import { describeAccessKind } from './access-overview-text';
 import {
   ACCESS_TYPE_OPTIONS,
   ALL_FILTER,
@@ -42,6 +45,8 @@ import {
  * Admin Center > Access Overview (Owner/Admin only, enforced by the server too): for every active
  * member of the team, what they can see in Worklenz, computed live by the server from the same
  * access rules the app enforces, with a "View as" button to browse read-only as that person.
+ * Each project line can be edited (pencil) and each person can be given access to another project
+ * ("+ Add project"): the Edit drawer sets an access override (visibility only, never assignments).
  */
 const AccessOverviewPage: React.FC = () => {
   const { t } = useTranslation(ACCESS_OVERVIEW_NAMESPACE);
@@ -50,6 +55,7 @@ const AccessOverviewPage: React.FC = () => {
   const [hasError, setHasError] = useState(false);
   const [filters, setFilters] = useState<IAccessOverviewFilters>(DEFAULT_FILTERS);
   const [startingMemberId, setStartingMemberId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<EditTarget | null>(null);
   const requestId = useRef(0);
   const ownTeamMemberId = getUserSession()?.team_member_id;
 
@@ -84,6 +90,10 @@ const AccessOverviewPage: React.FC = () => {
       logger.error('Failed to start View as', error);
       setStartingMemberId(null);
     }
+  }, []);
+
+  const handleEdit = useCallback((member: IAccessOverviewMember, projectId: string | null) => {
+    setEditing({ member, projectId });
   }, []);
 
   const members = useMemo(
@@ -148,7 +158,7 @@ const AccessOverviewPage: React.FC = () => {
     {
       title: t('columnWhatTheySee', { defaultValue: 'What they see' }),
       key: 'what_they_see',
-      render: (_, member) => <WhatTheySeeCell member={member} />,
+      render: (_, member) => <WhatTheySeeCell member={member} onEdit={handleEdit} />,
     },
     {
       title: t('columnViewAs', { defaultValue: 'View as' }),
@@ -230,6 +240,12 @@ const AccessOverviewPage: React.FC = () => {
                   })),
                 ]}
               />
+              <Checkbox
+                checked={filters.overriddenOnly}
+                onChange={event => setFilters(prev => ({ ...prev, overriddenOnly: event.target.checked }))}
+              >
+                {t('overriddenOnly', { defaultValue: 'Overridden only' })}
+              </Checkbox>
             </Flex>
             <Flex gap={8} align="center">
               {overview && (
@@ -283,6 +299,16 @@ const AccessOverviewPage: React.FC = () => {
           )}
         </Flex>
       </Card>
+
+      <AccessEditDrawer
+        key={editing ? `${editing.member.team_member_id}:${editing.projectId ?? 'add'}` : 'closed'}
+        open={editing !== null}
+        member={editing?.member ?? null}
+        projectId={editing?.projectId ?? null}
+        existingProjectIds={editing?.member.projects.map(project => project.project_id) ?? []}
+        onClose={() => setEditing(null)}
+        onSaved={() => void load()}
+      />
     </div>
   );
 };
@@ -313,20 +339,40 @@ const AccessTypeCell: React.FC<MemberCellProps> = ({ member }) => {
   );
 };
 
-const WhatTheySeeCell: React.FC<MemberCellProps> = ({ member }) => {
+const WhatTheySeeCell: React.FC<WhatTheySeeCellProps> = ({ member, onEdit }) => {
   const { t } = useTranslation(ACCESS_OVERVIEW_NAMESPACE);
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (member.is_admin) {
     return (
-      <Typography.Text>{t('allProjectsAdmin', { defaultValue: 'All projects (Admin)' })}</Typography.Text>
+      <Typography.Text>
+        {t('allProjectsAdminFullAccess', { defaultValue: 'All projects (Admin — full access)' })}
+      </Typography.Text>
     );
   }
+  const addButton = (
+    <Button
+      type="link"
+      size="small"
+      icon={<PlusOutlined />}
+      style={{ padding: 0, alignSelf: 'flex-start' }}
+      onClick={() => onEdit(member, null)}
+      aria-label={t('addProjectAria', {
+        defaultValue: 'Add access to a project for {{name}}',
+        name: member.name || member.email || '',
+      })}
+    >
+      {t('addProject', { defaultValue: 'Add project' })}
+    </Button>
+  );
   if (member.projects.length === 0) {
     return (
-      <Typography.Text type="secondary">
-        {t('noProjects', { defaultValue: 'No projects: not a member of any project or phase' })}
-      </Typography.Text>
+      <Flex vertical gap={4}>
+        <Typography.Text type="secondary">
+          {t('noProjects', { defaultValue: 'No projects: not a member of any project or phase' })}
+        </Typography.Text>
+        {addButton}
+      </Flex>
     );
   }
 
@@ -338,7 +384,7 @@ const WhatTheySeeCell: React.FC<MemberCellProps> = ({ member }) => {
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {visible.map(project => (
           <li key={project.project_id}>
-            <ProjectLine project={project} role={member.role} />
+            <ProjectLine project={project} role={member.role} onEdit={() => onEdit(member, project.project_id)} />
           </li>
         ))}
       </ul>
@@ -355,13 +401,18 @@ const WhatTheySeeCell: React.FC<MemberCellProps> = ({ member }) => {
             : t('showAll', { defaultValue: 'Show all ({{value}})', value: member.projects.length })}
         </Button>
       )}
+      {addButton}
     </Flex>
   );
 };
 
-const ProjectLine: React.FC<ProjectLineProps> = ({ project, role }) => {
+const ProjectLine: React.FC<ProjectLineProps> = ({ project, role, onEdit }) => {
   const { t } = useTranslation(ACCESS_OVERVIEW_NAMESPACE);
-  const detail = describeProject(project, t);
+  const detail = describeAccessKind(t, project.kind, {
+    phaseNames: project.phases.map(phase => phase.name),
+    grantedTaskCount: project.override?.granted_task_count ?? 0,
+    isNoneOverride: project.override?.level === 'none',
+  });
   const tabs = [
     project.tabs.settings && t('tabSettings', { defaultValue: 'Settings' }),
     project.tabs.members && t('tabMembers', { defaultValue: 'Members' }),
@@ -378,6 +429,9 @@ const ProjectLine: React.FC<ProjectLineProps> = ({ project, role }) => {
           {' — '}
           {detail}
         </Typography.Text>
+        {project.override && (
+          <OverrideMarker updatedBy={project.override.updated_by_name} updatedAt={project.override.updated_at} />
+        )}
         {project.phase_grouping_limited && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {role === 'Team Lead'
@@ -391,34 +445,20 @@ const ProjectLine: React.FC<ProjectLineProps> = ({ project, role }) => {
           </Typography.Text>
         )}
       </Flex>
+      <Tooltip title={t('editAccess', { defaultValue: 'Edit access' })}>
+        <Button
+          type="text"
+          size="small"
+          icon={<EditOutlined />}
+          onClick={onEdit}
+          aria-label={t('editAccessAria', {
+            defaultValue: 'Edit access to {{project}}',
+            project: project.project_name,
+          })}
+        />
+      </Tooltip>
     </Flex>
   );
-};
-
-type Translate = ReturnType<typeof useTranslation>['t'];
-
-const describeProject = (project: IAccessOverviewProject, t: Translate): string => {
-  switch (project.kind) {
-    case 'project_manager':
-      return t('kindProjectManager', { defaultValue: 'Project Manager' });
-    case 'team_lead':
-      return t('kindTeamLead', { defaultValue: 'Team Lead (whole project)' });
-    case 'member_whole_project':
-      return t('kindMemberWhole', { defaultValue: 'Member: whole project' });
-    case 'member_assigned_tasks':
-      return t('kindMemberTasks', { defaultValue: 'Member: only their assigned tasks' });
-    case 'phase_only':
-      return t('kindPhaseOnly', {
-        defaultValue: 'Phase only: {{phases}}',
-        phases: project.phases.map(phase => phase.name).join(', '),
-      });
-    case 'guest':
-      return t('kindGuest', { defaultValue: 'Guest: whole project' });
-    case 'admin':
-      return t('kindAdmin', { defaultValue: 'Admin' });
-    default:
-      return t('kindNoAccess', { defaultValue: 'Hidden by the permission scheme' });
-  }
 };
 
 const COLLAPSED_PROJECT_COUNT = 4;
@@ -435,9 +475,20 @@ interface MemberCellProps {
   member: IAccessOverviewMember;
 }
 
+interface WhatTheySeeCellProps extends MemberCellProps {
+  onEdit: (member: IAccessOverviewMember, projectId: string | null) => void;
+}
+
 interface ProjectLineProps {
   project: IAccessOverviewProject;
   role: OverviewRole;
+  onEdit: () => void;
+}
+
+interface EditTarget {
+  member: IAccessOverviewMember;
+  /** null: "+ Add project". */
+  projectId: string | null;
 }
 
 export default AccessOverviewPage;

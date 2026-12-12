@@ -230,6 +230,12 @@ export const AUDIT_EVENT_TYPE = {
     i18nKey: 'eventMemberPermissionChanged',
     defaultLabel: 'Member permission changed',
   }),
+  PROJECT_ACCESS_CHANGED: defineEventType({
+    id: 'project_access_changed',
+    category: AUDIT_EVENT_CATEGORY.PERMISSION.id,
+    i18nKey: 'eventProjectAccessChanged',
+    defaultLabel: 'Project access changed',
+  }),
 
   // --- Project & Workspace Lifecycle -------------------------------------------------------
   PROJECT_CREATED: defineEventType({

@@ -5,6 +5,12 @@ import { getProjectRolePermissions } from "./project-role-permissions";
 import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "./organization-permissions";
 import { buildIsPhaseOnlyAssigneeSql } from "./phase-only-access";
 import {
+  ACCESS_OVERRIDE_LEVELS,
+  buildEffectiveOverrideLevelSql,
+  isScopedOverrideLevel,
+  toAccessOverrideLevel,
+} from "./project-access-overrides";
+import {
   getEffectiveTeamRole,
   hasTeamAdminPrivileges,
   normalizeTeamRoleName,
@@ -202,6 +208,49 @@ const phaseOnlyPermissions = (): IProjectPermissions => ({
   roadmap: true,
 });
 
+const andPermissions = (
+  a: IProjectPermissions,
+  b: IProjectPermissions
+): IProjectPermissions => ({
+  settings: a.settings && b.settings,
+  statuses: a.statuses && b.statuses,
+  phases: a.phases && b.phases,
+  customColumns: a.customColumns && b.customColumns,
+  members: {
+    add: a.members.add && b.members.add,
+    removeMember: a.members.removeMember && b.members.removeMember,
+    changeMemberRole: a.members.changeMemberRole && b.members.changeMemberRole,
+  },
+  tasks: a.tasks && b.tasks,
+  saveAsTemplate: a.saveAsTemplate && b.saveAsTemplate,
+  finance: a.finance && b.finance,
+  archive: a.archive && b.archive,
+  delete: a.delete && b.delete,
+  move: a.move && b.move,
+  assignPm: a.assignPm && b.assignPm,
+  insights: a.insights && b.insights,
+  files: a.files && b.files,
+  updates: a.updates && b.updates,
+  docs: a.docs && b.docs,
+  roadmap: a.roadmap && b.roadmap,
+  workload: a.workload && b.workload,
+});
+
+/**
+ * A project member limited to some phases or tasks by an access override works on them like a plain
+ * project Member (a guest keeps their guest limits): never more than they had, no project management,
+ * Project Manager or finance elevation. Pure; a no-op without a 'phases'/'tasks' override.
+ */
+export const capProjectAccessForOverride = (access: IProjectAccess): IProjectAccess => {
+  if (!isScopedOverrideLevel(access.overrideLevel) || !access.isProjectMember) return access;
+  return {
+    ...access,
+    isProjectManager: false,
+    financeAccess: false,
+    permissions: andPermissions(access.permissions, access.isGuest ? guestPermissions() : memberPermissions()),
+  };
+};
+
 const isProjectManagerAccessLevel = (accessLevel: string | null): boolean =>
   (accessLevel || "").toUpperCase() === "PROJECT_MANAGER";
 
@@ -213,6 +262,10 @@ const isProjectManagerAccessLevel = (accessLevel: string | null): boolean =>
  * - Guest (team or project) never receives PM elevation even if access level is PM
  * - Member/Team Lead + PROJECT_MANAGER → union of role baseline + PM preset
  * - finance only when PM elevation applies and finance_access is true (Admins always)
+ * - access overrides (project-access-overrides.ts; never for Owner/Admin): 'none' denies everything;
+ *   'whole_project' gives a non-member the rights of a plain project Member; 'phases'/'tasks' give a
+ *   non-member the phase-only rights and cap a member to plain Member rights
+ *   (capProjectAccessForOverride)
  */
 export const buildProjectAccess = (
   ctx: IProjectMembershipContext
@@ -226,12 +279,17 @@ export const buildProjectAccess = (
   const financeAccess =
     isProjectManager && ctx.financeAccess === true;
 
+  const isAdmin = teamRole === TEAM_ROLE_NAMES.OWNER || teamRole === TEAM_ROLE_NAMES.ADMIN;
+  // Owners/Admins are never limited by an access override.
+  const overrideLevel = isAdmin ? null : ctx.overrideLevel ?? null;
+
   const base: IProjectAccess = {
     teamRole,
     isProjectManager,
     financeAccess: false,
     isGuest,
     isProjectMember,
+    overrideLevel,
     canCreateProjectsFromTemplates:
       !isGuest && ctx.canCreateProjectsFromTemplates === true,
     permissions: { ...DENIED_PERMISSIONS },
@@ -241,12 +299,14 @@ export const buildProjectAccess = (
     return base;
   }
 
+  // Access override 'none': no access to the project at all, member or not.
+  if (overrideLevel === ACCESS_OVERRIDE_LEVELS.NONE) {
+    return { ...base, isProjectMember: false, isProjectManager: false, canCreateProjectsFromTemplates: false };
+  }
+
   if (!isProjectMember) {
     // Owner/Admin may still manage projects they are not listed on (team-wide).
-    if (
-      teamRole === TEAM_ROLE_NAMES.OWNER ||
-      teamRole === TEAM_ROLE_NAMES.ADMIN
-    ) {
+    if (isAdmin) {
       return {
         ...base,
         isProjectMember: true,
@@ -256,9 +316,30 @@ export const buildProjectAccess = (
       };
     }
 
+    // Access override 'whole_project' for a non-member: the rights of a plain project Member.
+    if (overrideLevel === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT && !isGuest) {
+      return {
+        ...base,
+        isProjectMember: true,
+        isProjectManager: false,
+        canCreateProjectsFromTemplates: false,
+        permissions: memberPermissions(),
+      };
+    }
+
+    // Access override 'phases'/'tasks' for a non-member: phase-only rights on what they see.
+    if (isScopedOverrideLevel(overrideLevel) && !isGuest) {
+      return {
+        ...base,
+        isPhaseOnly: true,
+        canCreateProjectsFromTemplates: false,
+        permissions: phaseOnlyPermissions(),
+      };
+    }
+
     // Not a project member but assigned to phases of the project: phase-only access, whatever the
     // team role (a Team Lead included). Guests never get it.
-    if (ctx.isPhaseOnly === true && !isGuest) {
+    if (ctx.isPhaseOnly === true && !isGuest && !overrideLevel) {
       return {
         ...base,
         isPhaseOnly: true,
@@ -272,10 +353,7 @@ export const buildProjectAccess = (
     return base;
   }
 
-  if (
-    teamRole === TEAM_ROLE_NAMES.OWNER ||
-    teamRole === TEAM_ROLE_NAMES.ADMIN
-  ) {
+  if (isAdmin) {
     return {
       ...base,
       financeAccess: true,
@@ -285,13 +363,13 @@ export const buildProjectAccess = (
   }
 
   if (isGuest) {
-    return {
+    return capProjectAccessForOverride({
       ...base,
       isProjectManager: false,
       financeAccess: false,
       canCreateProjectsFromTemplates: false,
       permissions: guestPermissions(),
-    };
+    });
   }
 
   let permissions =
@@ -306,13 +384,13 @@ export const buildProjectAccess = (
     );
   }
 
-  return {
+  return capProjectAccessForOverride({
     ...base,
     financeAccess,
     canCreateProjectsFromTemplates:
       base.canCreateProjectsFromTemplates || teamRole === TEAM_ROLE_NAMES.TEAM_LEAD,
     permissions,
-  };
+  });
 };
 
 /** Membership columns read for one user on one project (see buildProjectMembershipColumnsSql). */
@@ -326,6 +404,8 @@ export interface IProjectMembershipRow {
   is_project_member: boolean;
   is_phase_only: boolean;
   project_team_id: string | null;
+  /** Effective access override level (project-access-overrides.ts), null = automatic. */
+  override_level?: string | null;
 }
 
 /**
@@ -343,6 +423,7 @@ export const buildProjectMembershipColumnsSql = (): string => `
         AS can_create_projects_from_templates,
       (pm.id IS NOT NULL) AS is_project_member,
       ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
+      ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level,
       p.team_id AS project_team_id`;
 
 export interface IMembershipAccess {
@@ -408,10 +489,12 @@ export const accessFromMembershipRow = (
     canCreateProjectsFromTemplates: !!row.can_create_projects_from_templates,
     isProjectMember: !!row.is_project_member,
     isPhaseOnly: !!row.is_phase_only,
+    overrideLevel: toAccessOverrideLevel(row.override_level),
   });
   return {
     access,
-    needsRoleGrants: !!row.active && teamRole !== TEAM_ROLE_NAMES.OWNER && teamRole !== TEAM_ROLE_NAMES.ADMIN,
+    needsRoleGrants: !!row.active && teamRole !== TEAM_ROLE_NAMES.OWNER && teamRole !== TEAM_ROLE_NAMES.ADMIN
+      && access.overrideLevel !== ACCESS_OVERRIDE_LEVELS.NONE,
   };
 };
 
@@ -431,7 +514,7 @@ export const applyProjectRoleGrants = (
   if (access.isGuest || !access.isProjectMember) return access;
   const hasMembers = granted.has(PROJECT_ROLE_PERMISSIONS.MANAGE_MEMBERS);
   const hasFinance = granted.has(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT_FINANCE);
-  return {
+  return capProjectAccessForOverride({
     ...access,
     financeAccess: hasFinance,
     permissions: {
@@ -446,7 +529,7 @@ export const applyProjectRoleGrants = (
       archive: granted.has(PROJECT_ROLE_PERMISSIONS.ARCHIVE_PROJECT),
       delete: granted.has(PROJECT_ROLE_PERMISSIONS.DELETE_PROJECT),
     },
-  };
+  });
 };
 
 /**

@@ -38,6 +38,7 @@
   "eventProjectMemberRemoved": "Aus dem Projekt entfernt",
   "eventProjectSettingChanged": "Projekteinstellung geändert",
   "eventMemberPermissionChanged": "Mitgliedsberechtigung geändert",
+  "eventProjectAccessChanged": "Projektzugriff geändert",
   "statEvents": "Ereignisse ({{range}})",
   "statFailedLogins": "Fehlgeschlagene Anmeldungen",
   "statPermissionChanges": "Berechtigungsänderungen",

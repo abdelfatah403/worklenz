@@ -5,6 +5,14 @@ import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { buildAccessOverview } from "../services/access-overview.service";
+import {
+  AccessOverrideError,
+  deleteOverride,
+  getOverrideDetails,
+  searchProjectTasks,
+  searchTeamProjects,
+  setOverride,
+} from "../services/project-access-override.service";
 import { endViewAsSession, startViewAsSession } from "../services/view-as.service";
 import { canUseViewAs, isUuid, loadViewAsTarget, toViewAsSessionInfo } from "../shared/view-as";
 
@@ -25,6 +33,16 @@ export const accessOverviewAdminValidator = (
   return next();
 };
 
+/** Answers a validation / lookup failure of the access override service with its status. */
+const sendOverrideError = (res: IWorkLenzResponse, error: unknown): IWorkLenzResponse => {
+  if (error instanceof AccessOverrideError) {
+    return res.status(error.status).send(new ServerResponse(false, null, error.message));
+  }
+  throw error;
+};
+
+type AdminUser = NonNullable<IWorkLenzRequest["user"]>;
+
 /**
  * Admin Center > Access Overview and "View as" (read-only impersonation).
  * See services/access-overview.service.ts and shared/view-as.ts.
@@ -35,6 +53,61 @@ export default class AccessOverviewController extends WorklenzControllerBase {
   public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const overview = await buildAccessOverview(req.user as NonNullable<IWorkLenzRequest["user"]>);
     return res.status(200).send(new ServerResponse(true, overview));
+  }
+
+  /** GET /admin-center/access-overview/members/:teamMemberId/projects/:projectId — access, override and grants. */
+  @HandleExceptions()
+  public static async getProjectAccess(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    try {
+      const details = await getOverrideDetails(req.user as AdminUser, req.params.teamMemberId, req.params.projectId);
+      return res.status(200).send(new ServerResponse(true, details));
+    } catch (error) {
+      return sendOverrideError(res, error);
+    }
+  }
+
+  /**
+   * PUT /admin-center/access-overview/members/:teamMemberId/projects/:projectId
+   * { level: whole_project | phases | tasks | none, phase_ids?, task_ids? } — sets the override.
+   * Also used for "+ Add project" (a project the person has no access to yet).
+   */
+  @HandleExceptions()
+  public static async setProjectAccess(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    try {
+      const details = await setOverride(req.user as AdminUser, req.params.teamMemberId, req.params.projectId, req.body);
+      return res.status(200).send(new ServerResponse(true, details));
+    } catch (error) {
+      return sendOverrideError(res, error);
+    }
+  }
+
+  /** DELETE /admin-center/access-overview/members/:teamMemberId/projects/:projectId — back to Automatic. */
+  @HandleExceptions()
+  public static async resetProjectAccess(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    try {
+      const details = await deleteOverride(req.user as AdminUser, req.params.teamMemberId, req.params.projectId);
+      return res.status(200).send(new ServerResponse(true, details));
+    } catch (error) {
+      return sendOverrideError(res, error);
+    }
+  }
+
+  /** GET /admin-center/access-overview/projects/:projectId/tasks?search=&page=&size= — task picker. */
+  @HandleExceptions()
+  public static async searchTasks(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    try {
+      const result = await searchProjectTasks(req.user as AdminUser, req.params.projectId, req.query);
+      return res.status(200).send(new ServerResponse(true, result));
+    } catch (error) {
+      return sendOverrideError(res, error);
+    }
+  }
+
+  /** GET /admin-center/access-overview/projects?search= — project picker for "+ Add project". */
+  @HandleExceptions()
+  public static async searchProjects(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const projects = await searchTeamProjects(req.user as AdminUser, req.query);
+    return res.status(200).send(new ServerResponse(true, projects));
   }
 
   /** POST /admin-center/view-as/start { team_member_id } */

@@ -19,12 +19,17 @@ import {
 } from "../shared/assignee-task-scope";
 import { getMyTeamMemberIds } from "../shared/my-team-scope";
 import {
-  buildAssignedPhaseIdsSql,
   buildIsPhaseOnlyAssigneeSql,
   buildPhaseOnlyAccessConditionSql,
+  buildScopedPhaseIdsSql,
   IPhaseOnlyRow,
   phaseOnlyAccessFromRow,
 } from "../shared/phase-only-access";
+import {
+  AccessOverrideLevel,
+  buildEffectiveOverrideLevelSql,
+  toAccessOverrideLevel,
+} from "../shared/project-access-overrides";
 import {
   buildPhaseVisibilityColumnsSql,
   IPhaseVisibilityRow,
@@ -64,8 +69,9 @@ import { buildActiveMemberRowsSql, buildMemberSession, IMemberSessionRow } from 
  * describeMemberProjectAccess calls the per-request helpers for one pair; the specs check both agree.
  *
  * Owners/Admins see every project. For everyone else the candidates are the projects they are a
- * member of or hold phase-only access to; any other project is invisible to them (same as the
- * project list filter).
+ * member of, hold phase-only access to or have an access override on (set from this page,
+ * project-access-overrides.ts); any other project is invisible to them (same as the project list
+ * filter). Every project line says whether its access comes from an override ("Set by admin").
  */
 
 export type OverviewRole = "Owner" | "Admin" | "Team Lead" | "Member" | "Guest";
@@ -73,6 +79,15 @@ export type OverviewRole = "Owner" | "Admin" | "Team Lead" | "Member" | "Guest";
 export interface IAccessOverviewPhase {
   id: string;
   name: string;
+}
+
+/** An access override on a project line ("Set by admin"). */
+export interface IAccessOverviewOverride {
+  level: AccessOverrideLevel;
+  updated_at: string;
+  updated_by_name: string | null;
+  /** 'tasks' overrides: how many tasks are granted. */
+  granted_task_count: number;
 }
 
 export interface IAccessOverviewProject {
@@ -83,6 +98,8 @@ export interface IAccessOverviewProject {
   phases: IAccessOverviewPhase[];
   phase_grouping_limited: boolean;
   tabs: IProjectTabsAccess;
+  /** The override behind this line, or null when access comes from membership ("Automatic"). */
+  override: IAccessOverviewOverride | null;
 }
 
 export interface IAccessOverviewMember {
@@ -130,6 +147,11 @@ interface IPairRow {
   visibility: IPhaseVisibilityRow | null;
   po_team_member_id: string | null;
   po_phase_ids: string[] | null;
+  po_override_level: string | null;
+  ov_level: string | null;
+  ov_updated_at: string | null;
+  ov_updated_by_name: string | null;
+  ov_granted_task_count: number | null;
 }
 
 /**
@@ -146,25 +168,36 @@ const buildPairsSql = (): string => `
          row_to_json(s) AS scope,
          row_to_json(v) AS visibility,
          po.team_member_id AS po_team_member_id,
-         po.phase_ids AS po_phase_ids
+         po.phase_ids AS po_phase_ids,
+         po.override_level AS po_override_level,
+         pao.level AS ov_level,
+         pao.updated_at AS ov_updated_at,
+         ov_by.name AS ov_updated_by_name,
+         CASE WHEN pao.level = 'tasks' THEN (
+           SELECT COUNT(*)::INT FROM project_access_task_grants patg
+           WHERE patg.project_id = p.id AND patg.team_member_id = tm.id
+         ) END AS ov_granted_task_count
   FROM team_members tm
          JOIN teams t ON t.id = tm.team_id
          LEFT JOIN roles r ON r.id = tm.role_id
          JOIN projects p ON p.team_id = tm.team_id AND p.deleted_at IS NULL
          LEFT JOIN project_members pm ON pm.team_member_id = tm.id AND pm.project_id = p.id
          LEFT JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
+         LEFT JOIN project_access_overrides pao ON pao.project_id = p.id AND pao.team_member_id = tm.id
+         LEFT JOIN users ov_by ON ov_by.id = pao.updated_by
          LEFT JOIN LATERAL (SELECT ${buildProjectMembershipColumnsSql()}) m ON TRUE
          LEFT JOIN LATERAL (SELECT ${buildAssigneeScopeColumnsSql("tm.user_id", "r")}) s ON TRUE
          LEFT JOIN LATERAL (SELECT ${buildPhaseVisibilityColumnsSql()}) v ON TRUE
          LEFT JOIN LATERAL (
            SELECT tm.id AS team_member_id,
-                  ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) AS phase_ids
+                  ARRAY(${buildScopedPhaseIdsSql("p.id", "tm.id")}) AS phase_ids,
+                  ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level
            WHERE ${buildPhaseOnlyAccessConditionSql("tm.user_id")}
          ) po ON TRUE
   WHERE tm.team_id = $1::UUID
     AND tm.id = ANY($2::UUID[])
     AND tm.active IS TRUE
-    AND (pm.id IS NOT NULL OR ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")})
+    AND (pm.id IS NOT NULL OR pao.id IS NOT NULL OR ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")})
   ORDER BY p.name ASC
 `;
 
@@ -206,7 +239,9 @@ const classifyPairs = async (
     const session = sessionOf(row);
     const membership = accessFromMembershipRow(session, row.membership ?? undefined);
     const phaseOnly = phaseOnlyAccessFromRow(
-      row.po_team_member_id ? ({ team_member_id: row.po_team_member_id, phase_ids: row.po_phase_ids } as IPhaseOnlyRow) : undefined
+      row.po_team_member_id
+        ? ({ team_member_id: row.po_team_member_id, phase_ids: row.po_phase_ids, override_level: row.po_override_level } as IPhaseOnlyRow)
+        : undefined
     );
     return { row, session, membership, phaseOnly };
   });
@@ -252,6 +287,18 @@ export const describeMemberProjectAccess = async (session: IPassportSession, pro
     resolvePhaseVisibility(session, projectId),
   ]);
   return classifyProjectAccess(access, scope, visibility);
+};
+
+/** The override of a pair row ("Set by admin"), or null when there is none. */
+const toOverviewOverride = (row: IPairRow): IAccessOverviewOverride | null => {
+  const level = toAccessOverrideLevel(row.ov_level);
+  if (!level) return null;
+  return {
+    level,
+    updated_at: row.ov_updated_at ? new Date(row.ov_updated_at).toISOString() : new Date(0).toISOString(),
+    updated_by_name: row.ov_updated_by_name ?? null,
+    granted_task_count: Number(row.ov_granted_task_count ?? 0),
+  };
 };
 
 const toMemberEntry = (
@@ -327,6 +374,7 @@ export const buildAccessOverview = async (actor: IPassportSession): Promise<IAcc
       phases,
       phase_grouping_limited: classification.phaseGroupingLimited,
       tabs: classification.tabs,
+      override: toOverviewOverride(candidate),
     });
     projectsByMember.set(candidate.team_member_id, list);
   }

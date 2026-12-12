@@ -5,14 +5,20 @@ import type { ILocalSession } from '@/types/auth/local-session.types';
 import type { IAccessOverview, IAccessOverviewMember } from '@/types/admin-center/access-overview.types';
 import { createAuthService } from '@/services/auth/auth.service';
 
-const { getOverview, startViewAs, mockSession } = vi.hoisted(() => ({
+const { getOverview, getProjectAccess, startViewAs, mockSession } = vi.hoisted(() => ({
   getOverview: vi.fn(),
+  getProjectAccess: vi.fn(),
   startViewAs: vi.fn(),
   mockSession: { current: null as ILocalSession | null },
 }));
 
 vi.mock('@/api/admin-center/access-overview.api.service', () => ({
-  accessOverviewApiService: { getOverview },
+  accessOverviewApiService: {
+    getOverview,
+    getProjectAccess,
+    searchProjects: vi.fn().mockResolvedValue({ done: true, body: [] }),
+    searchProjectTasks: vi.fn().mockResolvedValue({ done: true, body: { total: 0, data: [] } }),
+  },
 }));
 
 vi.mock('@/utils/view-as', () => ({ startViewAs }));
@@ -103,6 +109,34 @@ const OVERVIEW: IAccessOverview = {
         { project_id: 'p3', project_name: 'Project Y', kind: 'member_assigned_tasks', level: 'tasks', phases: [], phase_grouping_limited: false, tabs: TABS },
       ],
     }),
+    member({
+      team_member_id: 'tm-hossam',
+      name: 'Hossam Set',
+      access_type: 'tasks',
+      counts: { whole_projects: 0, phase_projects: 0, phases: 0, task_projects: 1 },
+      projects: [
+        {
+          project_id: 'p1',
+          project_name: 'Amlak Taiba 15',
+          kind: 'selected_tasks',
+          level: 'tasks',
+          phases: [],
+          phase_grouping_limited: true,
+          tabs: TABS,
+          override: { level: 'tasks', updated_at: '2026-12-12T09:00:00.000Z', updated_by_name: 'Admin Ann', granted_task_count: 3 },
+        },
+        {
+          project_id: 'p2',
+          project_name: 'Project X',
+          kind: 'no_access',
+          level: null,
+          phases: [],
+          phase_grouping_limited: false,
+          tabs: TABS,
+          override: { level: 'none', updated_at: '2026-12-12T09:00:00.000Z', updated_by_name: 'Admin Ann', granted_task_count: 0 },
+        },
+      ],
+    }),
   ],
 };
 
@@ -188,6 +222,52 @@ describe('Access Overview page', () => {
     expect(within(rowOf('Admin Ann')).getByRole('button', { name: /View Worklenz as Admin Ann/ })).toBeDisabled();
     fireEvent.click(within(rowOf('Phase Pia')).getByRole('button', { name: /View Worklenz as Phase Pia/ }));
     await waitFor(() => expect(startViewAs).toHaveBeenCalledWith('tm-phase'));
+  });
+
+  it('marks lines set by an admin ("Set by admin") and leaves automatic lines unmarked', async () => {
+    render(<AccessOverviewPage />);
+    await screen.findByText('Lead Lina');
+    const hossam = rowOf('Hossam Set');
+    expect(within(hossam).getAllByTestId('override-marker')).toHaveLength(2);
+    expect(within(hossam).getByText(/Selected tasks \(3\) and their assigned tasks/)).toBeInTheDocument();
+    expect(within(hossam).getByText(/— No access/)).toBeInTheDocument();
+    expect(within(rowOf('Lead Lina')).queryByTestId('override-marker')).not.toBeInTheDocument();
+  });
+
+  it('filters "Overridden only"', async () => {
+    render(<AccessOverviewPage />);
+    await screen.findByText('Lead Lina');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Overridden only' }));
+    await waitFor(() => expect(screen.queryByText('Lead Lina')).not.toBeInTheDocument());
+    expect(screen.getByText('Hossam Set')).toBeInTheDocument();
+    const { filterAccessOverviewMembers, DEFAULT_FILTERS } = await import('./access-overview-filters');
+    expect(
+      filterAccessOverviewMembers(OVERVIEW.members, { ...DEFAULT_FILTERS, overriddenOnly: true }).map(m => m.name)
+    ).toEqual(['Hossam Set']);
+  });
+
+  it('opens the Edit drawer from a project line and "+ Add project", never for an admin', async () => {
+    getProjectAccess.mockReturnValue(new Promise(() => undefined));
+    render(<AccessOverviewPage />);
+    await screen.findByText('Lead Lina');
+    const admin = rowOf('Admin Ann');
+    expect(within(admin).getByText('All projects (Admin — full access)')).toBeInTheDocument();
+    expect(within(admin).queryByRole('button', { name: /Edit access/ })).not.toBeInTheDocument();
+    expect(within(admin).queryByRole('button', { name: /Add access to a project/ })).not.toBeInTheDocument();
+
+    fireEvent.click(within(rowOf('Lead Lina')).getByRole('button', { name: 'Edit access to Amlak Taiba 15' }));
+    await waitFor(() => expect(getProjectAccess).toHaveBeenCalledWith('tm-lead', 'p1'));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Edit access');
+  });
+
+  it('"+ Add project" opens the drawer with a project picker', async () => {
+    render(<AccessOverviewPage />);
+    await screen.findByText('Lead Lina');
+    fireEvent.click(within(rowOf('Phase Pia')).getByRole('button', { name: 'Add access to a project for Phase Pia' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Add access to a project')).toBeInTheDocument();
+    expect(within(dialog).getByText('Choose a project to give access to.')).toBeInTheDocument();
+    expect(getProjectAccess).not.toHaveBeenCalled();
   });
 
   it('shows an error state with retry', async () => {

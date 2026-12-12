@@ -2,6 +2,12 @@ import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
 import { getMyTeamMemberIds } from "./my-team-scope";
 import { resolvePhaseOnlyAccess } from "./phase-only-access";
+import {
+  ACCESS_OVERRIDE_LEVELS,
+  buildEffectiveOverrideLevelSql,
+  buildGrantedTaskIdsSql,
+  toAccessOverrideLevel,
+} from "./project-access-overrides";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
 
 /**
@@ -19,6 +25,11 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
  *
  * Phase-only access (phase-only-access.ts): someone who is not a project member but is assigned to
  * phases of the project sees exactly those phases (whether or not they have tasks in them).
+ *
+ * Access overrides (project-access-overrides.ts; never for Owner/Admin) come first, guests and Project
+ * Managers included: 'whole_project' shows every phase (a Team Lead included), 'phases' exactly the
+ * granted phases plus the phases they are an assignee of, 'tasks' the phases holding the tasks they see
+ * (assigned or granted), and 'none' nothing.
  */
 
 export type PhaseVisibility =
@@ -26,8 +37,9 @@ export type PhaseVisibility =
   /**
    * `memberIds`: the team members whose tasks decide which phases are shown.
    * `phaseIds`: phase-only access — exactly these phases are shown (memberIds is then empty).
+   * `includeGrants`: a 'tasks' access override — phases holding tasks granted to `memberIds` count too.
    */
-  | { restricted: true; memberIds: string[]; phaseIds?: string[] };
+  | { restricted: true; memberIds: string[]; phaseIds?: string[]; includeGrants?: boolean };
 
 const UNRESTRICTED: PhaseVisibility = { restricted: false };
 
@@ -38,14 +50,16 @@ const UNRESTRICTED: PhaseVisibility = { restricted: false };
  */
 export const buildPhaseHasMemberTasksClause = (
   phaseIdExpression: string,
-  memberIdsParam: string
+  memberIdsParam: string,
+  includeGrants = false
 ): string => `EXISTS (
   SELECT 1
   FROM task_phase tp
   JOIN tasks t ON t.id = tp.task_id AND t.archived IS FALSE
   WHERE tp.phase_id = ${phaseIdExpression}
     AND (
-      EXISTS (
+      ${includeGrants ? `t.id IN (${buildGrantedTaskIdsSql(`ANY(${memberIdsParam}::UUID[])`)})
+      OR ` : ""}EXISTS (
         SELECT 1 FROM tasks_assignees ta
         WHERE ta.task_id = t.id
           AND ta.team_member_id = ANY(${memberIdsParam}::UUID[])
@@ -65,6 +79,8 @@ export interface IPhaseVisibilityRow {
   team_member_id: string;
   role_name: string | null;
   is_exempt: boolean;
+  /** Effective access override level (project-access-overrides.ts), null = automatic. */
+  override_level?: string | null;
 }
 
 /**
@@ -84,11 +100,23 @@ export const buildPhaseVisibilityColumnsSql = (): string => `
                   AND pm.team_member_id = tm.id
                   AND pal.key IN ('PROJECT_MANAGER', 'GUEST')
               )
-            ) AS is_exempt`;
+            ) AS is_exempt,
+            ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level`;
 
 /** Whether resolvePhaseVisibility needs the Team Lead's reports for this row (pure). */
 export const phaseVisibilityNeedsReports = (row: IPhaseVisibilityRow | undefined): boolean =>
-  !!row && !row.is_exempt && normalizeTeamRoleName(row.role_name) === TEAM_ROLE_NAMES.TEAM_LEAD;
+  !!row && !row.is_exempt && !toAccessOverrideLevel(row.override_level) &&
+  normalizeTeamRoleName(row.role_name) === TEAM_ROLE_NAMES.TEAM_LEAD;
+
+/** Whether resolvePhaseVisibility needs the phase-scoped phases (resolvePhaseOnlyAccess) for this row. */
+export const phaseVisibilityNeedsPhaseOnly = (row: IPhaseVisibilityRow | undefined): boolean => {
+  if (!row) return false;
+  const role = normalizeTeamRoleName(row.role_name);
+  if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN) return false;
+  const override = toAccessOverrideLevel(row.override_level);
+  if (override) return override === ACCESS_OVERRIDE_LEVELS.PHASES;
+  return !row.is_exempt;
+};
 
 /**
  * Phase visibility from the row of buildPhaseVisibilityColumnsSql, the phase-only phases (null when
@@ -108,6 +136,18 @@ export const phaseVisibilityFromRow = (
 
   const role = normalizeTeamRoleName(row.role_name);
   if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN) return UNRESTRICTED;
+
+  // Access override set by an Owner/Admin: decides before the PM / guest exemption and the role.
+  const override = toAccessOverrideLevel(row.override_level);
+  if (override === ACCESS_OVERRIDE_LEVELS.NONE) return { restricted: true, memberIds: [], phaseIds: [] };
+  if (override === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) return UNRESTRICTED;
+  if (override === ACCESS_OVERRIDE_LEVELS.PHASES) {
+    return { restricted: true, memberIds: [], phaseIds: phaseOnlyPhaseIds ?? [] };
+  }
+  if (override === ACCESS_OVERRIDE_LEVELS.TASKS) {
+    return { restricted: true, memberIds: [row.team_member_id], includeGrants: true };
+  }
+
   if (row.is_exempt) return UNRESTRICTED;
 
   if (phaseOnlyPhaseIds) return { restricted: true, memberIds: [], phaseIds: phaseOnlyPhaseIds };
@@ -140,12 +180,11 @@ export const resolvePhaseVisibility = async (
   const row = result.rows[0] as IPhaseVisibilityRow | undefined;
   if (!row) return phaseVisibilityFromRow(user, row, null, []);
 
-  const role = normalizeTeamRoleName(row.role_name);
-  if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN || row.is_exempt) {
+  if (!phaseVisibilityNeedsPhaseOnly(row) && !phaseVisibilityNeedsReports(row)) {
     return phaseVisibilityFromRow(user, row, null, []);
   }
 
-  const phaseOnly = await resolvePhaseOnlyAccess(user.id, projectId);
+  const phaseOnly = phaseVisibilityNeedsPhaseOnly(row) ? await resolvePhaseOnlyAccess(user.id, projectId) : null;
   const reports =
     !phaseOnly && phaseVisibilityNeedsReports(row) && user.team_id
       ? await getMyTeamMemberIds(row.team_member_id, user.team_id)
@@ -171,7 +210,7 @@ export const buildPhaseVisibilityFilter = (
     return { clause: `AND ${phaseIdExpression} = ANY(${param}::UUID[])`, value: visibility.phaseIds };
   }
   return {
-    clause: `AND ${buildPhaseHasMemberTasksClause(phaseIdExpression, param)}`,
+    clause: `AND ${buildPhaseHasMemberTasksClause(phaseIdExpression, param, visibility.includeGrants === true)}`,
     value: visibility.memberIds,
   };
 };
@@ -191,7 +230,7 @@ export const getVisiblePhaseIds = async (
     `SELECT pp.id
      FROM project_phases pp
      WHERE pp.id = ANY($1::UUID[])
-       AND ${buildPhaseHasMemberTasksClause("pp.id", "$2")}`,
+       AND ${buildPhaseHasMemberTasksClause("pp.id", "$2", visibility.includeGrants === true)}`,
     [phaseIds, visibility.memberIds]
   );
   return new Set(result.rows.map((row: { id: string }) => row.id));

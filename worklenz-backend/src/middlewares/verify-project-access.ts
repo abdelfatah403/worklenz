@@ -8,6 +8,7 @@ import {NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE} from "../shared/guest
 import { checkProjectRolePermission } from "../shared/project-role-permissions";
 import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "../shared/organization-permissions";
 import { resolvePhaseOnlyAccess } from "../shared/phase-only-access";
+import { ACCESS_OVERRIDE_LEVELS, resolveUserOverrideLevel } from "../shared/project-access-overrides";
 
 export interface VerifyProjectAccessOptions {
   /**
@@ -28,6 +29,10 @@ export interface VerifyProjectAccessOptions {
  * - Member: Can only access projects they are explicitly added to as project members
  * - Phase-only assignee (not a project member, assigned to phases of the project): only where the
  *   route opts in with `{ allowPhaseOnly: true }` (endpoints scoped to their phases)
+ * - Access overrides set by an Owner/Admin (project-access-overrides.ts; never limit Owners/Admins):
+ *   'none' denies everyone, project members included; 'whole_project' lets a non-member in like a
+ *   project member; 'phases' / 'tasks' let a non-member in on the routes that allow phase-only access
+ *   (those routes scope what they return to the caller's phases / tasks)
  *
  * Usage:
  * - For project ID in URL params: verifyProjectAccess('params', 'id')
@@ -184,6 +189,15 @@ export default function verifyProjectAccess(
         return next();
       }
 
+      // Access override set by an Owner/Admin: 'none' takes the project away, members included.
+      const overrideLevel = await resolveUserOverrideLevel(userId, projectId);
+      if (overrideLevel === ACCESS_OVERRIDE_LEVELS.NONE) {
+        logUnauthorizedAccess(userId, teamId, 'project', projectId, req.path, 'ACCESS_OVERRIDE_NONE');
+        return res.status(403).send(
+          new ServerResponse(false, null, "You do not have permission to access this project")
+        );
+      }
+
       // Members and Team Leads: they must be explicitly assigned to the project
       const projectMemberQuery = `
         SELECT 1
@@ -201,8 +215,17 @@ export default function verifyProjectAccess(
         return next();
       }
 
-      // Phase-only access (assigned to phases, not a project member), on routes that allow it.
-      if (allowPhaseOnly && (await resolvePhaseOnlyAccess(userId, projectId))) {
+      // Access override 'whole_project' for a non-member: in like a project Member.
+      if (overrideLevel === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) {
+        return next();
+      }
+
+      // Phase-only access (assigned to phases, or a 'phases' override) and 'tasks' overrides, on
+      // routes that allow it.
+      if (
+        allowPhaseOnly &&
+        (overrideLevel === ACCESS_OVERRIDE_LEVELS.TASKS || (await resolvePhaseOnlyAccess(userId, projectId)))
+      ) {
         return next();
       }
 
@@ -315,6 +338,12 @@ export async function userHasProjectAccessInTeam(
     if (isOwner || isAdmin) {
       return true;
     }
+
+    // Access override set by an Owner/Admin (project-access-overrides.ts).
+    const overrideLevel = await resolveUserOverrideLevel(userId, projectId);
+    if (overrideLevel === ACCESS_OVERRIDE_LEVELS.NONE) return false;
+    if (overrideLevel === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) return true;
+    if (allowPhaseOnly && overrideLevel === ACCESS_OVERRIDE_LEVELS.TASKS) return true;
 
     // Check if user is a Team Lead in that team (by role name or legacy admin_role flag)
     const teamLeadQuery = `

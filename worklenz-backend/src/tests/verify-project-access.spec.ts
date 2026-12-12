@@ -11,6 +11,14 @@ jest.mock("../shared/utils", () => ({
 jest.mock("../shared/project-role-permissions", () => ({
   checkProjectRolePermission: jest.fn().mockResolvedValue({ allowed: true }),
 }));
+// Access overrides (Admin Center > Access Overview > Edit) are looked up separately; none by default.
+jest.mock("../shared/project-access-overrides", () => ({
+  ...jest.requireActual("../shared/project-access-overrides"),
+  resolveUserOverrideLevel: jest.fn().mockResolvedValue(null),
+}));
+jest.mock("../shared/phase-only-access", () => ({
+  resolvePhaseOnlyAccess: jest.fn().mockResolvedValue(null),
+}));
 
 import db from "../config/db";
 import verifyProjectAccess, {
@@ -20,8 +28,10 @@ import verifyProjectAccess, {
 } from "../middlewares/verify-project-access";
 import { createMockRequest, createMockResponse } from "./utils/express-mock";
 import { createQueryResult } from "./utils/db-mock";
+import { resolveUserOverrideLevel } from "../shared/project-access-overrides";
 
 const mockedDb = db as jest.Mocked<typeof db>;
+const mockedOverride = resolveUserOverrideLevel as jest.Mock;
 
 describe("verify-project-access middleware", () => {
   beforeEach(() => {
@@ -230,6 +240,43 @@ describe("verify-project-access middleware", () => {
       expect(res.statusCode).toBe(403);
       expect(res.body.message).toContain("permission to access this project");
       expect(next).not.toHaveBeenCalled();
+    });
+
+    describe("access overrides", () => {
+      afterEach(() => mockedDb.query.mockReset());
+
+      const run = async (level: string | null, isMember: boolean, allowPhaseOnly = false) => {
+        mockedOverride.mockResolvedValueOnce(level);
+        const req = createMockRequest({ user: { id: "u-member", team_id: "t-1" }, params: { id: "p-1" } });
+        const res = createMockResponse();
+        const next = jest.fn();
+        mockedDb.query
+          .mockResolvedValueOnce(createQueryResult([{ id: 1 }])) // active member
+          .mockResolvedValueOnce(createQueryResult([{ team_id: "t-1" }])) // project team
+          .mockResolvedValueOnce(createQueryResult([])); // not an admin-flagged role
+        // 'none' refuses before project membership is read.
+        if (level !== "none") mockedDb.query.mockResolvedValueOnce(createQueryResult(isMember ? [{ id: 1 }] : []));
+        await verifyProjectAccess("params", "id", { allowPhaseOnly })(req, res, next);
+        return { res, next };
+      };
+
+      it("'none' refuses a project member", async () => {
+        const { res, next } = await run("none", true);
+        expect(res.statusCode).toBe(403);
+        expect(next).not.toHaveBeenCalled();
+      });
+
+      it("'whole_project' lets a non-member in on every route", async () => {
+        const { next } = await run("whole_project", false);
+        expect(next).toHaveBeenCalled();
+      });
+
+      it("'tasks' lets a non-member in only on routes that allow phase-only access", async () => {
+        expect((await run("tasks", false, true)).next).toHaveBeenCalled();
+        const { res, next } = await run("tasks", false, false);
+        expect(next).not.toHaveBeenCalled();
+        expect(res.statusCode).toBe(403);
+      });
     });
 
     it("handles auto team switch when project belongs to user's other team", async () => {

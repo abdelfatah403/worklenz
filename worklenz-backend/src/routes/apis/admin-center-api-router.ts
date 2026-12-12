@@ -37,6 +37,33 @@ adminCenterApiRouter.get(
   accessOverviewAdminValidator,
   safeControllerFunction(AccessOverviewController.get)
 );
+// Access Overview > Edit: per-person, per-project access overrides (Owner/Admin only; writes are
+// also refused while viewing as someone, like every write).
+adminCenterApiRouter.get(
+  "/access-overview/projects",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.searchProjects)
+);
+adminCenterApiRouter.get(
+  "/access-overview/projects/:projectId/tasks",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.searchTasks)
+);
+adminCenterApiRouter.get(
+  "/access-overview/members/:teamMemberId/projects/:projectId",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.getProjectAccess)
+);
+adminCenterApiRouter.put(
+  "/access-overview/members/:teamMemberId/projects/:projectId",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.setProjectAccess)
+);
+adminCenterApiRouter.delete(
+  "/access-overview/members/:teamMemberId/projects/:projectId",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.resetProjectAccess)
+);
 adminCenterApiRouter.post(
   "/view-as/start",
   accessOverviewAdminValidator,

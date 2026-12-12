@@ -90,11 +90,10 @@ describe("TVR-19 assignee-scope permission matrix", () => {
   });
 
   describe("role matrix — resolveAssigneeTaskScope when setting ON", () => {
-    it("Owner/Admin/Guest never apply filter (session short-circuit)", async () => {
+    it("Owner/Admin never apply filter (session short-circuit)", async () => {
       const roles = [
         session({ owner: true, role_name: "Owner" }),
         session({ is_admin: true, role_name: "Admin" }),
-        session({ is_guest: true }),
       ];
 
       for (const user of roles) {
@@ -103,6 +102,26 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         expect(mockedDb.query).not.toHaveBeenCalled();
         mockedDb.query.mockClear();
       }
+    });
+
+    it("Guest never applies the filter without an access override (checked in the DB: an override may limit them)", async () => {
+      mockedDb.query.mockResolvedValueOnce(
+        mockQueryResult([
+          {
+            restrict_on: true,
+            team_member_id: TEAM_MEMBER_ID,
+            is_privileged_role: false,
+            is_guest: true,
+            is_project_manager: false,
+            is_phase_only: false,
+            assigned_phase_ids: [],
+            override_level: null,
+          },
+        ])
+      );
+      const scope = await resolveAssigneeTaskScope(USER_ID, PROJECT_ID, session({ is_guest: true }));
+      expect(scope.applyFilter).toBe(false);
+      expect(mockedDb.query).toHaveBeenCalledTimes(1);
     });
 
     it("Team Lead who is a project member never applies the filter (checked in the DB for phase-only access)", async () => {
@@ -262,8 +281,14 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       ).toEqual({ clause: "", params: [] });
     });
 
-    it("Calendar / search multi-project clause skips for privileged session", () => {
-      expect(buildMultiProjectAssigneeScopeClause("t.id", 2, true)).toBe("");
+    it("Calendar / search multi-project clause skips for an Owner/Admin session", () => {
+      expect(buildMultiProjectAssigneeScopeClause("t.id", 2, true, true)).toBe("");
+    });
+
+    it("Calendar / search multi-project clause only applies access overrides for a Team Lead / Guest session", () => {
+      const clause = buildMultiProjectAssigneeScopeClause("t.id", 2, true);
+      expect(clause).toContain("project_access_overrides");
+      expect(clause).not.toContain("restrict_tasks_to_assignee");
     });
 
     it("Calendar / search multi-project clause includes Guest + privileged role + assignee visibility", () => {
@@ -298,7 +323,9 @@ describe("TVR-19 assignee-scope permission matrix", () => {
             is_project_manager: false,
             is_visible: false,
             is_directly_assigned: false,
-            is_parent_of_assigned_subtask: false,
+            is_parent_of_visible_subtask: false,
+            is_task_granted: false,
+            override_level: null,
             ...overrides,
           },
         ])
@@ -325,19 +352,19 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockViewRow({
         is_visible: true,
         is_directly_assigned: false,
-        is_parent_of_assigned_subtask: true,
+        is_parent_of_visible_subtask: true,
       });
       expect(await canUserViewTask(USER_ID, TASK_ID, member)).toBe(true);
 
       mockViewRow({
         is_directly_assigned: false,
-        is_parent_of_assigned_subtask: true,
+        is_parent_of_visible_subtask: true,
       });
       expect(await canUserEditTask(USER_ID, TASK_ID, member)).toBe(false);
 
       mockViewRow({
         is_directly_assigned: false,
-        is_parent_of_assigned_subtask: true,
+        is_parent_of_visible_subtask: true,
       });
       expect(
         await isAssigneeScopeReadonlyForTask(USER_ID, TASK_ID, member)
@@ -441,11 +468,33 @@ describe("TVR-19 assignee-scope permission matrix", () => {
     it.each([
       ["Owner", session({ owner: true, role_name: "Owner" })],
       ["Admin", session({ is_admin: true, role_name: "Admin" })],
-      ["Guest", session({ is_guest: true })],
     ] as const)("%s bypasses view/edit without DB visibility check", async (_label, user) => {
       expect(await canUserViewTask(USER_ID, TASK_ID, user)).toBe(true);
       expect(await canUserEditTask(USER_ID, TASK_ID, user)).toBe(true);
       expect(mockedDb.query).not.toHaveBeenCalled();
+    });
+
+    it("Guest sees and edits any task of their project without an access override", async () => {
+      const row = {
+        id: TASK_ID,
+        restrict_on: true,
+        team_member_id: TEAM_MEMBER_ID,
+        override_level: null,
+        is_phase_only: false,
+        in_assigned_phase: false,
+        is_guest: true,
+        is_privileged_role: false,
+        is_project_manager: false,
+        is_directly_assigned: false,
+        is_task_granted: false,
+        is_parent_of_visible_subtask: false,
+      };
+      mockedDb.query
+        .mockResolvedValueOnce(mockQueryResult([row]))
+        .mockResolvedValueOnce(mockQueryResult([row]));
+      const guest = session({ is_guest: true });
+      expect(await canUserViewTask(USER_ID, TASK_ID, guest)).toBe(true);
+      expect(await canUserEditTask(USER_ID, TASK_ID, guest)).toBe(true);
     });
 
     it("Team Lead (project member) sees and edits any task even when not assigned", async () => {
