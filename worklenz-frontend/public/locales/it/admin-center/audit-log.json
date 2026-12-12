@@ -104,5 +104,7 @@
   "retentionShortenTitle": "Ridurre la conservazione del registro di controllo?",
   "retentionShortenContent": "Le voci più vecchie di {{months}} verranno eliminate definitivamente nel ciclo di conservazione successivo. Questa operazione non può essere annullata.",
   "retentionShortenConfirm": "Ridurre la conservazione",
-  "cancel": "Annulla"
+  "cancel": "Annulla",
+  "eventViewAsStarted": "“Visualizza come” avviato",
+  "eventViewAsEnded": "“Visualizza come” terminato"
 }

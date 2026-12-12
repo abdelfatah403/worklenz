@@ -15,6 +15,7 @@ import phoneNumberValidator from "../../middlewares/validators/phone-number-vali
 import idParamValidator from "../../middlewares/validators/id-param-validator";
 import { requireFeature } from "../../shared/entitlements/gates";
 import PermissionSchemesController from "../../controllers/permission-schemes-controller";
+import AccessOverviewController, { accessOverviewAdminValidator } from "../../controllers/access-overview-controller";
 
 const adminCenterApiRouter = express.Router();
 
@@ -27,6 +28,23 @@ adminCenterApiRouter.get(
 adminCenterApiRouter.get(
   "/my-default-project-permissions",
   safeControllerFunction(PermissionSchemesController.getMyDefaultProjectPermissions)
+);
+
+// Access Overview + "View as" (read-only impersonation). Owner/Admin only, 403 for anyone else.
+// /view-as/stop is not admin-gated: it only ends the caller's own View as session.
+adminCenterApiRouter.get(
+  "/access-overview",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.get)
+);
+adminCenterApiRouter.post(
+  "/view-as/start",
+  accessOverviewAdminValidator,
+  safeControllerFunction(AccessOverviewController.start)
+);
+adminCenterApiRouter.post(
+  "/view-as/stop",
+  safeControllerFunction(AccessOverviewController.stop)
 );
 
 // permission schemes

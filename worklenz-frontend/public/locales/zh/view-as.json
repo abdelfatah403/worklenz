@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "以其他用户身份查看时为只读模式，更改不会保存。",
+  "endedNotice": "“以…身份查看”已结束。",
+  "unknownMember": "此成员",
+  "bannerTitle": "正在以 {{name}} 的身份查看 — 只读",
+  "bannerHint": "你看到的 Worklenz 与此人完全相同，无法进行任何更改。",
+  "exit": "退出",
+  "notAvailableTitle": "“以…身份查看”中不可用",
+  "notAvailableDescription": "“以…身份查看”涵盖首页、项目列表，以及每个项目的任务列表和看板（含任务详情）。",
+  "openTaskList": "打开任务列表",
+  "goToProjects": "前往项目",
+  "exitViewAs": "退出“以…身份查看”"
+}

@@ -2,7 +2,7 @@ import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { getProjectRolePermissions } from "./project-role-permissions";
-import { PROJECT_ROLE_PERMISSIONS } from "./organization-permissions";
+import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "./organization-permissions";
 import { buildIsPhaseOnlyAssigneeSql } from "./phase-only-access";
 import {
   getEffectiveTeamRole,
@@ -315,7 +315,8 @@ export const buildProjectAccess = (
   };
 };
 
-interface IMembershipRow {
+/** Membership columns read for one user on one project (see buildProjectMembershipColumnsSql). */
+export interface IProjectMembershipRow {
   team_role: string | null;
   is_guest: boolean;
   active: boolean;
@@ -326,6 +327,39 @@ interface IMembershipRow {
   is_phase_only: boolean;
   project_team_id: string | null;
 }
+
+/**
+ * The membership columns getProjectAccess reads. Expects the aliases `p` (projects), `tm` (the
+ * user's team_members row in the project's team), `r` (its role), `pm` (their project_members row)
+ * and `pal` (its access level). Shared with bulk readers (Access Overview).
+ */
+export const buildProjectMembershipColumnsSql = (): string => `
+      r.name AS team_role,
+      COALESCE(tm.is_guest, FALSE) AS is_guest,
+      COALESCE(tm.active, FALSE) AS active,
+      pal.key AS access_level,
+      COALESCE(pm.finance_access, FALSE) AS finance_access,
+      COALESCE(tm.can_create_projects_from_templates, FALSE)
+        AS can_create_projects_from_templates,
+      (pm.id IS NOT NULL) AS is_project_member,
+      ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
+      p.team_id AS project_team_id`;
+
+export interface IMembershipAccess {
+  access: IProjectAccess;
+  /** True for an active non-admin: the permission scheme grants must still be applied. */
+  needsRoleGrants: boolean;
+}
+
+/** Project-role (permission scheme) grants that refine a non-admin's project access. */
+export const PROJECT_ROLE_CONTROLLED_PERMISSIONS: ProjectRolePermission[] = [
+  PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT,
+  PROJECT_ROLE_PERMISSIONS.MANAGE_PROJECT_SETTINGS, PROJECT_ROLE_PERMISSIONS.MANAGE_STATUSES,
+  PROJECT_ROLE_PERMISSIONS.MANAGE_PHASES, PROJECT_ROLE_PERMISSIONS.MANAGE_CUSTOM_COLUMNS,
+  PROJECT_ROLE_PERMISSIONS.MANAGE_MEMBERS, PROJECT_ROLE_PERMISSIONS.SAVE_AS_TEMPLATE,
+  PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT_FINANCE, PROJECT_ROLE_PERMISSIONS.ARCHIVE_PROJECT,
+  PROJECT_ROLE_PERMISSIONS.DELETE_PROJECT,
+];
 
 /** Hard deny — missing project, cross-team, or unauthenticated. */
 const emptyAccessFor = (user: IPassportSession | undefined): IProjectAccess => ({
@@ -339,57 +373,26 @@ const emptyAccessFor = (user: IPassportSession | undefined): IProjectAccess => (
 });
 
 /**
- * One project-membership lookup. Prefer getProjectAccessForRequest so the
- * result is cached for the rest of the HTTP/socket request.
+ * Project access from the membership row (pure). Owner/Admin and inactive members are final; for
+ * everyone else needsProjectRoleGrants is true and applyProjectRoleGrants must refine the result.
  */
-export const getProjectAccess = async (
+export const accessFromMembershipRow = (
   user: IPassportSession | undefined,
-  projectId: string
-): Promise<IProjectAccess> => {
-  if (!user?.id || !user.team_id || !projectId) {
-    return emptyAccessFor(user);
-  }
-
-  const q = `
-    SELECT
-      r.name AS team_role,
-      COALESCE(tm.is_guest, FALSE) AS is_guest,
-      COALESCE(tm.active, FALSE) AS active,
-      pal.key AS access_level,
-      COALESCE(pm.finance_access, FALSE) AS finance_access,
-      COALESCE(tm.can_create_projects_from_templates, FALSE)
-        AS can_create_projects_from_templates,
-      (pm.id IS NOT NULL) AS is_project_member,
-      ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
-      p.team_id AS project_team_id
-    FROM projects p
-    LEFT JOIN team_members tm
-      ON tm.user_id = $2::UUID
-     AND tm.team_id = p.team_id
-    LEFT JOIN roles r ON r.id = tm.role_id
-    LEFT JOIN project_members pm
-      ON pm.team_member_id = tm.id
-     AND pm.project_id = p.id
-    LEFT JOIN project_access_levels pal
-      ON pal.id = pm.project_access_level_id
-    WHERE p.id = $1::UUID
-    LIMIT 1;
-  `;
-
-  const result = await db.query(q, [projectId, user.id]);
-  const row = result.rows[0] as IMembershipRow | undefined;
-
+  row: IProjectMembershipRow | undefined
+): IMembershipAccess => {
+  const denied = { access: emptyAccessFor(user), needsRoleGrants: false };
+  if (!user?.id || !user.team_id) return denied;
   if (!row?.project_team_id) {
-    return emptyAccessFor(user);
+    return denied;
   }
 
   // Cross-team: no elevation from this session's team context.
   if (row.project_team_id !== user.team_id) {
-    return emptyAccessFor(user);
+    return denied;
   }
 
   if (!row.team_role && !hasTeamAdminPrivileges(user)) {
-    return emptyAccessFor(user);
+    return denied;
   }
 
   const teamRole: TeamRoleName = row.team_role
@@ -406,19 +409,21 @@ export const getProjectAccess = async (
     isProjectMember: !!row.is_project_member,
     isPhaseOnly: !!row.is_phase_only,
   });
-  if (!row.active || teamRole === TEAM_ROLE_NAMES.OWNER || teamRole === TEAM_ROLE_NAMES.ADMIN) {
-    return access;
-  }
+  return {
+    access,
+    needsRoleGrants: !!row.active && teamRole !== TEAM_ROLE_NAMES.OWNER && teamRole !== TEAM_ROLE_NAMES.ADMIN,
+  };
+};
 
-  const controlled = [
-    PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT,
-    PROJECT_ROLE_PERMISSIONS.MANAGE_PROJECT_SETTINGS, PROJECT_ROLE_PERMISSIONS.MANAGE_STATUSES,
-    PROJECT_ROLE_PERMISSIONS.MANAGE_PHASES, PROJECT_ROLE_PERMISSIONS.MANAGE_CUSTOM_COLUMNS,
-    PROJECT_ROLE_PERMISSIONS.MANAGE_MEMBERS, PROJECT_ROLE_PERMISSIONS.SAVE_AS_TEMPLATE,
-    PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT_FINANCE, PROJECT_ROLE_PERMISSIONS.ARCHIVE_PROJECT,
-    PROJECT_ROLE_PERMISSIONS.DELETE_PROJECT,
-  ];
-  const granted = new Set(await getProjectRolePermissions(user.id, projectId, controlled));
+/**
+ * Refines a non-admin's access with the project-role grants (VIEW_PROJECT and the controlled
+ * management permissions) the permission scheme gives them on the project (pure).
+ */
+export const applyProjectRoleGrants = (
+  access: IProjectAccess,
+  grantedPermissions: ProjectRolePermission[]
+): IProjectAccess => {
+  const granted = new Set(grantedPermissions);
   if (!granted.has(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)) {
     return { ...access, isProjectMember: false, isProjectManager: false, isPhaseOnly: false,
       financeAccess: false, permissions: { ...DENIED_PERMISSIONS } };
@@ -442,6 +447,43 @@ export const getProjectAccess = async (
       delete: granted.has(PROJECT_ROLE_PERMISSIONS.DELETE_PROJECT),
     },
   };
+};
+
+/**
+ * One project-membership lookup. Prefer getProjectAccessForRequest so the
+ * result is cached for the rest of the HTTP/socket request.
+ */
+export const getProjectAccess = async (
+  user: IPassportSession | undefined,
+  projectId: string
+): Promise<IProjectAccess> => {
+  if (!user?.id || !user.team_id || !projectId) {
+    return emptyAccessFor(user);
+  }
+
+  const q = `
+    SELECT
+      ${buildProjectMembershipColumnsSql()}
+    FROM projects p
+    LEFT JOIN team_members tm
+      ON tm.user_id = $2::UUID
+     AND tm.team_id = p.team_id
+    LEFT JOIN roles r ON r.id = tm.role_id
+    LEFT JOIN project_members pm
+      ON pm.team_member_id = tm.id
+     AND pm.project_id = p.id
+    LEFT JOIN project_access_levels pal
+      ON pal.id = pm.project_access_level_id
+    WHERE p.id = $1::UUID
+    LIMIT 1;
+  `;
+
+  const result = await db.query(q, [projectId, user.id]);
+  const { access, needsRoleGrants } = accessFromMembershipRow(user, result.rows[0] as IProjectMembershipRow | undefined);
+  if (!needsRoleGrants) return access;
+
+  const granted = await getProjectRolePermissions(user.id, projectId, PROJECT_ROLE_CONTROLLED_PERMISSIONS);
+  return applyProjectRoleGrants(access, granted);
 };
 
 /**

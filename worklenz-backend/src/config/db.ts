@@ -1,5 +1,6 @@
 import pgModule, { PoolClient, QueryResult } from "pg";
 import dbConfig from "./db-config";
+import { isReadOnlyDbContext } from "../shared/view-as-context";
 
 const pg =
   process.env.USE_PG_NATIVE === "true" && pgModule.native
@@ -20,9 +21,59 @@ pool.on("error", (err: Error) => {
   console.error("pg idle client error", err, err.message, err.stack);
 });
 
+/**
+ * "View as" (shared/view-as-context.ts): run the statement in a READ ONLY transaction so the
+ * request cannot write anything, whatever the handler does.
+ */
+const readOnlyQuery = async (text: string, params?: unknown[]): Promise<QueryResult<any>> => {
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query("BEGIN TRANSACTION READ ONLY");
+    try {
+      const result = (await client.query(text, params)) as QueryResult<any>;
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {
+        broken = true;
+      });
+      throw error;
+    }
+  } finally {
+    client.release(broken);
+  }
+};
+
+/**
+ * "View as": a pooled client whose transactions are all READ ONLY until it is released; the
+ * default is restored before the client goes back to the pool (or the client is discarded).
+ */
+const readOnlyConnect = async (): Promise<PoolClient> => {
+  const client = await pool.connect();
+  try {
+    await client.query("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY");
+  } catch (error) {
+    client.release(true);
+    throw error;
+  }
+  const release = client.release.bind(client);
+  client.release = (destroy?: Error | boolean) => {
+    if (destroy) {
+      release(destroy);
+      return;
+    }
+    client
+      .query("SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE")
+      .then(() => release())
+      .catch(() => release(true));
+  };
+  return client;
+};
+
 export default {
   pool,
   query: (text: string, params?: unknown[]) =>
-    pool.query(text, params) as Promise<QueryResult<any>>,
-  connect: (): Promise<PoolClient> => pool.connect(),
+    (isReadOnlyDbContext() ? readOnlyQuery(text, params) : pool.query(text, params)) as Promise<QueryResult<any>>,
+  connect: (): Promise<PoolClient> => (isReadOnlyDbContext() ? readOnlyConnect() : pool.connect()),
 };

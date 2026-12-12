@@ -24,6 +24,7 @@ import { loadAddonRouters } from "./addons/load-addons";
 import { isInternalServer, isProduction, log_error } from "./shared/utils";
 import { STORAGE_PROVIDER } from "./shared/constants";
 import sessionMiddleware from "./middlewares/session-middleware";
+import viewAsMiddleware from "./middlewares/view-as-middleware";
 import safeControllerFunction from "./shared/safe-controller-function";
 import AwsSesController from "./controllers/aws-ses-controller";
 import { verifySnsNotification } from "./shared/sns-validator";
@@ -670,14 +671,19 @@ const csrfRotation = createCsrfRotation(generateToken);
 // Add CSRF token rotation to state-changing routes
 // TEMPORARY: Disable CSRF rotation to prevent token conflicts with concurrent requests
 // Backward compatibility for clients still calling /api/imports (without v1 prefix)
-app.use("/api/v1", isLoggedIn, apiRouter);
-app.use("/api/imports", isLoggedIn, importsApiRouter);
+// "View as" (read-only impersonation by an Owner/Admin, shared/view-as.ts): runs after the session,
+// passport and CSRF middlewares and before every authenticated API router and /secure/verify.
+const isLoggedInWithViewAs = (req: Request, res: Response, next: NextFunction) =>
+  isLoggedIn(req, res, (error?: unknown) => (error ? next(error) : viewAsMiddleware(req, res, next)));
+app.get("/secure/verify", viewAsMiddleware);
+app.use("/api/v1", isLoggedInWithViewAs, apiRouter);
+app.use("/api/imports", isLoggedInWithViewAs, importsApiRouter);
 app.use("/api/client-portal", clientPortalApiRouter);
 // External HR system: server-to-server, authenticated with x-api-key (no session/CSRF; GET only)
 app.use("/api/hr/worklenz-report", worklenzReportExternalApiRouter);
 
 // Dynamic Addon routers
-loadAddonRouters(app, isLoggedIn);
+loadAddonRouters(app, isLoggedInWithViewAs);
 app.use("/secure", authRouter);
 app.use("/public", public_router);
 

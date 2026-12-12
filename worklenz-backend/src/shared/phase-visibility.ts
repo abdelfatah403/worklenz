@@ -61,21 +61,18 @@ export const buildPhaseHasMemberTasksClause = (
     )
 )`;
 
-interface IMembershipRow {
+export interface IPhaseVisibilityRow {
   team_member_id: string;
   role_name: string | null;
   is_exempt: boolean;
 }
 
-export const resolvePhaseVisibility = async (
-  user: IPassportSession | undefined,
-  projectId: string | null | undefined
-): Promise<PhaseVisibility> => {
-  if (!user?.id || !projectId) return UNRESTRICTED;
-  if (user.owner) return UNRESTRICTED;
-
-  const result = await db.query(
-    `SELECT tm.id AS team_member_id,
+/**
+ * The columns resolvePhaseVisibility reads. Expects the aliases `p` (projects), `tm` (the user's
+ * active team_members row in the project's team) and `r` (its role). Shared with bulk readers.
+ */
+export const buildPhaseVisibilityColumnsSql = (): string => `
+            tm.id AS team_member_id,
             r.name AS role_name,
             (
               COALESCE(tm.is_guest, FALSE) = TRUE
@@ -87,7 +84,50 @@ export const resolvePhaseVisibility = async (
                   AND pm.team_member_id = tm.id
                   AND pal.key IN ('PROJECT_MANAGER', 'GUEST')
               )
-            ) AS is_exempt
+            ) AS is_exempt`;
+
+/** Whether resolvePhaseVisibility needs the Team Lead's reports for this row (pure). */
+export const phaseVisibilityNeedsReports = (row: IPhaseVisibilityRow | undefined): boolean =>
+  !!row && !row.is_exempt && normalizeTeamRoleName(row.role_name) === TEAM_ROLE_NAMES.TEAM_LEAD;
+
+/**
+ * Phase visibility from the row of buildPhaseVisibilityColumnsSql, the phase-only phases (null when
+ * none) and, for a Team Lead, the members reporting to them (pure; same rules as
+ * resolvePhaseVisibility).
+ */
+export const phaseVisibilityFromRow = (
+  user: IPassportSession | undefined,
+  row: IPhaseVisibilityRow | undefined,
+  phaseOnlyPhaseIds: string[] | null,
+  teamLeadReports: string[]
+): PhaseVisibility => {
+  if (!user?.id) return UNRESTRICTED;
+  if (user.owner) return UNRESTRICTED;
+  // Not a member of the project's team: they should not be here at all, so show them nothing.
+  if (!row) return { restricted: true, memberIds: [] };
+
+  const role = normalizeTeamRoleName(row.role_name);
+  if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN) return UNRESTRICTED;
+  if (row.is_exempt) return UNRESTRICTED;
+
+  if (phaseOnlyPhaseIds) return { restricted: true, memberIds: [], phaseIds: phaseOnlyPhaseIds };
+
+  if (role === TEAM_ROLE_NAMES.TEAM_LEAD && user.team_id) {
+    return { restricted: true, memberIds: [row.team_member_id, ...teamLeadReports] };
+  }
+
+  return { restricted: true, memberIds: [row.team_member_id] };
+};
+
+export const resolvePhaseVisibility = async (
+  user: IPassportSession | undefined,
+  projectId: string | null | undefined
+): Promise<PhaseVisibility> => {
+  if (!user?.id || !projectId) return UNRESTRICTED;
+  if (user.owner) return UNRESTRICTED;
+
+  const result = await db.query(
+    `SELECT ${buildPhaseVisibilityColumnsSql()}
      FROM projects p
             JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1::UUID
             LEFT JOIN roles r ON r.id = tm.role_id
@@ -97,23 +137,20 @@ export const resolvePhaseVisibility = async (
     [user.id, projectId]
   );
 
-  const row = result.rows[0] as IMembershipRow | undefined;
-  // Not a member of the project's team: they should not be here at all, so show them nothing.
-  if (!row) return { restricted: true, memberIds: [] };
+  const row = result.rows[0] as IPhaseVisibilityRow | undefined;
+  if (!row) return phaseVisibilityFromRow(user, row, null, []);
 
   const role = normalizeTeamRoleName(row.role_name);
-  if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN) return UNRESTRICTED;
-  if (row.is_exempt) return UNRESTRICTED;
-
-  const phaseOnly = await resolvePhaseOnlyAccess(user.id, projectId);
-  if (phaseOnly) return { restricted: true, memberIds: [], phaseIds: phaseOnly.phaseIds };
-
-  if (role === TEAM_ROLE_NAMES.TEAM_LEAD && user.team_id) {
-    const reports = await getMyTeamMemberIds(row.team_member_id, user.team_id);
-    return { restricted: true, memberIds: [row.team_member_id, ...reports] };
+  if (role === TEAM_ROLE_NAMES.OWNER || role === TEAM_ROLE_NAMES.ADMIN || row.is_exempt) {
+    return phaseVisibilityFromRow(user, row, null, []);
   }
 
-  return { restricted: true, memberIds: [row.team_member_id] };
+  const phaseOnly = await resolvePhaseOnlyAccess(user.id, projectId);
+  const reports =
+    !phaseOnly && phaseVisibilityNeedsReports(row) && user.team_id
+      ? await getMyTeamMemberIds(row.team_member_id, user.team_id)
+      : [];
+  return phaseVisibilityFromRow(user, row, phaseOnly ? phaseOnly.phaseIds : null, reports);
 };
 
 /**

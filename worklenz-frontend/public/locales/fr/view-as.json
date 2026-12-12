@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Lecture seule pendant que vous voyez en tant qu’un autre utilisateur. Les modifications ne sont pas enregistrées.",
+  "endedNotice": "« Voir en tant que » est terminé.",
+  "unknownMember": "ce membre",
+  "bannerTitle": "Vue en tant que {{name}} — lecture seule",
+  "bannerHint": "Vous voyez Worklenz exactement comme cette personne. Rien ne peut être modifié.",
+  "exit": "Quitter",
+  "notAvailableTitle": "Non disponible en « Voir en tant que »",
+  "notAvailableDescription": "« Voir en tant que » couvre l’accueil, la liste des projets ainsi que la liste des tâches et le tableau de chaque projet (avec le détail des tâches).",
+  "openTaskList": "Ouvrir la liste des tâches",
+  "goToProjects": "Aller aux projets",
+  "exitViewAs": "Quitter « Voir en tant que »"
+}

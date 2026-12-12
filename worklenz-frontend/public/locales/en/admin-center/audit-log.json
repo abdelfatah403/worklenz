@@ -104,5 +104,7 @@
   "retentionShortenTitle": "Shorten audit log retention?",
   "retentionShortenContent": "Entries older than {{months}} will be permanently purged on the next retention cycle. This cannot be undone.",
   "retentionShortenConfirm": "Shorten retention",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "eventViewAsStarted": "View as started",
+  "eventViewAsEnded": "View as ended"
 }

@@ -4,6 +4,7 @@ import alertService from '@/services/alerts/alertService';
 import logger from '@/utils/errorLogger';
 import config from '@/config/env';
 import { invitationRedirectService } from '@/services/invitation-redirect.service';
+import { getViewAsErrorCode, VIEW_AS_ERROR_CODES, VIEW_AS_EVENTS } from '@/shared/view-as-constants';
 
 // Store CSRF token in memory (since csrf-sync uses session-based tokens)
 let csrfToken: string | null = null;
@@ -384,6 +385,17 @@ apiClient.interceptors.response.use(
         window.location.href = '/auth/login';
       }
 
+      return Promise.reject(error);
+    }
+
+    // "View as" (read-only impersonation): the banner shows a localized notice / ends View as.
+    const viewAsErrorCode = error.response?.status === 403 ? getViewAsErrorCode(error.response.data) : null;
+    if (viewAsErrorCode) {
+      window.dispatchEvent(
+        new CustomEvent(
+          viewAsErrorCode === VIEW_AS_ERROR_CODES.ENDED ? VIEW_AS_EVENTS.ENDED : VIEW_AS_EVENTS.READ_ONLY
+        )
+      );
       return Promise.reject(error);
     }
 

@@ -18,6 +18,7 @@ vi.mock('@/utils/session-helper', () => ({
   hasSession,
   setSession,
   deleteSession,
+  getUserSession: () => null,
 }));
 
 vi.mock('@/socket/socketContext', () => ({

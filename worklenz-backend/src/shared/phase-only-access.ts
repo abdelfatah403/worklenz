@@ -164,7 +164,7 @@ export interface IPhaseOnlyAccess {
   phaseIds: string[];
 }
 
-interface IPhaseOnlyRow {
+export interface IPhaseOnlyRow {
   team_member_id: string;
   phase_ids: string[] | null;
 }
@@ -188,14 +188,26 @@ export const resolvePhaseOnlyAccess = async (
      JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1::UUID
      LEFT JOIN roles r ON r.id = tm.role_id
      WHERE p.id = $2::UUID
-       AND p.deleted_at IS NULL
-       AND t.user_id <> $1::UUID
-       AND ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")}
+       AND ${buildPhaseOnlyAccessConditionSql("$1::UUID")}
      LIMIT 1`,
     [userId, projectId]
   );
 
-  const row = result.rows[0] as IPhaseOnlyRow | undefined;
+  return phaseOnlyAccessFromRow(result.rows[0] as IPhaseOnlyRow | undefined);
+};
+
+/**
+ * SQL boolean: resolvePhaseOnlyAccess's condition for user `userIdExpression`. Expects the aliases
+ * `p` (projects), `t` (its team), `tm` (the user's team_members row in it) and `r` (its role).
+ */
+export const buildPhaseOnlyAccessConditionSql = (userIdExpression: string): string => `(
+  p.deleted_at IS NULL
+  AND t.user_id <> ${userIdExpression}
+  AND ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")}
+)`;
+
+/** resolvePhaseOnlyAccess's result from its row (pure). */
+export const phaseOnlyAccessFromRow = (row: IPhaseOnlyRow | undefined): IPhaseOnlyAccess | null => {
   if (!row?.team_member_id || !row.phase_ids?.length) return null;
   return { teamMemberId: row.team_member_id, phaseIds: row.phase_ids };
 };

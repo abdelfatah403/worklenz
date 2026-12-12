@@ -351,6 +351,83 @@ export const buildMultiProjectAssigneeScopeClause = (
   )`;
 };
 
+export interface IAssigneeScopeRow {
+  restrict_on: boolean;
+  team_member_id: string | null;
+  is_privileged_role: boolean;
+  is_guest: boolean;
+  is_project_manager: boolean;
+  is_phase_only: boolean;
+  assigned_phase_ids: string[] | null;
+}
+
+/**
+ * The columns resolveAssigneeTaskScope reads for one requester on one project. Expects the aliases
+ * `p` (projects) and `tm` (the requester's team_members row in the project's team, LEFT JOINed) with
+ * its role as `roleAlias`; `userIdExpression` is the requester's user id. Shared with bulk readers.
+ */
+export const buildAssigneeScopeColumnsSql = (userIdExpression: string, roleAlias: string): string => `
+        COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
+        tm.id AS team_member_id,
+        ${buildPrivilegedWorkspaceRoleExemptSql(userIdExpression)} AS is_privileged_role,
+        ${buildGuestExemptSql(userIdExpression, "tm")} AS is_guest,
+        EXISTS (
+          SELECT 1
+          FROM project_members pm
+          JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
+          WHERE pm.project_id = p.id
+            AND pm.team_member_id = tm.id
+            AND pal.key = 'PROJECT_MANAGER'
+        ) AS is_project_manager,
+        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", roleAlias)} AS is_phase_only,
+        CASE WHEN tm.id IS NULL THEN ARRAY[]::UUID[]
+             ELSE ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) END AS assigned_phase_ids`;
+
+/**
+ * The assignee scope from the requester's session and the row of buildAssigneeScopeColumnsSql
+ * (pure; same rules as resolveAssigneeTaskScope).
+ */
+export const assigneeScopeFromRow = (
+  row: IAssigneeScopeRow | undefined,
+  session?: IPassportSession | null
+): AssigneeTaskScope => {
+  // TVR-17: Owner / Admin / Guest bypass from session immediately.
+  if (isSessionExemptForProject(session)) {
+    return { applyFilter: false, teamMemberId: session?.team_member_id || null };
+  }
+
+  // Phase-only access: not a project member, assigned to phases → only those phases' tasks.
+  if (row?.is_phase_only === true) {
+    return {
+      applyFilter: true,
+      teamMemberId: row.team_member_id || null,
+      phaseIds: row.assigned_phase_ids || [],
+    };
+  }
+
+  if (isAssigneeScopeSessionExempt(session)) {
+    return { applyFilter: false, teamMemberId: row?.team_member_id || session?.team_member_id || null };
+  }
+
+  if (!row || row.restrict_on !== true) {
+    return { applyFilter: false, teamMemberId: row?.team_member_id || null };
+  }
+
+  // TVR-17: DB-backed Owner/Admin/Team Lead/Guest + PM exemptions
+  if (
+    row.is_privileged_role === true ||
+    row.is_guest === true ||
+    row.is_project_manager === true
+  ) {
+    return { applyFilter: false, teamMemberId: row.team_member_id || null };
+  }
+
+  return {
+    applyFilter: true,
+    teamMemberId: row.team_member_id || null,
+  };
+};
+
 /**
  * Resolve whether the requester must be assignee-scoped for a project.
  */
@@ -373,21 +450,7 @@ export const resolveAssigneeTaskScope = async (
     const result = await db.query(
       `
       SELECT
-        COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
-        tm.id AS team_member_id,
-        ${buildPrivilegedWorkspaceRoleExemptSql("$1")} AS is_privileged_role,
-        ${buildGuestExemptSql("$1", "tm")} AS is_guest,
-        EXISTS (
-          SELECT 1
-          FROM project_members pm
-          JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
-          WHERE pm.project_id = p.id
-            AND pm.team_member_id = tm.id
-            AND pal.key = 'PROJECT_MANAGER'
-        ) AS is_project_manager,
-        ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r_scope")} AS is_phase_only,
-        CASE WHEN tm.id IS NULL THEN ARRAY[]::UUID[]
-             ELSE ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) END AS assigned_phase_ids
+        ${buildAssigneeScopeColumnsSql("$1", "r_scope")}
       FROM projects p
       LEFT JOIN team_members tm
         ON tm.team_id = p.team_id
@@ -399,37 +462,7 @@ export const resolveAssigneeTaskScope = async (
       [userId, projectId]
     );
 
-    const row = result.rows[0];
-    // Phase-only access: not a project member, assigned to phases → only those phases' tasks.
-    if (row?.is_phase_only === true) {
-      return {
-        applyFilter: true,
-        teamMemberId: row.team_member_id || null,
-        phaseIds: (row.assigned_phase_ids as string[] | null) || [],
-      };
-    }
-
-    if (isAssigneeScopeSessionExempt(session)) {
-      return { applyFilter: false, teamMemberId: row?.team_member_id || session?.team_member_id || null };
-    }
-
-    if (!row || row.restrict_on !== true) {
-      return { applyFilter: false, teamMemberId: row?.team_member_id || null };
-    }
-
-    // TVR-17: DB-backed Owner/Admin/Team Lead/Guest + PM exemptions
-    if (
-      row.is_privileged_role === true ||
-      row.is_guest === true ||
-      row.is_project_manager === true
-    ) {
-      return { applyFilter: false, teamMemberId: row.team_member_id || null };
-    }
-
-    return {
-      applyFilter: true,
-      teamMemberId: row.team_member_id || null,
-    };
+    return assigneeScopeFromRow(result.rows[0] as IAssigneeScopeRow | undefined, session);
   } catch (error) {
     // Fail closed: deny access + log on DB error (IDOR prevention)
     console.error(

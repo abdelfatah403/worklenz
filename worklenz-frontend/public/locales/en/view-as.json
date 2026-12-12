@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Read-only while viewing as another user. Changes are not saved.",
+  "endedNotice": "View as has ended.",
+  "unknownMember": "this member",
+  "bannerTitle": "Viewing as {{name}} — read only",
+  "bannerHint": "You see Worklenz exactly as this person does. Nothing can be changed.",
+  "exit": "Exit",
+  "notAvailableTitle": "Not available in View as",
+  "notAvailableDescription": "View as covers Home, the Projects list and each project’s task List and Board (with task details).",
+  "openTaskList": "Open the task list",
+  "goToProjects": "Go to Projects",
+  "exitViewAs": "Exit View as"
+}

@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Schreibgeschützt, während Sie als anderer Benutzer ansehen. Änderungen werden nicht gespeichert.",
+  "endedNotice": "„Ansehen als“ wurde beendet.",
+  "unknownMember": "dieses Mitglied",
+  "bannerTitle": "Ansicht als {{name}} — schreibgeschützt",
+  "bannerHint": "Sie sehen Worklenz genau wie diese Person. Nichts kann geändert werden.",
+  "exit": "Beenden",
+  "notAvailableTitle": "In „Ansehen als“ nicht verfügbar",
+  "notAvailableDescription": "„Ansehen als“ umfasst die Startseite, die Projektliste sowie Aufgabenliste und Board jedes Projekts (mit Aufgabendetails).",
+  "openTaskList": "Aufgabenliste öffnen",
+  "goToProjects": "Zu den Projekten",
+  "exitViewAs": "„Ansehen als“ beenden"
+}

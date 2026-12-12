@@ -29,4 +29,9 @@ export interface IWorkLenzRequest extends Request {
    * Team-wide Planner responses must omit every other project.
    */
   plannerVisibleProjectIds?: string[];
+  /**
+   * "View as": the real (Owner/Admin) user while `user` is the member being viewed as
+   * (middlewares/view-as-middleware.ts). Undefined outside View as.
+   */
+  viewAsActor?: IPassportSession;
 }

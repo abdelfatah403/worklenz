@@ -1,4 +1,5 @@
 import { IUserType } from '../user.types';
+import type { IViewAsSessionInfo } from '../admin-center/access-overview.types';
 
 export interface IWorklenzAlert {
   description: string;
@@ -31,6 +32,8 @@ export interface ILocalSession extends IUserType {
   last_updated?: string;
   user_no?: number;
   team_member_id?: string;
+  /** Set while an Owner/Admin is viewing Worklenz as this member (read-only "View as"). */
+  view_as?: IViewAsSessionInfo;
   alerts?: Array<IWorklenzAlert>;
   is_expired?: boolean;
   subscription_status?: string;

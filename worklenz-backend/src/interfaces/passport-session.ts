@@ -1,4 +1,5 @@
 import {IUser} from "./user";
+import type {IViewAsSessionInfo} from "../shared/view-as";
 
 export interface IPassportSession extends IUser {
   id?: string;
@@ -38,4 +39,7 @@ export interface IPassportSession extends IUser {
   };
   business_features_enabled?: boolean;
   deployment_mode?: "cloud" | "self_hosted";
+  avatar_url?: string;
+  /** Set only on the session built for "View as" (shared/view-as.ts): who is viewing as this member. */
+  view_as?: IViewAsSessionInfo;
 }

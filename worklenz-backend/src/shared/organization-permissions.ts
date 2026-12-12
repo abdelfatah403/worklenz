@@ -139,40 +139,24 @@ export async function getDefaultSchemeRoleGrants(
   );
 }
 
+interface ISchemeGrantRow {
+  permission: string;
+  granted: boolean;
+  is_default: boolean;
+}
+
 /**
- * Which of the given project permissions the role holds on a project.
- * The scheme assigned to the project wins for permissions it contains; anything
- * it doesn't contain falls back to the default scheme, then its inherited source
- * permission (if any), then DEFAULT_GRANTS.
+ * Pure part of getProjectSchemeRoleGrants: which permissions the role holds, given the saved grants
+ * of the project's assigned scheme and of the default scheme (rows of that role only).
  */
-export async function getProjectSchemeRoleGrants(
-  teamId: string,
-  projectId: string,
+export function computeSchemeRoleGrants(
   roleName: string,
-  permissions: string[]
-): Promise<string[]> {
-  const sourcePermissions = permissions
-    .map(permission => INHERITED_PERMISSION_SOURCES[permission])
-    .filter((permission): permission is string => Boolean(permission));
-  const queriedPermissions = [...new Set([...permissions, ...sourcePermissions])];
-
-  const result = await db.query(
-    `SELECT psg.permission, psg.granted, ps.is_default
-     FROM permission_schemes ps
-     JOIN permission_scheme_grants psg ON psg.scheme_id = ps.id
-     WHERE ps.team_id = $1
-       AND psg.role_name = $3
-       AND psg.permission = ANY($4::TEXT[])
-       AND (
-         ps.is_default = TRUE
-         OR ps.id = (SELECT scheme_id FROM project_scheme_assignments WHERE project_id = $2)
-       )`,
-    [teamId, projectId, roleName, queriedPermissions]
-  );
-
+  permissions: string[],
+  rows: ISchemeGrantRow[]
+): string[] {
   const projectSchemeGrants = new Map<string, boolean>();
   const defaultSchemeGrants = new Map<string, boolean>();
-  for (const row of result.rows as { permission: string; granted: boolean; is_default: boolean }[]) {
+  for (const row of rows) {
     (row.is_default ? defaultSchemeGrants : projectSchemeGrants).set(row.permission, row.granted);
   }
 
@@ -187,6 +171,91 @@ export async function getProjectSchemeRoleGrants(
   };
 
   return permissions.filter(isGranted);
+}
+
+const withSourcePermissions = (permissions: string[]): string[] => {
+  const sourcePermissions = permissions
+    .map(permission => INHERITED_PERMISSION_SOURCES[permission])
+    .filter((permission): permission is string => Boolean(permission));
+  return [...new Set([...permissions, ...sourcePermissions])];
+};
+
+/**
+ * Which of the given project permissions the role holds on a project.
+ * The scheme assigned to the project wins for permissions it contains; anything
+ * it doesn't contain falls back to the default scheme, then its inherited source
+ * permission (if any), then DEFAULT_GRANTS.
+ */
+export async function getProjectSchemeRoleGrants(
+  teamId: string,
+  projectId: string,
+  roleName: string,
+  permissions: string[]
+): Promise<string[]> {
+  const result = await db.query(
+    `SELECT psg.permission, psg.granted, ps.is_default
+     FROM permission_schemes ps
+     JOIN permission_scheme_grants psg ON psg.scheme_id = ps.id
+     WHERE ps.team_id = $1
+       AND psg.role_name = $3
+       AND psg.permission = ANY($4::TEXT[])
+       AND (
+         ps.is_default = TRUE
+         OR ps.id = (SELECT scheme_id FROM project_scheme_assignments WHERE project_id = $2)
+       )`,
+    [teamId, projectId, roleName, withSourcePermissions(permissions)]
+  );
+
+  return computeSchemeRoleGrants(roleName, permissions, result.rows as ISchemeGrantRow[]);
+}
+
+export type ProjectSchemeRoleGrantsResolver = (
+  teamId: string,
+  projectId: string,
+  roleName: string,
+  permissions: string[]
+) => Promise<string[]>;
+
+/**
+ * A drop-in replacement for getProjectSchemeRoleGrants for one team that reads every saved grant of
+ * the team's permission schemes, and the scheme assigned to each project, in two queries, then
+ * answers in memory with the same rules (computeSchemeRoleGrants). For bulk reads such as the
+ * Access Overview.
+ */
+export async function createTeamSchemeGrantsResolver(teamId: string): Promise<ProjectSchemeRoleGrantsResolver> {
+  const [grantsResult, assignmentsResult] = await Promise.all([
+    db.query(
+      `SELECT ps.id AS scheme_id, ps.is_default, psg.role_name, psg.permission, psg.granted
+       FROM permission_schemes ps
+       JOIN permission_scheme_grants psg ON psg.scheme_id = ps.id
+       WHERE ps.team_id = $1`,
+      [teamId]
+    ),
+    db.query(
+      `SELECT psa.project_id, psa.scheme_id
+       FROM project_scheme_assignments psa
+       JOIN projects p ON p.id = psa.project_id
+       WHERE p.team_id = $1`,
+      [teamId]
+    ),
+  ]);
+  const grants = grantsResult.rows as Array<ISchemeGrantRow & { scheme_id: string; role_name: string }>;
+  const schemeByProject = new Map<string, string>(
+    (assignmentsResult.rows as Array<{ project_id: string; scheme_id: string }>).map(row => [row.project_id, row.scheme_id])
+  );
+
+  return async (resolverTeamId, projectId, roleName, permissions) => {
+    if (resolverTeamId !== teamId) return getProjectSchemeRoleGrants(resolverTeamId, projectId, roleName, permissions);
+    const queried = new Set(withSourcePermissions(permissions));
+    const assignedSchemeId = schemeByProject.get(projectId);
+    const rows = grants.filter(
+      row =>
+        row.role_name === roleName &&
+        queried.has(row.permission) &&
+        (row.is_default === true || row.scheme_id === assignedSchemeId)
+    );
+    return computeSchemeRoleGrants(roleName, permissions, rows);
+  };
 }
 
 /**

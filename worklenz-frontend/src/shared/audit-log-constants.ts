@@ -106,6 +106,18 @@ export const AUDIT_EVENT_TYPE = {
     i18nKey: 'eventPasswordResetCompleted',
     defaultLabel: 'Password reset completed',
   }),
+  VIEW_AS_STARTED: defineEventType({
+    id: 'view_as_started',
+    category: AUDIT_EVENT_CATEGORY.ACCESS.id,
+    i18nKey: 'eventViewAsStarted',
+    defaultLabel: 'View as started',
+  }),
+  VIEW_AS_ENDED: defineEventType({
+    id: 'view_as_ended',
+    category: AUDIT_EVENT_CATEGORY.ACCESS.id,
+    i18nKey: 'eventViewAsEnded',
+    defaultLabel: 'View as ended',
+  }),
 
   // --- User & Role Management -------------------------------------------------------------
   MEMBER_INVITED: defineEventType({

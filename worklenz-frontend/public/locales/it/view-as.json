@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Sola lettura mentre visualizzi come un altro utente. Le modifiche non vengono salvate.",
+  "endedNotice": "“Visualizza come” è terminato.",
+  "unknownMember": "questo membro",
+  "bannerTitle": "Visualizzazione come {{name}} — sola lettura",
+  "bannerHint": "Vedi Worklenz esattamente come questa persona. Non è possibile modificare nulla.",
+  "exit": "Esci",
+  "notAvailableTitle": "Non disponibile in “Visualizza come”",
+  "notAvailableDescription": "“Visualizza come” include la Home, l’elenco dei progetti e l’elenco attività e la bacheca di ogni progetto (con i dettagli delle attività).",
+  "openTaskList": "Apri l’elenco attività",
+  "goToProjects": "Vai ai progetti",
+  "exitViewAs": "Esci da “Visualizza come”"
+}

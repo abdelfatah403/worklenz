@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Vetëm për lexim gjatë shikimit si një përdorues tjetër. Ndryshimet nuk ruhen.",
+  "endedNotice": "Shikimi si ky përdorues ka përfunduar.",
+  "unknownMember": "këtë anëtar",
+  "bannerTitle": "Duke parë si {{name}} — vetëm për lexim",
+  "bannerHint": "E shihni Worklenz saktësisht si ky person. Asgjë nuk mund të ndryshohet.",
+  "exit": "Dil",
+  "notAvailableTitle": "Nuk është i disponueshëm në “Shiko si”",
+  "notAvailableDescription": "“Shiko si” mbulon Kreun, listën e projekteve dhe listën e detyrave dhe tabelën e çdo projekti (me detajet e detyrave).",
+  "openTaskList": "Hap listën e detyrave",
+  "goToProjects": "Shko te Projektet",
+  "exitViewAs": "Dil nga “Shiko si”"
+}

@@ -113,5 +113,7 @@
   "retentionShortenTitle": "Skrócić okres przechowywania dziennika audytu?",
   "retentionShortenContent": "Wpisy starsze niż {{months}} zostaną trwale usunięte w następnym cyklu przechowywania. Tej operacji nie można cofnąć.",
   "retentionShortenConfirm": "Skróć okres przechowywania",
-  "cancel": "Anuluj"
+  "cancel": "Anuluj",
+  "eventViewAsStarted": "Rozpoczęto „Wyświetl jako”",
+  "eventViewAsEnded": "Zakończono „Wyświetl jako”"
 }

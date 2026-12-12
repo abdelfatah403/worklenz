@@ -5,6 +5,7 @@ import { authApiService } from '@/api/auth/auth.api.service';
 import { deleteSession, hasSession, setSession } from '@/utils/session-helper';
 import logger from '@/utils/errorLogger';
 import { SuspenseFallback } from '@/components/suspense-fallback/suspense-fallback';
+import { ViewAsBoundary } from '@/components/view-as/ViewAsBoundary';
 
 export const AuthenticatedLayout = () => {
   const navigate = useNavigate();
@@ -44,7 +45,9 @@ export const AuthenticatedLayout = () => {
 
   return (
     <SocketProvider>
-      <Outlet />
+      <ViewAsBoundary>
+        <Outlet />
+      </ViewAsBoundary>
     </SocketProvider>
   );
 };

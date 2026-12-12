@@ -6,6 +6,7 @@ import {
   UserOutlined,
   SettingOutlined,
   SafetyCertificateOutlined,
+  EyeOutlined,
 } from '@/shared/antd-imports';
 import React, { ReactNode, lazy } from 'react';
 
@@ -16,6 +17,7 @@ const Billing = lazy(() => import('../pages/admin-center/billing/BillingSection'
 const Projects = lazy(() => import('../pages/admin-center/projects/projects'));
 const Settings = lazy(() => import('../pages/admin-center/settings/settings'));
 const AuditLog = lazy(() => import('../pages/admin-center/security/audit-log-page'));
+const AccessOverview = lazy(() => import('../pages/admin-center/access-overview/access-overview-page'));
 
 // type of a menu item in admin center sidebar
 type AdminCenterMenuItems = {
@@ -87,6 +89,15 @@ export const adminCenterItems: AdminCenterMenuItems[] = [
     endpoint: 'security',
     icon: React.createElement(SafetyCertificateOutlined),
     element: React.createElement(AuditLog),
+    ownerOrAdminOnly: true,
+  },
+  {
+    key: 'access-overview',
+    name: 'accessOverview',
+    defaultValue: 'Access Overview',
+    endpoint: 'access-overview',
+    icon: React.createElement(EyeOutlined),
+    element: React.createElement(AccessOverview),
     ownerOrAdminOnly: true,
   },
 ];

@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Solo lectura mientras ves como otro usuario. Los cambios no se guardan.",
+  "endedNotice": "“Ver como” ha finalizado.",
+  "unknownMember": "este miembro",
+  "bannerTitle": "Viendo como {{name}} — solo lectura",
+  "bannerHint": "Ves Worklenz exactamente como esta persona. No se puede cambiar nada.",
+  "exit": "Salir",
+  "notAvailableTitle": "No disponible en “Ver como”",
+  "notAvailableDescription": "“Ver como” incluye Inicio, la lista de proyectos y la lista de tareas y el tablero de cada proyecto (con los detalles de las tareas).",
+  "openTaskList": "Abrir la lista de tareas",
+  "goToProjects": "Ir a Proyectos",
+  "exitViewAs": "Salir de “Ver como”"
+}

@@ -4,8 +4,10 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
 import { buildIsPhaseOnlyAssigneeSql, buildTaskInAssignedPhasesSql } from "./phase-only-access";
 import {
   DEFAULT_GRANTS,
+  createTeamSchemeGrantsResolver,
   getProjectSchemeRoleGrants,
   GUEST_ROLE_NAME,
+  ProjectSchemeRoleGrantsResolver,
   PROJECT_ROLE_PERMISSIONS,
   ProjectRolePermission,
 } from "./organization-permissions";
@@ -46,8 +48,17 @@ export type IProjectRolePermissionFlags = Record<
   boolean
 >;
 
-const ROLE_CONTEXT_SELECT = `
-  SELECT p.team_id,
+/**
+ * Role-context query. `userIdExpression` is the user (default `$1`); `fromClause` may put a source of
+ * (user, project) pairs before `projects p` for bulk reads (it must end with a join onto `projects p`);
+ * `extraColumns` (ending with a comma) are selected first.
+ */
+const buildRoleContextSelect = (
+  userIdExpression = "$1",
+  fromClause = "projects p",
+  extraColumns = ""
+): string => `
+  SELECT ${extraColumns} p.team_id,
          p.id AS project_id,
          r.name AS role_name,
          r.owner,
@@ -68,13 +79,15 @@ const ROLE_CONTEXT_SELECT = `
                WHERE pgm.group_id = srm.group_id AND pgm.team_member_id = tm.id
              ))
          ) AS assigned_roles
-  FROM projects p
-  INNER JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1 AND tm.active = TRUE
+  FROM ${fromClause}
+  INNER JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = ${userIdExpression} AND tm.active = TRUE
   INNER JOIN roles r ON r.id = tm.role_id
   LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.team_member_id = tm.id
   LEFT JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
   LEFT JOIN project_scheme_assignments psa ON psa.project_id = p.id
 `;
+
+const ROLE_CONTEXT_SELECT = buildRoleContextSelect();
 
 interface IRoleContextRow {
   team_id: string;
@@ -251,7 +264,8 @@ const isTaskInAssignedPhases = async (userId: string, taskId: string): Promise<b
 /** Permissions from the list that the role actually holds on this project. */
 const getGrantedPermissions = async (
   context: IProjectRoleContext,
-  permissions: ProjectRolePermission[]
+  permissions: ProjectRolePermission[],
+  resolveGrants: ProjectSchemeRoleGrantsResolver = getProjectSchemeRoleGrants
 ): Promise<ProjectRolePermission[]> => {
   if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) {
     return permissions;
@@ -267,7 +281,7 @@ const getGrantedPermissions = async (
   const roles = context.assignedRoles.length ? context.assignedRoles : [context.roleName];
   const requested = [...new Set([...permissions, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT])];
   const grants = await Promise.all(roles.map(role =>
-    getProjectSchemeRoleGrants(context.teamId, context.projectId, role, requested)
+    resolveGrants(context.teamId, context.projectId, role, requested)
   ));
   const granted = new Set(grants.flat());
   if (!granted.has(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)) return [];
@@ -294,6 +308,49 @@ export async function getProjectRolePermissions(
 ): Promise<ProjectRolePermission[]> {
   const context = await getProjectRoleContext(userId, projectId);
   return context ? getGrantedPermissions(context, permissions) : [];
+}
+
+export interface IUserProjectPair {
+  userId: string;
+  projectId: string;
+}
+
+/** Key of a (user, project) pair in the map returned by getProjectRolePermissionsForPairs. */
+export const userProjectKey = (userId: string, projectId: string): string => `${userId}:${projectId}`;
+
+/**
+ * getProjectRolePermissions for many (user, project) pairs of one team: one role-context query for
+ * all pairs and the team's scheme grants read once (createTeamSchemeGrantsResolver), with exactly the
+ * same rules (toRoleContext, getGrantedPermissions). Pairs without a context get no permission.
+ */
+export async function getProjectRolePermissionsForPairs(
+  teamId: string,
+  pairs: IUserProjectPair[],
+  permissions: ProjectRolePermission[]
+): Promise<Map<string, ProjectRolePermission[]>> {
+  const granted = new Map<string, ProjectRolePermission[]>();
+  if (!pairs.length) return granted;
+
+  const [contexts, resolveGrants] = await Promise.all([
+    db.query(
+      `${buildRoleContextSelect(
+        "pair.user_id",
+        "UNNEST($1::UUID[], $2::UUID[]) AS pair(user_id, project_id) JOIN projects p ON p.id = pair.project_id",
+        "pair.user_id AS pair_user_id,"
+      )}
+       WHERE p.team_id = $3`,
+      [pairs.map(pair => pair.userId), pairs.map(pair => pair.projectId), teamId]
+    ),
+    createTeamSchemeGrantsResolver(teamId),
+  ]);
+
+  for (const row of contexts.rows as Array<IRoleContextRow & { pair_user_id: string }>) {
+    const key = userProjectKey(row.pair_user_id, row.project_id);
+    // Same as the single-project lookup (LIMIT 1): the first row wins.
+    if (granted.has(key)) continue;
+    granted.set(key, await getGrantedPermissions(toRoleContext(row), permissions, resolveGrants));
+  }
+  return granted;
 }
 
 /** Checks one permission against an already loaded project role context. */

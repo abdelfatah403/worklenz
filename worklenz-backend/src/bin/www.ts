@@ -11,6 +11,7 @@ import {register} from "../socket.io";
 import {on_login} from "../socket.io/commands/on-connect";
 import {IO} from "../shared/io";
 import sessionMiddleware from "../middlewares/session-middleware";
+import { registerViewAsSocketGuard } from "../socket.io/view-as-guard";
 import {getLoggedInUserIdFromSocket} from "../socket.io/util";
 import {startCronJobs} from "../cron_jobs";
 import { startAddonJobs } from "../addons/load-addons";
@@ -95,6 +96,7 @@ io.on("connection", (socket: Socket) => {
     void socket.join(`user:${userId}`);
     void on_login(io, socket, userId);
   }
+  registerViewAsSocketGuard(socket);
   register(io, socket);
 });
 

@@ -1,0 +1,13 @@
+{
+  "readOnlyNotice": "Tylko do odczytu podczas wyświetlania jako inny użytkownik. Zmiany nie są zapisywane.",
+  "endedNotice": "Tryb „Wyświetl jako” został zakończony.",
+  "unknownMember": "ten członek",
+  "bannerTitle": "Wyświetlanie jako {{name}} — tylko do odczytu",
+  "bannerHint": "Widzisz Worklenz dokładnie tak jak ta osoba. Nic nie można zmienić.",
+  "exit": "Zakończ",
+  "notAvailableTitle": "Niedostępne w trybie „Wyświetl jako”",
+  "notAvailableDescription": "Tryb „Wyświetl jako” obejmuje stronę główną, listę projektów oraz listę zadań i tablicę każdego projektu (ze szczegółami zadań).",
+  "openTaskList": "Otwórz listę zadań",
+  "goToProjects": "Przejdź do projektów",
+  "exitViewAs": "Zakończ „Wyświetl jako”"
+}
