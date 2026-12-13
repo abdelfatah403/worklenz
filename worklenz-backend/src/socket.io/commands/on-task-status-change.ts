@@ -12,6 +12,7 @@ import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import { checkPhaseCompletionGuard } from "../../shared/phase-completion-guard";
 import { recordTaskStatusHistory } from "../../services/reporting-analytics/task-status-history.service";
+import { withAutoStartDate } from "../../services/tasks/task-auto-start.service";
 
 export async function on_task_status_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -58,7 +59,14 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
       });
     }
     const q2 = "SELECT handle_on_task_status_change($1, $2, $3) AS res;";
-    const results1 = await db.query(q2, [userId, body.task_id, body.status_id]);
+    // Moving to a "doing" status gives a task without a start date today's date (database trigger);
+    // withAutoStartDate logs that change and sends the start-date event to this client.
+    const results1 = await withAutoStartDate(
+      [body.task_id],
+      userId,
+      () => db.query(q2, [userId, body.task_id, body.status_id]),
+      socket
+    );
     const [d] = results1.rows;
     const changeResponse = d.res;
 

@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<b>{{user}}</b> mentioned you in a comment on <b>{{project}}</b>",
   "mentionedInProjectDocument": "<b>{{user}}</b> mentioned you in a document on <b>{{project}}</b>",
   "phaseTaskAssigned": "A task has been assigned to you in <b>{{phase}}</b>: <b>{{task}}</b>",
+  "deadlineApproaching": "Deadline approaching: <b>{{task}}</b> in <b>{{project}}</b> is due on <b>{{due}}</b>",
+  "deadlineApproachingFor": "Deadline approaching: <b>{{task}}</b> in <b>{{project}}</b> is due on <b>{{due}}</b> (assigned to <b>{{assignee}}</b>)",
+  "deadlineDueToday": "Due today: <b>{{task}}</b> in <b>{{project}}</b> is due on <b>{{due}}</b>",
+  "deadlineDueTodayFor": "Due today: <b>{{task}}</b> in <b>{{project}}</b> is due on <b>{{due}}</b> (assigned to <b>{{assignee}}</b>)",
+  "deadlinePassed": "Deadline passed: <b>{{task}}</b> in <b>{{project}}</b> was due on <b>{{due}}</b> and is not done",
+  "deadlinePassedFor": "Deadline passed: <b>{{task}}</b> in <b>{{project}}</b> was due on <b>{{due}}</b> and is not done (assigned to <b>{{assignee}}</b>)",
   "security": {
     "invitationLimit": "This workspace has reached its invitation safety limit. Please try again later.",
     "invitationsPaused": "Invitations are temporarily paused. Please contact your administrator.",

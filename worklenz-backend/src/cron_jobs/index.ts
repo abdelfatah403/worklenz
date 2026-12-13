@@ -6,6 +6,7 @@ import {startDigestScheduler} from "./digest-scheduler";
 import {startClientPurgeJob} from "./client-purge-job";
 import {startTrashPurgeJob} from "./trash-purge-job";
 import {startTeamLoggerSyncJob} from "./teamlogger-sync-job";
+import {startDeadlineNotificationsJob} from "./deadline-notifications-job";
 
 export function startCronJobs() {
   startNotificationsJob();
@@ -24,4 +25,7 @@ export function startCronJobs() {
 
   // Two-way task sync with TeamLogger (off unless TEAMLOGGER_SYNC_ENABLED=true and TEAMLOGGER_API_KEY is set)
   startTeamLoggerSyncJob();
+
+  // Task deadline reminders: approaching, due today, passed (off when DEADLINE_NOTIFICATIONS_ENABLED=false)
+  startDeadlineNotificationsJob();
 }

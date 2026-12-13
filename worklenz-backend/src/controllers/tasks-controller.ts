@@ -51,6 +51,7 @@ import {
 import { getKey, getRootDir, uploadBase64 } from "../shared/s3";
 import { isRestrictedFromProPlanFeatures } from "../middlewares/subscription-middleware";
 import { isEnforceMode, teamCanUseFeature } from "../shared/entitlements/gates";
+import { withAutoStartDate } from "../services/tasks/task-auto-start.service";
 
 export default class TasksController extends TasksControllerBase {
   private static async getTaskDrawerCustomColumns(projectId: string | null) {
@@ -346,7 +347,11 @@ export default class TasksController extends TasksControllerBase {
   ) {
     try {
       const q2 = "SELECT handle_on_task_status_change($1, $2, $3) AS res;";
-      const results1 = await db.query(q2, [userId, taskId, statusId]);
+      const results1 = await withAutoStartDate(
+        [taskId],
+        userId,
+        () => db.query(q2, [userId, taskId, statusId])
+      );
       const [d] = results1.rows;
       const changeResponse = d.res;
 
@@ -1085,7 +1090,12 @@ export default class TasksController extends TasksControllerBase {
     res: IWorkLenzResponse,
   ): Promise<IWorkLenzResponse> {
     const q = `SELECT bulk_change_tasks_status($1, $2) AS task;`;
-    const result = await db.query(q, [JSON.stringify(req.body), req.user?.id]);
+    const bulkTasks = Array.isArray(req.body?.tasks) ? (req.body.tasks as Array<{ id?: string }>) : [];
+    const result = await withAutoStartDate(
+      bulkTasks.map(task => task?.id),
+      req.user?.id,
+      () => db.query(q, [JSON.stringify(req.body), req.user?.id])
+    );
     const [data] = result.rows;
 
     TasksController.notifyProjectUpdates(

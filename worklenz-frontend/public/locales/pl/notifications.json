@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<strong>{{user}}</strong> wspomniał(a) o Tobie w komentarzu do <strong>{{project}}</strong>",
   "mentionedInProjectDocument": "<strong>{{user}}</strong> wspomniał(a) o Tobie w dokumencie w <strong>{{project}}</strong>",
   "phaseTaskAssigned": "Przypisano Ci zadanie w <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
+  "deadlineApproaching": "Zbliża się termin: <strong>{{task}}</strong> w <strong>{{project}}</strong> ma termin <strong>{{due}}</strong>",
+  "deadlineApproachingFor": "Zbliża się termin: <strong>{{task}}</strong> w <strong>{{project}}</strong> ma termin <strong>{{due}}</strong> (przypisane do: <strong>{{assignee}}</strong>)",
+  "deadlineDueToday": "Termin mija dzisiaj: <strong>{{task}}</strong> w <strong>{{project}}</strong> ma termin <strong>{{due}}</strong>",
+  "deadlineDueTodayFor": "Termin mija dzisiaj: <strong>{{task}}</strong> w <strong>{{project}}</strong> ma termin <strong>{{due}}</strong> (przypisane do: <strong>{{assignee}}</strong>)",
+  "deadlinePassed": "Termin minął: <strong>{{task}}</strong> w <strong>{{project}}</strong> miało termin <strong>{{due}}</strong> i nie jest ukończone",
+  "deadlinePassedFor": "Termin minął: <strong>{{task}}</strong> w <strong>{{project}}</strong> miało termin <strong>{{due}}</strong> i nie jest ukończone (przypisane do: <strong>{{assignee}}</strong>)",
   "orgSwapped": "Twoja organizacja <strong>{{previousOrganization}}</strong> została zamieniona z <strong>{{organization}}</strong>. Jesteś teraz jej właścicielem.",
   "teamOwnershipChanged": "Twoja własność zespołu <strong>{{team}}</strong> uległa zmianie."
 }

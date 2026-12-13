@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<strong>{{user}}</strong> hat Sie in einem Kommentar zu <strong>{{project}}</strong> erwähnt",
   "mentionedInProjectDocument": "<strong>{{user}}</strong> hat Sie in einem Dokument zu <strong>{{project}}</strong> erwähnt",
   "phaseTaskAssigned": "Ihnen wurde eine Aufgabe in <strong>{{phase}}</strong> zugewiesen: <strong>{{task}}</strong>",
+  "deadlineApproaching": "Frist läuft bald ab: <strong>{{task}}</strong> in <strong>{{project}}</strong> ist fällig am <strong>{{due}}</strong>",
+  "deadlineApproachingFor": "Frist läuft bald ab: <strong>{{task}}</strong> in <strong>{{project}}</strong> ist fällig am <strong>{{due}}</strong> (zugewiesen an <strong>{{assignee}}</strong>)",
+  "deadlineDueToday": "Heute fällig: <strong>{{task}}</strong> in <strong>{{project}}</strong> ist fällig am <strong>{{due}}</strong>",
+  "deadlineDueTodayFor": "Heute fällig: <strong>{{task}}</strong> in <strong>{{project}}</strong> ist fällig am <strong>{{due}}</strong> (zugewiesen an <strong>{{assignee}}</strong>)",
+  "deadlinePassed": "Frist überschritten: <strong>{{task}}</strong> in <strong>{{project}}</strong> war fällig am <strong>{{due}}</strong> und ist nicht erledigt",
+  "deadlinePassedFor": "Frist überschritten: <strong>{{task}}</strong> in <strong>{{project}}</strong> war fällig am <strong>{{due}}</strong> und ist nicht erledigt (zugewiesen an <strong>{{assignee}}</strong>)",
   "orgSwapped": "Ihre Organisation <strong>{{previousOrganization}}</strong> wurde mit <strong>{{organization}}</strong> getauscht. Sie sind jetzt deren Eigentümer.",
   "teamOwnershipChanged": "Ihre Inhaberschaft für <strong>{{team}}</strong> hat sich geändert."
 }

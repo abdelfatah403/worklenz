@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<strong>{{user}}</strong> ju përmendi në një koment në <strong>{{project}}</strong>",
   "mentionedInProjectDocument": "<strong>{{user}}</strong> ju përmendi në një dokument në <strong>{{project}}</strong>",
   "phaseTaskAssigned": "Një detyrë ju është caktuar në <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
+  "deadlineApproaching": "Afati po afrohet: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhet të përfundojë më <strong>{{due}}</strong>",
+  "deadlineApproachingFor": "Afati po afrohet: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhet të përfundojë më <strong>{{due}}</strong> (caktuar për <strong>{{assignee}}</strong>)",
+  "deadlineDueToday": "Afati është sot: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhet të përfundojë më <strong>{{due}}</strong>",
+  "deadlineDueTodayFor": "Afati është sot: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhet të përfundojë më <strong>{{due}}</strong> (caktuar për <strong>{{assignee}}</strong>)",
+  "deadlinePassed": "Afati kaloi: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhej të përfundonte më <strong>{{due}}</strong> dhe nuk është kryer",
+  "deadlinePassedFor": "Afati kaloi: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhej të përfundonte më <strong>{{due}}</strong> dhe nuk është kryer (caktuar për <strong>{{assignee}}</strong>)",
   "orgSwapped": "Organizata juaj <strong>{{previousOrganization}}</strong> u shkëmbye me <strong>{{organization}}</strong>. Tani jeni pronari i saj.",
   "teamOwnershipChanged": "Pronësia juaj për <strong>{{team}}</strong> ka ndryshuar."
 }

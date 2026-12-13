@@ -12,6 +12,7 @@ import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions"
 import { canUserEditTask, isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
+import { withAutoStartDate } from "../../services/tasks/task-auto-start.service";
 
 interface ChangeRequest {
   from_index: number; // from sort_order
@@ -129,7 +130,13 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
 
       // Use the simple bulk update function with group_by parameter
       const q = `SELECT update_task_sort_orders_bulk($1, $2);`;
-      await db.query(q, [JSON.stringify(data.task_updates), data.group_by || "status"]);
+      // A drop on a "doing" status column can set the start date automatically (database trigger).
+      await withAutoStartDate(
+        (data.group_by || GroupBy.STATUS) === GroupBy.STATUS ? data.task_updates.map(update => update.task_id) : [],
+        userId,
+        () => db.query(q, [JSON.stringify(data.task_updates), data.group_by || "status"]),
+        socket
+      );
       await emitSortOrderChange(data, socket);
       
       // Handle notifications and logging
@@ -175,7 +182,12 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
         updateUnmappedStatus(config);
       }
 
-      await db.query(q, [JSON.stringify(config)]);
+      await withAutoStartDate(
+        config.group_by === GroupBy.STATUS ? [config.task_id] : [],
+        userId,
+        () => db.query(q, [JSON.stringify(config)]),
+        socket
+      );
       await emitSortOrderChange(data, socket);
     }
 

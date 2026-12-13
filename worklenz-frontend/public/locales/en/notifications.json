@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<strong>{{user}}</strong> mentioned you in a comment on <strong>{{project}}</strong>",
   "mentionedInProjectDocument": "<strong>{{user}}</strong> mentioned you in a document on <strong>{{project}}</strong>",
   "phaseTaskAssigned": "A task has been assigned to you in <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
+  "deadlineApproaching": "Deadline approaching: <strong>{{task}}</strong> in <strong>{{project}}</strong> is due on <strong>{{due}}</strong>",
+  "deadlineApproachingFor": "Deadline approaching: <strong>{{task}}</strong> in <strong>{{project}}</strong> is due on <strong>{{due}}</strong> (assigned to <strong>{{assignee}}</strong>)",
+  "deadlineDueToday": "Due today: <strong>{{task}}</strong> in <strong>{{project}}</strong> is due on <strong>{{due}}</strong>",
+  "deadlineDueTodayFor": "Due today: <strong>{{task}}</strong> in <strong>{{project}}</strong> is due on <strong>{{due}}</strong> (assigned to <strong>{{assignee}}</strong>)",
+  "deadlinePassed": "Deadline passed: <strong>{{task}}</strong> in <strong>{{project}}</strong> was due on <strong>{{due}}</strong> and is not done",
+  "deadlinePassedFor": "Deadline passed: <strong>{{task}}</strong> in <strong>{{project}}</strong> was due on <strong>{{due}}</strong> and is not done (assigned to <strong>{{assignee}}</strong>)",
   "orgSwapped": "Your organization <strong>{{previousOrganization}}</strong> was swapped with <strong>{{organization}}</strong>. You are now its owner.",
   "teamOwnershipChanged": "Your ownership of <strong>{{team}}</strong> has changed."
 }

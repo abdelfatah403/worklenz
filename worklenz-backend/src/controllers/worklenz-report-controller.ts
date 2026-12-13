@@ -5,6 +5,7 @@ import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
 import { isValidUuid } from "../shared/validation-helpers";
+import { getLateTasksReport, resolveLateTasksPeriod } from "../services/hr-report/late-tasks.service";
 import WorklenzControllerBase from "./worklenz-controller-base";
 
 /** True for API-key (server-to-server) requests, which may read every team in the instance. */
@@ -356,6 +357,8 @@ export default class WorklenzReportController extends WorklenzControllerBase {
         tk.start_date,
         tk.end_date,
         tk.completed_at,
+        COALESCE(tk.completed_late, FALSE) AS completed_late,
+        COALESCE(tk.days_late, 0) AS days_late,
         COALESCE(tk.total_minutes, 0)::INT AS total_minutes,
         COALESCE((
           SELECT SUM(twl.time_spent)::INT
@@ -493,6 +496,47 @@ export default class WorklenzReportController extends WorklenzControllerBase {
         time_logs: timeLogs,
       })
     );
+  }
+
+  /**
+   * GET /api/v1/worklenz-report/late-tasks (and /api/hr/worklenz-report/late-tasks with x-api-key)
+   * Optional query params: from, to (YYYY-MM-DD, inclusive; default: the current month up to today),
+   * team_member_id (one employee).
+   * Per employee: tasks completed in the period, how many of them late (with the list: task, project,
+   * due date, completion date, days late) and the tasks that are overdue and still open.
+   * See services/hr-report/late-tasks.service.ts for the exact rules.
+   */
+  @HandleExceptions()
+  public static async getLateTasks(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse
+  ): Promise<IWorkLenzResponse> {
+    const ownerId = resolveOwnerId(req);
+    const activeTeamId = req.user?.team_id;
+    const allTeams = hasAllTeamsScope(req);
+
+    if (!allTeams && !ownerId && !activeTeamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    const period = resolveLateTasksPeriod(req.query.from, req.query.to);
+    if (!period) {
+      return res
+        .status(400)
+        .send(new ServerResponse(false, null, "from and to must be dates (YYYY-MM-DD) with from <= to"));
+    }
+
+    const rawMemberId = req.query.team_member_id;
+    if (rawMemberId !== undefined && (typeof rawMemberId !== "string" || !isValidUuid(rawMemberId))) {
+      return res.status(400).send(new ServerResponse(false, null, "team_member_id must be a valid id"));
+    }
+
+    const report = await getLateTasksReport(
+      { allTeams, ownerId: ownerId || null, activeTeamId: activeTeamId || null },
+      { ...period, teamMemberId: rawMemberId ?? null }
+    );
+
+    return res.status(200).send(new ServerResponse(true, report));
   }
 
   /**

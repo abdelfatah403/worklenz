@@ -13,6 +13,9 @@ const registerReportRoutes = (router: express.Router): express.Router => {
   // Export all employees with their database IDs to Excel
   router.get("/export-employees", safeControllerFunction(WorklenzReportController.exportEmployeesExcel));
 
+  // Late tasks per employee for a period: completed late (with the list) and overdue still open
+  router.get("/late-tasks", safeControllerFunction(WorklenzReportController.getLateTasks));
+
   // Get complete report for a specific employee (tasks, time logs, projects, summary)
   router.get(
     "/members/:teamMemberId",

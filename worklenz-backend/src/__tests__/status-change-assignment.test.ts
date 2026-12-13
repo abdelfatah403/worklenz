@@ -22,6 +22,8 @@ jest.mock("../shared/phase-auto-advance", () => ({ autoAdvanceToNextPhase: jest.
 jest.mock("../services/reporting-analytics/task-status-history.service", () => ({ recordTaskStatusHistory: jest.fn() }));
 jest.mock("../services/activity-logs/activity-logs.service", () => ({ getTaskDetails: jest.fn().mockResolvedValue({ status_id: "old-status" }), logStatusChange: jest.fn(), logPhaseChange: jest.fn(), logPriorityChange: jest.fn(), logProgressChange: jest.fn() }));
 jest.mock("../services/notifications/notifications.service", () => ({ NotificationsService: { createNotification: jest.fn() } }));
+// The automatic start date bookkeeping has its own tests; here the status change just runs.
+jest.mock("../services/tasks/task-auto-start.service", () => ({ withAutoStartDate: jest.fn((_ids: unknown, _userId: unknown, change: () => unknown) => change()) }));
 jest.mock("../services/external-notifications.service", () => ({ ExternalNotificationsService: { sendExternalNotifications: jest.fn() } }));
 
 const makeSocket = () => ({ emit: jest.fn(), request: { session: { passport: { user: { id: "user-1" } } } } }) as unknown as Socket;

@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<b>{{user}}</b> vous a mentionné dans un commentaire sur <b>{{project}}</b>",
   "mentionedInProjectDocument": "<b>{{user}}</b> vous a mentionné dans un document sur <b>{{project}}</b>",
   "phaseTaskAssigned": "Une tâche vous a été assignée dans <b>{{phase}}</b> : <b>{{task}}</b>",
+  "deadlineApproaching": "Échéance proche : <b>{{task}}</b> dans <b>{{project}}</b> est à rendre le <b>{{due}}</b>",
+  "deadlineApproachingFor": "Échéance proche : <b>{{task}}</b> dans <b>{{project}}</b> est à rendre le <b>{{due}}</b> (assignée à <b>{{assignee}}</b>)",
+  "deadlineDueToday": "À rendre aujourd'hui : <b>{{task}}</b> dans <b>{{project}}</b> est à rendre le <b>{{due}}</b>",
+  "deadlineDueTodayFor": "À rendre aujourd'hui : <b>{{task}}</b> dans <b>{{project}}</b> est à rendre le <b>{{due}}</b> (assignée à <b>{{assignee}}</b>)",
+  "deadlinePassed": "Échéance dépassée : <b>{{task}}</b> dans <b>{{project}}</b> était à rendre le <b>{{due}}</b> et n'est pas terminée",
+  "deadlinePassedFor": "Échéance dépassée : <b>{{task}}</b> dans <b>{{project}}</b> était à rendre le <b>{{due}}</b> et n'est pas terminée (assignée à <b>{{assignee}}</b>)",
   "security": {
     "invitationLimit": "Cet espace de travail a atteint sa limite de sécurité pour les invitations. Veuillez réessayer plus tard.",
     "invitationsPaused": "Les invitations sont temporairement suspendues. Veuillez contacter votre administrateur.",

@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<b>{{user}}</b> wspomniał(a) o Tobie w komentarzu do <b>{{project}}</b>",
   "mentionedInProjectDocument": "<b>{{user}}</b> wspomniał(a) o Tobie w dokumencie w <b>{{project}}</b>",
   "phaseTaskAssigned": "Przypisano Ci zadanie w <b>{{phase}}</b>: <b>{{task}}</b>",
+  "deadlineApproaching": "Zbliża się termin: <b>{{task}}</b> w <b>{{project}}</b> ma termin <b>{{due}}</b>",
+  "deadlineApproachingFor": "Zbliża się termin: <b>{{task}}</b> w <b>{{project}}</b> ma termin <b>{{due}}</b> (przypisane do: <b>{{assignee}}</b>)",
+  "deadlineDueToday": "Termin mija dzisiaj: <b>{{task}}</b> w <b>{{project}}</b> ma termin <b>{{due}}</b>",
+  "deadlineDueTodayFor": "Termin mija dzisiaj: <b>{{task}}</b> w <b>{{project}}</b> ma termin <b>{{due}}</b> (przypisane do: <b>{{assignee}}</b>)",
+  "deadlinePassed": "Termin minął: <b>{{task}}</b> w <b>{{project}}</b> miało termin <b>{{due}}</b> i nie jest ukończone",
+  "deadlinePassedFor": "Termin minął: <b>{{task}}</b> w <b>{{project}}</b> miało termin <b>{{due}}</b> i nie jest ukończone (przypisane do: <b>{{assignee}}</b>)",
   "security": {
     "invitationLimit": "Ten obszar roboczy osiągnął limit bezpieczeństwa zaproszeń. Spróbuj ponownie później.",
     "invitationsPaused": "Zaproszenia zostały tymczasowo wstrzymane. Skontaktuj się z administratorem.",

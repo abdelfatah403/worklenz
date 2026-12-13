@@ -12,6 +12,12 @@
   "mentionedInProjectComment": "<b>{{user}}</b> te mencionó en un comentario en <b>{{project}}</b>",
   "mentionedInProjectDocument": "<b>{{user}}</b> te mencionó en un documento en <b>{{project}}</b>",
   "phaseTaskAssigned": "Se te ha asignado una tarea en <b>{{phase}}</b>: <b>{{task}}</b>",
+  "deadlineApproaching": "Se acerca la fecha límite: <b>{{task}}</b> en <b>{{project}}</b> vence el <b>{{due}}</b>",
+  "deadlineApproachingFor": "Se acerca la fecha límite: <b>{{task}}</b> en <b>{{project}}</b> vence el <b>{{due}}</b> (asignada a <b>{{assignee}}</b>)",
+  "deadlineDueToday": "Vence hoy: <b>{{task}}</b> en <b>{{project}}</b> vence el <b>{{due}}</b>",
+  "deadlineDueTodayFor": "Vence hoy: <b>{{task}}</b> en <b>{{project}}</b> vence el <b>{{due}}</b> (asignada a <b>{{assignee}}</b>)",
+  "deadlinePassed": "Fecha límite vencida: <b>{{task}}</b> en <b>{{project}}</b> vencía el <b>{{due}}</b> y no está terminada",
+  "deadlinePassedFor": "Fecha límite vencida: <b>{{task}}</b> en <b>{{project}}</b> vencía el <b>{{due}}</b> y no está terminada (asignada a <b>{{assignee}}</b>)",
   "security": {
     "invitationLimit": "Este espacio de trabajo ha alcanzado el límite de seguridad de invitaciones. Vuelve a intentarlo más tarde.",
     "invitationsPaused": "Las invitaciones están pausadas temporalmente. Ponte en contacto con tu administrador.",
