@@ -11,6 +11,8 @@ import {
   textArea,
   wrapLines,
 } from './board-style';
+import { isSlotFilled, normalizeLayout, slotCrop, slotRects } from './board-layouts';
+import { captionHeight, layoutBackground } from './BoardLayoutView';
 
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 48_000_000;
@@ -164,6 +166,60 @@ export const renderBoardToPng = async (
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           ctx.fillText(data.video_name || videoLabel, cx, cy + radius + fontSize * 0.6, item.width * 0.9);
+        }
+      } else if (item.type === 'layout') {
+        // A layout: its background and outline, then each slot's picture cropped as on the board.
+        const layout = normalizeLayout(data.layout);
+        const frame = new Path2D();
+        frame.roundRect(...innerBox(item), layout.radius);
+        const background = layoutBackground(item);
+        if (background) {
+          ctx.fillStyle = background;
+          ctx.fill(frame);
+        }
+        strokeBorder(item, frame);
+        const rects = slotRects(layout, item.width, item.height);
+        for (let index = 0; index < rects.length; index += 1) {
+          const rect = rects[index];
+          const slot = layout.slots[index];
+          const caption = layout.captions ? captionHeight(rect.width, rect.height) : 0;
+          const x = item.x + rect.x;
+          const y = item.y + rect.y;
+          const height = rect.height - caption;
+          const cell = new Path2D();
+          cell.roundRect(x, y, rect.width, height, layout.radius);
+          let isDrawn = false;
+          if (isSlotFilled(slot) && slot.image_id) {
+            try {
+              const img = await loadImageElement(await getImage(slot.image_id));
+              const crop = slotCrop(img.naturalWidth, img.naturalHeight, rect.width, height, slot);
+              ctx.save();
+              ctx.clip(cell);
+              ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, x + crop.dx, y + crop.dy, crop.dw, crop.dh);
+              ctx.restore();
+              isDrawn = true;
+            } catch {
+              // A picture that cannot be loaded leaves its slot as an empty one.
+            }
+          }
+          if (!isDrawn) {
+            const line = Math.max(1, Math.min(rect.width, height) * 0.012);
+            ctx.save();
+            ctx.globalAlpha = 0.45;
+            ctx.lineWidth = line;
+            ctx.strokeStyle = textColor;
+            ctx.setLineDash([line * 4, line * 3]);
+            ctx.stroke(cell);
+            ctx.restore();
+          }
+          if (caption > 0 && slot.caption) {
+            const fontSize = caption * 0.6;
+            ctx.font = `400 ${fontSize}px ${fontFamily}`;
+            ctx.fillStyle = data.color ?? textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(slot.caption, x + rect.width / 2, y + height + caption / 2, rect.width);
+          }
         }
       } else if (item.type === 'line' || item.type === 'draw') {
         const points = data.points ?? [];

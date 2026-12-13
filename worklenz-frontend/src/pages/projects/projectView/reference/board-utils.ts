@@ -22,7 +22,7 @@ export const FILL_COLORS = ['#ffffff', '#d9d1c9', '#f5f5f5', ...NOTE_COLORS];
 export const paletteColor = (value: unknown): string | null =>
   typeof value === 'string' && STROKE_COLORS.includes(value) ? value : null;
 
-const ITEM_TYPES: ReferenceItemType[] = ['image', 'video', 'text', 'note', 'shape', 'frame', 'line', 'draw'];
+const ITEM_TYPES: ReferenceItemType[] = ['image', 'video', 'text', 'note', 'shape', 'frame', 'line', 'draw', 'layout'];
 const MAX_IMAGE_SIDE = 4096;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -232,6 +232,8 @@ export interface IBoardArchiveItem extends Omit<IReferenceItem, 'id'> {
   video?: string;
   /** Path of the video's first-frame image inside the archive (video items, optional). */
   poster?: string;
+  /** Layout items: path of each slot's image inside the archive, by slot (null for an empty slot). */
+  slotImages?: (string | null)[];
 }
 
 const isNumber = (value: unknown): value is number =>
@@ -267,6 +269,22 @@ export const readManifestItems = (parsed: unknown, hasFile: (name: string) => bo
       if (typeof raw.video !== 'string' || !hasFile(raw.video)) return;
       item.video = raw.video;
       if (typeof raw.poster === 'string' && hasFile(raw.poster)) item.poster = raw.poster;
+    }
+    if (item.type === 'layout') {
+      // Each slot names its image file; the ids of the board it came from mean nothing here.
+      const layout = item.data.layout;
+      if (!layout || !Array.isArray(layout.slots)) return;
+      const slotImages: (string | null)[] = [];
+      const slots = layout.slots.map(rawSlot => {
+        const { image, image_id: _foreignId, ...slot } = (rawSlot ?? {}) as Record<string, unknown>;
+        const name = typeof image === 'string' && hasFile(image) ? image : null;
+        slotImages.push(name);
+        if (name) return slot;
+        // Without its file the slot is empty (its caption stays).
+        return typeof slot.caption === 'string' ? { caption: slot.caption } : {};
+      });
+      item.data = { ...item.data, layout: { ...layout, slots } };
+      item.slotImages = slotImages;
     }
     items.push(item);
   });

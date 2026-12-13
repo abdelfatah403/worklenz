@@ -387,4 +387,36 @@ describe('reference board live sync', () => {
 
     expect(ids(board)).toEqual(['a', 'fresh']);
   });
+
+  it('two people fill different slots of one layout at the same time: both pictures stay', async () => {
+    const slots = (...ids: (string | null)[]) => ids.map(id => (id ? { image_id: id } : {}));
+    const layout = (ids: (string | null)[]): IReferenceItem =>
+      item('layout', { type: 'layout', data: { layout: { preset: 'grid', cols: [1, 1], rows: [1, 1], slots: slots(...ids), gap: 0, padding: 0, radius: 0 } } });
+    const shown = () => board.result.current.items[0].data.layout?.slots.map(slot => slot.image_id ?? null);
+    serverBoard([layout([null, null, null, null])]);
+    const board = renderBoard();
+    await load(board);
+    vi.useFakeTimers();
+
+    // This user fills the first slot (not saved yet); the other person's fill of the third arrives.
+    act(() => board.result.current.patchItems([{ id: 'layout', data: layout(['mine', null, null, null]).data }]));
+    act(() => fakeSocket?.deliver(SocketEvents.REFERENCE_BOARD_CHANGE, change({ type: 'items_updated', items: [layout([null, null, 'theirs', null])] })));
+    expect(shown()).toEqual(['mine', null, 'theirs', null]);
+
+    // What is saved is the merged layout, so the other person's picture is not overwritten.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const saved = mockedUpdate.mock.calls.flatMap(([, patches]) => patches).pop();
+    expect(saved?.data?.layout?.slots.map(slot => slot.image_id ?? null)).toEqual(['mine', null, 'theirs', null]);
+
+    // With nothing unsaved here, the other person's next change is taken as it is.
+    act(() => fakeSocket?.deliver(SocketEvents.REFERENCE_BOARD_CHANGE, change({ type: 'items_updated', items: [layout(['mine', 'more', 'theirs', null])] })));
+    expect(shown()).toEqual(['mine', 'more', 'theirs', null]);
+
+    // Both changed the same slot: the local change is the last write and wins.
+    act(() => board.result.current.patchItems([{ id: 'layout', data: layout(['mine', 'more', 'theirs', 'mine-4']).data }]));
+    act(() => fakeSocket?.deliver(SocketEvents.REFERENCE_BOARD_CHANGE, change({ type: 'items_updated', items: [layout(['mine', 'more', 'theirs', 'theirs-4'])] })));
+    expect(shown()).toEqual(['mine', 'more', 'theirs', 'mine-4']);
+  });
 });

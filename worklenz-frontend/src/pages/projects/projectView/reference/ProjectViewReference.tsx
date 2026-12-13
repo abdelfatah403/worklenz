@@ -16,6 +16,7 @@ import {
   AlignLeftOutlined,
   AlignRightOutlined,
   AppstoreAddOutlined,
+  AppstoreOutlined,
   ArrowRightOutlined,
   BgColorsOutlined,
   BorderOuterOutlined,
@@ -71,7 +72,10 @@ import {
   IBoardView,
   IReferenceItem,
   IReferenceItemData,
+  IReferenceBoardTemplate,
   IReferenceItemPatch,
+  IReferenceLayout,
+  IReferenceLayoutSlot,
   IReferenceUploader,
   ReferenceBorderStyle,
   ReferenceItemType,
@@ -79,6 +83,27 @@ import {
 import logger from '@/utils/errorLogger';
 import { isViewAsActive } from '@/utils/view-as';
 import { BoardItemView } from './BoardItemView';
+import { ILayoutUi, captionHeight } from './BoardLayoutView';
+import { BoardLayoutPicker } from './BoardLayoutPicker';
+import { BoardLayoutToolbar, ILayoutSpacing } from './BoardLayoutToolbar';
+import {
+  MAX_SLOT_ZOOM,
+  addGridTrack,
+  changeLayout,
+  createLayoutItem,
+  emptiedSlot,
+  fillSlots,
+  isSlotFilled,
+  moveDivider,
+  normalizeLayout,
+  panSlot,
+  removeGridTrack,
+  setSlot,
+  slotAt,
+  slotRects,
+  swapSlots,
+  trackSpans,
+} from './board-layouts';
 import { BoardCursorsLayer, BoardPresenceAvatars } from './BoardPresence';
 import { useBoardPresence } from './useBoardPresence';
 import {
@@ -103,6 +128,8 @@ import { SnapGuide, computeSnap } from './board-snapping';
 import { computePackPatches } from './board-layout';
 import { createBoardHistory } from './board-history';
 import { buildTemplateItems } from './board-template';
+import { BoardSaveTemplateDialog, BoardTemplatesDialog, ISaveTemplateChoice } from './BoardTemplateDialogs';
+import { itemsForTemplate, makeThumbnail, placeTemplateItems, selectionForTemplate } from './board-template-library';
 import { downloadBlob, renderBoardToPng, sortForDisplay } from './board-export';
 import { loadBoardImageBlob } from './board-image-loader';
 import {
@@ -180,6 +207,8 @@ type DragState =
       dx: number;
       dy: number;
       before: IReferenceItem[];
+      /** The layout slot under the press: a click (no drag) picks it. */
+      slot: ISlotRef | null;
     }
   | { kind: 'resize'; start: Point; handle: ItemHandle; item: IReferenceItem; before: IReferenceItem[] }
   // Several items scaled together from a corner of the box around them (locked ones stay put).
@@ -191,14 +220,24 @@ type DragState =
   | { kind: 'erase'; last: Point; hits: Set<string>; before: IReferenceItem[] }
   // One end of a line dragged; the other end stays put.
   | { kind: 'endpoint'; item: IReferenceItem; index: 0 | 1; fixed: Point; before: IReferenceItem[] }
+  // Layouts: a picture moved inside its slot, a picture dragged to another slot, a divider between tracks.
+  | { kind: 'slot-pan'; item: IReferenceItem; index: number; start: Point; before: IReferenceItem[] }
+  | { kind: 'slot-swap'; itemId: string; from: number }
+  | { kind: 'layout-divider'; item: IReferenceItem; axis: 'row' | 'col'; index: number; start: Point; before: IReferenceItem[] }
   // Runs on release: focusing an input during the press would lose focus to the board again.
   | { kind: 'release'; run: () => void };
+
+/** One slot of a layout item. */
+interface ISlotRef {
+  itemId: string;
+  index: number;
+}
 
 const HANDLES: Handle[] = ['nw', 'ne', 'sw', 'se'];
 const TEXT_TYPES: ReferenceItemType[] = ['text', 'note', 'shape', 'frame'];
 // Items with a fill colour (and so a fill opacity), and items that can have an outline.
 const FILL_TYPES: ReferenceItemType[] = ['note', 'shape', 'frame'];
-const BORDER_TYPES: ReferenceItemType[] = ['text', 'note', 'shape', 'frame'];
+const BORDER_TYPES: ReferenceItemType[] = ['text', 'note', 'shape', 'frame', 'layout'];
 // Default on-screen size (px) of an item created with a single click.
 const DEFAULT_SIZE: Record<BoxTool, [number, number]> = {
   text: [240, 44],
@@ -249,6 +288,8 @@ const loadPrefs = (): IBoardPrefs => {
 
 const isLocked = (item: IReferenceItem) => Boolean(item.data.locked);
 const NO_IDS: ReadonlySet<string> = new Set();
+// Stand-in for a layout that no longer exists, to place pictures that were meant for it.
+const EMPTY_HOST: IReferenceItem = { id: '', type: 'layout', x: 0, y: 0, width: 0, height: 0, z_index: 0, data: {} };
 
 /** A two-point line, whose ends can be dragged one at a time. */
 const isStraightLine = (item: IReferenceItem) => item.type === 'line' && (item.data.points?.length ?? 0) === 2;
@@ -339,6 +380,23 @@ const ProjectViewReference = () => {
   const [isCommentListOpen, setIsCommentListOpen] = useState(false);
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
+  // Layouts: the slot picked with a click, the slot whose picture is being moved inside it, the
+  // slot a dragged picture would land in, and the slot under the pointer (for its uploader label).
+  const [activeSlot, setActiveSlot] = useState<ISlotRef | null>(null);
+  const [slotEdit, setSlotEdit] = useState<ISlotRef | null>(null);
+  const slotEditRef = useRef(slotEdit);
+  slotEditRef.current = slotEdit;
+  const [dropSlot, setDropSlot] = useState<ISlotRef | null>(null);
+  const [hoveredSlot, setHoveredSlot] = useState<ISlotRef | null>(null);
+  const [isLayoutPickerOpen, setIsLayoutPickerOpen] = useState(false);
+  // Team templates: the "Add template" and "Save as template" dialogs.
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [insertingTemplateId, setInsertingTemplateId] = useState<string | null>(null);
+  const [templatesReloadKey, setTemplatesReloadKey] = useState(0);
+  const slotInputRef = useRef<HTMLInputElement>(null);
+  const slotTargetRef = useRef<ISlotRef | null>(null);
   const [prefs, setPrefs] = useState<IBoardPrefs>(loadPrefs);
   const [exportPreview, setExportPreview] = useState<{ url: string; blob: Blob } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -389,6 +447,8 @@ const ProjectViewReference = () => {
         return [...drag.origins.keys()];
       case 'resize':
       case 'endpoint':
+      case 'slot-pan':
+      case 'layout-divider':
         return [drag.item.id];
       case 'group-resize':
         return drag.items.map(item => item.id);
@@ -416,8 +476,10 @@ const ProjectViewReference = () => {
       if (drag.kind === 'move') {
         gone.forEach(id => drag.origins.delete(id));
         isOver = drag.origins.size === 0;
-      } else if (drag.kind === 'resize' || drag.kind === 'endpoint') {
+      } else if (drag.kind === 'resize' || drag.kind === 'endpoint' || drag.kind === 'slot-pan' || drag.kind === 'layout-divider') {
         isOver = gone.has(drag.item.id);
+      } else if (drag.kind === 'slot-swap') {
+        isOver = gone.has(drag.itemId);
       } else if (drag.kind === 'group-resize') {
         drag.items = drag.items.filter(item => !gone.has(item.id));
         isOver = drag.items.length === 0;
@@ -427,7 +489,10 @@ const ProjectViewReference = () => {
       if (isOver) {
         dragRef.current = null;
         setGuides([]);
+        setDropSlot(null);
       }
+      setActiveSlot(prev => (prev && gone.has(prev.itemId) ? null : prev));
+      setSlotEdit(prev => (prev && gone.has(prev.itemId) ? null : prev));
     },
   };
 
@@ -463,6 +528,11 @@ const ProjectViewReference = () => {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      // While a picture is being placed inside its slot the wheel zooms that picture, not the board.
+      if (slotEditRef.current) {
+        zoomSlotRef.current(Math.exp(-e.deltaY * 0.002));
+        return;
+      }
       const rect = el.getBoundingClientRect();
       if (e.shiftKey) {
         setView(v => ({ ...v, x: v.x - e.deltaY, y: v.y - e.deltaX }));
@@ -483,6 +553,9 @@ const ProjectViewReference = () => {
     () => items.filter(item => selectedIds.includes(item.id)),
     [items, selectedIds]
   );
+  // The picked slot counts only while its layout is the one selected item.
+  const activeSlotNow =
+    activeSlot && selectedIds.length === 1 && selectedIds[0] === activeSlot.itemId ? activeSlot : null;
   // Images and videos show who added them while selected or under the pointer.
   const uploaderLabelItems = useMemo(
     () =>
@@ -623,7 +696,7 @@ const ProjectViewReference = () => {
   );
 
   const addImages = useCallback(
-    async (files: File[], at?: Point) => {
+    async (files: File[], at?: Point, target?: ISlotRef & { replaceFirst?: boolean }) => {
       // Videos dropped, pasted or picked with the images take their own upload path.
       const videos = files.filter(isVideoFile);
       if (videos.length) void addVideos(videos, at);
@@ -639,12 +712,18 @@ const ProjectViewReference = () => {
       const origin = at ?? viewportCenter();
       const scale = viewRef.current.scale;
       const created: IReferenceItem[] = [];
+      // Pictures meant for a layout: they fill its next empty slots, in the order they were given.
+      const fills: IReferenceLayoutSlot[] = [];
       let failed = 0;
       for (const file of images) {
         try {
           const prepared = await prepareImage(file);
           const res = await projectReferenceBoardApiService.uploadImage(projectId, prepared.blob);
           if (!res.done) throw new Error(res.message || 'Upload failed');
+          if (target) {
+            fills.push(slotPicture(res.body.id, prepared.width, prepared.height));
+            continue;
+          }
           const width = Math.min(prepared.width, 480) / scale;
           const offset = (created.length * 24) / scale;
           created.push({
@@ -671,6 +750,7 @@ const ProjectViewReference = () => {
           })
         );
       }
+      if (target && fills.length) fillLayoutRef.current(target, fills, Boolean(target.replaceFirst));
       if (created.length) {
         record();
         void addItems(created);
@@ -682,6 +762,166 @@ const ProjectViewReference = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [projectId, addItems, addVideos, messageApi, record, t]
   );
+
+  // ---- Layouts -------------------------------------------------------------
+
+  const findLayout = (id: string | undefined): IReferenceItem | undefined =>
+    itemsRef.current.find(item => item.id === id && item.type === 'layout');
+
+  /** A picture as a slot holds it, marked with who put it there (the signed-in user, now). */
+  const slotPicture = (imageId: string, width: number, height: number): IReferenceLayoutSlot => ({
+    image_id: imageId,
+    w: Math.round(width),
+    h: Math.round(height),
+    by: currentUser?.id ?? null,
+    by_name: currentUser?.name ?? null,
+    by_avatar: currentUser?.avatar ?? null,
+    at: new Date().toISOString(),
+  });
+
+  /** Slot pictures as ordinary image items next to their layout (nothing taken out of a layout is lost). */
+  const popOutItems = (host: IReferenceItem, slots: IReferenceLayoutSlot[], at?: IRect): IReferenceItem[] => {
+    const scale = viewRef.current.scale;
+    const zBase = zRange().max + 1;
+    return slots.filter(isSlotFilled).map((slot, index) => {
+      const ratio = slot.w && slot.h ? slot.h / slot.w : 0.75;
+      const width = at?.width ?? Math.max(host.width / 3, 120 / scale);
+      const offset = (index * 24) / scale;
+      return {
+        id: newId(),
+        type: 'image',
+        x: (at?.x ?? host.x + host.width + 24 / scale) + offset,
+        y: (at?.y ?? host.y) + offset,
+        width,
+        height: at?.height ?? width * ratio,
+        z_index: zBase + index,
+        data: { image_id: slot.image_id },
+        ...(slot.by ? { created_by: slot.by, created_by_name: slot.by_name, created_by_avatar: slot.by_avatar } : {}),
+      };
+    });
+  };
+
+  /** Saves a layout's new grid or slots as one undo step; `extra` are pictures that left it. */
+  const saveLayout = (host: IReferenceItem, layout: IReferenceLayout, extra: IReferenceItem[] = [], snapshot?: IReferenceItem[]) => {
+    record(snapshot);
+    patchItems([{ id: host.id, data: { ...host.data, layout } }]);
+    if (extra.length) void addItems(extra);
+  };
+
+  /** Puts pictures into a layout's next empty slots; what does not fit goes next to it as images. */
+  const fillLayout = (target: ISlotRef, fills: IReferenceLayoutSlot[], replaceFirst: boolean) => {
+    const host = findLayout(target.itemId);
+    if (!host) {
+      // The layout was deleted while the pictures were uploading: they go on the board instead.
+      const center = viewportCenter();
+      const loose = popOutItems({ ...EMPTY_HOST, x: center.x, y: center.y, width: 360 / viewRef.current.scale }, fills);
+      if (loose.length) {
+        record();
+        void addItems(loose);
+      }
+      return;
+    }
+    const result = fillSlots(normalizeLayout(host.data.layout), fills, target.index, replaceFirst);
+    saveLayout(host, result.layout, popOutItems(host, [...result.replaced, ...result.overflow]));
+    setSelectedIds([host.id]);
+    if (result.filled.length) setActiveSlot({ itemId: host.id, index: result.filled[0] });
+  };
+  const fillLayoutRef = useRef(fillLayout);
+  useEffect(() => {
+    fillLayoutRef.current = fillLayout;
+  });
+
+  /** Opens the file picker for one slot (its "+", or a double click on an empty slot). */
+  const openSlotPicker = useCallback((itemId: string, index: number) => {
+    slotTargetRef.current = { itemId, index };
+    slotInputRef.current?.click();
+  }, []);
+
+  /** The layout slot under a board point, top-most first; `exceptIds` are the items being dragged. */
+  const slotUnder = (world: Point, exceptIds?: ReadonlySet<string> | Map<string, unknown>): ISlotRef | null => {
+    const layouts = sortForDisplay(itemsRef.current).filter(
+      item => item.type === 'layout' && !isLocked(item) && !exceptIds?.has(item.id)
+    );
+    for (let i = layouts.length - 1; i >= 0; i -= 1) {
+      const host = layouts[i];
+      if (!containsPoint(host, world.x, world.y)) continue;
+      const index = slotAt(normalizeLayout(host.data.layout), host.width, host.height, world.x - host.x, world.y - host.y);
+      return index >= 0 ? { itemId: host.id, index } : null;
+    }
+    return null;
+  };
+
+  /** The slot a press landed on, read from the page (the slot elements carry their index). */
+  const slotOfTarget = (target: HTMLElement): ISlotRef | null => {
+    const slotElement = target.closest<HTMLElement>('[data-layout-slot]');
+    const itemId = slotElement?.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
+    const index = Number(slotElement?.dataset.layoutSlot);
+    return slotElement && itemId && Number.isInteger(index) ? { itemId, index } : null;
+  };
+
+  /** A slot's picture area inside its layout item (the caption line excluded). */
+  const slotPictureRect = (host: IReferenceItem, index: number): IRect | null => {
+    const layout = normalizeLayout(host.data.layout);
+    const rect = slotRects(layout, host.width, host.height)[index];
+    if (!rect) return null;
+    return { ...rect, height: rect.height - (layout.captions ? captionHeight(rect.width, rect.height) : 0) };
+  };
+
+  /** The layout of a slot-pan drag with the picture moved to where the pointer is; computed from `host`. */
+  const pannedLayout = (host: IReferenceItem, index: number, start: Point, world: Point): IReferenceLayout | null => {
+    const layout = normalizeLayout(host.data.layout);
+    const slot = layout.slots[index];
+    const rect = slotPictureRect(host, index);
+    if (!rect || !isSlotFilled(slot) || !slot.w || !slot.h) return null;
+    return setSlot(layout, index, panSlot(slot, slot.w, slot.h, rect.width, rect.height, world.x - start.x, world.y - start.y));
+  };
+
+  /** The layout of a divider drag with the divider under the pointer; computed from `host`. */
+  const dividedLayout = (host: IReferenceItem, axis: 'row' | 'col', index: number, start: Point, world: Point): IReferenceLayout => {
+    const layout = normalizeLayout(host.data.layout);
+    const tracks = axis === 'row' ? layout.rows : layout.cols;
+    const side = axis === 'row' ? host.height : host.width;
+    // Only the part of the side the tracks share moves with the pointer (not padding and gaps).
+    const usable = Math.max(1, side - layout.padding * 2 - layout.gap * (tracks.length - 1));
+    const delta = ((axis === 'row' ? world.y - start.y : world.x - start.x) / usable);
+    return moveDivider(layout, axis, index, delta);
+  };
+
+  const addLayout = (presetKey: string, rows: number, cols: number) => {
+    const item = createLayoutItem(presetKey, { rows, cols }, viewportCenter(), zRange().max + 1, { scale: viewRef.current.scale });
+    record();
+    void addItems([item]);
+    setSelectedIds([item.id]);
+    setActiveSlot(null);
+    setTool('select');
+    setIsLayoutPickerOpen(false);
+    containerRef.current?.focus({ preventScroll: true });
+  };
+
+  /** Zooms the picture of the slot being edited; the whole editing session is one undo step. */
+  const hasRecordedSlotEditRef = useRef(false);
+  const zoomSlot = (factor: number) => {
+    const edit = slotEditRef.current;
+    const host = findLayout(edit?.itemId);
+    if (!edit || !host) return;
+    const layout = normalizeLayout(host.data.layout);
+    const slot = layout.slots[edit.index];
+    if (!isSlotFilled(slot)) return;
+    const zoom = Math.max(1, Math.min(MAX_SLOT_ZOOM, (slot.zoom ?? 1) * factor));
+    if (zoom === (slot.zoom ?? 1)) return;
+    if (!hasRecordedSlotEditRef.current) {
+      hasRecordedSlotEditRef.current = true;
+      record();
+    }
+    patchItems([{ id: host.id, data: { ...host.data, layout: setSlot(layout, edit.index, { ...slot, zoom: zoom === 1 ? undefined : zoom }) } }]);
+  };
+  const zoomSlotRef = useRef(zoomSlot);
+  useEffect(() => {
+    zoomSlotRef.current = zoomSlot;
+  });
+  useEffect(() => {
+    hasRecordedSlotEditRef.current = false;
+  }, [slotEdit]);
 
   // Browsers send `paste` to the page body unless a text field has focus, so it
   // is caught on the document and handled only while the board itself has focus.
@@ -705,6 +945,9 @@ const ProjectViewReference = () => {
       if (clipboardRef.current.length && stamp && files.length === 1) {
         // The picture may be the one a board copy put on the clipboard: then paste the items themselves.
         void matchesClipboardStamp(files[0], stamp).then(isOwn => (isOwn ? pasteItemsRef.current() : addImages(files)));
+      } else if (activeSlotNow) {
+        // A layout slot is picked: the picture goes into it.
+        void addImages(files, undefined, { ...activeSlotNow, replaceFirst: true });
       } else {
         void addImages(files);
       }
@@ -722,7 +965,11 @@ const ProjectViewReference = () => {
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    void addImages(Array.from(e.dataTransfer.files), eventPoint(e).world);
+    const world = eventPoint(e).world;
+    // Files dropped on a layout fill its slots, starting with the one under the pointer.
+    const slot = slotOfTarget(e.target as HTMLElement) ?? slotUnder(world);
+    const host = findLayout(slot?.itemId);
+    void addImages(Array.from(e.dataTransfer.files), world, slot && host && !isLocked(host) ? slot : undefined);
   };
 
   // ---- Import ------------------------------------------------------------
@@ -742,7 +989,7 @@ const ProjectViewReference = () => {
       const zBase = zRange().max + 1;
 
       const imageNames = [
-        ...new Set(archive.items.flatMap(item => [item.image, item.poster]).filter(Boolean)),
+        ...new Set(archive.items.flatMap(item => [item.image, item.poster, ...(item.slotImages ?? [])]).filter(Boolean)),
       ] as string[];
       const videoNames = [...new Set(archive.items.map(item => item.video).filter(Boolean))] as string[];
       setImportProgress({ done: 0, total: imageNames.length + videoNames.length });
@@ -761,13 +1008,24 @@ const ProjectViewReference = () => {
         setImportProgress(p => (p ? { ...p, done: p.done + 1 } : p));
       }
 
-      const newItems: IReferenceItem[] = archive.items.map(({ image, video, poster, ...item }) => ({
+      const newItems: IReferenceItem[] = archive.items.map(({ image, video, poster, slotImages, ...item }) => ({
         ...item,
         id: newId(),
         x: item.x + dx,
         y: item.y + dy,
         z_index: item.z_index + zBase,
-        data: image
+        data: slotImages && item.data.layout
+          ? {
+              ...item.data,
+              layout: {
+                ...item.data.layout,
+                slots: item.data.layout.slots.map((slot, index) => {
+                  const name = slotImages[index];
+                  return name ? { ...slot, image_id: imageIds.get(name) } : slot;
+                }),
+              },
+            }
+          : image
           ? { ...item.data, image_id: imageIds.get(image) }
           : video
             ? {
@@ -864,6 +1122,42 @@ const ProjectViewReference = () => {
     setCommentDraft(null);
     setActiveCommentId(null);
 
+    // A picture being placed inside its slot: a press on it moves it, a press elsewhere ends that.
+    if (slotEdit) {
+      const pressedSlot = slotOfTarget(target);
+      const host = findLayout(slotEdit.itemId);
+      if (host && pressedSlot?.itemId === slotEdit.itemId && pressedSlot.index === slotEdit.index) {
+        dragRef.current = { kind: 'slot-pan', item: host, index: slotEdit.index, start: world, before: itemsRef.current };
+        return;
+      }
+      setSlotEdit(null);
+    }
+
+    const grip = target.closest<HTMLElement>('[data-slot-grip]');
+    if (grip) {
+      const host = findLayout(grip.closest<HTMLElement>('[data-item-id]')?.dataset.itemId);
+      if (host && !isLocked(host)) {
+        const from = Number(grip.dataset.slotGrip);
+        setActiveSlot({ itemId: host.id, index: from });
+        dragRef.current = { kind: 'slot-swap', itemId: host.id, from };
+        return;
+      }
+    }
+
+    const dividerElement = target.closest<HTMLElement>('[data-layout-divider]');
+    if (dividerElement && selectedItems.length === 1 && selectedItems[0].type === 'layout') {
+      const [axis, index] = (dividerElement.dataset.layoutDivider ?? '').split(':');
+      dragRef.current = {
+        kind: 'layout-divider',
+        item: selectedItems[0],
+        axis: axis === 'row' ? 'row' : 'col',
+        index: Number(index),
+        start: world,
+        before: itemsRef.current,
+      };
+      return;
+    }
+
     const endpoint = target.closest<HTMLElement>('[data-endpoint]')?.dataset.endpoint;
     if (endpoint && selectedItems.length === 1 && isStraightLine(selectedItems[0])) {
       const line = selectedItems[0];
@@ -902,6 +1196,7 @@ const ProjectViewReference = () => {
 
     const itemId = target.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
     if (!itemId) {
+      setActiveSlot(null);
       if (!e.shiftKey) setSelectedIds([]);
       dragRef.current = { kind: 'marquee', start: world, isAdditive: e.shiftKey };
       return;
@@ -911,6 +1206,19 @@ const ProjectViewReference = () => {
     const last = lastPressRef.current;
     lastPressRef.current = { id: itemId, time: e.timeStamp };
     const pressed = itemsRef.current.find(item => item.id === itemId);
+    const pressedSlot = pressed?.type === 'layout' ? slotOfTarget(target) : null;
+    if (pressedSlot?.itemId !== activeSlot?.itemId) setActiveSlot(null);
+    // Second quick press on a layout slot: place its picture inside the slot, or pick one for an empty slot.
+    if (last?.id === itemId && e.timeStamp - last.time < 400 && pressed && pressedSlot && !isLocked(pressed)) {
+      const isFilled = isSlotFilled(normalizeLayout(pressed.data.layout).slots[pressedSlot.index]);
+      setSelectedIds([itemId]);
+      setActiveSlot(pressedSlot);
+      dragRef.current = {
+        kind: 'release',
+        run: () => (isFilled ? setSlotEdit(pressedSlot) : openSlotPicker(pressedSlot.itemId, pressedSlot.index)),
+      };
+      return;
+    }
     if (
       last?.id === itemId &&
       e.timeStamp - last.time < 400 &&
@@ -971,7 +1279,16 @@ const ProjectViewReference = () => {
       dx: 0,
       dy: 0,
       before: all,
+      slot: pressedSlot,
     };
+  };
+
+  /** The single image being moved by a drag, when that is all it moves (it can be dropped into a layout slot). */
+  const draggedImage = (drag: Extract<DragState, { kind: 'move' }>): IReferenceItem | null => {
+    if (drag.origins.size !== 1) return null;
+    const [id] = drag.origins.keys();
+    const item = itemsRef.current.find(candidate => candidate.id === id);
+    return item?.type === 'image' && item.data.image_id ? item : null;
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -1013,8 +1330,26 @@ const ProjectViewReference = () => {
           [...drag.origins].map(([id, origin]) => ({ id, x: origin.x + dx, y: origin.y + dy })),
           false
         );
+        // One image dragged over a layout: the slot it would go into lights up.
+        setDropSlot(draggedImage(drag) ? slotUnder(world, drag.origins) : null);
         break;
       }
+      case 'slot-pan': {
+        const layout = pannedLayout(drag.item, drag.index, drag.start, world);
+        if (layout) patchItems([{ id: drag.item.id, data: { ...drag.item.data, layout } }], false);
+        break;
+      }
+      case 'slot-swap': {
+        const over = slotUnder(world);
+        setDropSlot(over && over.itemId === drag.itemId && over.index !== drag.from ? over : null);
+        break;
+      }
+      case 'layout-divider':
+        patchItems(
+          [{ id: drag.item.id, data: { ...drag.item.data, layout: dividedLayout(drag.item, drag.axis, drag.index, drag.start, world) } }],
+          false
+        );
+        break;
       case 'resize':
         patchItems([resizeItem(drag.item, drag.handle, drag.start, world, e.shiftKey)], false);
         break;
@@ -1075,8 +1410,10 @@ const ProjectViewReference = () => {
     const drag = dragRef.current;
     // Remote changes that waited for this gesture go in first; what the gesture did is then saved
     // on top of them (the last write wins, and it is this one).
+    const heldHost = drag && (drag.kind === 'slot-pan' || drag.kind === 'layout-divider') ? findLayout(drag.item.id) : undefined;
     releaseHeld(dragItemIds(drag));
     dragRef.current = null;
+    setDropSlot(null);
     setDraftRect(null);
     setDraftPoints(null);
     setGuides([]);
@@ -1088,14 +1425,75 @@ const ProjectViewReference = () => {
       case 'release':
         if (isRelease) drag.run();
         break;
-      case 'move':
-        if (drag.hasMoved) {
-          record(drag.before);
-          patchItems(
-            [...drag.origins].map(([id, o]) => ({ id, x: o.x + drag.dx, y: o.y + drag.dy }))
+      case 'move': {
+        if (!drag.hasMoved) {
+          // A click on a layout slot picks it (paste goes there; its actions show in the toolbar).
+          if (isRelease && drag.slot) setActiveSlot(drag.slot);
+          break;
+        }
+        // One image dropped on a layout slot moves into it; a picture already there comes out
+        // to where the image was.
+        const image = isRelease ? draggedImage(drag) : null;
+        const slot = image ? slotUnder(world, drag.origins) : null;
+        const host = findLayout(slot?.itemId);
+        if (image && slot && host) {
+          const origin = drag.origins.get(image.id) ?? { x: image.x, y: image.y };
+          const result = fillSlots(
+            normalizeLayout(host.data.layout),
+            [
+              {
+                image_id: image.data.image_id,
+                w: Math.round(image.width * 1000),
+                h: Math.round(image.height * 1000),
+                by: image.created_by ?? null,
+                by_name: image.created_by_name ?? null,
+                by_avatar: image.created_by_avatar ?? null,
+                at: image.created_at,
+              },
+            ],
+            slot.index,
+            true
           );
+          const replaced = popOutItems(host, result.replaced, { x: origin.x, y: origin.y, width: image.width, height: image.height });
+          saveLayout(host, result.layout, replaced, drag.before);
+          removeItems([image.id]);
+          setSelectedIds([host.id]);
+          setActiveSlot(slot);
+          break;
+        }
+        record(drag.before);
+        patchItems([...drag.origins].map(([id, o]) => ({ id, x: o.x + drag.dx, y: o.y + drag.dy })));
+        break;
+      }
+      case 'slot-pan':
+      case 'layout-divider': {
+        if (world.x === drag.start.x && world.y === drag.start.y) break;
+        // Computed from the layout as it is now: a change somebody else saved during the drag stays.
+        const host = findLayout(drag.item.id);
+        if (!host) break;
+        const base = host === heldHost ? drag.item : host;
+        const layout =
+          drag.kind === 'slot-pan'
+            ? pannedLayout(base, drag.index, drag.start, world)
+            : dividedLayout(base, drag.axis, drag.index, drag.start, world);
+        if (!layout) break;
+        if (drag.kind === 'slot-pan' && hasRecordedSlotEditRef.current) {
+          patchItems([{ id: host.id, data: { ...host.data, layout } }]);
+        } else {
+          if (drag.kind === 'slot-pan') hasRecordedSlotEditRef.current = true;
+          record(drag.before);
+          patchItems([{ id: host.id, data: { ...host.data, layout } }]);
         }
         break;
+      }
+      case 'slot-swap': {
+        const over = isRelease ? slotUnder(world) : null;
+        const host = findLayout(drag.itemId);
+        if (!host || !over || over.itemId !== drag.itemId || over.index === drag.from) break;
+        saveLayout(host, swapSlots(normalizeLayout(host.data.layout), drag.from, over.index));
+        setActiveSlot(over);
+        break;
+      }
       case 'resize':
         record(drag.before);
         patchItems([resizeItem(drag.item, drag.handle, drag.start, world, isShiftDown)]);
@@ -1209,13 +1607,19 @@ const ProjectViewReference = () => {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length) {
       e.preventDefault();
       deleteSelection();
+    } else if (e.key === 'Escape' && slotEdit) {
+      // First Escape only ends placing the picture inside its slot.
+      setSlotEdit(null);
     } else if (e.key === 'Escape') {
+      setActiveSlot(null);
       setSelectedIds([]);
       setTool('select');
       setCommentDraft(null);
       setActiveCommentId(null);
     } else if (!isMod && !e.altKey && !e.shiftKey && letter === 'e') {
       pickTool('eraser');
+    } else if (!isMod && !e.altKey && !e.shiftKey && letter === 'g') {
+      setIsLayoutPickerOpen(true);
     } else if (!isMod || e.altKey) {
       return;
     } else if (letter === 'z') {
@@ -1566,7 +1970,162 @@ const ProjectViewReference = () => {
       }))
     );
     setTimeout(fitToContent, 0);
+    setIsTemplatesOpen(false);
   };
+
+  /** Saves the board, or the selection, as a template for the whole team. */
+  const saveAsTemplate = async (choice: ISaveTemplateChoice) => {
+    if (!projectId || isSavingTemplate) return;
+    const source =
+      choice.scope === 'selection' ? selectionForTemplate(itemsRef.current, selectedIds) : itemsRef.current;
+    if (!source.length) {
+      messageApi.info(t('referenceTemplateNothing', { defaultValue: 'There is nothing to save as a template.' }));
+      return;
+    }
+    setIsSavingTemplate(true);
+    try {
+      // A small picture of what is saved; a template without one still works.
+      let thumbnail: string | undefined;
+      try {
+        const picture = await renderBoardToPng(source, {
+          getImage: getImageBlob,
+          videoLabel: t('referenceVideoLabel', { defaultValue: 'Video' }),
+          textColor: token.colorText,
+          background: token.colorBgLayout,
+          fontFamily: getComputedStyle(document.body).fontFamily || 'sans-serif',
+        });
+        thumbnail = await makeThumbnail(picture, token.colorBgLayout);
+      } catch (error) {
+        logger.error('Reference board template thumbnail failed', error);
+      }
+      const res = await projectReferenceBoardApiService.saveTemplate(projectId, {
+        name: choice.name,
+        description: choice.description,
+        items: itemsForTemplate(source),
+        include_images: choice.includeImages,
+        thumbnail,
+      });
+      if (!res.done) throw new Error(res.message || 'Save failed');
+      messageApi.success(
+        t('referenceTemplateSaved', { defaultValue: 'Template “{{name}}” saved for your team', name: choice.name })
+      );
+      setIsSaveTemplateOpen(false);
+      setTemplatesReloadKey(key => key + 1);
+    } catch (error) {
+      logger.error('Reference board template save failed', error);
+      messageApi.error(
+        t('referenceTemplateSaveFailed', {
+          defaultValue: 'Could not save the template. With many large images or videos, try without images.',
+        })
+      );
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
+
+  /** Adds a team template to this board, in the middle of the screen, as one undo step. */
+  const insertTeamTemplate = async (template: IReferenceBoardTemplate) => {
+    if (!projectId || insertingTemplateId) return;
+    setInsertingTemplateId(template.id);
+    try {
+      const res = await projectReferenceBoardApiService.insertTemplate(projectId, template.id);
+      if (!res.done) throw new Error(res.message || 'Insert failed');
+      const placed = placeTemplateItems(res.body.items ?? [], viewportCenter(), zRange());
+      if (!placed.length) throw new Error('Empty template');
+      record();
+      for (let i = 0; i < placed.length; i += IMPORT_CHUNK) {
+        await addItems(placed.slice(i, i + IMPORT_CHUNK));
+      }
+      setSelectedIds(placed.map(item => item.id));
+      setTool('select');
+      setIsTemplatesOpen(false);
+      messageApi.success(
+        t('referenceTemplateAdded', { defaultValue: 'Template “{{name}}” added to the board', name: template.name })
+      );
+    } catch (error) {
+      logger.error('Reference board template insert failed', error);
+      messageApi.error(t('referenceTemplateAddFailed', { defaultValue: 'Could not add the template.' }));
+    } finally {
+      setInsertingTemplateId(null);
+    }
+  };
+
+  // ---- Layout actions (one selected layout) ---------------------------------
+
+  const selectedLayout = selectedItems.length === 1 && selectedItems[0].type === 'layout' ? selectedItems[0] : null;
+  const selectedLayoutData = selectedLayout ? normalizeLayout(selectedLayout.data.layout) : null;
+  const canEditLayout = Boolean(selectedLayout && !isLocked(selectedLayout));
+
+  const changeSelectedLayout = (presetKey: string, rows: number, cols: number) => {
+    if (!selectedLayout || !selectedLayoutData || !canEditLayout) return;
+    const result = changeLayout(selectedLayoutData, presetKey, { rows, cols });
+    saveLayout(selectedLayout, result.layout, popOutItems(selectedLayout, result.overflow));
+    setActiveSlot(null);
+    setSlotEdit(null);
+  };
+
+  const setLayoutSpacing = (change: ILayoutSpacing) => {
+    if (!selectedLayout || !selectedLayoutData || !canEditLayout) return;
+    const toBoard = (value: number | undefined, current: number) => (value === undefined ? current : value / viewRef.current.scale);
+    saveLayout(selectedLayout, {
+      ...selectedLayoutData,
+      gap: toBoard(change.gap, selectedLayoutData.gap),
+      padding: toBoard(change.padding, selectedLayoutData.padding),
+      radius: toBoard(change.radius, selectedLayoutData.radius),
+    });
+  };
+
+  const addLayoutTrack = (axis: 'row' | 'col') => {
+    if (!selectedLayout || !selectedLayoutData || !canEditLayout) return;
+    const count = axis === 'row' ? selectedLayoutData.rows.length : selectedLayoutData.cols.length;
+    saveLayout(selectedLayout, addGridTrack(selectedLayoutData, axis, count));
+  };
+
+  /** Removes the row or column of the picked slot, or the last one; its pictures go next to the layout. */
+  const removeLayoutTrack = (axis: 'row' | 'col') => {
+    if (!selectedLayout || !selectedLayoutData || !canEditLayout) return;
+    const cols = selectedLayoutData.cols.length;
+    const last = (axis === 'row' ? selectedLayoutData.rows.length : cols) - 1;
+    const picked = activeSlotNow ? (axis === 'row' ? Math.floor(activeSlotNow.index / cols) : activeSlotNow.index % cols) : last;
+    const result = removeGridTrack(selectedLayoutData, axis, picked);
+    saveLayout(selectedLayout, result.layout, popOutItems(selectedLayout, result.overflow));
+    setActiveSlot(null);
+    setSlotEdit(null);
+  };
+
+  const toggleLayoutCaptions = () => {
+    if (!selectedLayout || !selectedLayoutData || !canEditLayout) return;
+    const { captions, ...rest } = selectedLayoutData;
+    saveLayout(selectedLayout, captions ? rest : { ...rest, captions: true });
+  };
+
+  /** Changes the picked slot; `change` returns its new content. */
+  const changeActiveSlot = (change: (slot: IReferenceLayoutSlot) => IReferenceLayoutSlot, extra: IReferenceItem[] = []) => {
+    if (!selectedLayout || !selectedLayoutData || !canEditLayout || !activeSlotNow) return;
+    const slot = selectedLayoutData.slots[activeSlotNow.index];
+    if (!slot) return;
+    saveLayout(selectedLayout, setSlot(selectedLayoutData, activeSlotNow.index, change(slot)), extra);
+  };
+
+  const toggleSlotFit = () =>
+    changeActiveSlot(slot => ({ ...slot, fit: slot.fit === 'contain' ? undefined : 'contain', zoom: undefined, ox: undefined, oy: undefined }));
+
+  const clearActiveSlot = () => {
+    setSlotEdit(null);
+    changeActiveSlot(emptiedSlot);
+  };
+
+  const popOutActiveSlot = () => {
+    if (!selectedLayout || !selectedLayoutData || !activeSlotNow) return;
+    setSlotEdit(null);
+    changeActiveSlot(emptiedSlot, popOutItems(selectedLayout, [selectedLayoutData.slots[activeSlotNow.index]]));
+  };
+
+  const setSlotCaption = (text: string) =>
+    changeActiveSlot(slot => {
+      const { caption: _previous, ...rest } = slot;
+      return text.trim() ? { ...rest, caption: text.trim() } : rest;
+    });
 
   // ---- Comments --------------------------------------------------------------
 
@@ -1658,6 +2217,70 @@ const ProjectViewReference = () => {
   // The colour the active tool will draw or write with, picked before using it.
   const toolColorKey = STROKE_TOOLS.includes(tool) ? 'strokeColor' : tool === 'text' ? 'textColor' : null;
 
+  // What a layout shows for the slot that is picked, being placed, or about to receive a picture.
+  const layoutUiCache: Record<string, ILayoutUi> = {};
+  const layoutUiFor = (id: string): ILayoutUi | undefined => {
+    const isSelected = showsHandles && selectedIds.length === 1 && selectedIds[0] === id;
+    const drop = dropSlot?.itemId === id ? dropSlot.index : null;
+    if (!isSelected && drop === null) return undefined;
+    layoutUiCache[id] ??= {
+      activeSlot: isSelected && activeSlotNow?.itemId === id ? activeSlotNow.index : null,
+      editSlot: isSelected && slotEdit?.itemId === id ? slotEdit.index : null,
+      dropSlot: drop,
+      px,
+      accent: token.colorPrimary,
+    };
+    return layoutUiCache[id];
+  };
+
+  // The picture of the slot under the pointer (or the picked one) shows who put it there.
+  const labelSlot = hoveredSlot && tool === 'select' ? hoveredSlot : activeSlotNow;
+  const labelHost = labelSlot ? items.find(item => item.id === labelSlot.itemId && item.type === 'layout') : undefined;
+  const labelSlotData = labelHost && labelSlot ? normalizeLayout(labelHost.data.layout).slots[labelSlot.index] : undefined;
+  const labelRect = labelHost && labelSlot ? slotPictureRect(labelHost, labelSlot.index) : null;
+  const slotLabelItem: IReferenceItem | null =
+    labelHost && labelSlot && labelRect && isSlotFilled(labelSlotData) && labelSlotData?.by_name !== undefined && !slotEdit
+      ? {
+          id: `${labelHost.id}:${labelSlot.index}`,
+          type: 'image',
+          x: labelHost.x + labelRect.x,
+          y: labelHost.y + labelRect.y,
+          width: labelRect.width,
+          height: labelRect.height,
+          z_index: 0,
+          data: {},
+          created_by: labelSlotData?.by ?? null,
+          created_by_name: labelSlotData?.by_name ?? null,
+          created_by_avatar: labelSlotData?.by_avatar ?? null,
+          created_at: labelSlotData?.at,
+        }
+      : null;
+
+  // Dividers between the tracks of the one selected layout: dragging one changes the proportions.
+  const layoutDividers: { key: string; style: { left: number; top: number; width: number; height: number; cursor: string } }[] = [];
+  if (selectedLayout && selectedLayoutData && canEditLayout && showsHandles && !slotEdit) {
+    const hit = 8 * px;
+    const addDividers = (axis: 'row' | 'col') => {
+      const tracks = axis === 'row' ? selectedLayoutData.rows : selectedLayoutData.cols;
+      const side = axis === 'row' ? selectedLayout.height : selectedLayout.width;
+      const spans = trackSpans(tracks, side, selectedLayoutData.gap, selectedLayoutData.padding);
+      spans.slice(0, -1).forEach((span, index) => {
+        const middle = span.start + span.size + selectedLayoutData.gap / 2;
+        layoutDividers.push({
+          key: `${axis}:${index}`,
+          style:
+            axis === 'col'
+              ? { left: selectedLayout.x + middle - hit / 2, top: selectedLayout.y, width: hit, height: selectedLayout.height, cursor: 'col-resize' }
+              : { left: selectedLayout.x, top: selectedLayout.y + middle - hit / 2, width: selectedLayout.width, height: hit, cursor: 'row-resize' },
+        });
+      });
+    };
+    addDividers('col');
+    addDividers('row');
+  }
+
+  const layoutToolLabel = t('referenceToolLayout', { defaultValue: 'Image layout (G)' });
+
   const tools: { key: Tool; icon: ReactNode; label: string }[] = [
     { key: 'select', icon: <SelectOutlined />, label: t('referenceToolSelect', { defaultValue: 'Select' }) },
     { key: 'hand', icon: <DragOutlined />, label: t('referenceToolHand', { defaultValue: 'Move the board' }) },
@@ -1685,7 +2308,8 @@ const ProjectViewReference = () => {
     'export-png': () => void runExport('png'),
     'export-zip': () => void runExport('zip'),
     import: () => importInputRef.current?.click(),
-    template: addTemplate,
+    template: () => setIsTemplatesOpen(true),
+    'save-template': () => setIsSaveTemplateOpen(true),
     undo: () => stepHistory('undo'),
     redo: () => stepHistory('redo'),
     copy: copySelection,
@@ -1715,6 +2339,11 @@ const ProjectViewReference = () => {
         { type: 'divider' },
         { key: 'import', label: t('referenceImportHint', { defaultValue: 'Import a board export (.zip)' }) },
         { key: 'template', label: t('referenceTemplate', { defaultValue: 'Add template' }) },
+        {
+          key: 'save-template',
+          disabled: !items.length,
+          label: t('referenceTemplateSaveTitle', { defaultValue: 'Save as template' }),
+        },
       ],
     },
     {
@@ -1835,9 +2464,12 @@ const ProjectViewReference = () => {
       onPointerOver={e => {
         const itemElement = (e.target as HTMLElement).closest('[data-item-id]');
         setHoveredId(itemElement ? itemElement.getAttribute('data-item-id') : null);
+        const slot = slotOfTarget(e.target as HTMLElement);
+        setHoveredSlot(prev => (prev?.itemId === slot?.itemId && prev?.index === slot?.index ? prev : slot));
       }}
       onPointerLeave={() => {
         setHoveredId(null);
+        setHoveredSlot(null);
         setEraserAt(null);
         presence.hideCursor();
       }}
@@ -1899,8 +2531,14 @@ const ProjectViewReference = () => {
             defaultColor={token.colorText}
             onCommitText={commitText}
             isInteractive={tool === 'select'}
+            layoutUi={item.type === 'layout' ? layoutUiFor(item.id) : undefined}
+            onAddToSlot={item.type === 'layout' ? openSlotPicker : undefined}
           />
         ))}
+
+        {slotLabelItem && (
+          <BoardUploaderLabel key={`slot-uploader-${slotLabelItem.id}`} item={slotLabelItem} scale={view.scale} currentUser={currentUser} />
+        )}
 
         {uploaderLabelItems.map(item => (
           <BoardUploaderLabel key={`uploader-${item.id}`} item={item} scale={view.scale} currentUser={currentUser} />
@@ -1922,6 +2560,24 @@ const ProjectViewReference = () => {
               pointerEvents: 'none',
             }}
           />
+        ))}
+
+        {layoutDividers.map(divider => (
+          <div
+            key={`divider-${divider.key}`}
+            data-layout-divider={divider.key}
+            style={{ position: 'absolute', ...divider.style, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <span
+              style={{
+                width: divider.style.cursor === 'col-resize' ? 3 * px : 22 * px,
+                height: divider.style.cursor === 'col-resize' ? 22 * px : 3 * px,
+                borderRadius: 2 * px,
+                background: token.colorPrimary,
+                opacity: 0.85,
+              }}
+            />
+          </div>
         ))}
 
         {/* Side handles first, so the corners lie on top where they meet on a small item. */}
@@ -2176,6 +2832,22 @@ const ProjectViewReference = () => {
             />
           </Tooltip>
         ))}
+        <Popover
+          trigger="click"
+          placement="rightTop"
+          open={isLayoutPickerOpen}
+          onOpenChange={setIsLayoutPickerOpen}
+          content={<BoardLayoutPicker onPick={addLayout} />}
+        >
+          <Tooltip title={layoutToolLabel} placement="right">
+            <Button
+              type={isLayoutPickerOpen ? 'primary' : 'text'}
+              icon={<AppstoreOutlined />}
+              aria-label={layoutToolLabel}
+              aria-expanded={isLayoutPickerOpen}
+            />
+          </Tooltip>
+        </Popover>
         <Tooltip title={t('referenceToolImage', { defaultValue: 'Add images' })} placement="right">
           <Button
             type="text"
@@ -2224,11 +2896,11 @@ const ProjectViewReference = () => {
           </Button>
         </Badge>
         <Tooltip
-          title={t('referenceTemplateHint', {
-            defaultValue: 'Add the standard sections (references, aerials, panoramas, stills, animation, post production)',
+          title={t('referenceTemplatePickHint', {
+            defaultValue: 'Add the standard sections or one of your team’s saved templates',
           })}
         >
-          <Button type="text" icon={<AppstoreAddOutlined />} onClick={addTemplate}>
+          <Button type="text" icon={<AppstoreAddOutlined />} onClick={() => setIsTemplatesOpen(true)}>
             {t('referenceTemplate', { defaultValue: 'Add template' })}
           </Button>
         </Tooltip>
@@ -2293,6 +2965,40 @@ const ProjectViewReference = () => {
               style={swatchStyle(color)}
             />
           ))}
+          {selectedItems.some(item => item.type === 'layout') && (
+            <Tooltip title={t('referenceLayoutNoBackground', { defaultValue: 'No background' })}>
+              <button
+                type="button"
+                aria-label={t('referenceLayoutNoBackground', { defaultValue: 'No background' })}
+                onClick={() => applyColor('transparent')}
+                style={{
+                  ...swatchStyle('transparent'),
+                  // A red stroke across an empty swatch: "none".
+                  backgroundImage: `linear-gradient(to top right, transparent calc(50% - 1px), ${token.colorError} calc(50% - 1px), ${token.colorError} calc(50% + 1px), transparent calc(50% + 1px))`,
+                }}
+              />
+            </Tooltip>
+          )}
+          {selectedLayout && selectedLayoutData && canEditLayout && (
+            <BoardLayoutToolbar
+              layout={selectedLayoutData}
+              scale={view.scale}
+              activeSlot={activeSlotNow?.index ?? null}
+              isEditingSlot={Boolean(slotEdit && activeSlotNow && slotEdit.itemId === activeSlotNow.itemId && slotEdit.index === activeSlotNow.index)}
+              onChangeLayout={changeSelectedLayout}
+              onSpacing={setLayoutSpacing}
+              onAddTrack={addLayoutTrack}
+              onRemoveTrack={removeLayoutTrack}
+              onToggleCaptions={toggleLayoutCaptions}
+              onSlotAdd={() => activeSlotNow && openSlotPicker(activeSlotNow.itemId, activeSlotNow.index)}
+              onSlotFit={toggleSlotFit}
+              onSlotEdit={isOn => setSlotEdit(isOn ? activeSlotNow : null)}
+              onSlotZoom={zoomSlot}
+              onSlotCaption={setSlotCaption}
+              onSlotClear={clearActiveSlot}
+              onSlotPopOut={popOutActiveSlot}
+            />
+          )}
           {hasTextSelection && (
             <>
               <Tooltip title={t('referenceFontSmaller', { defaultValue: 'Smaller text' })}>
@@ -2571,6 +3277,20 @@ const ProjectViewReference = () => {
         }}
       />
       <input
+        ref={slotInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        multiple
+        hidden
+        data-slot-input
+        onChange={e => {
+          const target = slotTargetRef.current;
+          slotTargetRef.current = null;
+          void addImages(Array.from(e.target.files ?? []), undefined, target ?? undefined);
+          e.target.value = '';
+        }}
+      />
+      <input
         ref={importInputRef}
         type="file"
         accept=".zip,application/zip"
@@ -2580,6 +3300,23 @@ const ProjectViewReference = () => {
           if (file) void importArchive(file);
           e.target.value = '';
         }}
+      />
+
+      <BoardTemplatesDialog
+        open={isTemplatesOpen}
+        projectId={projectId}
+        reloadKey={templatesReloadKey}
+        insertingId={insertingTemplateId}
+        onClose={() => setIsTemplatesOpen(false)}
+        onInsertBuiltIn={addTemplate}
+        onInsert={template => void insertTeamTemplate(template)}
+      />
+      <BoardSaveTemplateDialog
+        open={isSaveTemplateOpen}
+        selectedCount={selectedItems.length}
+        isSaving={isSavingTemplate}
+        onCancel={() => setIsSaveTemplateOpen(false)}
+        onSave={choice => void saveAsTemplate(choice)}
       />
 
       <Modal

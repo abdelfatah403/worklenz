@@ -5,6 +5,7 @@ import projectReferenceBoardApiService from '@/api/projects/project-reference-bo
 import { IReferenceItem } from '@/types/project/reference-board.types';
 import { arrowHeadPath, pathFromPoints, smoothPathFromPoints } from './board-utils';
 import { formatDuration } from './board-video';
+import { BoardLayoutView, ILayoutUi } from './BoardLayoutView';
 import { loadBoardImage, useIsNearView } from './board-image-loader';
 import {
   DEFAULT_FONT_SIZE,
@@ -31,6 +32,9 @@ interface BoardItemViewProps {
    * create on top of the item), so the item shows no move cursor and a video ignores them.
    */
   isInteractive?: boolean;
+  /** Layout items: what a selected layout shows (active slot, grips), and the "+" of an empty slot. */
+  layoutUi?: ILayoutUi;
+  onAddToSlot?: (itemId: string, index: number) => void;
 }
 
 /** One item on the reference board, positioned in board (world) coordinates. */
@@ -43,7 +47,10 @@ export const BoardItemView = memo(
     defaultColor,
     onCommitText,
     isInteractive = true,
+    layoutUi,
+    onAddToSlot,
   }: BoardItemViewProps) => {
+    const { t } = useTranslation('project-view');
     const { data } = item;
     const isPath = item.type === 'line' || item.type === 'draw';
     const moveCursor = isInteractive ? 'move' : 'inherit';
@@ -108,6 +115,24 @@ export const BoardItemView = memo(
             )}
           </svg>
         </div>
+      );
+    }
+
+    if (item.type === 'layout') {
+      return (
+        <BoardLayoutView
+          item={item}
+          projectId={projectId}
+          imageAlt={imageAlt}
+          addLabel={t('referenceLayoutAddImage', { defaultValue: 'Add an image to this slot' })}
+          moveLabel={t('referenceLayoutSwapHint', { defaultValue: 'Drag onto another slot to swap' })}
+          defaultColor={defaultColor}
+          box={box}
+          cursor={moveCursor}
+          isInteractive={isInteractive}
+          ui={layoutUi}
+          onAddToSlot={onAddToSlot}
+        />
       );
     }
 

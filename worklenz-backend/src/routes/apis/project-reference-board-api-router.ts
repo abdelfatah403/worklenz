@@ -6,6 +6,7 @@ import multer from "multer";
 import ProjectReferenceBoardController, {
   MAX_REFERENCE_VIDEO_BYTES,
 } from "../../controllers/project-reference-board-controller";
+import ProjectReferenceBoardTemplatesController from "../../controllers/project-reference-board-templates-controller";
 import safeControllerFunction from "../../shared/safe-controller-function";
 import { verifyNonGuestProjectAccess } from "../../middlewares/verify-project-access";
 import { ServerResponse } from "../../models/server-response";
@@ -70,5 +71,13 @@ projectReferenceBoardApiRouter.get("/videos/:videoId", safeControllerFunction(Pr
 projectReferenceBoardApiRouter.post("/comments", safeControllerFunction(ProjectReferenceBoardController.createComment));
 projectReferenceBoardApiRouter.put("/comments/:commentId", safeControllerFunction(ProjectReferenceBoardController.updateComment));
 projectReferenceBoardApiRouter.delete("/comments/:commentId", safeControllerFunction(ProjectReferenceBoardController.deleteComment));
+
+// Team templates: a board saved for reuse by the whole team (limited to the project's team).
+projectReferenceBoardApiRouter.get("/templates", safeControllerFunction(ProjectReferenceBoardTemplatesController.list));
+projectReferenceBoardApiRouter.post("/templates", safeControllerFunction(ProjectReferenceBoardTemplatesController.create));
+projectReferenceBoardApiRouter.get("/templates/:templateId/thumbnail", safeControllerFunction(ProjectReferenceBoardTemplatesController.thumbnail));
+projectReferenceBoardApiRouter.post("/templates/:templateId/insert", safeControllerFunction(ProjectReferenceBoardTemplatesController.insert));
+projectReferenceBoardApiRouter.put("/templates/:templateId", safeControllerFunction(ProjectReferenceBoardTemplatesController.update));
+projectReferenceBoardApiRouter.delete("/templates/:templateId", safeControllerFunction(ProjectReferenceBoardTemplatesController.remove));
 
 export default projectReferenceBoardApiRouter;

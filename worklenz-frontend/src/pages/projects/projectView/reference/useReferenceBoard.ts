@@ -4,11 +4,13 @@ import projectReferenceBoardApiService from '@/api/projects/project-reference-bo
 import {
   IReferenceComment,
   IReferenceItem,
+  IReferenceItemData,
   IReferenceItemPatch,
   IReferenceUploader,
 } from '@/types/project/reference-board.types';
 import logger from '@/utils/errorLogger';
 import { PinHosts, findPinHosts, followHosts } from './board-pins';
+import { mergeLayoutData } from './board-layouts';
 import {
   IBoardChangeMessage,
   IRemoteItemsChange,
@@ -87,6 +89,9 @@ export const useReferenceBoard = (
     patched: Map<string, Set<string>>;
     remote: Set<string>;
   } | null>(null);
+  // A layout's content as it was before the local user's unsaved change to it: the common
+  // starting point for merging that change with somebody else's, slot by slot.
+  const baseDataRef = useRef<Map<string, IReferenceItemData>>(new Map());
   const hasLoadedRef = useRef(false);
   const [reconcileTick, setReconcileTick] = useState(0);
   const isReconcilingRef = useRef(false);
@@ -121,6 +126,14 @@ export const useReferenceBoard = (
           if (!res.done) throw new Error(res.message || 'Update failed');
         } finally {
           sendingRef.current.delete(patches);
+          // Saved, and nothing newer is waiting: the next merge starts from the saved content.
+          for (const patch of patches) {
+            if (patch.data === undefined || pendingRef.current.get(patch.id)?.data !== undefined) continue;
+            const isStillSending = [...sendingRef.current].some(batch =>
+              batch.some(other => other.id === patch.id && other.data !== undefined)
+            );
+            if (!isStillSending) baseDataRef.current.delete(patch.id);
+          }
         }
       });
     }
@@ -154,6 +167,7 @@ export const useReferenceBoard = (
       setItems(() => res.body.items ?? []);
       setComments(res.body.comments ?? []);
       heldRef.current = new Map();
+      baseDataRef.current = new Map();
       removedLocallyRef.current = new Set();
       hasLoadedRef.current = true;
     } catch (error) {
@@ -228,7 +242,11 @@ export const useReferenceBoard = (
       setItems(prev =>
         prev.map(item => {
           const patch = byId.get(item.id);
-          return patch ? { ...item, ...patch, data: patch.data ?? item.data } : item;
+          if (!patch) return item;
+          if (patch.data !== undefined && item.type === 'layout' && !baseDataRef.current.has(item.id)) {
+            baseDataRef.current.set(item.id, item.data);
+          }
+          return { ...item, ...patch, data: patch.data ?? item.data };
         })
       );
       if (!persist) return;
@@ -350,16 +368,41 @@ export const useReferenceBoard = (
   /** Applies saved rows from the server; rows of an item the user is working on wait in `heldRef`. */
   const applyRows = useCallback(
     (rows: IReferenceItem[], forceIds?: ReadonlySet<string>) => {
+      // Layouts changed both here (not saved yet) and by the other person, merged slot by slot.
+      const resave: IReferenceItemPatch[] = [];
       const result = applyRemoteItems(itemsRef.current, rows, {
         isHeld: id => !forceIds?.has(id) && Boolean(live?.current.isItemBusy?.(id)),
         keepFields: unsavedFields,
         canInsert: id => !removedLocallyRef.current.has(id),
+        mergeData: (local, remote) => {
+          const base = baseDataRef.current.get(local.id);
+          const merged = base && local.type === 'layout' ? mergeLayoutData(base, local.data, remote.data) : null;
+          if (!merged) return undefined;
+          // From here on the other person's content is the common starting point.
+          baseDataRef.current.set(local.id, remote.data);
+          // Saved again only when the merge added something to what is here.
+          if (JSON.stringify(merged) !== JSON.stringify(local.data)) resave.push({ id: local.id, data: merged });
+          return merged;
+        },
       });
       result.held.forEach(row => heldRef.current.set(row.id, row));
+      // A row applied as a whole (nothing unsaved here) is the new starting point for later merges.
+      result.updated.forEach(({ after }) => {
+        if (!unsavedFields(after.id)?.has('data')) baseDataRef.current.delete(after.id);
+      });
       if (result.items !== itemsRef.current) setItems(() => result.items);
+      if (resave.length) {
+        // The merged content is what must end up saved: it replaces the waiting save, or follows
+        // the one already on its way (which did not have the other person's part).
+        for (const patch of resave) {
+          pendingRef.current.set(patch.id, { ...pendingRef.current.get(patch.id), ...patch });
+        }
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(flush, SAVE_DELAY_MS);
+      }
       notifyRemote(result);
     },
-    [itemsRef, live, notifyRemote, setItems, unsavedFields]
+    [flush, itemsRef, live, notifyRemote, setItems, unsavedFields]
   );
 
   /** A change another person saved on this board (REFERENCE_BOARD_CHANGE). */

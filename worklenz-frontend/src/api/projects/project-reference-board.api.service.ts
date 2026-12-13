@@ -5,7 +5,9 @@ import { boardWriteHeaders } from './project-reference-board-socket';
 import { IServerResponse } from '@/types/common.types';
 import {
   IReferenceBoard,
+  IReferenceBoardTemplate,
   IReferenceComment,
+  ISaveBoardTemplateBody,
   IReferenceItem,
   IReferenceItemPatch,
 } from '@/types/project/reference-board.types';
@@ -153,6 +155,57 @@ const projectReferenceBoardApiService = {
     );
     return response.data;
   },
+
+  // ---- Team templates: a board saved for reuse by the whole team ----
+
+  listTemplates: async (projectId: string, search = ''): Promise<IServerResponse<IReferenceBoardTemplate[]>> => {
+    const response = await apiClient.get<IServerResponse<IReferenceBoardTemplate[]>>(`${root(projectId)}/templates`, {
+      params: search ? { search } : undefined,
+    });
+    return response.data;
+  },
+
+  /** Saves board items as a team template; the server copies their pictures and videos. */
+  saveTemplate: async (
+    projectId: string,
+    body: ISaveBoardTemplateBody
+  ): Promise<IServerResponse<IReferenceBoardTemplate>> => {
+    const response = await apiClient.post<IServerResponse<IReferenceBoardTemplate>>(`${root(projectId)}/templates`, body, {
+      // Copying large media on the server can take a while.
+      timeout: 300_000,
+    });
+    return response.data;
+  },
+
+  /** The template's items for this board, with its pictures and videos copied into the project. */
+  insertTemplate: async (projectId: string, templateId: string): Promise<IServerResponse<{ items: IReferenceItem[] }>> => {
+    const response = await apiClient.post<IServerResponse<{ items: IReferenceItem[] }>>(
+      `${root(projectId)}/templates/${templateId}/insert`,
+      {},
+      { timeout: 300_000 }
+    );
+    return response.data;
+  },
+
+  updateTemplate: async (
+    projectId: string,
+    templateId: string,
+    body: { name: string; description?: string }
+  ): Promise<IServerResponse<IReferenceBoardTemplate>> => {
+    const response = await apiClient.put<IServerResponse<IReferenceBoardTemplate>>(
+      `${root(projectId)}/templates/${templateId}`,
+      body
+    );
+    return response.data;
+  },
+
+  deleteTemplate: async (projectId: string, templateId: string): Promise<IServerResponse<null>> => {
+    const response = await apiClient.delete<IServerResponse<null>>(`${root(projectId)}/templates/${templateId}`);
+    return response.data;
+  },
+
+  getTemplateThumbnailUrl: (projectId: string, templateId: string): string =>
+    `${config.apiUrl}${root(projectId)}/templates/${templateId}/thumbnail`,
 };
 
 export default projectReferenceBoardApiService;

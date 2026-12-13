@@ -6,7 +6,44 @@ export type ReferenceItemType =
   | 'shape'
   | 'frame'
   | 'line'
-  | 'draw';
+  | 'draw'
+  | 'layout';
+
+/** One cell of an image layout: empty, or a picture fitted into it. */
+export interface IReferenceLayoutSlot {
+  image_id?: string;
+  /** How the picture fills the cell: cropped to cover it (default) or shown whole. */
+  fit?: 'cover' | 'contain';
+  /** Which part of a cropped picture shows: 0..1 across and down (0.5 = centred). */
+  ox?: number;
+  oy?: number;
+  /** Extra zoom of the picture inside its cell (1 = fitted). */
+  zoom?: number;
+  /** The picture's own size in pixels (only the proportions matter). */
+  w?: number;
+  h?: number;
+  caption?: string;
+  /** Who put the picture in, and when (shown like the uploader label of an image item). */
+  by?: string | null;
+  by_name?: string | null;
+  by_avatar?: string | null;
+  at?: string;
+}
+
+/** A ready-made grid of image cells ("slots"). Columns and rows are proportions; sizes are board units. */
+export interface IReferenceLayout {
+  /** `grid` (equal cells) or the key of a mixed layout (see board-layouts.ts). */
+  preset: string;
+  cols: number[];
+  rows: number[];
+  /** One entry per cell, in reading order. */
+  slots: IReferenceLayoutSlot[];
+  gap: number;
+  padding: number;
+  radius: number;
+  /** Shows a caption line under each picture. */
+  captions?: boolean;
+}
 
 /** Type-specific payload of a board item. Points are normalized (0..1) to the item's box. */
 export interface IReferenceItemData {
@@ -41,6 +78,8 @@ export interface IReferenceItemData {
    * others none (a frame keeps its faint edge). Colour and width come from `stroke` and `stroke_width`.
    */
   border_style?: ReferenceBorderStyle;
+  /** Layout items: the grid and what its cells hold. */
+  layout?: IReferenceLayout;
 }
 
 export type ReferenceBorderStyle = 'none' | 'solid' | 'dashed';
@@ -95,4 +134,31 @@ export interface IBoardView {
   x: number;
   y: number;
   scale: number;
+}
+
+/** A board (or part of one) saved for reuse by the whole team. */
+export interface IReferenceBoardTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  item_count: number;
+  has_media: boolean;
+  has_thumbnail: boolean;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_by_avatar: string | null;
+  created_at: string;
+  updated_at: string;
+  /** The signed-in user may rename or delete it (its author, an Owner/Admin or a Project Manager). */
+  can_manage: boolean;
+}
+
+export interface ISaveBoardTemplateBody {
+  name: string;
+  description?: string;
+  items: IReferenceItem[];
+  /** False: pictures and videos are left out and become empty placeholders. */
+  include_images: boolean;
+  /** Small picture of the template as a `data:` URL (PNG or JPEG). */
+  thumbnail?: string;
 }

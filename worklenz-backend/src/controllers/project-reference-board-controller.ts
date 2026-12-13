@@ -28,20 +28,20 @@ import {
   streamReferenceBoardZip,
 } from "../services/reference-board/reference-board-export.service";
 
-const ITEM_TYPES = new Set(["image", "video", "text", "note", "shape", "frame", "line", "draw"]);
+const ITEM_TYPES = new Set(["image", "video", "text", "note", "shape", "frame", "line", "draw", "layout"]);
 const MAX_ITEMS_PER_REQUEST = 1000;
 const MAX_ITEM_DATA_BYTES = 256 * 1024;
 const MAX_COMMENT_LENGTH = 5000;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const IMAGE_TYPES: Record<string, string> = {
+export const IMAGE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
   "image/gif": "gif",
 };
 
-const VIDEO_TYPES: Record<string, string> = {
+export const VIDEO_TYPES: Record<string, string> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "video/quicktime": "mov",
@@ -53,7 +53,7 @@ export const MAX_REFERENCE_VIDEO_BYTES = 3 * 1024 * 1024 * 1024;
 // ISO media files (`ftyp`) that are pictures or audio only, not video.
 const NON_VIDEO_BRANDS = new Set(["M4A ", "M4B ", "M4P ", "heic", "heix", "hevc", "mif1", "msf1", "avif", "avis", "crx "]);
 
-interface IItemInput {
+export interface IItemInput {
   id?: string;
   type?: string;
   x?: number;
@@ -71,7 +71,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Detects the real image type from the file's first bytes (never trust the client mime). */
-function sniffImageType(buffer: Buffer): string | null {
+export function sniffImageType(buffer: Buffer): string | null {
   if (buffer.length < 12) return null;
   if (buffer[0] === 0x89 && buffer.toString("latin1", 1, 4) === "PNG") return "image/png";
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg";
@@ -173,7 +173,7 @@ function normalizeItem(input: unknown, partial: boolean): IItemInput | null {
   return item;
 }
 
-function readItems(body: unknown, partial: boolean): IItemInput[] | null {
+export function readItems(body: unknown, partial: boolean): IItemInput[] | null {
   const raw = isPlainObject(body) ? body.items : null;
   if (!Array.isArray(raw) || !raw.length || raw.length > MAX_ITEMS_PER_REQUEST) return null;
   const items: IItemInput[] = [];
@@ -229,7 +229,18 @@ async function purgeUnusedImages(projectId: string): Promise<void> {
          AND NOT EXISTS (
            SELECT 1 FROM project_reference_items i
            WHERE i.project_id = $1
-             AND img.id::text IN (i.data->>'image_id', i.data->>'video_id', i.data->>'poster_id')
+             AND (
+               img.id::text IN (i.data->>'image_id', i.data->>'video_id', i.data->>'poster_id')
+               -- Pictures held by the slots of a layout item.
+               OR EXISTS (
+                 SELECT 1
+                 FROM jsonb_array_elements(
+                   CASE WHEN jsonb_typeof(i.data->'layout'->'slots') = 'array'
+                        THEN i.data->'layout'->'slots' ELSE '[]'::jsonb END
+                 ) AS slot
+                 WHERE slot->>'image_id' = img.id::text
+               )
+             )
          )
        RETURNING storage_key`,
       [projectId]

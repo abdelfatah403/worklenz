@@ -1,4 +1,4 @@
-import { IReferenceComment, IReferenceItem } from '@/types/project/reference-board.types';
+import { IReferenceComment, IReferenceItem, IReferenceItemData } from '@/types/project/reference-board.types';
 
 /**
  * Live sync of a reference board: what another person saved is applied to this board's items
@@ -77,18 +77,26 @@ export const validItemRows = (rows: unknown): IReferenceItem[] =>
 export const mergeRemoteItem = (
   local: IReferenceItem,
   remote: IReferenceItem,
-  keepFields?: ReadonlySet<string>
+  keepFields?: ReadonlySet<string>,
+  mergeData?: MergeItemData
 ): IReferenceItem => {
   const merged: IReferenceItem = { ...local, ...remote };
   if (keepFields?.size) {
     for (const field of ITEM_SYNC_FIELDS) {
       if (keepFields.has(field)) Object.assign(merged, { [field]: local[field] });
     }
+    // Both sides changed the item's content: merged part by part where the item allows it
+    // (the slots of a layout), otherwise the local content stays as a whole.
+    if (keepFields.has('data')) merged.data = mergeData?.(local, remote) ?? local.data;
   }
   return isSameItemContent(local, merged) ? local : merged;
 };
 
+/** Content of an item changed both here (unsaved) and remotely, merged; undefined when it cannot be merged. */
+export type MergeItemData = (local: IReferenceItem, remote: IReferenceItem) => IReferenceItemData | undefined;
+
 export interface IApplyRemoteOptions {
+  mergeData?: MergeItemData;
   /** Items the local user is working on right now: their rows are held, not applied. */
   isHeld?: (id: string) => boolean;
   /** Fields of an item with an unsaved local change. */
@@ -127,7 +135,7 @@ export const applyRemoteItems = (
       continue;
     }
     const before = (next ?? items)[position];
-    const after = mergeRemoteItem(before, row, options.keepFields?.(row.id));
+    const after = mergeRemoteItem(before, row, options.keepFields?.(row.id), options.mergeData);
     if (after === before) continue;
     next ??= [...items];
     next[position] = after;

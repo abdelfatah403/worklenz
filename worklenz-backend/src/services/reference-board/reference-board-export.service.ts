@@ -82,6 +82,12 @@ const zipEntryName = (kind: FileKind, file: IReferenceBoardFileRow): string =>
     ? `videos/${file.id}.${VIDEO_EXTENSIONS[file.mime_type] ?? "mp4"}`
     : `images/${file.id}.${IMAGE_EXTENSIONS[file.mime_type] ?? "jpg"}`;
 
+/** The slots of a layout item's data (an empty list for anything else or a malformed layout). */
+export const layoutSlots = (data: Record<string, unknown> | null | undefined): Record<string, unknown>[] => {
+  const slots = (data?.layout as { slots?: unknown } | undefined)?.slots;
+  return Array.isArray(slots) ? slots.map(slot => (slot && typeof slot === "object" ? (slot as Record<string, unknown>) : {})) : [];
+};
+
 /**
  * Ids of the stored files the items point at, each once: an image item's image, a video item's video
  * and poster. Ids that are not UUIDs are left out, so the list is safe to use in a `uuid[]` query.
@@ -91,7 +97,13 @@ export const referencedFileIds = (items: IReferenceBoardItemRow[]): string[] => 
   for (const item of items) {
     const data = item.data ?? {};
     const candidates =
-      item.type === "image" ? [data.image_id] : item.type === "video" ? [data.video_id, data.poster_id] : [];
+      item.type === "image"
+        ? [data.image_id]
+        : item.type === "video"
+          ? [data.video_id, data.poster_id]
+          : item.type === "layout"
+            ? layoutSlots(data).map(slot => slot.image_id)
+            : [];
     for (const id of candidates) {
       if (typeof id === "string" && UUID_RE.test(id)) ids.add(id.toLowerCase());
     }
@@ -302,6 +314,18 @@ export const streamReferenceBoardZip = async (
       const poster = await pack("image", posterId);
       if (isStopped()) break;
       if (poster) entry.poster = poster;
+    } else if (item.type === "layout") {
+      // Each slot names its image file (`image`) in place of the stored id; a slot whose file is
+      // missing is written as an empty slot, the layout itself is kept.
+      const slots: Record<string, unknown>[] = [];
+      for (const slot of layoutSlots(item.data)) {
+        const { image_id: slotImageId, ...rest } = slot;
+        const image = slotImageId ? await pack("image", slotImageId) : null;
+        if (isStopped()) break;
+        slots.push(image ? { ...rest, image } : typeof rest.caption === "string" ? { caption: rest.caption } : {});
+      }
+      if (isStopped()) break;
+      entry.data = { ...data, layout: { ...(data.layout as Record<string, unknown>), slots } };
     }
 
     manifestItems.push(entry);
