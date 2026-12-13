@@ -131,7 +131,7 @@ describe('ProjectViewReference', () => {
       expect(screen.queryByRole('group', { name: 'Pen' })).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Pen' }));
-      expect(within(screen.getByRole('group', { name: 'Pen' })).getAllByRole('button')).toHaveLength(7);
+      expect(within(screen.getByRole('group', { name: 'Pen' })).getAllByRole('button', { name: /^Color / })).toHaveLength(7);
 
       fireEvent.click(screen.getByRole('button', { name: 'Text' }));
       expect(screen.getByRole('group', { name: 'Text' })).toBeTruthy();
@@ -208,7 +208,7 @@ describe('ProjectViewReference', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Pen' }));
       const pressed = within(screen.getByRole('group', { name: 'Pen' }))
-        .getAllByRole('button')
+        .getAllByRole('button', { name: /^Color / })
         .filter(button => button.getAttribute('aria-pressed') === 'true');
       expect(pressed).toHaveLength(0);
     });

@@ -26,7 +26,7 @@ i18n
 
     backend: {
       // Bump when locale JSON changes so browsers do not keep a stale translation file.
-      loadPath: '/locales/{{lng}}/{{ns}}.json?v=20261212-access-control-edit',
+      loadPath: '/locales/{{lng}}/{{ns}}.json?v=20261213-board-designer-tools',
     },
 
     react: {

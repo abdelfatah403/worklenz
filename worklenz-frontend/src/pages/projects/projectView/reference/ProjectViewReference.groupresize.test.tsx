@@ -154,7 +154,15 @@ describe('ProjectViewReference group resize', () => {
     const [projectId, patches] = mockedUpdate.mock.calls[0];
     expect(projectId).toBe('p1');
     expect(patches).toHaveLength(2);
-    expect(patches.find(p => p.id === 'n1')).toEqual({ id: 'n1', x: 100, y: 100, width: 300, height: 150 });
+    // The note's text grows with it (16 → 24 for a ×1.5 scale), so it never ends up cut off or tiny.
+    expect(patches.find(p => p.id === 'n1')).toEqual({
+      id: 'n1',
+      x: 100,
+      y: 100,
+      width: 300,
+      height: 150,
+      data: { text: 'Facade ref', font_size: 24 },
+    });
     expect(patches.find(p => p.id === 'i1')).toEqual({ id: 'i1', x: 550, y: 175, width: 300, height: 150 });
 
     // The pin keeps its spot on the note: a quarter across, halfway down.

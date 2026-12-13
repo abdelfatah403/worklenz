@@ -132,4 +132,12 @@ export enum SocketEvents {
 
   // Session was revoked by a password change; force the client to sign out.
   SESSION_REVOKED,
+
+  // Project reference board live presence (appended last to keep numeric values): join/leave a
+  // board, live cursors in board coordinates (never stored), and who has the board open.
+  REFERENCE_BOARD_JOIN,
+  REFERENCE_BOARD_LEAVE,
+  REFERENCE_BOARD_CURSOR,
+  REFERENCE_BOARD_CURSOR_LEAVE,
+  REFERENCE_BOARD_PRESENCE,
 }

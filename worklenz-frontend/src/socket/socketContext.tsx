@@ -166,3 +166,9 @@ export const useSocket = () => {
   }
   return context;
 };
+
+/**
+ * The shared socket when a SocketProvider is mounted, or null (views rendered on their own, tests).
+ * For optional real-time extras that must not break the view without a connection.
+ */
+export const useOptionalSocket = (): Socket | null => useContext(SocketContext)?.socket ?? null;

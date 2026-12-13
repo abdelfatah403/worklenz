@@ -1,33 +1,25 @@
 import { IReferenceItem } from '@/types/project/reference-board.types';
 import { arrowHeadPath, getBounds, pathFromPoints, smoothPathFromPoints } from './board-utils';
+import {
+  DEFAULT_FONT_SIZE,
+  MeasureText,
+  TEXT_LINE_HEIGHT,
+  fitFontSize,
+  resolveAlign,
+  resolveBorder,
+  resolveFill,
+  textArea,
+  wrapLines,
+} from './board-style';
 
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 48_000_000;
-const LINE_HEIGHT = 1.3;
 
 /** Display order: frames first, then by z-index (same as on screen). */
 export const sortForDisplay = (items: IReferenceItem[]): IReferenceItem[] =>
   [...items].sort(
     (a, b) => Number(b.type === 'frame') - Number(a.type === 'frame') || a.z_index - b.z_index
   );
-
-const wrapText = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] => {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const word of paragraph.split(' ')) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (line && ctx.measureText(candidate).width > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = candidate;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-};
 
 const loadImageElement = (blob: Blob): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
@@ -76,27 +68,54 @@ export const renderBoardToPng = async (
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(scale, 0, 0, scale, (padding - bounds.x) * scale, (padding - bounds.y) * scale);
 
-  const drawText = (item: IReferenceItem, inset: number, isCentered: boolean) => {
+  const measureWith =
+    (weight: number): MeasureText =>
+    (text, fontSize) => {
+      ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+      return ctx.measureText(text).width;
+    };
+
+  /** Text of a text item, note or shape, fitted to its box and aligned as on the board. */
+  const drawText = (item: IReferenceItem, isCentered: boolean) => {
     const { data } = item;
     if (!data.text) return;
-    const fontSize = data.font_size ?? 16;
-    ctx.font = `${data.bold ? 600 : 400} ${fontSize}px ${fontFamily}`;
+    const weight = data.bold ? 600 : 400;
+    const area = textArea(item);
+    const fontSize = fitFontSize(data.text, data.font_size ?? DEFAULT_FONT_SIZE, area, measureWith(weight));
+    ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
     ctx.fillStyle = data.color ?? (item.type === 'text' ? textColor : '#1a1a1a');
     ctx.textBaseline = 'top';
-    const align = data.align ?? (item.type === 'text' ? 'left' : 'center');
+    const align = resolveAlign(item);
     ctx.textAlign = align;
-    const maxWidth = Math.max(1, item.width - inset * 2);
-    const lines = wrapText(ctx, data.text, maxWidth);
-    const lineHeight = fontSize * LINE_HEIGHT;
+    const lines = wrapLines(data.text, Math.max(1, area.width), line => ctx.measureText(line).width);
+    const lineHeight = fontSize * TEXT_LINE_HEIGHT;
     const blockHeight = lines.length * lineHeight;
-    const x =
-      align === 'center' ? item.x + item.width / 2 : align === 'right' ? item.x + item.width - inset : item.x + inset;
-    let y = isCentered ? item.y + (item.height - blockHeight) / 2 : item.y;
+    const left = item.x + area.left;
+    const x = align === 'center' ? left + area.width / 2 : align === 'right' ? left + area.width : left;
+    let y = isCentered ? item.y + area.top + (area.height - blockHeight) / 2 : item.y + area.top;
     y += (lineHeight - fontSize) / 2;
     for (const line of lines) {
       ctx.fillText(line, x, y);
       y += lineHeight;
     }
+  };
+
+  /** The outline chosen for an item (solid or dashed), drawn inside its box as on the board. */
+  const strokeBorder = (item: IReferenceItem, path: Path2D) => {
+    const border = resolveBorder(item);
+    if (border.style === 'none' || border.width <= 0) return;
+    ctx.save();
+    ctx.lineWidth = border.width;
+    ctx.strokeStyle = border.color;
+    ctx.setLineDash(border.style === 'dashed' ? [border.width * 3, border.width * 2] : []);
+    ctx.stroke(path);
+    ctx.restore();
+  };
+
+  /** The item's box inset by half its outline width, so the outline stays inside it as on screen. */
+  const innerBox = (item: IReferenceItem): [number, number, number, number] => {
+    const half = resolveBorder(item).width / 2;
+    return [item.x + half, item.y + half, Math.max(0, item.width - half * 2), Math.max(0, item.height - half * 2)];
   };
 
   for (const item of sortForDisplay(items)) {
@@ -167,8 +186,14 @@ export const renderBoardToPng = async (
           ctx.stroke(head);
         }
       } else if (item.type === 'frame') {
-        ctx.fillStyle = data.fill ?? '#ffffff';
+        ctx.fillStyle = resolveFill(item) ?? '#ffffff';
         ctx.fillRect(item.x, item.y, item.width, item.height);
+        // Without a chosen outline the frame is exported as before: its fill only.
+        if (data.border_style !== undefined) {
+          const box = new Path2D();
+          box.rect(...innerBox(item));
+          strokeBorder(item, box);
+        }
         if (data.text) {
           const fontSize = data.font_size ?? 16;
           ctx.font = `400 ${fontSize}px ${fontFamily}`;
@@ -177,35 +202,32 @@ export const renderBoardToPng = async (
           ctx.fillText(data.text, item.x, item.y - fontSize * 0.3);
         }
       } else if (item.type === 'text') {
-        drawText(item, 0, false);
+        const box = new Path2D();
+        box.rect(...innerBox(item));
+        strokeBorder(item, box);
+        drawText(item, false);
       } else {
         // note / shape
-        const fontSize = data.font_size ?? 16;
         const path = new Path2D();
+        const [bx, by, bw, bh] = innerBox(item);
         if (item.type === 'shape' && data.shape === 'ellipse') {
-          path.ellipse(item.x + item.width / 2, item.y + item.height / 2, item.width / 2, item.height / 2, 0, 0, Math.PI * 2);
+          path.ellipse(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2);
         } else if (item.type === 'shape' && data.shape === 'diamond') {
-          path.moveTo(item.x + item.width / 2, item.y);
-          path.lineTo(item.x + item.width, item.y + item.height / 2);
-          path.lineTo(item.x + item.width / 2, item.y + item.height);
-          path.lineTo(item.x, item.y + item.height / 2);
+          path.moveTo(bx + bw / 2, by);
+          path.lineTo(bx + bw, by + bh / 2);
+          path.lineTo(bx + bw / 2, by + bh);
+          path.lineTo(bx, by + bh / 2);
           path.closePath();
         } else if (item.type === 'shape') {
-          path.roundRect(item.x, item.y, item.width, item.height, Math.min(item.width, item.height) * 0.12);
+          path.roundRect(bx, by, bw, bh, Math.min(item.width, item.height) * 0.12);
         } else {
-          path.rect(item.x, item.y, item.width, item.height);
+          path.rect(bx, by, bw, bh);
         }
-        ctx.fillStyle = data.fill ?? (item.type === 'note' ? '#fff59d' : '#ffffff');
+        ctx.fillStyle = resolveFill(item) ?? '#ffffff';
         ctx.fill(path);
-        if (item.type === 'shape') {
-          ctx.lineWidth = data.stroke_width ?? 2;
-          ctx.strokeStyle = data.stroke ?? '#595959';
-          ctx.stroke(path);
-        }
+        strokeBorder(item, path);
         ctx.clip(path);
-        const inset =
-          item.type === 'shape' && data.shape === 'diamond' ? item.width * 0.25 : fontSize * (item.type === 'note' ? 0.6 : 0.4);
-        drawText(item, inset, true);
+        drawText(item, true);
       }
     } catch {
       // A single broken item (e.g. a missing image) must not stop the export.

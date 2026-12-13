@@ -1,4 +1,4 @@
-import { CSSProperties, memo, useEffect, useRef, useState } from 'react';
+import { CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import projectReferenceBoardApiService from '@/api/projects/project-reference-board.api.service';
@@ -6,6 +6,17 @@ import { IReferenceItem } from '@/types/project/reference-board.types';
 import { arrowHeadPath, pathFromPoints, smoothPathFromPoints } from './board-utils';
 import { formatDuration } from './board-video';
 import { loadBoardImage, useIsNearView } from './board-image-loader';
+import {
+  DEFAULT_FONT_SIZE,
+  FRAME_EDGE,
+  TEXT_LINE_HEIGHT,
+  displayFontSize,
+  getTextMeasurer,
+  resolveAlign,
+  resolveBorder,
+  resolveFill,
+  textArea,
+} from './board-style';
 
 interface BoardItemViewProps {
   item: IReferenceItem;
@@ -15,7 +26,10 @@ interface BoardItemViewProps {
   /** Theme text color, used by items that have no color of their own. */
   defaultColor: string;
   onCommitText: (id: string, text: string) => void;
-  /** False while a drawing tool is active: a video then ignores presses meant for the tool. */
+  /**
+   * False while a drawing or creation tool is active: presses then belong to the tool (draw or
+   * create on top of the item), so the item shows no move cursor and a video ignores them.
+   */
   isInteractive?: boolean;
 }
 
@@ -32,6 +46,13 @@ export const BoardItemView = memo(
   }: BoardItemViewProps) => {
     const { data } = item;
     const isPath = item.type === 'line' || item.type === 'draw';
+    const moveCursor = isInteractive ? 'move' : 'inherit';
+    // The text shrinks to fit its box (never cut off) and keeps its own size while it fits.
+    const fontSize = useMemo(
+      () => displayFontSize(item, getTextMeasurer(Boolean(data.bold))),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [item.type, item.width, item.height, data.text, data.font_size, data.bold, data.shape, data.border_style, data.stroke_width]
+    );
 
     const box: CSSProperties = {
       position: 'absolute',
@@ -64,7 +85,7 @@ export const BoardItemView = memo(
               fill="none"
               stroke="transparent"
               strokeWidth={strokeWidth * 6}
-              style={{ pointerEvents: 'stroke', cursor: 'move' }}
+              style={{ pointerEvents: 'stroke', cursor: moveCursor }}
             />
             <path
               d={d}
@@ -92,7 +113,7 @@ export const BoardItemView = memo(
 
     if (item.type === 'image') {
       return (
-        <div data-item-id={item.id} style={{ ...box, cursor: 'move' }}>
+        <div data-item-id={item.id} style={{ ...box, cursor: moveCursor }}>
           <BoardImage projectId={projectId} imageId={data.image_id} alt={imageAlt} />
         </div>
       );
@@ -100,7 +121,7 @@ export const BoardItemView = memo(
 
     if (item.type === 'video') {
       return (
-        <div data-item-id={item.id} style={{ ...box, cursor: 'move' }}>
+        <div data-item-id={item.id} style={{ ...box, cursor: moveCursor }}>
           <BoardVideo
             projectId={projectId}
             videoId={data.video_id}
@@ -113,54 +134,69 @@ export const BoardItemView = memo(
       );
     }
 
-    const fontSize = data.font_size ?? 16;
     const textStyle: CSSProperties = {
       fontSize,
-      lineHeight: 1.3,
+      lineHeight: TEXT_LINE_HEIGHT,
       fontWeight: data.bold ? 600 : 400,
       color: data.color ?? (item.type === 'text' || item.type === 'frame' ? defaultColor : '#1a1a1a'),
-      textAlign: data.align ?? (item.type === 'text' ? 'left' : 'center'),
+      textAlign: resolveAlign(item),
       whiteSpace: 'pre-wrap',
       overflowWrap: 'anywhere',
     };
 
+    const isFrame = item.type === 'frame';
+    const isDiamond = item.type === 'shape' && data.shape === 'diamond';
+    const border = resolveBorder(item);
+    const fill = resolveFill(item);
+    const area = textArea(item);
+    // Diamonds draw their outline as an SVG polygon below; the rest use a CSS border inside the box.
+    const cssBorder =
+      isDiamond || border.style === 'none' ? undefined : `${border.width}px ${border.style} ${border.color}`;
+
     let surface: CSSProperties = {};
     if (item.type === 'note') {
+      const baseSize = data.font_size ?? DEFAULT_FONT_SIZE;
+      // A see-through note casts a lighter shadow.
+      const shadowAlpha = 0.18 * Math.max(0, Math.min(1, data.fill_opacity ?? 1));
       surface = {
-        background: data.fill ?? '#fff59d',
-        boxShadow: `0 ${fontSize * 0.1}px ${fontSize * 0.4}px rgba(0,0,0,0.18)`,
-        padding: fontSize * 0.6,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
+        background: fill ?? undefined,
+        boxShadow: `0 ${baseSize * 0.1}px ${baseSize * 0.4}px rgba(0,0,0,${Number(shadowAlpha.toFixed(3))})`,
+        border: cssBorder,
       };
     } else if (item.type === 'shape') {
-      const isDiamond = data.shape === 'diamond';
       surface = {
-        // A diamond is drawn as an SVG outline behind the text (see below).
-        background: isDiamond ? 'transparent' : (data.fill ?? '#ffffff'),
-        border: isDiamond ? undefined : `${data.stroke_width ?? 2}px solid ${data.stroke ?? '#595959'}`,
+        background: isDiamond ? 'transparent' : (fill ?? undefined),
+        border: cssBorder,
         borderRadius: data.shape === 'ellipse' ? '50%' : Math.min(item.width, item.height) * 0.12,
-        padding: isDiamond ? `${item.height * 0.25}px ${item.width * 0.25}px` : fontSize * 0.4,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
       };
     } else if (item.type === 'frame') {
       surface = {
-        background: data.fill ?? '#ffffff',
-        border: `${Math.max(1, fontSize * 0.06)}px solid rgba(0,0,0,0.15)`,
+        background: fill ?? undefined,
+        border:
+          data.border_style === undefined
+            ? `${Math.max(1, (data.font_size ?? DEFAULT_FONT_SIZE) * 0.06)}px solid ${FRAME_EDGE}`
+            : cssBorder,
       };
+    } else if (item.type === 'text') {
+      surface = { border: cssBorder };
     }
-
-    const isFrame = item.type === 'frame';
-    const isDiamond = item.type === 'shape' && data.shape === 'diamond';
-    const sw = data.stroke_width ?? 2;
+    // Text of text items, notes and shapes sits in its area (see textArea), never past the box.
+    const textBox: CSSProperties = {
+          position: 'absolute',
+          left: area.left,
+          top: area.top,
+          width: area.width,
+          height: area.height,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: item.type === 'text' ? 'flex-start' : 'center',
+          // A text item's lines stay visible while being typed; notes and shapes keep them inside.
+          overflow: item.type === 'text' ? 'visible' : 'hidden',
+        };
+    const sw = border.width;
 
     return (
-      <div data-item-id={item.id} style={{ ...box, ...surface, cursor: 'move' }}>
+      <div data-item-id={item.id} style={{ ...box, ...surface, cursor: moveCursor }}>
         {isDiamond && (
           <svg
             width={item.width}
@@ -169,30 +205,37 @@ export const BoardItemView = memo(
           >
             <polygon
               points={`${item.width / 2},${sw / 2} ${item.width - sw / 2},${item.height / 2} ${item.width / 2},${item.height - sw / 2} ${sw / 2},${item.height / 2}`}
-              fill={data.fill ?? '#ffffff'}
-              stroke={data.stroke ?? '#595959'}
+              fill={fill ?? '#ffffff'}
+              stroke={border.style === 'none' ? 'none' : border.color}
               strokeWidth={sw}
+              strokeDasharray={border.style === 'dashed' ? `${sw * 3} ${sw * 2}` : undefined}
               strokeLinejoin="round"
             />
           </svg>
         )}
-        {isEditing ? (
-          <TextEditor
-            initial={data.text ?? ''}
-            style={{ ...textStyle, ...(isFrame ? frameTitleStyle(fontSize) : {}) }}
-            isSingleLine={isFrame}
-            onCommit={text => onCommitText(item.id, text)}
-          />
+        {isFrame ? (
+          isEditing ? (
+            <TextEditor
+              initial={data.text ?? ''}
+              style={{ ...textStyle, ...frameTitleStyle(fontSize) }}
+              isSingleLine
+              onCommit={text => onCommitText(item.id, text)}
+            />
+          ) : (
+            <div style={{ ...textStyle, width: '100%', ...frameTitleStyle(fontSize) }}>{data.text}</div>
+          )
         ) : (
-          <div
-            style={{
-              ...textStyle,
-              width: '100%',
-              position: 'relative',
-              ...(isFrame ? frameTitleStyle(fontSize) : {}),
-            }}
-          >
-            {data.text}
+          <div style={textBox}>
+            {isEditing ? (
+              <TextEditor
+                initial={data.text ?? ''}
+                style={textStyle}
+                isSingleLine={false}
+                onCommit={text => onCommitText(item.id, text)}
+              />
+            ) : (
+              <div style={{ ...textStyle, width: '100%' }}>{data.text}</div>
+            )}
           </div>
         )}
       </div>

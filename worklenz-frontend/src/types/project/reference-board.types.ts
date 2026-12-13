@@ -34,7 +34,16 @@ export interface IReferenceItemData {
   arrow?: boolean;
   /** Locked items stay where they are until unlocked. */
   locked?: boolean;
+  /** Opacity (0..1) of the fill colour of notes, shapes and frames; fully opaque when omitted. */
+  fill_opacity?: number;
+  /**
+   * Outline of text, notes, shapes and frames. When omitted a shape has a solid one and the
+   * others none (a frame keeps its faint edge). Colour and width come from `stroke` and `stroke_width`.
+   */
+  border_style?: ReferenceBorderStyle;
 }
+
+export type ReferenceBorderStyle = 'none' | 'solid' | 'dashed';
 
 export interface IReferenceItem {
   id: string;

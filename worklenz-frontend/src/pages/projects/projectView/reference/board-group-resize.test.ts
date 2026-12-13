@@ -87,7 +87,7 @@ describe('board-group-resize', () => {
     expect(groupResizeBox([locked])).toBeNull();
   });
 
-  it('changes only the box of text, lines and drawings, like resizing each one alone', () => {
+  it('scales the text with the group, and only the box of lines and drawings', () => {
     const text = item('t', { type: 'text', x: 0, y: 0, width: 200, height: 40, data: { text: 'Lobby', font_size: 16 } });
     const flatLine = item('l', {
       type: 'line',
@@ -106,8 +106,11 @@ describe('board-group-resize', () => {
       data: { points: [[0, 0], [0.4, 1], [1, 0.2]], stroke_width: 3 },
     });
     const patches = scaleGroup([text, flatLine, stroke], 'se', { x: 300, y: 100 }, { x: 450, y: 150 });
-    // Geometry only: font size, stroke width and the relative points stay with the item.
-    patches.forEach(p => expect(p.data).toBeUndefined());
+    // Lines and drawings: geometry only, stroke width and the relative points stay with the item.
+    expect(patches.find(p => p.id === 'l')?.data).toBeUndefined();
+    expect(patches.find(p => p.id === 'd')?.data).toBeUndefined();
+    // Text grows with the group, so it is never cut off by its larger box or left tiny in it.
+    expect(patches.find(p => p.id === 't')?.data).toEqual({ text: 'Lobby', font_size: 24 });
     expect(patches.find(p => p.id === 'l')).toMatchObject({ width: 450, height: 0, y: 150 });
     expect(patches.find(p => p.id === 't')).toMatchObject({ x: 0, y: 0, width: 300, height: 60 });
     expect(patches.find(p => p.id === 'd')).toMatchObject({ x: 150, y: 60, width: 75, height: 90 });
@@ -158,5 +161,83 @@ describe('board-group-resize', () => {
     const of = (type: string) => ({ id: type, type, x: 0, y: 0, width: 1, height: 1, z_index: 1, data: {} }) as IReferenceItem;
     expect(['image', 'frame', 'shape', 'note', 'text'].every(type => hasSideHandles(of(type)))).toBe(true);
     expect(['video', 'line', 'draw'].some(type => hasSideHandles(of(type)))).toBe(false);
+  });
+
+  describe('free resize follows the pointer (regressions: "the size runs away from the cursor")', () => {
+    const image = item('i', { x: 100, y: 50, width: 400, height: 300 });
+
+    it('keeps the dragged corner exactly under the pointer and the opposite one fixed', () => {
+      const corners = { nw: [100, 50], ne: [500, 50], sw: [100, 350], se: [500, 350] } as const;
+      const opposite = { nw: [500, 350], ne: [100, 350], sw: [500, 50], se: [100, 50] } as const;
+      for (const handle of ['nw', 'ne', 'sw', 'se'] as const) {
+        // The press lands a few pixels off the corner's exact spot, like a real one on the handle.
+        const start = { x: corners[handle][0] + 3, y: corners[handle][1] - 2 };
+        for (const [dx, dy] of [
+          [37, 12],
+          [-120, 45],
+          [80, -90],
+        ]) {
+          const patch = resizeItem(image, handle, start, { x: start.x + dx, y: start.y + dy }, false);
+          const left = patch.x as number;
+          const top = patch.y as number;
+          const right = left + (patch.width as number);
+          const bottom = top + (patch.height as number);
+          const draggedX = handle.includes('w') ? left : right;
+          const draggedY = handle.includes('n') ? top : bottom;
+          expect(draggedX).toBeCloseTo(corners[handle][0] + dx);
+          expect(draggedY).toBeCloseTo(corners[handle][1] + dy);
+          expect(handle.includes('w') ? right : left).toBeCloseTo(opposite[handle][0]);
+          expect(handle.includes('n') ? bottom : top).toBeCloseTo(opposite[handle][1]);
+        }
+      }
+    });
+
+    it('computes every step from the start of the drag, so the size never builds up', () => {
+      const start = { x: 500, y: 350 };
+      const path = [
+        { x: 540, y: 360 },
+        { x: 620, y: 300 },
+        { x: 530, y: 340 },
+      ];
+      const steps = path.map(point => resizeItem(image, 'se', start, point, false));
+      // Going back to an earlier pointer position gives the earlier size again.
+      expect(resizeItem(image, 'se', start, path[0], false)).toEqual(steps[0]);
+      expect(steps[2]).toMatchObject({ width: 430, height: 290 });
+    });
+
+    it('does not jump a flat line or thin box to a size taken from its long side', () => {
+      // Before: the minimum was 2% of the longer side (12 here), so the first pixel of a drag
+      // made this 0.4-high line 12 high and slanted it.
+      const line = item('l', {
+        type: 'line',
+        x: 600,
+        y: 100,
+        width: 600,
+        height: 0.4,
+        data: { points: [[0, 0], [1, 1]], stroke_width: 6 },
+      });
+      expect(resizeItem(line, 'se', { x: 1200, y: 100.4 }, { x: 1210, y: 101.4 }, false)).toMatchObject({
+        width: 610,
+        height: 1.4,
+      });
+      expect(resizeItem(line, 'se', { x: 1200, y: 100.4 }, { x: 1190, y: 100.4 }, false)).toMatchObject({
+        width: 590,
+        height: 0.4,
+      });
+    });
+
+    it('scales the text of text items, notes and shapes from a corner, never from a side', () => {
+      const note = item('n', { type: 'note', width: 200, height: 200, data: { text: 'Lobby', font_size: 20 } });
+      // Twice as wide and 1.5 times as high: the text grows with the smaller of the two.
+      expect(resizeItem(note, 'se', { x: 200, y: 200 }, { x: 400, y: 300 }, false).data?.font_size).toBeCloseTo(30);
+      // With Shift both directions grow together.
+      expect(resizeItem(note, 'se', { x: 200, y: 200 }, { x: 400, y: 300 }, true).data?.font_size).toBeCloseTo(40);
+      // Smaller box, smaller text.
+      expect(resizeItem(note, 'nw', { x: 0, y: 0 }, { x: 100, y: 100 }, false).data?.font_size).toBeCloseTo(10);
+      // A side handle changes the box only; the board fits the text if it no longer fits.
+      expect(resizeItem(note, 'e', { x: 200, y: 100 }, { x: 100, y: 100 }, false).data).toBeUndefined();
+      // Pictures have no text to scale.
+      expect(resizeItem(image, 'se', { x: 500, y: 350 }, { x: 600, y: 400 }, false).data).toBeUndefined();
+    });
   });
 });

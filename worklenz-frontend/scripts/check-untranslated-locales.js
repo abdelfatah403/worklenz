@@ -20,6 +20,8 @@ const ALLOWED_SOURCE_VALUES = new Set([
   'MB',
   'GB',
   'TB',
+  // CSS pixel unit, as in "{{width}} px" (line and border widths on the reference board).
+  'px',
   'URL',
   'ID',
   // Pricing tier names are product labels and remain unchanged in translated pricing cards.

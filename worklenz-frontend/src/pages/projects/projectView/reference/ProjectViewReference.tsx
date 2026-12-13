@@ -12,8 +12,12 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { MenuProps } from 'antd';
 import {
+  AlignCenterOutlined,
+  AlignLeftOutlined,
+  AlignRightOutlined,
   AppstoreAddOutlined,
   ArrowRightOutlined,
+  BgColorsOutlined,
   BorderOuterOutlined,
   BorderOutlined,
   ExpandOutlined,
@@ -37,6 +41,8 @@ import {
 import {
   Badge,
   Button,
+  Popover,
+  Segmented,
   CheckOutlined,
   CommentOutlined,
   DeleteOutlined,
@@ -67,10 +73,27 @@ import {
   IReferenceItemData,
   IReferenceItemPatch,
   IReferenceUploader,
+  ReferenceBorderStyle,
   ReferenceItemType,
 } from '@/types/project/reference-board.types';
 import logger from '@/utils/errorLogger';
+import { isViewAsActive } from '@/utils/view-as';
 import { BoardItemView } from './BoardItemView';
+import { BoardCursorsLayer, BoardPresenceAvatars } from './BoardPresence';
+import { useBoardPresence } from './useBoardPresence';
+import {
+  BORDER_WIDTHS,
+  FILL_OPACITIES,
+  displayFontSize,
+  FITTED_TEXT_TYPES,
+  STROKE_WIDTHS,
+  getTextMeasurer,
+  resolveAlign,
+  resolveBorder,
+  textArea,
+  textHeight,
+} from './board-style';
+import { lineFromEndpoints, snapAngle, strokesHitByEraser, worldPoints } from './board-geometry';
 import { BoardUploaderLabel } from './BoardUploaderLabel';
 import { BoardCommentsLayer, buildThreads } from './BoardComments';
 import { useReferenceBoard } from './useReferenceBoard';
@@ -93,12 +116,12 @@ import {
   newId,
   normalizeRect,
   paletteColor,
-  pathFromPoints,
   pathItemFromPoints,
   prepareImage,
   rectsIntersect,
   screenToWorld,
   shortcutLetter,
+  smoothPathFromPoints,
   thinPoints,
   zoomAt,
 } from './board-utils';
@@ -130,9 +153,15 @@ import {
 
 type BoxTool = 'text' | 'note' | 'shape' | 'ellipse' | 'diamond' | 'frame';
 type LineTool = 'line' | 'arrow';
-type Tool = 'select' | 'hand' | BoxTool | LineTool | 'draw' | 'comment';
+type Tool = 'select' | 'hand' | BoxTool | LineTool | 'draw' | 'eraser' | 'comment';
 // Tools whose colour is picked before using them; the pen, line and arrow share one.
 const STROKE_TOOLS: Tool[] = ['draw', 'line', 'arrow'];
+// Only these tools select or move items; with any other one a press draws or creates on top.
+const ITEM_TOOLS: Tool[] = ['select', 'hand'];
+// Eraser radius on screen (px).
+const ERASER_RADIUS = 10;
+// Screen size (px) an item side needs before its middle handle shows; smaller, the corners win.
+const MIN_SIDE_HANDLE_PX = 36;
 type Handle = ResizeHandle;
 type Point = { x: number; y: number };
 
@@ -156,11 +185,18 @@ type DragState =
   | { kind: 'marquee'; start: Point; isAdditive: boolean }
   | { kind: 'create'; tool: BoxTool | LineTool; start: Point }
   | { kind: 'draw'; points: number[][] }
+  // Eraser: the pen strokes it has touched are hidden, then removed together on release.
+  | { kind: 'erase'; last: Point; hits: Set<string>; before: IReferenceItem[] }
+  // One end of a line dragged; the other end stays put.
+  | { kind: 'endpoint'; item: IReferenceItem; index: 0 | 1; fixed: Point; before: IReferenceItem[] }
   // Runs on release: focusing an input during the press would lose focus to the board again.
   | { kind: 'release'; run: () => void };
 
 const HANDLES: Handle[] = ['nw', 'ne', 'sw', 'se'];
 const TEXT_TYPES: ReferenceItemType[] = ['text', 'note', 'shape', 'frame'];
+// Items with a fill colour (and so a fill opacity), and items that can have an outline.
+const FILL_TYPES: ReferenceItemType[] = ['note', 'shape', 'frame'];
+const BORDER_TYPES: ReferenceItemType[] = ['text', 'note', 'shape', 'frame'];
 // Default on-screen size (px) of an item created with a single click.
 const DEFAULT_SIZE: Record<BoxTool, [number, number]> = {
   text: [240, 44],
@@ -182,11 +218,18 @@ interface IBoardPrefs {
   strokeColor: string | null;
   /** Colour of new text; null follows the theme. */
   textColor: string | null;
+  /** Width (screen px) of new pen strokes. */
+  penWidth: number;
+  /** Width (screen px) of new lines and arrows. */
+  lineWidth: number;
 }
+
+const strokeWidthPref = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && STROKE_WIDTHS.includes(value) ? value : fallback;
 
 // Per-browser view preferences; storage can be unavailable, so never rely on it.
 const loadPrefs = (): IBoardPrefs => {
-  const defaults: IBoardPrefs = { showGrid: true, snap: true, strokeColor: null, textColor: null };
+  const defaults: IBoardPrefs = { showGrid: true, snap: true, strokeColor: null, textColor: null, penWidth: 3, lineWidth: 2 };
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
     return {
@@ -194,6 +237,8 @@ const loadPrefs = (): IBoardPrefs => {
       ...stored,
       strokeColor: paletteColor(stored.strokeColor),
       textColor: paletteColor(stored.textColor),
+      penWidth: strokeWidthPref(stored.penWidth, defaults.penWidth),
+      lineWidth: strokeWidthPref(stored.lineWidth, defaults.lineWidth),
     };
   } catch {
     return defaults;
@@ -201,6 +246,10 @@ const loadPrefs = (): IBoardPrefs => {
 };
 
 const isLocked = (item: IReferenceItem) => Boolean(item.data.locked);
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** A two-point line, whose ends can be dragged one at a time. */
+const isStraightLine = (item: IReferenceItem) => item.type === 'line' && (item.data.points?.length ?? 0) === 2;
 
 /**
  * Project "Reference" tab: a free-form board (like a whiteboard) where the
@@ -234,6 +283,14 @@ const ProjectViewReference = () => {
     currentUser
   );
   const { items, itemsRef, comments, reload, addItems, patchItems, removeItems, replaceItems } = board;
+  // Live cursors of the others on this board (never in a read-only "View as" session).
+  const isPresenceAllowed = useMemo(() => !isViewAsActive(), []);
+  const presence = useBoardPresence({
+    projectId,
+    currentUserId,
+    isEnabled: isPresenceAllowed,
+    unknownName: t('referenceUploaderUnknown', { defaultValue: 'Unknown user' }),
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -256,6 +313,12 @@ const ProjectViewReference = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftRect, setDraftRect] = useState<IRect | null>(null);
   const [draftPoints, setDraftPoints] = useState<number[][] | null>(null);
+  // Pen strokes the eraser touched in the current drag: hidden now, removed on release.
+  const [erasingIds, setErasingIds] = useState<ReadonlySet<string>>(NO_IDS);
+  // Where the pointer is on screen, for the eraser's circle.
+  const [eraserAt, setEraserAt] = useState<Point | null>(null);
+  // Last pointer position on the board: a drag the browser cancels ends there (its event has none).
+  const lastWorldRef = useRef<Point | null>(null);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState<Point | null>(null);
   const [shouldShowResolved, setShouldShowResolved] = useState(false);
@@ -341,7 +404,10 @@ const ProjectViewReference = () => {
     return () => el.removeEventListener('wheel', onWheel);
   }, [board.isLoading, board.hasError]);
 
-  const sortedItems = useMemo(() => sortForDisplay(items), [items]);
+  const sortedItems = useMemo(
+    () => sortForDisplay(erasingIds.size ? items.filter(item => !erasingIds.has(item.id)) : items),
+    [items, erasingIds]
+  );
   const selectedItems = useMemo(
     () => items.filter(item => selectedIds.includes(item.id)),
     [items, selectedIds]
@@ -476,8 +542,9 @@ const ProjectViewReference = () => {
       if (created.length) {
         record();
         void addItems(created);
+        // The tool is left as it is: an upload can finish after another tool was picked (the Pen,
+        // say), and switching back to Select then would make the next stroke move the picture.
         setSelectedIds(created.map(item => item.id));
-        setTool('select');
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -536,8 +603,9 @@ const ProjectViewReference = () => {
       if (created.length) {
         record();
         void addItems(created);
+        // The tool is left as it is: an upload can finish after another tool was picked (the Pen,
+        // say), and switching back to Select then would make the next stroke move the picture.
         setSelectedIds(created.map(item => item.id));
-        setTool('select');
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -664,13 +732,24 @@ const ProjectViewReference = () => {
 
   // ---- Pointer interactions ------------------------------------------------
 
+  /** Every board position the pointer passed since the last event (fast pen strokes stay smooth). */
+  const coalescedWorldPoints = (e: ReactPointerEvent<HTMLDivElement>): Point[] => {
+    const native = e.nativeEvent as PointerEvent;
+    const events = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : [];
+    return (events.length ? events : [native]).map(event => eventPoint(event).world);
+  };
+
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     // Drawers and modals are portals: their events bubble here through React only.
     if (!e.currentTarget.contains(target) || target.closest('[data-board-ui]')) return;
     const { sx, sy, world } = eventPoint(e);
     containerRef.current?.focus({ preventScroll: true });
+    // A text selection left on the page turns a press inside it into a native drag of the
+    // selection, and the browser then cancels the pointer mid-drag (see finishDrag).
+    window.getSelection?.()?.removeAllRanges();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lastWorldRef.current = world;
 
     if (e.button === 1 || (e.button === 0 && (tool === 'hand' || isSpaceDownRef.current))) {
       dragRef.current = { kind: 'pan', sx, sy, view: viewRef.current };
@@ -678,6 +757,7 @@ const ProjectViewReference = () => {
     }
     if (e.button !== 0) return;
 
+    // Every tool but Select works on top of what is under the pointer: it never picks up an item.
     if (tool === 'comment') {
       dragRef.current = {
         kind: 'release',
@@ -696,6 +776,13 @@ const ProjectViewReference = () => {
       return;
     }
 
+    if (tool === 'eraser') {
+      const hits = new Set(strokesHitByEraser(itemsRef.current, world, world, ERASER_RADIUS / viewRef.current.scale));
+      dragRef.current = { kind: 'erase', last: world, hits, before: itemsRef.current };
+      setErasingIds(new Set(hits));
+      return;
+    }
+
     if (tool === 'hand') return;
 
     if (tool !== 'select') {
@@ -705,6 +792,20 @@ const ProjectViewReference = () => {
 
     setCommentDraft(null);
     setActiveCommentId(null);
+
+    const endpoint = target.closest<HTMLElement>('[data-endpoint]')?.dataset.endpoint;
+    if (endpoint && selectedItems.length === 1 && isStraightLine(selectedItems[0])) {
+      const line = selectedItems[0];
+      const index = endpoint === '1' ? 1 : 0;
+      dragRef.current = {
+        kind: 'endpoint',
+        item: line,
+        index,
+        fixed: worldPoints(line)[1 - index],
+        before: itemsRef.current,
+      };
+      return;
+    }
 
     const handle = target.closest<HTMLElement>('[data-handle]')?.dataset.handle as ItemHandle | undefined;
     if (handle && selectedItems.length === 1) {
@@ -803,9 +904,18 @@ const ProjectViewReference = () => {
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const { sx, sy, world } = eventPoint(e);
+    presence.sendCursor(world);
+    if (tool === 'eraser') setEraserAt({ x: sx, y: sy });
     const drag = dragRef.current;
     if (!drag) return;
-    const { sx, sy, world } = eventPoint(e);
+    // The button was released where the board did not hear it (another window, a menu...): end the
+    // drag where the pointer last was instead of letting the item follow a pointer with no button.
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      finishDrag(lastWorldRef.current, e.shiftKey, false);
+      return;
+    }
+    lastWorldRef.current = world;
 
     switch (drag.kind) {
       case 'pan':
@@ -840,37 +950,69 @@ const ProjectViewReference = () => {
       case 'group-resize':
         patchItems(scaleGroup(drag.items, drag.handle, drag.start, world), false);
         break;
+      case 'endpoint': {
+        const end = e.shiftKey ? snapAngle(drag.fixed, world) : world;
+        patchItems([lineEnds(drag, end)], false);
+        break;
+      }
       case 'marquee':
       case 'create':
         if (drag.kind === 'create' && (drag.tool === 'line' || drag.tool === 'arrow')) {
+          // Shift holds the line at 0°, 45°, 90°…
+          const end = e.shiftKey ? snapAngle(drag.start, world) : world;
           setDraftPoints([
             [drag.start.x, drag.start.y],
-            [world.x, world.y],
+            [end.x, end.y],
           ]);
         } else {
           setDraftRect(normalizeRect(drag.start.x, drag.start.y, world.x, world.y));
         }
         break;
       case 'draw':
-        drag.points.push([world.x, world.y]);
+        coalescedWorldPoints(e).forEach(point => drag.points.push([point.x, point.y]));
         setDraftPoints([...drag.points]);
         break;
+      case 'erase': {
+        const hits = strokesHitByEraser(itemsRef.current, drag.last, world, ERASER_RADIUS / viewRef.current.scale);
+        drag.last = world;
+        const fresh = hits.filter(id => !drag.hits.has(id));
+        if (fresh.length) {
+          fresh.forEach(id => drag.hits.add(id));
+          setErasingIds(new Set(drag.hits));
+        }
+        break;
+      }
     }
   };
 
-  const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+  /** The line of an endpoint drag with the moved end at `end`. */
+  const lineEnds = (drag: Extract<DragState, { kind: 'endpoint' }>, end: Point) =>
+    drag.index === 0 ? lineFromEndpoints(drag.item, end, drag.fixed) : lineFromEndpoints(drag.item, drag.fixed, end);
+
+  const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => finishDrag(eventPoint(e).world, e.shiftKey, true);
+
+  /**
+   * The browser took the pointer away (a native drag, a touch gesture…). Its cancel event carries
+   * no position (0, 0): using it made a resized item jump to the corner of the screen. The drag
+   * ends where the pointer last was; nothing is created or selected.
+   */
+  const handlePointerCancel = (e: ReactPointerEvent<HTMLDivElement>) =>
+    finishDrag(lastWorldRef.current, e.shiftKey, false);
+
+  /** Ends the current drag at `point` (board coordinates); `isRelease` is false for a cancelled one. */
+  const finishDrag = (point: Point | null, isShiftDown: boolean, isRelease: boolean) => {
     const drag = dragRef.current;
     dragRef.current = null;
     setDraftRect(null);
     setDraftPoints(null);
     setGuides([]);
     if (!drag) return;
-    const { world } = eventPoint(e);
+    const world = point ?? lastWorldRef.current ?? { x: 0, y: 0 };
     const scale = viewRef.current.scale;
 
     switch (drag.kind) {
       case 'release':
-        drag.run();
+        if (isRelease) drag.run();
         break;
       case 'move':
         if (drag.hasMoved) {
@@ -882,7 +1024,7 @@ const ProjectViewReference = () => {
         break;
       case 'resize':
         record(drag.before);
-        patchItems([resizeItem(drag.item, drag.handle, drag.start, world, e.shiftKey)]);
+        patchItems([resizeItem(drag.item, drag.handle, drag.start, world, isShiftDown)]);
         break;
       case 'group-resize': {
         // One undo step and one save for the whole group; a press without a drag changes nothing.
@@ -891,7 +1033,16 @@ const ProjectViewReference = () => {
         patchItems(scaleGroup(drag.items, drag.handle, drag.start, world));
         break;
       }
+      case 'endpoint': {
+        const end = isShiftDown ? snapAngle(drag.fixed, world) : world;
+        const original = worldPoints(drag.item)[drag.index];
+        if (original && original.x === end.x && original.y === end.y) break;
+        record(drag.before);
+        patchItems([lineEnds(drag, end)]);
+        break;
+      }
       case 'marquee': {
+        if (!isRelease) break;
         const rect = normalizeRect(drag.start.x, drag.start.y, world.x, world.y);
         if (rect.width * scale < 3 && rect.height * scale < 3) break;
         const hit = itemsRef.current
@@ -906,24 +1057,36 @@ const ProjectViewReference = () => {
           void addItems([
             pathItemFromPoints(
               'draw',
-              thinPoints(drag.points, 2 / scale),
-              { stroke_width: 3 / scale, ...(prefs.strokeColor ? { stroke: prefs.strokeColor } : {}) },
+              thinPoints(drag.points, 1.5 / scale),
+              { stroke_width: prefs.penWidth / scale, ...(prefs.strokeColor ? { stroke: prefs.strokeColor } : {}) },
               zRange().max + 1
             ),
           ]);
         }
         break;
+      case 'erase': {
+        setErasingIds(NO_IDS);
+        const ids = [...drag.hits].filter(id => itemsRef.current.some(item => item.id === id));
+        if (!ids.length) break;
+        // One undo step brings back every stroke of this pass; the server deletes them like Delete.
+        record(drag.before);
+        removeItems(ids);
+        setSelectedIds(prev => prev.filter(id => !drag.hits.has(id)));
+        break;
+      }
       case 'create': {
+        if (!isRelease) break;
         if (drag.tool === 'line' || drag.tool === 'arrow') {
-          if (Math.hypot(world.x - drag.start.x, world.y - drag.start.y) * scale < 4) break;
+          const end = isShiftDown ? snapAngle(drag.start, world) : world;
+          if (Math.hypot(end.x - drag.start.x, end.y - drag.start.y) * scale < 4) break;
           const line = pathItemFromPoints(
             'line',
             [
               [drag.start.x, drag.start.y],
-              [world.x, world.y],
+              [end.x, end.y],
             ],
             {
-              stroke_width: 2 / scale,
+              stroke_width: prefs.lineWidth / scale,
               ...(drag.tool === 'arrow' ? { arrow: true } : {}),
               ...(prefs.strokeColor ? { stroke: prefs.strokeColor } : {}),
             },
@@ -977,6 +1140,8 @@ const ProjectViewReference = () => {
       setTool('select');
       setCommentDraft(null);
       setActiveCommentId(null);
+    } else if (!isMod && !e.altKey && !e.shiftKey && letter === 'e') {
+      pickTool('eraser');
     } else if (!isMod || e.altKey) {
       return;
     } else if (letter === 'z') {
@@ -1223,6 +1388,38 @@ const ProjectViewReference = () => {
         : null
     );
 
+  /** Pen and line width, in screen pixels at the current zoom. */
+  const applyStrokeWidth = (width: number) =>
+    patchSelectionData(item =>
+      item.type === 'line' || item.type === 'draw' ? { stroke_width: width / viewRef.current.scale } : null
+    );
+
+  const applyAlign = (align: 'left' | 'center' | 'right') =>
+    patchSelectionData(item => (FITTED_TEXT_TYPES.includes(item.type) ? { align } : null));
+
+  const applyFillOpacity = (opacity: number) =>
+    patchSelectionData(item =>
+      FILL_TYPES.includes(item.type) ? { fill_opacity: opacity >= 1 ? undefined : opacity } : null
+    );
+
+  /** Outline of text, notes, shapes and frames; turning it on gives it a visible width at this zoom. */
+  const applyBorder = (change: { style?: ReferenceBorderStyle; color?: string; width?: number }) =>
+    patchSelectionData(item => {
+      if (!BORDER_TYPES.includes(item.type)) return null;
+      const current = resolveBorder(item);
+      const style = change.style ?? (current.style === 'none' ? 'solid' : current.style);
+      const hasWidth = item.data.stroke_width !== undefined;
+      return {
+        border_style: style,
+        ...(change.color ? { stroke: change.color } : {}),
+        ...(change.width !== undefined
+          ? { stroke_width: change.width / viewRef.current.scale }
+          : style !== 'none' && !hasWidth
+            ? { stroke_width: 2 / viewRef.current.scale }
+            : {}),
+      };
+    });
+
   const reorderSelection = (toFront: boolean) => {
     const { min, max } = zRange();
     record();
@@ -1247,7 +1444,7 @@ const ProjectViewReference = () => {
       }
       if (text !== (item.data.text ?? '')) {
         record();
-        patchItems([{ id, data: { ...item.data, text } }]);
+        patchItems([{ id, ...grownTextBox(item, text), data: { ...item.data, text } }]);
       }
     },
     [itemsRef, patchItems, record, removeItems]
@@ -1324,6 +1521,9 @@ const ProjectViewReference = () => {
 
   const pickTool = (next: Tool) => {
     setTool(next);
+    // A drawing or creation tool works on top of items: nothing stays selected to be dragged.
+    if (!ITEM_TOOLS.includes(next)) setSelectedIds([]);
+    if (next !== 'eraser') setEraserAt(null);
     containerRef.current?.focus({ preventScroll: true });
   };
 
@@ -1370,6 +1570,15 @@ const ProjectViewReference = () => {
           ? STROKE_COLORS
           : FILL_COLORS;
   const hasTextSelection = selectedItems.some(item => TEXT_TYPES.includes(item.type));
+  // What the selection toolbar offers, and the current value of the first item it applies to.
+  const strokeItem = selectedItems.find(item => item.type === 'line' || item.type === 'draw');
+  const alignItem = selectedItems.find(item => FITTED_TEXT_TYPES.includes(item.type));
+  const fillItem = selectedItems.find(item => FILL_TYPES.includes(item.type));
+  const borderItem = selectedItems.find(item => BORDER_TYPES.includes(item.type));
+  const borderNow = borderItem ? resolveBorder(borderItem) : null;
+  const toScreenPx = (width: number | undefined, fallback: number) => Math.round((width ?? fallback) * view.scale);
+  // Only Select shows handles: with any other tool a press draws or creates on top of items.
+  const showsHandles = tool === 'select';
   // The colour the active tool will draw or write with, picked before using it.
   const toolColorKey = STROKE_TOOLS.includes(tool) ? 'strokeColor' : tool === 'text' ? 'textColor' : null;
 
@@ -1385,6 +1594,7 @@ const ProjectViewReference = () => {
     { key: 'line', icon: <LineOutlined />, label: t('referenceToolLine', { defaultValue: 'Line' }) },
     { key: 'arrow', icon: <ArrowRightOutlined />, label: t('referenceToolArrow', { defaultValue: 'Arrow' }) },
     { key: 'draw', icon: <HighlightOutlined />, label: t('referenceToolDraw', { defaultValue: 'Pen' }) },
+    { key: 'eraser', icon: <EraserIcon />, label: t('referenceToolEraser', { defaultValue: 'Eraser' }) },
     { key: 'comment', icon: <CommentOutlined />, label: t('referenceToolComment', { defaultValue: 'Comment' }) },
   ];
 
@@ -1479,6 +1689,48 @@ const ProjectViewReference = () => {
     boxShadow: token.boxShadowSecondary,
   } as const;
 
+  const alignLabels = {
+    left: t('referenceAlignLeft', { defaultValue: 'Align left' }),
+    center: t('referenceAlignCenter', { defaultValue: 'Align center' }),
+    right: t('referenceAlignRight', { defaultValue: 'Align right' }),
+  };
+
+  // The tool options and selection toolbar sit centred below the board header, so a long one
+  // (many controls) never covers the board menu.
+  const contextBarStyle = {
+    ...panelStyle,
+    left: '50%',
+    top: 60,
+    transform: 'translateX(-50%)',
+    maxWidth: 'calc(100% - 140px)',
+  } as const;
+
+  const dividerStyle = { width: 1, alignSelf: 'stretch', margin: '2px 4px', background: token.colorBorderSecondary } as const;
+
+  /** Buttons that each show a line of one width (screen px); `active` is the current one. */
+  const strokeWidthButtons = (active: number, onPick: (width: number) => void) =>
+    STROKE_WIDTHS.map(width => {
+      const label = t('referenceStrokeWidthValue', { defaultValue: '{{width}} px', width });
+      return (
+        <Tooltip key={width} title={label}>
+          <Button
+            type={active === width ? 'primary' : 'text'}
+            ghost={active === width}
+            size="small"
+            aria-label={label}
+            aria-pressed={active === width}
+            onClick={() => onPick(width)}
+            style={{ width: 28, padding: 0 }}
+          >
+            <span
+              aria-hidden
+              style={{ display: 'block', width: 16, height: Math.min(width, 10), borderRadius: 5, background: 'currentColor', margin: '0 auto' }}
+            />
+          </Button>
+        </Tooltip>
+      );
+    });
+
   const swatchStyle = (color: string, isActive = false) =>
     ({
       width: 20,
@@ -1501,12 +1753,18 @@ const ProjectViewReference = () => {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      // Nothing on the board is dragged natively (pictures, selected text): see handlePointerCancel.
+      onDragStart={e => e.preventDefault()}
       onPointerOver={e => {
         const itemElement = (e.target as HTMLElement).closest('[data-item-id]');
         setHoveredId(itemElement ? itemElement.getAttribute('data-item-id') : null);
       }}
-      onPointerLeave={() => setHoveredId(null)}
+      onPointerLeave={() => {
+        setHoveredId(null);
+        setEraserAt(null);
+        presence.hideCursor();
+      }}
       onKeyDown={handleKeyDown}
       onKeyUp={e => {
         if (e.key === ' ') isSpaceDownRef.current = false;
@@ -1537,7 +1795,7 @@ const ProjectViewReference = () => {
         backgroundPosition: `${view.x}px ${view.y}px`,
         outline: 'none',
         touchAction: 'none',
-        cursor: tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : 'crosshair',
+        cursor: tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : tool === 'eraser' ? 'none' : 'crosshair',
       }}
     >
       {messageContext}
@@ -1550,6 +1808,9 @@ const ProjectViewReference = () => {
           top: 0,
           transformOrigin: '0 0',
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+          // No text selection on the board: a press inside one would start a native drag.
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
         }}
       >
         {sortedItems.map(item => (
@@ -1587,32 +1848,17 @@ const ProjectViewReference = () => {
           />
         ))}
 
+        {/* Side handles first, so the corners lie on top where they meet on a small item. */}
         {single &&
-          !isLocked(single) &&
-          editingId !== single.id &&
-          HANDLES.map(handle => (
-            <div
-              key={handle}
-              data-handle={handle}
-              style={{
-                position: 'absolute',
-                left: (handle.includes('w') ? single.x : single.x + single.width) - 5 * px,
-                top: (handle.includes('n') ? single.y : single.y + single.height) - 5 * px,
-                width: 10 * px,
-                height: 10 * px,
-                background: token.colorBgContainer,
-                border: `${1.5 * px}px solid ${token.colorPrimary}`,
-                boxSizing: 'border-box',
-                cursor: handle === 'nw' || handle === 'se' ? 'nwse-resize' : 'nesw-resize',
-              }}
-            />
-          ))}
-
-        {single &&
+          showsHandles &&
           !isLocked(single) &&
           editingId !== single.id &&
           hasSideHandles(single) &&
-          SIDE_HANDLES.map(handle => {
+          SIDE_HANDLES.filter(handle =>
+            handle === 'e' || handle === 'w'
+              ? single.height * view.scale >= MIN_SIDE_HANDLE_PX
+              : single.width * view.scale >= MIN_SIDE_HANDLE_PX
+          ).map(handle => {
             const isHorizontal = handle === 'e' || handle === 'w';
             return (
               <div
@@ -1638,6 +1884,53 @@ const ProjectViewReference = () => {
             );
           })}
 
+        {single &&
+          showsHandles &&
+          !isLocked(single) &&
+          editingId !== single.id &&
+          !isStraightLine(single) &&
+          HANDLES.map(handle => (
+            <div
+              key={handle}
+              data-handle={handle}
+              style={{
+                position: 'absolute',
+                left: (handle.includes('w') ? single.x : single.x + single.width) - 5 * px,
+                top: (handle.includes('n') ? single.y : single.y + single.height) - 5 * px,
+                width: 10 * px,
+                height: 10 * px,
+                background: token.colorBgContainer,
+                border: `${1.5 * px}px solid ${token.colorPrimary}`,
+                boxSizing: 'border-box',
+                cursor: handle === 'nw' || handle === 'se' ? 'nwse-resize' : 'nesw-resize',
+              }}
+            />
+          ))}
+
+        {/* A straight line or arrow is changed from its two ends (Shift keeps it at 45° steps). */}
+        {single &&
+          showsHandles &&
+          !isLocked(single) &&
+          isStraightLine(single) &&
+          worldPoints(single).map((point, index) => (
+            <div
+              key={`end-${index}`}
+              data-endpoint={index}
+              style={{
+                position: 'absolute',
+                left: point.x - 6 * px,
+                top: point.y - 6 * px,
+                width: 12 * px,
+                height: 12 * px,
+                borderRadius: '50%',
+                background: token.colorBgContainer,
+                border: `${1.5 * px}px solid ${token.colorPrimary}`,
+                boxSizing: 'border-box',
+                cursor: 'move',
+              }}
+            />
+          ))}
+
         {groupBox && (
           <div
             data-group-box
@@ -1655,6 +1948,7 @@ const ProjectViewReference = () => {
         )}
 
         {groupBox &&
+          showsHandles &&
           HANDLES.map(handle => (
             <div
               key={`group-${handle}`}
@@ -1708,10 +2002,10 @@ const ProjectViewReference = () => {
         {draftPoints && (
           <svg width={1} height={1} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>
             <path
-              d={pathFromPoints(draftPoints, 1, 1)}
+              d={smoothPathFromPoints(draftPoints, 1, 1)}
               fill="none"
-              stroke={prefs.strokeColor ?? token.colorPrimary}
-              strokeWidth={2.5 * px}
+              stroke={prefs.strokeColor ?? token.colorText}
+              strokeWidth={(tool === 'draw' ? prefs.penWidth : prefs.lineWidth) * px}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -1765,6 +2059,28 @@ const ProjectViewReference = () => {
         onDelete={id => commentAction(() => board.removeComment(id))}
       />
 
+      <BoardCursorsLayer cursors={presence.cursors} view={view} />
+
+      {tool === 'eraser' && eraserAt && (
+        <div
+          aria-hidden
+          data-eraser-cursor
+          style={{
+            position: 'absolute',
+            left: eraserAt.x - ERASER_RADIUS,
+            top: eraserAt.y - ERASER_RADIUS,
+            width: ERASER_RADIUS * 2,
+            height: ERASER_RADIUS * 2,
+            borderRadius: '50%',
+            border: `1.5px solid ${token.colorText}`,
+            background: token.colorFillTertiary,
+            boxSizing: 'border-box',
+            pointerEvents: 'none',
+            zIndex: 5,
+          }}
+        />
+      )}
+
       {/* Tools */}
       <Flex
         vertical
@@ -1806,7 +2122,8 @@ const ProjectViewReference = () => {
       </Flex>
 
       {/* Board actions */}
-      <Flex gap={4} data-board-ui style={{ ...panelStyle, right: 12, top: 12 }}>
+      <Flex gap={4} align="center" data-board-ui style={{ ...panelStyle, right: 12, top: 12 }}>
+        <BoardPresenceAvatars peers={presence.peers} currentUserId={currentUserId} />
         <Dropdown
           trigger={['click']}
           menu={{
@@ -1854,7 +2171,7 @@ const ProjectViewReference = () => {
           data-board-ui
           role="group"
           aria-label={tools.find(entry => entry.key === tool)?.label}
-          style={{ ...panelStyle, left: '50%', top: 12, transform: 'translateX(-50%)', maxWidth: '60%' }}
+          style={contextBarStyle}
           wrap="wrap"
         >
           {STROKE_COLORS.map(color => {
@@ -1871,6 +2188,14 @@ const ProjectViewReference = () => {
               />
             );
           })}
+          {STROKE_TOOLS.includes(tool) && (
+            <>
+              <span style={dividerStyle} />
+              {strokeWidthButtons(tool === 'draw' ? prefs.penWidth : prefs.lineWidth, width =>
+                updatePrefs(tool === 'draw' ? { penWidth: width } : { lineWidth: width })
+              )}
+            </>
+          )}
         </Flex>
       )}
 
@@ -1880,7 +2205,7 @@ const ProjectViewReference = () => {
           gap={4}
           align="center"
           data-board-ui
-          style={{ ...panelStyle, left: '50%', top: 12, transform: 'translateX(-50%)', maxWidth: '60%' }}
+          style={contextBarStyle}
           wrap="wrap"
         >
           {palette.map(color => (
@@ -1905,6 +2230,140 @@ const ProjectViewReference = () => {
                 </Button>
               </Tooltip>
             </>
+          )}
+          {alignItem && (
+            <>
+              {(['left', 'center', 'right'] as const).map(align => {
+                const label = alignLabels[align];
+                return (
+                  <Tooltip key={align} title={label}>
+                    <Button
+                      type={resolveAlign(alignItem) === align ? 'primary' : 'text'}
+                      ghost={resolveAlign(alignItem) === align}
+                      size="small"
+                      icon={align === 'left' ? <AlignLeftOutlined /> : align === 'center' ? <AlignCenterOutlined /> : <AlignRightOutlined />}
+                      aria-label={label}
+                      aria-pressed={resolveAlign(alignItem) === align}
+                      onClick={() => applyAlign(align)}
+                    />
+                  </Tooltip>
+                );
+              })}
+            </>
+          )}
+          {strokeItem && (
+            <Popover
+              trigger="click"
+              placement="bottom"
+              content={
+                <Flex gap={4} align="center" data-board-ui>
+                  {strokeWidthButtons(toScreenPx(strokeItem.data.stroke_width, 2), applyStrokeWidth)}
+                </Flex>
+              }
+            >
+              <Tooltip title={t('referenceStrokeWidth', { defaultValue: 'Line width' })}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<StrokeWidthIcon />}
+                  aria-label={t('referenceStrokeWidth', { defaultValue: 'Line width' })}
+                />
+              </Tooltip>
+            </Popover>
+          )}
+          {fillItem && (
+            <Popover
+              trigger="click"
+              placement="bottom"
+              content={
+                <Flex gap={4} align="center" wrap="wrap" data-board-ui style={{ maxWidth: 260 }}>
+                  {FILL_OPACITIES.map(opacity => {
+                    const isActive = (fillItem.data.fill_opacity ?? 1) === opacity;
+                    return (
+                      <Button
+                        key={opacity}
+                        size="small"
+                        type={isActive ? 'primary' : 'default'}
+                        aria-pressed={isActive}
+                        onClick={() => applyFillOpacity(opacity)}
+                      >
+                        {t('referenceOpacityValue', { defaultValue: '{{value}}%', value: Math.round(opacity * 100) })}
+                      </Button>
+                    );
+                  })}
+                </Flex>
+              }
+            >
+              <Tooltip title={t('referenceFillOpacity', { defaultValue: 'Fill opacity' })}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<BgColorsOutlined />}
+                  aria-label={t('referenceFillOpacity', { defaultValue: 'Fill opacity' })}
+                />
+              </Tooltip>
+            </Popover>
+          )}
+          {borderItem && borderNow && (
+            <Popover
+              trigger="click"
+              placement="bottom"
+              content={
+                <Flex vertical gap={8} data-board-ui style={{ minWidth: 220 }}>
+                  <Segmented
+                    size="small"
+                    block
+                    value={borderNow.style}
+                    onChange={value => applyBorder({ style: value as ReferenceBorderStyle })}
+                    options={[
+                      { value: 'none', label: t('referenceBorderNone', { defaultValue: 'None' }) },
+                      { value: 'solid', label: t('referenceBorderSolid', { defaultValue: 'Solid' }) },
+                      { value: 'dashed', label: t('referenceBorderDashed', { defaultValue: 'Dashed' }) },
+                    ]}
+                  />
+                  <Flex gap={4} wrap="wrap">
+                    {STROKE_COLORS.map(color => {
+                      const isActive = borderNow.style !== 'none' && borderNow.color === color;
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          aria-label={t('referenceBorderColor', { defaultValue: 'Border color {{color}}', color })}
+                          aria-pressed={isActive}
+                          onClick={() => applyBorder({ color })}
+                          style={swatchStyle(color, isActive)}
+                        />
+                      );
+                    })}
+                  </Flex>
+                  <Flex gap={4} wrap="wrap" role="group" aria-label={t('referenceBorderWidth', { defaultValue: 'Border width' })}>
+                    {BORDER_WIDTHS.map(width => {
+                      const isActive = borderNow.style !== 'none' && Math.round(borderNow.width * view.scale) === width;
+                      return (
+                        <Button
+                          key={width}
+                          size="small"
+                          type={isActive ? 'primary' : 'default'}
+                          aria-pressed={isActive}
+                          onClick={() => applyBorder({ width })}
+                        >
+                          {t('referenceStrokeWidthValue', { defaultValue: '{{width}} px', width })}
+                        </Button>
+                      );
+                    })}
+                  </Flex>
+                </Flex>
+              }
+            >
+              <Tooltip title={t('referenceBorder', { defaultValue: 'Border' })}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<BorderOutlined />}
+                  aria-label={t('referenceBorder', { defaultValue: 'Border' })}
+                />
+              </Tooltip>
+            </Popover>
           )}
           {selectedItems.filter(item => item.type === 'image').length > 1 && (
             <Tooltip title={t('referenceArrange', { defaultValue: 'Arrange images in a grid' })}>
@@ -2159,6 +2618,20 @@ const ProjectViewReference = () => {
 
 };
 
+/**
+ * A text item grows downwards when its new text no longer fits at the size it is shown at, so
+ * typing more lines does not make the text shrink. Other items keep their box (their text is fitted).
+ */
+const grownTextBox = (item: IReferenceItem, text: string): Pick<IReferenceItemPatch, 'height'> => {
+  if (item.type !== 'text' || !text) return {};
+  const measure = getTextMeasurer(Boolean(item.data.bold));
+  if (!measure) return {};
+  const area = textArea(item);
+  const shownSize = displayFontSize(item, measure);
+  const needed = textHeight(text, shownSize, area.width, measure) + (item.height - area.height);
+  return needed > item.height ? { height: needed } : {};
+};
+
 const createBoxItem = (
   type: BoxTool,
   rect: IRect,
@@ -2191,6 +2664,28 @@ const createBoxItem = (
     data: data[type],
   };
 };
+
+/** Eraser icon (Ant Design has none). */
+const EraserIcon = () => (
+  <span role="img" aria-hidden className="anticon">
+    <svg width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
+      <path d="M9.6 2.4 L14 6.8 L7.6 13.2 H4.4 L2 10.8 Z" />
+      <path d="M6 6 L10.4 10.4" />
+      <path d="M7.6 13.2 H14" strokeLinecap="round" />
+    </svg>
+  </span>
+);
+
+/** Three lines of growing thickness, for the line width control. */
+const StrokeWidthIcon = () => (
+  <span role="img" aria-hidden className="anticon">
+    <svg width="1em" height="1em" viewBox="0 0 16 16" fill="currentColor">
+      <rect x="2" y="3" width="12" height="1" rx="0.5" />
+      <rect x="2" y="7" width="12" height="2" rx="1" />
+      <rect x="2" y="11.5" width="12" height="3" rx="1.5" />
+    </svg>
+  </span>
+);
 
 /** Small outline icons for the shape tools that Ant Design has no icon for. */
 const ShapeIcon = ({ kind }: { kind: 'ellipse' | 'diamond' }) => (

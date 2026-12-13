@@ -61,6 +61,12 @@ import { on_get_done_statuses } from "./commands/on-get-done-statuses";
 import { on_schedule_task_drag_change } from "./commands/on_schedule_task_drag_change";
 import { on_task_due_time_change } from "./commands/on-task-due-time-change";
 import { on_subtask_sort_order_change } from "./commands/on-subtask-sort-order-change";
+import {
+  on_reference_board_cursor,
+  on_reference_board_disconnecting,
+  on_reference_board_join,
+  on_reference_board_leave,
+} from "./commands/on-reference-board-presence";
 
 // Client Portal imports
 import { on_client_connect } from "../socket.io/commands/client-portal/on-client-connect";
@@ -133,6 +139,12 @@ export function register(io: any, socket: Socket) {
   socket.on(SocketEvents.SCHEDULE_TASK_UPDATE.toString(), data => on_schedule_task_drag_change(io, socket, data));
   socket.on(SocketEvents.TASK_DUE_TIME_CHANGE.toString(), data => on_task_due_time_change(io, socket, data));
   socket.on(SocketEvents.SUBTASK_SORT_ORDER_CHANGE.toString(), data => on_subtask_sort_order_change(io, socket, data));
+
+  // Reference board live presence (cursors and who is on the board; nothing is stored)
+  socket.on(SocketEvents.REFERENCE_BOARD_JOIN.toString(), data => on_reference_board_join(io, socket, data));
+  socket.on(SocketEvents.REFERENCE_BOARD_LEAVE.toString(), data => on_reference_board_leave(io, socket, data));
+  socket.on(SocketEvents.REFERENCE_BOARD_CURSOR.toString(), data => on_reference_board_cursor(io, socket, data));
+  socket.on("disconnecting", () => on_reference_board_disconnecting(io, socket));
   
   // Client Portal events
   socket.on("client_portal:connect", data => on_client_connect(io, socket, data));
