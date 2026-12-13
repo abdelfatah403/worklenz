@@ -167,7 +167,7 @@ export const useProjectListColumns = ({
         title: '',
         key: 'actions',
         dataIndex: '',
-        width: 76,
+        width: 132,
         align: 'center',
         render: (record: IProjectViewModel) => (
           <ActionButtons

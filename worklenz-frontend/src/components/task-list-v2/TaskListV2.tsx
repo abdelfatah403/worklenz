@@ -5,6 +5,7 @@ import TaskListV2Section from './TaskListV2Table';
 import type { TaskListMode } from '@/features/task-management/task-list-mode-context';
 import { TaskListModeContext } from '@/features/task-management/task-list-mode-context';
 import { SavedViewControls } from '@/components/projects/saved-views/saved-view-controls';
+import TaskListClipboardBar from './components/TaskListClipboardBar';
 
 interface TaskListV2Props {
   mode?: TaskListMode;
@@ -28,11 +29,15 @@ const TaskListV2: React.FC<TaskListV2Props> = ({ mode = 'default', toolbarAction
             extraActions={
               mode === 'default' ? (
                 <>
+                  <TaskListClipboardBar />
                   <SavedViewControls />
                   {toolbarActions}
                 </>
               ) : (
-                toolbarActions
+                <>
+                  <TaskListClipboardBar />
+                  {toolbarActions}
+                </>
               )
             }
           />

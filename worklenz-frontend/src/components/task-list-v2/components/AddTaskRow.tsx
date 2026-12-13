@@ -334,6 +334,7 @@ const AddTaskRow: React.FC<AddTaskRowProps> = memo(
 
                   {!isAdding ? (
                     <button
+                      data-add-task-group={groupId}
                       onClick={() => {
                         onActivate?.();
                         setIsAdding(true);

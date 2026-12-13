@@ -7,6 +7,9 @@ export interface TaskListBulkActionBarProps {
   projectId: string;
   canCreateTask: boolean;
   bulkActions: ReturnType<typeof useBulkActions>;
+  /** Copy / cut the selection to the Worklenz clipboard (omitted when the user may not). */
+  onCopy?: (taskIds: string[]) => void;
+  onCut?: (taskIds: string[]) => void;
 }
 
 export const TaskListBulkActionBar: React.FC<TaskListBulkActionBarProps> = React.memo(({
@@ -14,6 +17,8 @@ export const TaskListBulkActionBar: React.FC<TaskListBulkActionBarProps> = React
   projectId,
   canCreateTask,
   bulkActions,
+  onCopy,
+  onCut,
 }) => {
   if (selectedTaskIds.length === 0 || !projectId) return null;
 
@@ -25,6 +30,8 @@ export const TaskListBulkActionBar: React.FC<TaskListBulkActionBarProps> = React
         projectId={projectId}
         canCreateTask={canCreateTask}
         onClearSelection={bulkActions.handleClearSelection}
+        onCopy={onCopy ? () => onCopy(selectedTaskIds) : undefined}
+        onCut={onCut ? () => onCut(selectedTaskIds) : undefined}
         onBulkStatusChange={statusId =>
           bulkActions.handleBulkStatusChange(statusId, selectedTaskIds)
         }

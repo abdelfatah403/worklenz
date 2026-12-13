@@ -31,6 +31,10 @@ import {
 import { setLastDeletedTaskId, setShowTaskDrawer, setSelectedTaskId } from '@/features/task-drawer/task-drawer.slice';
 import { roadmapApi } from '@/pages/projects/projectView/gantt/services/roadmap-api.service';
 import { useTranslation } from 'react-i18next';
+import { ScissorOutlined } from '@ant-design/icons';
+import { useTaskClipboard } from '@/features/clipboard/useTaskClipboard';
+import { selectSelectedTaskIds as selectClipboardSelection } from '@/features/task-management/selection.slice';
+import { formatShortcut } from '@/features/shortcuts/shortcuts-registry';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import {
   evt_project_task_list_context_menu_archive,
@@ -72,6 +76,25 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
   const dispatch = useAppDispatch();
   const { t } = useTranslation('task-list-table');
   const { t: tDuplicate } = useTranslation('task-duplicate');
+  const { t: tClipboard } = useTranslation('clipboard');
+
+  // Worklenz clipboard: the right-clicked task, or the whole selection when it is part of it.
+  const clipboardApi = useTaskClipboard(projectId);
+  const clipboardSelection = useAppSelector(selectClipboardSelection);
+  const clipboardRef = useRef({ api: clipboardApi, selection: clipboardSelection });
+  clipboardRef.current = { api: clipboardApi, selection: clipboardSelection };
+  const canEditThisTask =
+    useAppSelector(state => state.projectReducer.project?.task_role_permissions?.edit_tasks) !== false &&
+    !task?.assignee_scope_readonly;
+  const copyToClipboard = useCallback(
+    (mode: 'copy' | 'cut') => {
+      const { api, selection } = clipboardRef.current;
+      const ids = selection.includes(task.id) ? selection : [task.id];
+      api.copyTasks(ids, mode);
+      onClose();
+    },
+    [onClose, task.id]
+  );
   const { socket } = useSocket();
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
@@ -601,6 +624,34 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
         ),
       },
       {
+        key: 'clipboardCopy',
+        label: (
+          <button
+            onClick={canCreateTask ? () => copyToClipboard('copy') : undefined}
+            disabled={!canCreateTask}
+            className={`flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 w-full text-left ${!canCreateTask ? disabledCls : ''}`}
+          >
+            <CopyOutlined className="text-gray-500 dark:text-gray-400" />
+            <span className="flex-1">{tClipboard('actions.copy', { defaultValue: 'Copy' })}</span>
+            <span className="text-xs text-gray-400">{formatShortcut('copy')}</span>
+          </button>
+        ),
+      },
+      {
+        key: 'clipboardCut',
+        label: (
+          <button
+            onClick={canEditThisTask ? () => copyToClipboard('cut') : undefined}
+            disabled={!canEditThisTask}
+            className={`flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 w-full text-left ${!canEditThisTask ? disabledCls : ''}`}
+          >
+            <ScissorOutlined className="text-gray-500 dark:text-gray-400" />
+            <span className="flex-1">{tClipboard('actions.cut', { defaultValue: 'Cut' })}</span>
+            <span className="text-xs text-gray-400">{formatShortcut('cut')}</span>
+          </button>
+        ),
+      },
+      {
         key: 'duplicateTask',
         label: (
           <button
@@ -854,6 +905,9 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
 
     return items;
   }, [
+    copyToClipboard,
+    canEditThisTask,
+    tClipboard,
     task,
     projectId,
     updatingAssignToMe,

@@ -22,6 +22,7 @@ import {
 } from '@/shared/antd-imports';
 
 import { ProjectGroupListProps } from '@/types/project/project.types';
+import ProjectClipboardActions, { PasteProjectHere } from '@/features/clipboard/ProjectClipboardActions';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
 import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
 import { projectsApi } from '@/api/projects/projects.v1.api.service';
@@ -464,7 +465,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
       {
         title: '',
         key: 'actions',
-        width: 76,
+        width: 132,
         align: 'center' as const,
         render: (_: any, record: IProjectViewModel) => {
           const isGuest = record.is_guest === true;
@@ -538,6 +539,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
                   <InboxOutlined />
                 </button>
               </Tooltip>
+              <ProjectClipboardActions project={record} allowCut />
             </Space>
           );
         },
@@ -701,6 +703,11 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
                       defaultValue: '{{count}} projects',
                     })}
                   </Text>
+                  <PasteProjectHere
+                    groupKey={group?.groupKey}
+                    groupName={group?.groupName || ''}
+                    groupBy={groupedRequestParams?.groupBy}
+                  />
                 </div>
               </Space>
             </div>

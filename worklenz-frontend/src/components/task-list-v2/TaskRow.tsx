@@ -1,4 +1,6 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useEffect, useMemo } from 'react';
+import { selectIsTaskCut } from '@/features/clipboard/clipboard.slice';
+import { RENAME_TASK_EVENT, taskListUi, useIsTaskFocused } from '@/features/shortcuts/task-list-ui.store';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -150,14 +152,28 @@ const TaskRow: React.FC<TaskRowProps> = memo(
       isGuest: isRowReadOnly,
     });
 
+    // Keyboard focus (arrow keys) and "cut, waiting to be pasted" state
+    const isKeyboardFocused = useIsTaskFocused(taskId);
+    const isCut = useAppSelector(state => selectIsTaskCut(state, taskId));
+
+    // F2 on the focused row starts the inline rename
+    useEffect(() => {
+      if (!isKeyboardFocused || isRowReadOnly) return undefined;
+      const onRename = (event: Event) => {
+        if ((event as CustomEvent<string>).detail === taskId) setEditTaskName(true);
+      };
+      window.addEventListener(RENAME_TASK_EVENT, onRename);
+      return () => window.removeEventListener(RENAME_TASK_EVENT, onRename);
+    }, [isKeyboardFocused, isRowReadOnly, setEditTaskName, taskId]);
+
     // Memoize style object to prevent unnecessary re-renders
     const style = useMemo(
       () => ({
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: isDragging ? 0.3 : 1,
+        opacity: isDragging ? 0.3 : isCut ? 0.45 : 1,
       }),
-      [transform, transition, isDragging]
+      [transform, transition, isDragging, isCut]
     );
 
     // A deletion must not skip the style hook used by the previous render.
@@ -167,7 +183,16 @@ const TaskRow: React.FC<TaskRowProps> = memo(
       <div
         ref={setNodeRef}
         data-task-id={taskId}
-        style={{ ...style, height: '40px', position: 'relative', zIndex: 1 }}
+        data-keyboard-focused={isKeyboardFocused || undefined}
+        data-cut={isCut || undefined}
+        onMouseDownCapture={() => taskListUi.focusTask(taskId)}
+        style={{
+          ...style,
+          height: '40px',
+          position: 'relative',
+          zIndex: 1,
+          ...(isKeyboardFocused ? { boxShadow: 'inset 3px 0 0 var(--ant-color-primary, #1890ff)' } : {}),
+        }}
         className={`group flex items-center min-w-max px-1 border-t border-b border-gray-200 dark:border-gray-700 hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-200 ease ${
           isDragging ? 'opacity-50' : ''
         } ${
@@ -176,7 +201,7 @@ const TaskRow: React.FC<TaskRowProps> = memo(
               ? 'bg-black/5 dark:bg-white/5'
               : 'bg-blue-50/70 dark:bg-blue-900/30 ring-1 ring-inset ring-blue-400/70 dark:ring-blue-500/70'
             : ''
-        } ${isDrawerActive ? 'bg-black/[0.04] dark:bg-white/[0.05]' : ''}`}
+        } ${isDrawerActive ? 'bg-black/[0.04] dark:bg-white/[0.05]' : ''} ${isKeyboardFocused ? 'bg-blue-50/60 dark:bg-blue-900/20' : ''}`}
       >
         {visibleColumns.map((column, index) => {
           // Surface colors live in CSS variables flipped by html[data-theme],

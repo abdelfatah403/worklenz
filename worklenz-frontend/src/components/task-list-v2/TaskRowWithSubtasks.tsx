@@ -173,6 +173,7 @@ const AddSubtaskRow: React.FC<AddSubtaskRowProps> = memo(
                   {isActive ? (
                     !isAdding ? (
                       <button
+                        data-add-subtask-parent={parentTaskId}
                         onClick={() => {
                           if (onActivate) {
                             onActivate();

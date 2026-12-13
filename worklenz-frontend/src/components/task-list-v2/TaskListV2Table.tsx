@@ -92,6 +92,10 @@ import { useTaskListMeasurement } from './hooks/useTaskListMeasurement';
 import { useTaskListColumns } from './hooks/useTaskListColumns';
 import { useTaskInlineOperations } from './hooks/useTaskInlineOperations';
 import { useSortableTaskIds } from './hooks/useSortableTaskIds';
+import { useTaskListShortcuts } from './hooks/useTaskListShortcuts';
+import { useTaskClipboard } from '@/features/clipboard/useTaskClipboard';
+import { isViewAsActive } from '@/utils/view-as';
+import type { GroupedVirtuosoHandle } from 'react-virtuoso';
 import { isTaskListProfilingEnabled, recordTaskListRender } from './task-list-profiling';
 
 interface TaskListV2SectionProps {
@@ -405,6 +409,35 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
 
   const sortableTaskIds = useSortableTaskIds(allTasks, virtuosoItems);
 
+  // Worklenz clipboard + keyboard shortcuts (registry: features/shortcuts/shortcuts-registry.ts)
+  const virtuosoRef = useRef<GroupedVirtuosoHandle>(null);
+  const clipboard = useTaskClipboard(urlProjectId);
+  const taskRolePermissions = useAppSelector(state => state.projectReducer.project?.task_role_permissions);
+  const canEditTasks = !isWorkReadOnly && taskRolePermissions?.edit_tasks !== false;
+  const canDeleteTasks = !isWorkReadOnly && taskRolePermissions?.delete_tasks !== false;
+  // "View as" is read-only on the server: do not offer shortcuts that would only fail.
+  const isShortcutReadOnly = isWorkReadOnly || isViewAsActive();
+  useTaskListShortcuts({
+    projectId: urlProjectId,
+    enabled: !!urlProjectId && !showTaskDrawer,
+    readOnly: isShortcutReadOnly,
+    canCreateTask,
+    canEditTasks,
+    canDeleteTasks: canDeleteTasks && canCreateTask,
+    currentGrouping,
+    groups: virtuosoGroups,
+    collapsedGroups,
+    selectedTaskIds,
+    clipboardEntry: clipboard.entry,
+    onToggleGroup: handleGroupCollapse,
+    onScrollToIndex: index => virtuosoRef.current?.scrollToIndex({ index, align: 'center' }),
+    onCopy: clipboard.copyTasks,
+    onPaste: target => void clipboard.paste(target),
+    onDuplicate: ids => void clipboard.duplicateTasks(ids),
+    onClearClipboard: clipboard.clear,
+    onAssignToMe: ids => void bulkActions.handleBulkAssignToMe(ids),
+  });
+
   // Loading and error states
   if (loading || loadingColumns || shouldShowInitialSkeleton) {
     return <TaskListSkeleton visibleColumns={visibleColumns} />;
@@ -596,6 +629,7 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
                 <SortableContext items={sortableTaskIds} strategy={verticalListSortingStrategy}>
                   {scrollContainer && (
                     <GroupedVirtuoso
+                      ref={virtuosoRef}
                       customScrollParent={scrollContainer}
                       {...TASK_LIST_VIRTUALIZATION}
                       components={
@@ -682,6 +716,8 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
               projectId={urlProjectId || ''}
               canCreateTask={canCreateTask}
               bulkActions={bulkActions}
+              onCopy={canCreateTask ? ids => clipboard.copyTasks(ids, 'copy') : undefined}
+              onCut={canEditTasks ? ids => clipboard.copyTasks(ids, 'cut') : undefined}
             />
           )}
 

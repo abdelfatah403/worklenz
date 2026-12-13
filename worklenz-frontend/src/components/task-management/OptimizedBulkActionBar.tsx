@@ -35,6 +35,9 @@ import { useAppSelector } from '@/hooks/useAppSelector';
 import { selectTasks } from '@/features/projects/bulkActions/bulkActionSlice';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { useTranslation } from 'react-i18next';
+import { CopyOutlined, ScissorOutlined } from '@ant-design/icons';
+import { withShortcutHint } from '@/features/shortcuts/shortcuts-registry';
+import { taskListUi, usePickerRequest } from '@/features/shortcuts/task-list-ui.store';
 import LabelsDropdown from '@/components/taskListCommon/task-list-bulk-actions-bar/components/LabelsDropdown';
 import AssigneesDropdown from '@/components/taskListCommon/task-list-bulk-actions-bar/components/AssigneesDropdown';
 import { ITaskLabel } from '@/types/tasks/taskLabel.types';
@@ -71,6 +74,9 @@ interface OptimizedBulkActionBarProps {
   onBulkExport?: () => void;
   onBulkSetDueDate?: (date: string) => void;
   onBulkSetStartDate?: (date: string) => void; // NEW
+  /** Worklenz clipboard: copy / cut the selected tasks (pasted later with Paste or Ctrl+V). */
+  onCopy?: () => void;
+  onCut?: () => void;
 }
 
 // Performance-optimized memoized action button component
@@ -191,8 +197,11 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     onBulkExport,
     onBulkSetDueDate,
     onBulkSetStartDate, // NEW
+    onCopy,
+    onCut,
   }) => {
     const { t } = useTranslation(['tasks/task-table-bulk-actions', 'task-management']);
+    const { t: tClipboard } = useTranslation('clipboard');
     const { t: tCommon } = useTranslation('common');
     const { rejectPastDate } = usePastTaskDateGuard();
     const dispatch = useAppDispatch();
@@ -233,6 +242,13 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     const [createLabelText, setCreateLabelText] = useState<string>('');
     const labelsInputRef = useRef<InputRef>(null);
 
+    // Pickers that a keyboard shortcut can open (S, P, H, L, Delete)
+    const [statusOpen, setStatusOpen] = useState(false);
+    const [priorityOpen, setPriorityOpen] = useState(false);
+    const [phaseOpen, setPhaseOpen] = useState(false);
+    const [labelsOpen, setLabelsOpen] = useState(false);
+    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+
     // Assignees dropdown state
     const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
 
@@ -251,6 +267,23 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     const isOwnerOrAdmin = authService.isOwnerOrAdmin();
     const currentSession = authService.getCurrentSession();
     const isFree = isFreeUser(currentSession);
+
+    // A keyboard shortcut asked for one of the pickers of this bar
+    const pickerRequest = usePickerRequest();
+    useEffect(() => {
+      if (!pickerRequest) return;
+      const openers: Record<string, () => void> = {
+        status: () => setStatusOpen(true),
+        priority: () => setPriorityOpen(true),
+        phase: () => setPhaseOpen(true),
+        labels: () => setLabelsOpen(true),
+        assignees: () => canCreateTask && setAssigneeDropdownOpen(true),
+        dueDate: () => canCreateTask && setDueDateDropdownOpen(true),
+        delete: () => canCreateTask && setDeleteConfirmOpen(true),
+      };
+      openers[pickerRequest.name]?.();
+      taskListUi.clearPicker();
+    }, [pickerRequest, canCreateTask]);
 
     // Smooth entrance animation
     useEffect(() => {
@@ -801,10 +834,44 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
 
         {/* Actions */}
         <Space size={2}>
+          {/* Copy / Cut (Worklenz clipboard) */}
+          {onCopy && (
+            <span data-testid="bulk-copy" style={{ display: 'inline-flex' }}>
+              <ActionButton
+                icon={<CopyOutlined />}
+                tooltip={withShortcutHint(tClipboard('actions.copy', { defaultValue: 'Copy' }), 'copy')}
+                onClick={onCopy}
+                isDarkMode={isDarkMode}
+              />
+            </span>
+          )}
+          {onCut && (
+            <span data-testid="bulk-cut" style={{ display: 'inline-flex' }}>
+              <ActionButton
+                icon={<ScissorOutlined />}
+                tooltip={withShortcutHint(tClipboard('actions.cut', { defaultValue: 'Cut' }), 'cut')}
+                onClick={onCut}
+                isDarkMode={isDarkMode}
+              />
+            </span>
+          )}
+          {(onCopy || onCut) && (
+            <Divider
+              type="vertical"
+              style={{
+                height: '20px',
+                margin: '0 4px',
+                borderColor: isDarkMode ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.8)',
+              }}
+            />
+          )}
+
           {/* Change Status */}
-          <Tooltip title={t('CHANGE_STATUS')} placement="top">
+          <Tooltip title={withShortcutHint(t('CHANGE_STATUS'), 'status')} placement="top">
             <Dropdown
               menu={{ items: statusMenuItems, onClick: handleStatusMenuClick }}
+              open={statusOpen}
+              onOpenChange={setStatusOpen}
               trigger={['click']}
               placement="top"
               arrow
@@ -820,9 +887,11 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           </Tooltip>
 
           {/* Change Priority */}
-          <Tooltip title={t('CHANGE_PRIORITY')} placement="top">
+          <Tooltip title={withShortcutHint(t('CHANGE_PRIORITY'), 'priority')} placement="top">
             <Dropdown
               menu={{ items: priorityMenuItems, onClick: handlePriorityMenuClick }}
+              open={priorityOpen}
+              onOpenChange={setPriorityOpen}
               trigger={['click']}
               placement="top"
               arrow
@@ -840,14 +909,19 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           {/* Change Phase */}
           <Tooltip
             title={
-              isSoftwareProject
-                ? t('MOVE_TO_SPRINT', { defaultValue: 'Move to sprint' })
-                : t('CHANGE_PHASE')
+              withShortcutHint(
+                isSoftwareProject
+                  ? t('MOVE_TO_SPRINT', { defaultValue: 'Move to sprint' })
+                  : t('CHANGE_PHASE'),
+                'phase'
+              )
             }
             placement="top"
           >
             <Dropdown
               menu={{ items: phaseMenuItems, onClick: handlePhaseMenuClick }}
+              open={phaseOpen}
+              onOpenChange={setPhaseOpen}
               trigger={['click']}
               placement="top"
               arrow
@@ -863,13 +937,15 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           </Tooltip>
 
           {/* Change Labels */}
-          <Tooltip title={t('ADD_LABELS')} placement="top">
+          <Tooltip title={withShortcutHint(t('ADD_LABELS'), 'labels')} placement="top">
             <Dropdown
               popupRender={() => labelsDropdownContent}
               trigger={['click']}
               placement="top"
               arrow
+              open={labelsOpen}
               onOpenChange={open => {
+                setLabelsOpen(open);
                 if (!open) {
                   setSelectedLabels([]);
                   setCreateLabelText('');
@@ -889,14 +965,14 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           {/* Assign to Me */}
           <ActionButton
             icon={<UserAddOutlined />}
-            tooltip={t('ASSIGN_TO_ME')}
+            tooltip={withShortcutHint(t('ASSIGN_TO_ME'), 'assignMe')}
             onClick={handleAssignToMe}
             loading={loadingStates.assignToMe}
             isDarkMode={isDarkMode}
           />
 
           {/* Change Assignees */}
-          <Tooltip title={t('ASSIGN_MEMBERS')} placement="top">
+          <Tooltip title={withShortcutHint(t('ASSIGN_MEMBERS'), 'assignees')} placement="top">
             <Dropdown
               popupRender={() => assigneesDropdownContent}
               open={canCreateTask ? assigneeDropdownOpen : false}
@@ -973,7 +1049,10 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           />
 
           {/* Set Due Date */}
-          <Tooltip title={t('SET_DUE_DATE', { defaultValue: 'Set Deadline' })} placement="top">
+          <Tooltip
+            title={withShortcutHint(t('SET_DUE_DATE', { defaultValue: 'Set Deadline' }), 'dueDate')}
+            placement="top"
+          >
             <Dropdown
               open={canCreateTask ? dueDateDropdownOpen : false}
               onOpenChange={canCreateTask ? onDueDateDropdownOpenChange : undefined}
@@ -1047,12 +1126,14 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
             okType="danger"
             placement="top"
             disabled={!canCreateTask}
+            open={deleteConfirmOpen}
+            onOpenChange={setDeleteConfirmOpen}
           >
             {/* Popconfirm needs a DOM element to anchor to; ActionButton does not forward refs */}
             <span style={{ display: 'inline-flex' }}>
               <ActionButton
                 icon={<DeleteOutlined />}
-                tooltip={t('DELETE')}
+                tooltip={withShortcutHint(t('DELETE'), 'delete')}
                 loading={loadingStates.delete}
                 danger
                 disabled={!canCreateTask}

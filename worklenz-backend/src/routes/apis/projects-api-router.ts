@@ -1,6 +1,7 @@
 import express from "express";
 
 import ProjectsController from "../../controllers/projects-controller";
+import ClipboardController from "../../controllers/clipboard-controller";
 import ProgressTrackingController from "../../controllers/reporting/progress-tracking/progress-tracking-controller";
 import ProjectStatusCategoryOrderController from "../../controllers/project-status-category-order-controller";
 
@@ -109,6 +110,21 @@ projectsApiRouter.put(
   verifyProjectAccess("body", "project_id"),
   projectMemberValidator,
   safeControllerFunction(ProjectsController.updatePinnedView),
+);
+// Copy project: needs "Create projects", and Owner / Admin / the project's Project Manager (checked in the service).
+projectsApiRouter.post(
+  "/:id/copy",
+  idParamValidator,
+  createProjectsValidator,
+  verifyProjectAccess("params", "id"),
+  safeControllerFunction(ClipboardController.copyProject),
+);
+// Cut + paste of a project in the projects list: move it to another category.
+projectsApiRouter.put(
+  "/:id/category",
+  idParamValidator,
+  requireProjectPermission("settings", { sources: ["params.id"] }),
+  safeControllerFunction(ClipboardController.moveProjectToCategory),
 );
 projectsApiRouter.put(
   "/:id",

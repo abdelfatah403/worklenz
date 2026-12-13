@@ -288,24 +288,5 @@ export const mimeFromName = (name: string): string => {
 /** Plain text left on the system clipboard when board items are copied or cut. */
 export const BOARD_CLIPBOARD_MARKER = 'worklenz-reference-board-items';
 
-/**
- * The Latin letter of the pressed key, from its physical position when the
- * browser reports one. `key` alone is the typed character, which on an Arabic,
- * Russian or similar layout is not "c"/"v"/"x", so Ctrl+C would never match.
- */
-export const shortcutLetter = (e: { key: string; code?: string }): string => {
-  const match = /^Key([A-Z])$/.exec(e.code ?? '');
-  return match ? match[1].toLowerCase() : e.key.toLowerCase();
-};
-
-/** True when keystrokes on this element are text entry, not board shortcuts. */
-export const isEditableTarget = (el: Element | null): boolean => {
-  if (!el) return false;
-  const tag = el.tagName;
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (tag === 'INPUT') {
-    const type = (el.getAttribute('type') ?? 'text').toLowerCase();
-    return !['button', 'checkbox', 'radio', 'range', 'color', 'file', 'submit', 'reset'].includes(type);
-  }
-  return (el as HTMLElement).isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-};
+// Shared with the task list shortcuts (same physical-key rule on every surface).
+export { shortcutLetter, isEditableTarget } from '@/utils/keyboard-shortcuts';

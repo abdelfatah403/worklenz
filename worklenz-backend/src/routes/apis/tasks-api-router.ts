@@ -1,4 +1,5 @@
 import verifyMoveProjectWorkspace from "../../middlewares/verify-move-project-workspace";
+import ClipboardController from "../../controllers/clipboard-controller";
 import moveTaskProjectValidator from "../../middlewares/validators/move-task-project-validator";
 import express, {Request, Response} from "express";
 
@@ -95,6 +96,14 @@ tasksApiRouter.get("/search", verifyProjectAccess('query', 'projectId', { allowP
 tasksApiRouter.get("/dependency-status", verifyTaskAccess('query', 'taskId'), safeControllerFunction(TasksControllerV2.getTaskDependencyStatus));
 
 tasksApiRouter.put("/labels/:id", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.assignLabelsToTask));
+
+// Clipboard (copy / cut / paste) and undo. Permissions on the source tasks and on the destination are
+// checked inside the services with the shared access helpers (project access, phase-only, overrides).
+tasksApiRouter.post("/paste", safeControllerFunction(ClipboardController.pasteTasks));
+tasksApiRouter.post("/paste/undo", safeControllerFunction(ClipboardController.undoPaste));
+tasksApiRouter.post("/bulk/undo-delete", safeControllerFunction(ClipboardController.undoBulkDelete));
+tasksApiRouter.post("/bulk/snapshot-values", safeControllerFunction(ClipboardController.snapshotValues));
+tasksApiRouter.post("/bulk/restore-values", safeControllerFunction(ClipboardController.restoreValues));
 
 tasksApiRouter.post("/move-project", moveTaskProjectValidator, verifyMoveProjectWorkspace,
   verifyProjectAccess("body", "source_project_id"),

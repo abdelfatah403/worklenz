@@ -1,4 +1,6 @@
 import { ProjectViewPortals } from './project-view-portals';
+import { useProjectViewShortcuts } from '@/features/shortcuts/useProjectViewShortcuts';
+import KeyboardShortcutsDialog from '@/features/shortcuts/KeyboardShortcutsDialog';
 import React, { useEffect, useState, useMemo, useCallback, useRef, startTransition } from 'react';
 import { isTaskListProfilingEnabled, recordTaskListRender } from '@/components/task-list-v2/task-list-profiling';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -809,6 +811,22 @@ const ProjectView = React.memo(() => {
   );
 
   // Memoized tab menu items with enhanced styling
+  // Keyboard shortcuts shared by the project's views: undo / redo, tab switching, shortcuts help.
+  const shortcutTabKeys = useMemo(
+    () =>
+      getFilteredTabItems(currentSession, selectedProject, canCreateTask)
+        .filter(item => !item.disabled)
+        .map(item => String(item.key)),
+    [currentSession, selectedProject, canCreateTask]
+  );
+  useProjectViewShortcuts({
+    projectId,
+    activeTab,
+    tabKeys: shortcutTabKeys,
+    onTabChange: handleTabChange,
+    readOnly: selectedProject?.is_guest === true,
+  });
+
   const tabMenuItems = useMemo(() => {
     // Only render tabs when translations are ready
     if (!translationsReady) {
@@ -1053,6 +1071,7 @@ const ProjectView = React.memo(() => {
 
   return (
     <div style={{ marginBlockEnd: 12, minHeight: '80vh' }}>
+      <KeyboardShortcutsDialog />
       <ProjectViewHeader />
 
       {/* One-time setup banner for newly created projects */}

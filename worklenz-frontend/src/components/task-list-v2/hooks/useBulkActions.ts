@@ -37,12 +37,49 @@ import {
 import { ITaskLabel } from '@/types/tasks/taskLabel.types';
 import { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse.types';
 import { ITaskAssignee } from '@/types/tasks/task.types';
+import { clipboardApiService, ITaskValuesSnapshot, RestorableField } from '@/api/clipboard/clipboard.api.service';
+import { buildRestoreEntry, takeValuesSnapshot } from '@/features/undo/bulk-undo';
+import { useProjectUndo } from '@/features/undo/useProjectUndo';
+import { showSuccess } from '@/features/clipboard/clipboard-feedback';
+import type { UndoEntry } from '@/features/undo/undo-stack';
 
 export const useBulkActions = () => {
   const dispatch = useAppDispatch();
   const { projectId } = useParams();
   const { trackMixpanelEvent } = useMixpanelTracking();
   const { t } = useTranslation('task-list-table');
+  const { t: tClipboard } = useTranslation('clipboard');
+  const { push: pushUndo, undo: runUndo } = useProjectUndo(projectId);
+
+  /** Records how to undo a finished bulk action and tells the user (toast with an Undo button). */
+  const recordUndo = useCallback(
+    (entry: UndoEntry) => {
+      if (!projectId) return;
+      pushUndo(entry);
+      showSuccess({ title: entry.label, projectId, undoEntry: entry, onUndo: runUndo, t: tClipboard });
+    },
+    [projectId, pushUndo, runUndo, tClipboard]
+  );
+
+  /** Undo of a bulk field change: put back the values read right before it. */
+  const recordValuesUndo = useCallback(
+    (
+      label: string,
+      snapshot: ITaskValuesSnapshot[] | null,
+      fields: RestorableField[],
+      redo: () => Promise<void>
+    ) => {
+      if (!projectId || !snapshot?.length) return;
+      recordUndo(buildRestoreEntry({ label, projectId, snapshot, fields, redo }));
+    },
+    [projectId, recordUndo]
+  );
+
+  const countLabel = useCallback(
+    (key: string, count: number, one: string, other: string): string =>
+      tClipboard(key, { count, defaultValue_one: one, defaultValue_other: other }),
+    [tClipboard]
+  );
 
   // FIX: Get archived state from taskManagement slice instead of taskReducer
   const archived = useAppSelector(state => state.taskManagement.archived);
@@ -123,12 +160,19 @@ export const useBulkActions = () => {
           status_id: statusId,
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.changeStatus(body, projectId);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_change_status);
 
           const failedTasks = res.body?.failed_tasks ?? [];
           const updatedTaskIds = selectedTaskIds.filter(id => !failedTasks.includes(id));
+          recordValuesUndo(
+            countLabel('undo.labels.status', updatedTaskIds.length, 'Status changed on {{count}} task', 'Status changed on {{count}} tasks'),
+            before?.filter(row => updatedTaskIds.includes(row.id)) ?? null,
+            ['status_id'],
+            () => handleBulkStatusChange(statusId, updatedTaskIds)
+          );
 
           if (updatedTaskIds.length > 0) {
             applyBulkStatusUpdateLocally(updatedTaskIds, statusId);
@@ -152,7 +196,7 @@ export const useBulkActions = () => {
         updateLoadingState('status', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, applyBulkStatusUpdateLocally, updateLoadingState, t]
+    [projectId, trackMixpanelEvent, dispatch, applyBulkStatusUpdateLocally, updateLoadingState, t, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkPriorityChange = useCallback(
@@ -167,9 +211,16 @@ export const useBulkActions = () => {
           priority_id: priorityId,
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.changePriority(body, projectId);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_change_priority);
+          recordValuesUndo(
+            countLabel('undo.labels.priority', selectedTaskIds.length, 'Priority changed on {{count}} task', 'Priority changed on {{count}} tasks'),
+            before,
+            ['priority_id'],
+            () => handleBulkPriorityChange(priorityId, selectedTaskIds)
+          );
           dispatch(clearSelection());
           refetchTasks();
         }
@@ -179,7 +230,7 @@ export const useBulkActions = () => {
         updateLoadingState('priority', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkPhaseChange = useCallback(
@@ -194,9 +245,16 @@ export const useBulkActions = () => {
           phase_id: phaseId,
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.changePhase(body, projectId);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_change_phase);
+          recordValuesUndo(
+            countLabel('undo.labels.phase', selectedTaskIds.length, 'Phase changed on {{count}} task', 'Phase changed on {{count}} tasks'),
+            before,
+            ['phase_id'],
+            () => handleBulkPhaseChange(phaseId, selectedTaskIds)
+          );
           dispatch(clearSelection());
           refetchTasks();
         }
@@ -206,7 +264,7 @@ export const useBulkActions = () => {
         updateLoadingState('phase', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkAssignToMe = useCallback(
@@ -221,9 +279,16 @@ export const useBulkActions = () => {
           project_id: projectId,
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.assignToMe(body);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_assign_me);
+          recordValuesUndo(
+            countLabel('undo.labels.assignees', selectedTaskIds.length, 'Assignees changed on {{count}} task', 'Assignees changed on {{count}} tasks'),
+            before,
+            ['assignees'],
+            () => handleBulkAssignToMe(selectedTaskIds)
+          );
           dispatch(clearSelection());
           refetchTasks();
         }
@@ -233,7 +298,7 @@ export const useBulkActions = () => {
         updateLoadingState('assignToMe', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkAssignMembers = useCallback(
@@ -256,9 +321,16 @@ export const useBulkActions = () => {
           })) as ITaskAssignee[],
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.assignTasks(body);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_assign_members);
+          recordValuesUndo(
+            countLabel('undo.labels.assignees', selectedTaskIds.length, 'Assignees changed on {{count}} task', 'Assignees changed on {{count}} tasks'),
+            before,
+            ['assignees'],
+            () => handleBulkAssignMembers(memberIds, selectedTaskIds)
+          );
           dispatch(clearSelection());
           refetchTasks();
         }
@@ -268,7 +340,7 @@ export const useBulkActions = () => {
         updateLoadingState('assignMembers', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkAddLabels = useCallback(
@@ -299,7 +371,7 @@ export const useBulkActions = () => {
         updateLoadingState('labels', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkArchive = useCallback(
@@ -318,6 +390,16 @@ export const useBulkActions = () => {
         const res = await taskListBulkActionsApiService.archiveTasks(body, archived);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_archive);
+          const wasArchivedView = archived;
+          recordUndo({
+            label: wasArchivedView
+              ? countLabel('undo.labels.unarchive', selectedTaskIds.length, '{{count}} task unarchived', '{{count}} tasks unarchived')
+              : countLabel('undo.labels.archive', selectedTaskIds.length, '{{count}} task archived', '{{count}} tasks archived'),
+            // The same endpoint in the other direction (its flag means "currently archived").
+            undo: async () => {
+              await taskListBulkActionsApiService.archiveTasks(body, !wasArchivedView);
+            },
+          });
           dispatch(clearSelection());
           // Don't refetch tasks immediately - they'll disappear from current view
           // Tasks will appear in correct list when user switches archive filter
@@ -329,7 +411,7 @@ export const useBulkActions = () => {
         updateLoadingState('archive', false);
       }
     },
-    [projectId, archived, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, archived, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkDelete = useCallback(
@@ -349,6 +431,13 @@ export const useBulkActions = () => {
           trackMixpanelEvent(evt_project_task_list_bulk_delete);
           dispatch(bulkDeleteTasks(selectedTaskIds));
           dispatch(clearSelection());
+          // Deleted tasks go to the trash: undo restores them from it.
+          recordUndo({
+            label: countLabel('undo.labels.delete', selectedTaskIds.length, '{{count}} task deleted', '{{count}} tasks deleted'),
+            undo: async () => {
+              await clipboardApiService.undoBulkDelete(selectedTaskIds);
+            },
+          });
         }
       } catch (error) {
         logger.error('Error deleting tasks:', error);
@@ -356,7 +445,7 @@ export const useBulkActions = () => {
         updateLoadingState('delete', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
 
@@ -376,7 +465,7 @@ export const useBulkActions = () => {
         updateLoadingState('duplicate', false);
       }
     },
-    [projectId, dispatch, refetchTasks, updateLoadingState]
+    [projectId, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkExport = useCallback(
@@ -392,7 +481,7 @@ export const useBulkActions = () => {
         updateLoadingState('export', false);
       }
     },
-    [projectId, updateLoadingState]
+    [projectId, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkSetDueDate = useCallback(
@@ -407,9 +496,16 @@ export const useBulkActions = () => {
           end_date: date || null,
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.changeDueDate(body, projectId);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_change_due_date);
+          recordValuesUndo(
+            countLabel('undo.labels.dueDate', selectedTaskIds.length, 'Due date changed on {{count}} task', 'Due date changed on {{count}} tasks'),
+            before,
+            ['end_date'],
+            () => handleBulkSetDueDate(date, selectedTaskIds)
+          );
           dispatch(clearSelection());
           refetchTasks();
           // alertService.success(
@@ -424,7 +520,7 @@ export const useBulkActions = () => {
         updateLoadingState('dueDate', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, refetchTasks, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   const handleBulkSetStartDate = useCallback(
@@ -439,9 +535,16 @@ export const useBulkActions = () => {
           start_date: date || null,
         };
 
+        const before = await takeValuesSnapshot(selectedTaskIds);
         const res = await taskListBulkActionsApiService.changeStartDate(body, projectId);
         if (res.done) {
           trackMixpanelEvent(evt_project_task_list_bulk_change_due_date);
+          recordValuesUndo(
+            countLabel('undo.labels.startDate', selectedTaskIds.length, 'Start date changed on {{count}} task', 'Start date changed on {{count}} tasks'),
+            before,
+            ['start_date'],
+            () => handleBulkSetStartDate(date, selectedTaskIds)
+          );
           dispatch(clearSelection());
           await dispatch(fetchTasksV3(projectId)); // wait for refetch to complete
         } else {
@@ -454,7 +557,7 @@ export const useBulkActions = () => {
         updateLoadingState('startDate', false);
       }
     },
-    [projectId, trackMixpanelEvent, dispatch, updateLoadingState]
+    [projectId, trackMixpanelEvent, dispatch, updateLoadingState, recordUndo, recordValuesUndo, countLabel]
   );
 
   return {

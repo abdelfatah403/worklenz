@@ -1,3 +1,4 @@
+import { PROJECTS_CHANGED_EVENT } from '@/features/clipboard/CopyProjectModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -184,6 +185,16 @@ const ProjectList: React.FC = () => {
     },
     [groupedRequestParamsRef, groupByRef]
   );
+
+  // A project was copied or moved to another category (Copy project / Cut + Paste): reload both list modes.
+  useEffect(() => {
+    const reload = () => {
+      void refetchProjects();
+      dispatch(fetchGroupedProjects(buildGroupedParams({})));
+    };
+    window.addEventListener(PROJECTS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(PROJECTS_CHANGED_EVENT, reload);
+  }, [refetchProjects, dispatch, buildGroupedParams]);
 
   useProjectListUrlSync({
     viewMode,

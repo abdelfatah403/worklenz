@@ -1,3 +1,4 @@
+import ProjectClipboardActions from '@/features/clipboard/ProjectClipboardActions';
 import {
   Button,
   Dropdown,
@@ -570,6 +571,17 @@ const ProjectViewHeader = memo(() => {
   const headerActions = useMemo(() => {
     const actions = [];
 
+    if (selectedProject?.id && !isGuest) {
+      actions.push(
+        <ProjectClipboardActions
+          key="copy-project"
+          project={selectedProject}
+          shape="circle"
+          buttonClassName={styles.actionButton}
+        />
+      );
+    }
+
     if (permissions.saveAsTemplate && !isGuest) {
       actions.push(
         <Tooltip
@@ -718,6 +730,7 @@ const ProjectViewHeader = memo(() => {
     selectedProject?.name,
     handleSubscribe,
     isProjectManager,
+    selectedProject,
     permissions.saveAsTemplate,
     permissions.members.add,
     handleInvite,

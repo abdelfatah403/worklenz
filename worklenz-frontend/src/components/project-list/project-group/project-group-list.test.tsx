@@ -32,6 +32,8 @@ vi.mock('@/hooks/useAppDispatch', () => ({
 vi.mock('@/hooks/useAuth', () => ({
   useAuthService: () => ({
     isOwnerOrAdmin: () => true,
+    // The copy / cut project actions of each row read the team of the session.
+    getCurrentSession: () => ({ team_id: 'team-1' }),
   }),
 }));
 

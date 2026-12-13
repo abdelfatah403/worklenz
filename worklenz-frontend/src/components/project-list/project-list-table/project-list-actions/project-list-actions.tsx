@@ -20,6 +20,7 @@ import {
   evt_projects_settings_click,
 } from '@/shared/worklenz-analytics-events';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
+import ProjectClipboardActions from '@/features/clipboard/ProjectClipboardActions';
 import {
   useToggleArchiveProjectMutation,
   useToggleArchiveProjectForAllMutation,
@@ -148,6 +149,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           />
         </Popconfirm>
       </Tooltip>
+      <ProjectClipboardActions project={record} allowCut buttonClassName="action-button" />
     </Space>
   );
 };

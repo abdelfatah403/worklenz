@@ -98,6 +98,7 @@ import groupByFilterDropdownReducer from '../features/group-by-filter-dropdown/g
 import taskManagementReducer from '@/features/task-management/task-management.slice';
 import groupingReducer from '@/features/task-management/grouping.slice';
 import selectionReducer from '@/features/task-management/selection.slice';
+import clipboardReducer from '@/features/clipboard/clipboard.slice';
 import homePageApiService from '@/api/home-page/home-page.api.service';
 import personalOverviewApi from '@/api/personal-overview/personal-overview.api.service';
 import portfolioApi from '@/api/reporting/portfolio.api.service';
@@ -238,6 +239,7 @@ const coreReducers = {
   taskManagement: taskManagementReducer,
   grouping: groupingReducer,
   taskManagementSelection: selectionReducer,
+  clipboardReducer: clipboardReducer,
   taskManagementFields: taskManagementFieldsReducer,
 
   //clients portal

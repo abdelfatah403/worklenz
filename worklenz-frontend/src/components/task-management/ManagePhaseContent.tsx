@@ -45,10 +45,15 @@ import {
 
 const { Text } = Typography;
 
+import { CopyOutlined as ClipboardCopyIcon, ScissorOutlined, SnippetsOutlined } from '@ant-design/icons';
+import { useTaskClipboard } from '@/features/clipboard/useTaskClipboard';
+
 interface PhaseItemProps {
   phase: ITaskPhase;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
+  /** Worklenz clipboard: copy or cut this phase (pasted in any project of the team). */
+  onClipboard?: (id: string, name: string, mode: 'copy' | 'cut') => void;
   onColorChange: (id: string, color: string) => void;
   onAssigneeChange: (id: string, assigneeIds: string[]) => void;
   /** Sets (or clears, with null) the owner of the phase. Resolves to false when it was not saved. */
@@ -390,6 +395,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
   phase,
   onRename,
   onDelete,
+  onClipboard,
   onColorChange,
   onAssigneeChange,
   onOwnerChange,
@@ -403,6 +409,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
   disabled = false,
 }) => {
   const { t } = useTranslation('phases-drawer');
+  const { t: tClipboard } = useTranslation('clipboard');
   const { token } = theme.useToken();
   const isDarkMode = useAppSelector(state => state.themeReducer?.mode === 'dark');
   const [isEditing, setIsEditing] = useState(false);
@@ -722,6 +729,28 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
                     aria-label={t('rename')}
                   />
                 </Tooltip>
+                {onClipboard && (
+                  <>
+                    <Tooltip title={tClipboard('actions.copyPhase', { defaultValue: 'Copy phase' })}>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<ClipboardCopyIcon style={{ fontSize: 12 }} />}
+                        onClick={() => onClipboard(id, phase.name || '', 'copy')}
+                        aria-label={tClipboard('actions.copyPhase', { defaultValue: 'Copy phase' })}
+                      />
+                    </Tooltip>
+                    <Tooltip title={tClipboard('actions.cutPhase', { defaultValue: 'Cut phase' })}>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<ScissorOutlined style={{ fontSize: 12 }} />}
+                        onClick={() => onClipboard(id, phase.name || '', 'cut')}
+                        aria-label={tClipboard('actions.cutPhase', { defaultValue: 'Cut phase' })}
+                      />
+                    </Tooltip>
+                  </>
+                )}
                 <Tooltip title={t('delete')}>
                   <Button
                     type="text"
@@ -822,6 +851,8 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
   const [createRoadmapPhase, { isLoading: isCreatingRoadmapPhase }] = useCreatePhaseMutation();
 
   const finalProjectId = projectId || currentProjectId;
+  const { t: tClipboard } = useTranslation('clipboard');
+  const phaseClipboard = useTaskClipboard(finalProjectId || undefined);
   const sprintActions = useSprintActions(finalProjectId);
   const [modal, modalContextHolder] = Modal.useModal();
   const isSoftware = isSoftwareProjectType(project?.project_type);
@@ -1369,6 +1400,23 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
           </div>
         )}
 
+        {/* Paste a phase copied / cut here or in another project */}
+        {!disabled && phaseClipboard.entry?.kind === 'phase' && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <Button
+              size="small"
+              icon={<SnippetsOutlined />}
+              onClick={() => void phaseClipboard.pastePhase()}
+              data-testid="manage-phases-paste"
+            >
+              {tClipboard('actions.pastePhaseNamed', {
+                name: phaseClipboard.entry.phaseName,
+                defaultValue: 'Paste phase "{{name}}"',
+              })}
+            </Button>
+          </div>
+        )}
+
         {/* Phase List with Drag & Drop */}
         <div
           style={{
@@ -1391,6 +1439,7 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
                     phase={phase}
                     onRename={handleRenamePhase}
                     onDelete={handleDeletePhase}
+                    onClipboard={disabled ? undefined : phaseClipboard.copyPhase}
                     onColorChange={handleColorChange}
                     onAssigneeChange={handleAssigneeChange}
                     onOwnerChange={handleOwnerChange}

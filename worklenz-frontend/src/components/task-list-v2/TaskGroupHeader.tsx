@@ -40,6 +40,12 @@ import logger from '@/utils/errorLogger';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_project_board_column_setting_click } from '@/shared/worklenz-analytics-events';
 import PhaseAssigneeSelector from './PhaseAssigneeSelector';
+import { CopyOutlined, ScissorOutlined, SnippetsOutlined } from '@ant-design/icons';
+import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
+import { pasteTargetForGroup, useTaskClipboard } from '@/features/clipboard/useTaskClipboard';
+import { selectCutPhaseId } from '@/features/clipboard/clipboard.slice';
+import { withShortcutHint } from '@/features/shortcuts/shortcuts-registry';
+import { taskListUi } from '@/features/shortcuts/task-list-ui.store';
 import { PhaseAssigneeAvatars } from '@/components/phase-owner/PhaseAssigneeAvatars';
 import { getPhaseAssigneeViews } from '@/utils/phase-owner.utils';
 
@@ -109,6 +115,88 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
   }, [currentGrouping, group.id, phaseList]);
 
   const canManageGroups = (isOwnerOrAdmin || isProjectManager) && !isGuest;
+
+  // Worklenz clipboard: paste tasks into this group, copy / cut / paste the phase
+  const { t: tClipboard } = useTranslation('clipboard');
+  const { canCreateTask } = useTaskCreationPermission();
+  const { entry: clipboardEntry, pasteTasks, copyPhase, pastePhase } = useTaskClipboard(projectId);
+  const cutPhaseId = useAppSelector(selectCutPhaseId);
+  const pasteTarget = useMemo(() => pasteTargetForGroup(currentGrouping, group.id), [currentGrouping, group.id]);
+  const canEditTasks = project?.task_role_permissions?.edit_tasks !== false;
+  const canManagePhases = !isGuest && (!project?.permissions || project.permissions.phases === true);
+  const clipboardTaskCount = clipboardEntry?.kind === 'tasks' ? clipboardEntry.tasks.length : 0;
+  const canPasteTasksHere =
+    !isGuest &&
+    !!pasteTarget &&
+    clipboardEntry?.kind === 'tasks' &&
+    (canCreateTask || (clipboardEntry.mode === 'cut' && clipboardEntry.projectId === projectId && canEditTasks));
+  const isPhaseGroup = currentGrouping === 'phase' && !!currentPhaseData?.id;
+  const isCutPhase = isPhaseGroup && cutPhaseId === currentPhaseData?.id;
+  const pasteTasksLabel = tClipboard('actions.pasteTasks', {
+    count: clipboardTaskCount,
+    defaultValue_one: 'Paste {{count}} task',
+    defaultValue_other: 'Paste {{count}} tasks',
+  });
+
+  const clipboardMenuItems = useMemo(() => {
+    const items: Array<{ key: string; icon: React.ReactNode; label: string; onClick: (info: { domEvent?: { stopPropagation: () => void } }) => void }> = [];
+    const close = (info: { domEvent?: { stopPropagation: () => void } }) => {
+      info?.domEvent?.stopPropagation();
+      setDropdownVisible(false);
+    };
+    if (canPasteTasksHere && pasteTarget) {
+      items.push({
+        key: 'pasteTasks',
+        icon: <SnippetsOutlined />,
+        label: withShortcutHint(pasteTasksLabel, 'paste'),
+        onClick: info => {
+          close(info);
+          void pasteTasks(pasteTarget);
+        },
+      });
+    }
+    if (isPhaseGroup && currentPhaseData?.id && !isGuest) {
+      const phaseId = currentPhaseData.id;
+      const phaseName = currentPhaseData.name || group.name;
+      if (canCreateTask || canManagePhases) {
+        items.push({
+          key: 'copyPhase',
+          icon: <CopyOutlined />,
+          label: tClipboard('actions.copyPhase', { defaultValue: 'Copy phase' }),
+          onClick: info => {
+            close(info);
+            copyPhase(phaseId, phaseName, 'copy');
+          },
+        });
+      }
+      if (canManagePhases) {
+        items.push({
+          key: 'cutPhase',
+          icon: <ScissorOutlined />,
+          label: tClipboard('actions.cutPhase', { defaultValue: 'Cut phase' }),
+          onClick: info => {
+            close(info);
+            copyPhase(phaseId, phaseName, 'cut');
+          },
+        });
+      }
+    }
+    if (currentGrouping === 'phase' && clipboardEntry?.kind === 'phase' && canManagePhases) {
+      items.push({
+        key: 'pastePhase',
+        icon: <SnippetsOutlined />,
+        label: tClipboard('actions.pastePhaseNamed', { name: clipboardEntry.phaseName, defaultValue: 'Paste phase "{{name}}"' }),
+        onClick: info => {
+          close(info);
+          void pastePhase();
+        },
+      });
+    }
+    return items;
+  }, [
+    canPasteTasksHere, pasteTarget, pasteTasksLabel, pasteTasks, isPhaseGroup, currentPhaseData, isGuest, group.name,
+    canCreateTask, canManagePhases, tClipboard, copyPhase, currentGrouping, clipboardEntry, pastePhase,
+  ]);
 
   // ✅ FIX: Trim to 50 chars on init if phase (handles existing long DB values)
   const [editingName, setEditingName] = useState(
@@ -444,6 +532,14 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     t,
   ]);
 
+  const allMenuItems = useMemo(
+    () =>
+      menuItems.length && clipboardMenuItems.length
+        ? [...menuItems, { type: 'divider' as const, key: 'clipboard-divider' }, ...clipboardMenuItems]
+        : [...menuItems, ...clipboardMenuItems],
+    [menuItems, clipboardMenuItems]
+  );
+
   // Owner first (with a crown badge), then the other assignees.
   const phaseAssignees = useMemo(() => getPhaseAssigneeViews(currentPhaseData), [currentPhaseData]);
 
@@ -548,7 +644,10 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
           height: '36px',
           minHeight: '36px',
           maxHeight: '36px',
+          opacity: isCutPhase ? 0.5 : undefined,
         }}
+        data-group-id={group.id}
+        onMouseEnter={() => taskListUi.focusGroup(group.id)}
         onClick={onToggle}
       >
         {/* Chevron button */}
@@ -676,11 +775,29 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
 
         {phaseAssigneeControl}
 
+        {/* Paste the copied / cut tasks into this group */}
+        {canPasteTasksHere && pasteTarget && (
+          <button
+            type="button"
+            data-testid="group-paste-tasks"
+            title={withShortcutHint(pasteTasksLabel, 'paste')}
+            className="ml-2 inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium hover:bg-black hover:bg-opacity-10 transition-colors duration-200"
+            style={{ color: headerTextColor, border: `1px dashed ${headerTextColor}` }}
+            onClick={e => {
+              e.stopPropagation();
+              void pasteTasks(pasteTarget);
+            }}
+          >
+            <SnippetsOutlined />
+            {pasteTasksLabel}
+          </button>
+        )}
+
         {/* Three-dot menu */}
-        {menuItems.length > 0 && (currentGrouping === 'status' || currentGrouping === 'phase') && (
+        {allMenuItems.length > 0 && ['status', 'phase', 'priority'].includes(currentGrouping || '') && (
           <div className="flex items-center ml-2">
             <Dropdown
-              menu={{ items: menuItems }}
+              menu={{ items: allMenuItems }}
               trigger={['click']}
               open={dropdownVisible}
               onOpenChange={setDropdownVisible}
