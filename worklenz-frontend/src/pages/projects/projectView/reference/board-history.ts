@@ -16,6 +16,11 @@ export interface BoardHistory<T> {
   undo: (current: T) => T | null;
   redo: (current: T) => T | null;
   clear: () => void;
+  /**
+   * Rewrites every remembered state (undo and redo) with `update`. Used for changes that are not
+   * the local user's own (live changes by other people), so stepping through history keeps them.
+   */
+  rebase: (update: (snapshot: T) => T) => void;
   canUndo: () => boolean;
   canRedo: () => boolean;
 }
@@ -47,6 +52,10 @@ export const createBoardHistory = <T>(): BoardHistory<T> => {
     clear: () => {
       past = [];
       future = [];
+    },
+    rebase: update => {
+      past = past.map(update);
+      future = future.map(update);
     },
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,

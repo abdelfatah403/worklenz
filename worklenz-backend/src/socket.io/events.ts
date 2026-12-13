@@ -140,4 +140,8 @@ export enum SocketEvents {
   REFERENCE_BOARD_CURSOR,
   REFERENCE_BOARD_CURSOR_LEAVE,
   REFERENCE_BOARD_PRESENCE,
+
+  // Project reference board live content (appended last to keep numeric values): the server tells
+  // everyone else on a board about items and comments another person just saved.
+  REFERENCE_BOARD_CHANGE,
 }

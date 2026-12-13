@@ -96,7 +96,9 @@ import {
 import { lineFromEndpoints, snapAngle, strokesHitByEraser, worldPoints } from './board-geometry';
 import { BoardUploaderLabel } from './BoardUploaderLabel';
 import { BoardCommentsLayer, buildThreads } from './BoardComments';
-import { useReferenceBoard } from './useReferenceBoard';
+import { IBoardLiveHandlers, useReferenceBoard } from './useReferenceBoard';
+import { useBoardLiveSync } from './useBoardLiveSync';
+import { IRemoteItemsChange, rebaseSnapshot } from './board-live-sync';
 import { SnapGuide, computeSnap } from './board-snapping';
 import { computePackPatches } from './board-layout';
 import { createBoardHistory } from './board-history';
@@ -273,6 +275,8 @@ const ProjectViewReference = () => {
   const canModerate = Boolean(project?.permissions?.settings);
 
   const [messageApi, messageContext] = message.useMessage();
+  // How the board state asks this screen about live changes by other people; filled in below.
+  const liveHandlersRef = useRef<IBoardLiveHandlers>({});
   const board = useReferenceBoard(
     projectId,
     useCallback(() => {
@@ -280,7 +284,8 @@ const ProjectViewReference = () => {
         t('referenceSaveError', { defaultValue: 'Could not save your change. Reload the board.' })
       );
     }, [messageApi, t]),
-    currentUser
+    currentUser,
+    liveHandlersRef
   );
   const { items, itemsRef, comments, reload, addItems, patchItems, removeItems, replaceItems } = board;
   // Live cursors of the others on this board (never in a read-only "View as" session).
@@ -290,6 +295,13 @@ const ProjectViewReference = () => {
     currentUserId,
     isEnabled: isPresenceAllowed,
     unknownName: t('referenceUploaderUnknown', { defaultValue: 'Unknown user' }),
+  });
+  // What the others save shows here at once (same room as the cursors, so never in "View as").
+  useBoardLiveSync({
+    projectId,
+    isEnabled: isPresenceAllowed,
+    applyRemoteChange: board.applyRemoteChange,
+    reconcile: board.reconcile,
   });
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -311,6 +323,8 @@ const ProjectViewReference = () => {
   // The item under the pointer, for the "uploaded by" label of images and videos.
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const editingIdRef = useRef(editingId);
+  editingIdRef.current = editingId;
   const [draftRect, setDraftRect] = useState<IRect | null>(null);
   const [draftPoints, setDraftPoints] = useState<number[][] | null>(null);
   // Pen strokes the eraser touched in the current drag: hidden now, removed on release.
@@ -365,6 +379,63 @@ const ProjectViewReference = () => {
     },
     [history, itemsRef, replaceItems]
   );
+
+  // ---- Live changes by other people ----------------------------------------
+
+  /** The items of the gesture under way (drag, resize, line end): remote rows for them wait until it ends. */
+  const dragItemIds = (drag: DragState | null): string[] => {
+    switch (drag?.kind) {
+      case 'move':
+        return [...drag.origins.keys()];
+      case 'resize':
+      case 'endpoint':
+        return [drag.item.id];
+      case 'group-resize':
+        return drag.items.map(item => item.id);
+      default:
+        return [];
+    }
+  };
+
+  liveHandlersRef.current = {
+    isItemBusy: id => editingIdRef.current === id || dragItemIds(dragRef.current).includes(id),
+    onRemoteChange: (change: IRemoteItemsChange) => {
+      // Not an undo step of this user: the history is rewritten so undo / redo keep the change.
+      history.rebase(snapshot => rebaseSnapshot(snapshot, change));
+      const drag = dragRef.current;
+      if (drag && 'before' in drag) drag.before = rebaseSnapshot(drag.before, change);
+      if (!change.deletedIds.length) return;
+
+      const gone = new Set(change.deletedIds);
+      setSelectedIds(prev => (prev.some(id => gone.has(id)) ? prev.filter(id => !gone.has(id)) : prev));
+      setEditingId(prev => (prev && gone.has(prev) ? null : prev));
+      setHoveredId(prev => (prev && gone.has(prev) ? null : prev));
+      // A gesture on a deleted item ends cleanly; the other items of a group keep going.
+      if (!drag) return;
+      let isOver = false;
+      if (drag.kind === 'move') {
+        gone.forEach(id => drag.origins.delete(id));
+        isOver = drag.origins.size === 0;
+      } else if (drag.kind === 'resize' || drag.kind === 'endpoint') {
+        isOver = gone.has(drag.item.id);
+      } else if (drag.kind === 'group-resize') {
+        drag.items = drag.items.filter(item => !gone.has(item.id));
+        isOver = drag.items.length === 0;
+      } else if (drag.kind === 'erase') {
+        gone.forEach(id => drag.hits.delete(id));
+      }
+      if (isOver) {
+        dragRef.current = null;
+        setGuides([]);
+      }
+    },
+  };
+
+  const { releaseHeld } = board;
+  // Typing ended: the remote rows that waited for it are applied.
+  useEffect(() => {
+    if (!editingId) releaseHeld();
+  }, [editingId, releaseHeld]);
 
   useEffect(() => {
     // A fresh copy from the server starts a fresh history.
@@ -1002,6 +1073,9 @@ const ProjectViewReference = () => {
   /** Ends the current drag at `point` (board coordinates); `isRelease` is false for a cancelled one. */
   const finishDrag = (point: Point | null, isShiftDown: boolean, isRelease: boolean) => {
     const drag = dragRef.current;
+    // Remote changes that waited for this gesture go in first; what the gesture did is then saved
+    // on top of them (the last write wins, and it is this one).
+    releaseHeld(dragItemIds(drag));
     dragRef.current = null;
     setDraftRect(null);
     setDraftPoints(null);
@@ -1434,6 +1508,8 @@ const ProjectViewReference = () => {
   const commitText = useCallback(
     (id: string, text: string) => {
       setEditingId(null);
+      // What somebody else changed on this item while it was edited goes in first; the text on top.
+      releaseHeld([id]);
       const item = itemsRef.current.find(i => i.id === id);
       if (!item) return;
       if (item.type === 'text' && !text.trim()) {
@@ -1447,7 +1523,7 @@ const ProjectViewReference = () => {
         patchItems([{ id, ...grownTextBox(item, text), data: { ...item.data, text } }]);
       }
     },
-    [itemsRef, patchItems, record, removeItems]
+    [itemsRef, patchItems, record, releaseHeld, removeItems]
   );
 
   /** Lays the selected images out in tidy rows, keeping their proportions. */

@@ -212,6 +212,7 @@ app.use(cors({
     "X-CSRF-Token",
     "x-client-token",
     "x-silent-request",
+    "x-board-socket-id",
     "Cache-Control",
     "cache-control",
     "Pragma",

@@ -20,6 +20,7 @@ import {
 } from "../shared/storage";
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { log_error } from "../shared/utils";
+import { broadcastReferenceBoardChange } from "../socket.io/reference-board-broadcast";
 import {
   attachmentContentDisposition,
   referenceBoardZipFileName,
@@ -338,6 +339,12 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     `;
     const result = await db.query(q, [JSON.stringify(rows), projectId, req.user?.id]);
 
+    // The others on the board get the saved rows (with who added them); an image or video item
+    // arrives here once its file is uploaded, so it shows for them without a refresh.
+    if (result.rows.length) {
+      broadcastReferenceBoardChange(req, projectId, { type: "items_created", items: result.rows });
+    }
+
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
@@ -348,21 +355,31 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     if (!items) return res.status(400).send(new ServerResponse(false, null, "Invalid items"));
 
     const q = `
-      UPDATE project_reference_items i
-      SET x = COALESCE(v.x, i.x),
-          y = COALESCE(v.y, i.y),
-          width = COALESCE(v.width, i.width),
-          height = COALESCE(v.height, i.height),
-          z_index = COALESCE(v.z_index, i.z_index),
-          data = COALESCE(v.data, i.data),
-          updated_by = $3,
-          updated_at = NOW()
-      FROM jsonb_to_recordset($1::jsonb)
-        AS v(id UUID, x FLOAT8, y FLOAT8, width FLOAT8, height FLOAT8, z_index INT, data JSONB)
-      WHERE i.id = v.id AND i.project_id = $2
-      RETURNING i.id
+      WITH updated AS (
+        UPDATE project_reference_items i
+        SET x = COALESCE(v.x, i.x),
+            y = COALESCE(v.y, i.y),
+            width = COALESCE(v.width, i.width),
+            height = COALESCE(v.height, i.height),
+            z_index = COALESCE(v.z_index, i.z_index),
+            data = COALESCE(v.data, i.data),
+            updated_by = $3,
+            updated_at = NOW()
+        FROM jsonb_to_recordset($1::jsonb)
+          AS v(id UUID, x FLOAT8, y FLOAT8, width FLOAT8, height FLOAT8, z_index INT, data JSONB)
+        WHERE i.id = v.id AND i.project_id = $2
+        RETURNING ${ITEM_COLUMNS.split(", ").map(column => `i.${column}`).join(", ")}
+      )
+      SELECT ${uploaderColumns("upd")}
+      FROM updated upd
+      LEFT JOIN users u ON u.id = upd.created_by
     `;
     const result = await db.query(q, [JSON.stringify(items), projectId, req.user?.id]);
+
+    // The whole saved rows, so the others show exactly what the database holds now.
+    if (result.rows.length) {
+      broadcastReferenceBoardChange(req, projectId, { type: "items_updated", items: result.rows });
+    }
 
     return res.status(200).send(new ServerResponse(true, { updated: result.rowCount ?? 0 }));
   }
@@ -387,6 +404,13 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
        RETURNING id`,
       [projectId, ids]
     );
+
+    if (result.rows.length) {
+      broadcastReferenceBoardChange(req, projectId, {
+        type: "items_deleted",
+        ids: result.rows.map((row: { id: string }) => row.id),
+      });
+    }
 
     return res.status(200).send(new ServerResponse(true, { deleted: result.rowCount ?? 0 }));
   }
@@ -620,6 +644,10 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     );
     const result = await db.query(`${COMMENT_SELECT} WHERE c.id = $1`, [inserted.rows[0].id]);
 
+    if (result.rows[0]) {
+      broadcastReferenceBoardChange(req, projectId, { type: "comment_saved", comment: result.rows[0] });
+    }
+
     return res.status(200).send(new ServerResponse(true, result.rows[0]));
   }
 
@@ -671,6 +699,10 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
     );
     const result = await db.query(`${COMMENT_SELECT} WHERE c.id = $1`, [commentId]);
 
+    if (result.rows[0]) {
+      broadcastReferenceBoardChange(req, projectId, { type: "comment_saved", comment: result.rows[0] });
+    }
+
     return res.status(200).send(new ServerResponse(true, result.rows[0]));
   }
 
@@ -701,6 +733,8 @@ export default class ProjectReferenceBoardController extends WorklenzControllerB
       commentId,
       projectId,
     ]);
+
+    broadcastReferenceBoardChange(req, projectId, { type: "comment_deleted", id: commentId });
 
     return res.status(200).send(new ServerResponse(true, null));
   }

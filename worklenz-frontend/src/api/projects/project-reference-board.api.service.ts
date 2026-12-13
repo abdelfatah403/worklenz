@@ -1,6 +1,7 @@
 import apiClient from '@api/api-client';
 import config from '@/config/env';
 import { API_BASE_URL } from '@/shared/constants';
+import { boardWriteHeaders } from './project-reference-board-socket';
 import { IServerResponse } from '@/types/common.types';
 import {
   IReferenceBoard,
@@ -23,7 +24,8 @@ const projectReferenceBoardApiService = {
   ): Promise<IServerResponse<IReferenceItem[]>> => {
     const response = await apiClient.post<IServerResponse<IReferenceItem[]>>(
       `${root(projectId)}/items`,
-      { items }
+      { items },
+      { headers: boardWriteHeaders() }
     );
     return response.data;
   },
@@ -34,7 +36,8 @@ const projectReferenceBoardApiService = {
   ): Promise<IServerResponse<{ updated: number }>> => {
     const response = await apiClient.put<IServerResponse<{ updated: number }>>(
       `${root(projectId)}/items`,
-      { items }
+      { items },
+      { headers: boardWriteHeaders() }
     );
     return response.data;
   },
@@ -45,7 +48,8 @@ const projectReferenceBoardApiService = {
   ): Promise<IServerResponse<{ deleted: number }>> => {
     const response = await apiClient.post<IServerResponse<{ deleted: number }>>(
       `${root(projectId)}/items/delete`,
-      { ids }
+      { ids },
+      { headers: boardWriteHeaders() }
     );
     return response.data;
   },
@@ -123,7 +127,8 @@ const projectReferenceBoardApiService = {
   ): Promise<IServerResponse<IReferenceComment>> => {
     const response = await apiClient.post<IServerResponse<IReferenceComment>>(
       `${root(projectId)}/comments`,
-      body
+      body,
+      { headers: boardWriteHeaders() }
     );
     return response.data;
   },
@@ -135,14 +140,16 @@ const projectReferenceBoardApiService = {
   ): Promise<IServerResponse<IReferenceComment>> => {
     const response = await apiClient.put<IServerResponse<IReferenceComment>>(
       `${root(projectId)}/comments/${commentId}`,
-      body
+      body,
+      { headers: boardWriteHeaders() }
     );
     return response.data;
   },
 
   deleteComment: async (projectId: string, commentId: string): Promise<IServerResponse<null>> => {
     const response = await apiClient.delete<IServerResponse<null>>(
-      `${root(projectId)}/comments/${commentId}`
+      `${root(projectId)}/comments/${commentId}`,
+      { headers: boardWriteHeaders() }
     );
     return response.data;
   },
