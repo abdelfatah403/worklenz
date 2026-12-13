@@ -19,5 +19,9 @@
   "deadlinePassed": "Afati kaloi: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhej të përfundonte më <strong>{{due}}</strong> dhe nuk është kryer",
   "deadlinePassedFor": "Afati kaloi: <strong>{{task}}</strong> në <strong>{{project}}</strong> duhej të përfundonte më <strong>{{due}}</strong> dhe nuk është kryer (caktuar për <strong>{{assignee}}</strong>)",
   "orgSwapped": "Organizata juaj <strong>{{previousOrganization}}</strong> u shkëmbye me <strong>{{organization}}</strong>. Tani jeni pronari i saj.",
-  "teamOwnershipChanged": "Pronësia juaj për <strong>{{team}}</strong> ka ndryshuar."
+  "teamOwnershipChanged": "Pronësia juaj për <strong>{{team}}</strong> ka ndryshuar.",
+  "taskFieldRestricted": "Vetëm drejtuesit e ekipit dhe menaxherët mund ta ndryshojnë këtë",
+  "taskApprovalRequired": "Kërkon miratimin e drejtuesit të ekipit ose të shefit të sektorit",
+  "taskSubtasksOpen": "Përfundoni fillimisht të gjitha nëndetyrat ({{open}} nga {{total}} ende të hapura)",
+  "taskApprovalForbidden": "Nuk mund ta ndryshoni miratimin e kësaj detyre"
 }

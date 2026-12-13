@@ -8,6 +8,12 @@ export interface IOrgConfig {
   timelog_backdate_limit_days: number;
   /** Whether the 24-hour daily time tracking limit is enforced across the organization. */
   enforce_daily_time_limit: boolean;
+  /** Members can't edit dates, assignees, labels, phase and priority. */
+  members_cannot_edit_task_fields: boolean;
+  /** A task needs a Team Lead or Head approval before Done. */
+  require_approval_before_done: boolean;
+  /** A parent task can't be done until all its subtasks are done. */
+  parent_done_requires_subtasks_done: boolean;
 }
 
 interface OrgConfigState extends IOrgConfig {
@@ -17,11 +23,21 @@ interface OrgConfigState extends IOrgConfig {
   error: string | null;
 }
 
+/** The three task rules default to ON, as on the server, when a response does not carry them. */
+const applyTaskRuleSettings = (state: OrgConfigState, payload: Partial<IOrgConfig>) => {
+  state.members_cannot_edit_task_fields = payload.members_cannot_edit_task_fields !== false;
+  state.require_approval_before_done = payload.require_approval_before_done !== false;
+  state.parent_done_requires_subtasks_done = payload.parent_done_requires_subtasks_done !== false;
+};
+
 const initialState: OrgConfigState = {
   restrict_task_creation: false,
   base_currency: 'USD',
   timelog_backdate_limit_days: 0,
   enforce_daily_time_limit: false,
+  members_cannot_edit_task_fields: true,
+  require_approval_before_done: true,
+  parent_done_requires_subtasks_done: true,
   isLoading: false,
   isInitialized: false,
   error: null,
@@ -60,6 +76,7 @@ const orgConfigSlice = createSlice({
       state.base_currency = action.payload.base_currency || 'USD';
       state.timelog_backdate_limit_days = Number(action.payload.timelog_backdate_limit_days) || 0;
       state.enforce_daily_time_limit = Boolean(action.payload.enforce_daily_time_limit);
+      applyTaskRuleSettings(state, action.payload);
     },
   },
   extraReducers: builder => {
@@ -75,6 +92,7 @@ const orgConfigSlice = createSlice({
         state.base_currency = action.payload.base_currency || 'USD';
         state.timelog_backdate_limit_days = Number(action.payload.timelog_backdate_limit_days) || 0;
         state.enforce_daily_time_limit = Boolean(action.payload.enforce_daily_time_limit);
+        applyTaskRuleSettings(state, action.payload);
       })
       .addCase(fetchOrgConfig.rejected, (state, action) => {
         state.isLoading = false;
@@ -86,6 +104,7 @@ const orgConfigSlice = createSlice({
         state.base_currency = action.payload.base_currency || 'USD';
         state.timelog_backdate_limit_days = Number(action.payload.timelog_backdate_limit_days) || 0;
         state.enforce_daily_time_limit = Boolean(action.payload.enforce_daily_time_limit);
+        applyTaskRuleSettings(state, action.payload);
       });
   },
 });

@@ -211,6 +211,7 @@
     "incompleteDependencies": "Niekompletne zależności!",
     "someDependenciesNotCompleted": "Niektóre zadania nie zostały zaktualizowane. Przed kontynuowaniem upewnij się, że wszystkie zależne zadania zostały zakończone."
   },
+  "approvalColumn": "Zatwierdzenie",
   "pastDateNotAllowed": "Nie można ustawić daty z przeszłości",
   "deadlineOverdue": "Po terminie",
   "deadlineDueToday": "Termin dzisiaj"

@@ -396,6 +396,7 @@
     "completed": "Detyrat u zhvendosën me sukses.",
     "moveFailed": "Detyrat nuk u zhvendosën. Provo përsëri."
   },
+  "approvalColumn": "Miratimi",
   "pastDateNotAllowed": "Nuk mund të caktoni një datë në të kaluarën",
   "deadlineOverdue": "Me vonesë",
   "deadlineDueToday": "Afati është sot"

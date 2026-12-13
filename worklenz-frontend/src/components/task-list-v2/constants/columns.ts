@@ -43,6 +43,9 @@ export interface AddTaskRowItem {
 }
 
 // Base column configuration
+/** The Approval column is not a user-toggled field: it follows the organization's approval setting. */
+export const APPROVAL_COLUMN_KEY = 'APPROVAL';
+
 export const BASE_COLUMNS: ColumnConfig[] = [
   { id: 'dragHandle', label: '', width: '20px', isSticky: true, key: 'dragHandle' },
   { id: 'checkbox', label: '', width: '28px', isSticky: true, key: 'checkbox' },
@@ -73,6 +76,8 @@ export const BASE_COLUMNS: ColumnConfig[] = [
   },
   { id: 'progress', label: 'progressColumn', width: '120px', key: COLUMN_KEYS.PROGRESS },
   { id: 'status', label: 'statusColumn', width: '120px', key: COLUMN_KEYS.STATUS },
+  // Shown while the organization requires an approval before Done (useTaskListColumns).
+  { id: 'approval', label: 'approvalColumn', width: '170px', key: APPROVAL_COLUMN_KEY, minWidth: '140px' },
   { id: 'epic', label: 'epicColumn', width: '180px', key: 'EPIC' },
   { id: 'assignees', label: 'assigneesColumn', width: '150px', key: COLUMN_KEYS.ASSIGNEES },
   {

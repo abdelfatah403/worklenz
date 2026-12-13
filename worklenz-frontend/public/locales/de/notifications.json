@@ -19,5 +19,9 @@
   "deadlinePassed": "Frist überschritten: <strong>{{task}}</strong> in <strong>{{project}}</strong> war fällig am <strong>{{due}}</strong> und ist nicht erledigt",
   "deadlinePassedFor": "Frist überschritten: <strong>{{task}}</strong> in <strong>{{project}}</strong> war fällig am <strong>{{due}}</strong> und ist nicht erledigt (zugewiesen an <strong>{{assignee}}</strong>)",
   "orgSwapped": "Ihre Organisation <strong>{{previousOrganization}}</strong> wurde mit <strong>{{organization}}</strong> getauscht. Sie sind jetzt deren Eigentümer.",
-  "teamOwnershipChanged": "Ihre Inhaberschaft für <strong>{{team}}</strong> hat sich geändert."
+  "teamOwnershipChanged": "Ihre Inhaberschaft für <strong>{{team}}</strong> hat sich geändert.",
+  "taskFieldRestricted": "Nur Teamleiter und Manager können dies ändern",
+  "taskApprovalRequired": "Freigabe durch Teamleiter oder Bereichsleiter erforderlich",
+  "taskSubtasksOpen": "Schließen Sie zuerst alle Unteraufgaben ab ({{open}} von {{total}} noch offen)",
+  "taskApprovalForbidden": "Sie können die Freigabe dieser Aufgabe nicht ändern"
 }

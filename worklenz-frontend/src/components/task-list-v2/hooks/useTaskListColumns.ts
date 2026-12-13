@@ -17,6 +17,7 @@ import {
   CUSTOM_COLUMN_MAX_WIDTH,
   CUSTOM_COLUMN_DEFAULT_WIDTH,
 } from '@/utils/column-width-validation';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 
 const SOFTWARE_COLUMN_LABELS: Record<string, string> = {
   title: 'issueColumn',
@@ -59,6 +60,7 @@ export const useTaskListColumns = ({
   const fields = useAppSelector(state => state.taskManagementFields.fields);
   const columns = useAppSelector(selectColumns);
   const customColumns = useAppSelector(selectCustomColumns);
+  const { requireApprovalBeforeDone } = useTaskFieldPermissions();
 
   const columnReorderStorageKey = projectId
     ? `worklenz.taskList.${isBacklogMode ? 'backlogColumnOrder' : 'columnOrder'}.${projectId}`
@@ -136,6 +138,8 @@ export const useTaskListColumns = ({
       if (isBacklogMode) {
         return BACKLOG_COLUMN_IDS.includes(column.id);
       }
+      // The Approval column follows the organization setting "Require approval before Done".
+      if (column.id === 'approval') return requireApprovalBeforeDone;
       // For other columns (including taskKey), respect the visibility settings
       // Primary: Check local fields configuration
       const field = fields.find(f => f.key === column.key);
@@ -227,7 +231,7 @@ export const useTaskListColumns = ({
         }) || [];
 
     return [...baseVisibleColumns, ...visibleCustomColumns];
-  }, [fields, columns, customColumns, t, columnWidths, isBacklogMode, isSoftwareProject]);
+  }, [fields, columns, customColumns, t, columnWidths, isBacklogMode, isSoftwareProject, requireApprovalBeforeDone]);
 
   // Ensure column order includes only visible non-sticky columns; newly shown ones are placed
   // after the nearest column that precedes them in the default order.

@@ -13,6 +13,16 @@ import { canUserEditTask, isAssigneeScopeEditRestrictedForTask } from "../../sha
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
 import { withAutoStartDate } from "../../services/tasks/task-auto-start.service";
+import {
+  changesPriorityOrPhase,
+  emitTaskChangeRejected,
+  emitDoneBlocked,
+  getDoneBlockers,
+  pickDoneBlocker,
+  isMemberFieldEditRestrictedForTasks,
+  RESTRICTED_TASK_FIELDS,
+  TASK_RESTRICTION_CODES,
+} from "../../shared/task-edit-restrictions";
 
 interface ChangeRequest {
   from_index: number; // from sort_order
@@ -101,6 +111,48 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
     const userId = getLoggedInUserIdFromSocket(socket);
     if (data.task?.id && await isAssigneeScopeEditRestrictedForTask(userId, data.task.id)) {
       return;
+    }
+
+    // Dragging a task into another priority or phase group changes that field: not for Members.
+    // Dragging into a "done" status group needs all subtasks done and the approval (task-edit-restrictions.ts).
+    const movedTaskIds = [data.task?.id, ...(data.task_updates || []).map(update => update.task_id)];
+    const changesGroup = (data.from_group ?? null) !== (data.to_group ?? null);
+    if (data.group_by === GroupBy.PRIORITY || data.group_by === GroupBy.PHASE) {
+      const changesField = changesGroup || await changesPriorityOrPhase(data.task_updates || []);
+      if (changesField && await isMemberFieldEditRestrictedForTasks(userId, movedTaskIds)) {
+        await emitTaskChangeRejected(
+          socket,
+          userId,
+          TASK_RESTRICTION_CODES.FIELD_RESTRICTED,
+          data.task?.id,
+          data.group_by === GroupBy.PRIORITY ? RESTRICTED_TASK_FIELDS.PRIORITY : RESTRICTED_TASK_FIELDS.PHASE
+        );
+        await emitSortOrderChange(data, socket);
+        return;
+      }
+    }
+    if (data.group_by !== GroupBy.PRIORITY && data.group_by !== GroupBy.PHASE
+      && await changesPriorityOrPhase(data.task_updates || [])
+      && await isMemberFieldEditRestrictedForTasks(userId, movedTaskIds)) {
+      await emitTaskChangeRejected(socket, userId, TASK_RESTRICTION_CODES.FIELD_RESTRICTED, data.task?.id, RESTRICTED_TASK_FIELDS.PRIORITY);
+      await emitSortOrderChange(data, socket);
+      return;
+    }
+    if ((data.group_by || GroupBy.STATUS) === GroupBy.STATUS) {
+      const targets = new Map<string, string[]>();
+      if (data.to_group && data.task?.id) targets.set(data.to_group, [data.task.id]);
+      for (const update of data.task_updates || []) {
+        if (!update.status_id) continue;
+        targets.set(update.status_id, [...(targets.get(update.status_id) || []), update.task_id]);
+      }
+      for (const [statusId, taskIds] of targets) {
+        const doneBlocker = pickDoneBlocker(await getDoneBlockers(taskIds, statusId));
+        if (doneBlocker) {
+          await emitDoneBlocked(socket, userId, doneBlocker);
+          await emitSortOrderChange(data, socket);
+          return;
+        }
+      }
     }
 
     // New simplified approach - use bulk updates if provided

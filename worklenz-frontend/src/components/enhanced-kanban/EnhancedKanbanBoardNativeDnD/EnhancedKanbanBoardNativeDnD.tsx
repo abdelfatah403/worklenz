@@ -44,6 +44,7 @@ import KanbanGroup from './KanbanGroup';
 import EnhancedKanbanCreateSection from '../EnhancedKanbanCreateSection';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { selectEffectiveStatusCategoryOrder } from '@/features/project/project.slice';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 
 interface DragStateRef {
   draggedGroupId: string | null;
@@ -65,6 +66,8 @@ const initialDragState: DragStateRef = {
 
 const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: boolean }> = ({ projectId, isGuest = false }) => {
   const { t } = useTranslation('kanban-board');
+  const { t: tPermissions } = useTranslation('task-permissions');
+  const { canEditRestrictedFields } = useTaskFieldPermissions();
   const dispatch = useDispatch();
   const authService = useAuthService();
   const { socket } = useSocket();
@@ -228,6 +231,9 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
   // Assignee columns are derived from task assignees and a task can sit in several columns,
   // so neither column order nor task position can be changed by dragging.
   const isAssigneeGrouping = groupBy === 'assignee';
+  // Phase and priority are fields a Member may not change, so a Member cannot drag across those columns.
+  const isGroupChangeLocked =
+    !canEditRestrictedFields && (groupBy === 'phase' || groupBy === 'priority');
 
   const handleGroupDragStart = useCallback((e: React.DragEvent, groupId: string) => {
     if (isGuest) return; // Prevent guests from dragging
@@ -411,6 +417,17 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
       const movedTask = sourceGroup.tasks[taskIdx];
       let didStatusChange = false;
 
+      // Dragging into another phase or priority column changes that field: not for Members.
+      if (isGroupChangeLocked && sourceGroup.id !== targetGroup.id) {
+        alertService.error(
+          '',
+          tPermissions('fieldLockedTooltip', { defaultValue: 'Only team leads and managers can change this' })
+        );
+        dragStateRef.current = initialDragState;
+        setHoverState({ groupId: null, taskIdx: null });
+        return;
+      }
+
       if (groupBy === 'status' && movedTask.id && sourceGroup.id !== targetGroup.id) {
         const canContinue = await checkTaskDependencyStatus(movedTask.id, targetGroupId);
         if (!canContinue) {
@@ -549,7 +566,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
         }
       }
     },
-    [taskGroups, groupBy, projectId, teamId, socket, dispatch, t, getAllTaskUpdates]
+    [taskGroups, groupBy, projectId, teamId, socket, dispatch, t, getAllTaskUpdates, isGroupChangeLocked, tPermissions]
   );
 
   const handleDragEnd = useCallback(() => {

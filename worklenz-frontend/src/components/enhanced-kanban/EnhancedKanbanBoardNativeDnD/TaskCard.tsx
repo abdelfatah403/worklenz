@@ -63,6 +63,7 @@ import { DeadlineDate } from '@/components/task-deadline/DeadlineDate';
 import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
 import { isPastTaskDay } from '@/utils/task-date-rules';
 import { taskListBulkActionsApiService } from '@/api/tasks/task-list-bulk-actions.api.service';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 
 // Simple Portal component
 const Portal: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -175,6 +176,14 @@ const TaskCard: React.FC<TaskCardProps> = memo(
     const color = themeWiseColor('#181818', '#fff', themeMode);
     const dispatch = useAppDispatch();
     const { t } = useTranslation('kanban-board');
+    // Members cannot change dates or assignees (server-enforced): no edit affordance on the card.
+    const { t: tPermissions } = useTranslation('task-permissions');
+    const { canEditRestrictedFields } = useTaskFieldPermissions();
+    const isFieldLocked = !canEditRestrictedFields;
+    const canEditTaskFields = canCreateTask && canEditRestrictedFields;
+    const fieldLockedTooltip = isFieldLocked
+      ? tPermissions('fieldLockedTooltip', { defaultValue: 'Only team leads and managers can change this' })
+      : undefined;
 
     const { rejectPastDate } = usePastTaskDateGuard();
     // A finished task's deadline is shown muted, never as overdue.
@@ -756,7 +765,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                   <div
                     ref={dateButtonRef}
                     className={`task-due-date rounded px-1 py-0.5 transition-colors ${
-                      canCreateTask
+                      canEditTaskFields
                         ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700'
                         : 'cursor-default opacity-60'
                     }`}
@@ -767,8 +776,9 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                       whiteSpace: 'nowrap',
                       display: 'inline-block',
                     }}
-                    onClick={canCreateTask ? handleDateClick : undefined}
-                    title={canCreateTask ? t('clickToChangeDate') : undefined}
+                    onClick={canEditTaskFields ? handleDateClick : undefined}
+                    title={canEditTaskFields ? t('clickToChangeDate') : fieldLockedTooltip}
+                    data-field-locked={isFieldLocked ? 'true' : undefined}
                   >
                     {isUpdating ? (
                       <div className="w-3 h-3 border border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
@@ -901,12 +911,12 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                     isDarkMode={themeMode === 'dark'}
                     size={24}
                   />
-                  { canCreateTask && <LazyAssigneeSelectorWrapper
+                  { canEditTaskFields && <LazyAssigneeSelectorWrapper
                     task={task}
                     groupId={groupId}
                     isDarkMode={themeMode === 'dark'}
                     kanbanMode={true}
-                    disabled={!canCreateTask}
+                    disabled={!canEditTaskFields}
                   />}
                   {(task.sub_tasks_count ?? 0) > 0 && (
                     <button
@@ -1037,7 +1047,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                             groupId={groupId}
                             isDarkMode={themeMode === 'dark'}
                             kanbanMode={true}
-                            disabled={!canCreateTask}
+                            disabled={!canEditTaskFields}
                           />
                         </span>
                       </li>

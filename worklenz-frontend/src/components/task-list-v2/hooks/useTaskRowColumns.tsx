@@ -36,7 +36,21 @@ import {
   setSelectedTaskId,
   setShowTaskDrawer,
 } from '@/features/task-drawer/task-drawer.slice';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
+import { TaskApprovalControl } from '@/components/task-approval/TaskApprovalControl';
+import { useTranslation } from 'react-i18next';
 
+
+/** Columns a Member may not edit: dates, assignees, labels, phase and priority. */
+const LOCKED_COLUMN_IDS: ReadonlySet<string> = new Set([
+  'assignees',
+  'priority',
+  'dueDate',
+  'startDate',
+  'dueTime',
+  'labels',
+  'phase',
+]);
 
 interface UseTaskRowColumnsProps {
   task: Task;
@@ -126,6 +140,9 @@ export const useTaskRowColumns = ({
     state => state.taskDrawerReducer.showTaskDrawer && state.taskDrawerReducer.selectedTaskId === task.id
   );
   const cellVariant = useTaskListMode() === 'backlog' ? 'inline' : 'pill';
+  const isTaskDone = useAppSelector(state =>
+    state.taskStatusReducer.status.some(status => status.id === task.status && status.is_done === true)
+  );
 
   // Opens the task drawer — used by DescriptionColumn when rich formatting
   // is present and inline plain-text editing would destroy it.
@@ -157,6 +174,15 @@ export const useTaskRowColumns = ({
   );
 
   const isReadOnly = isGuest;
+  // Members cannot change dates, assignees, labels, phase or priority (server-enforced): those cells
+  // are read-only, with a tooltip saying why.
+  const { canEditRestrictedFields } = useTaskFieldPermissions();
+  const { t: tPermissions } = useTranslation('task-permissions');
+  const isFieldLocked = !canEditRestrictedFields;
+  const isLockedCellReadOnly = isReadOnly || isFieldLocked;
+  const fieldLockedTooltip = isFieldLocked
+    ? tPermissions('fieldLockedTooltip', { defaultValue: 'Only team leads and managers can change this' })
+    : undefined;
 
   const renderColumn = useCallback(
     (
@@ -265,6 +291,24 @@ export const useTaskRowColumns = ({
               />
             );
 
+          case 'approval':
+            return (
+              <div
+                className="flex items-center justify-center px-2 border-r border-gray-200 dark:border-gray-700 min-w-0"
+                style={{ width }}
+              >
+                {/* Approvals are per parent task. */}
+                {!isSubtask && !task.parent_task_id && task.id && (
+                  <TaskApprovalControl
+                    taskId={task.id}
+                    approvalState={task.approval_state}
+                    isDone={isTaskDone}
+                    disabled={isReadOnly}
+                  />
+                )}
+              </div>
+            );
+
           case 'assignees':
             return (
               <AssigneesColumn
@@ -273,7 +317,7 @@ export const useTaskRowColumns = ({
                 convertedTask={convertedTask}
                 isDarkMode={isDarkMode}
                 canCreateTask={canCreateTask}
-                isGuest={isReadOnly}
+                isGuest={isLockedCellReadOnly}
               />
             );
 
@@ -284,7 +328,7 @@ export const useTaskRowColumns = ({
                 task={task}
                 projectId={projectId}
                 isDarkMode={isDarkMode}
-                disabled={isReadOnly}
+                disabled={isLockedCellReadOnly}
                 variant={cellVariant}
               />
             );
@@ -300,7 +344,7 @@ export const useTaskRowColumns = ({
                 isDarkMode={isDarkMode}
                 activeDatePicker={activeDatePicker}
                 onActiveDatePickerChange={setActiveDatePicker}
-                disabled={!canCreateTask || isReadOnly}
+                disabled={!canCreateTask || isLockedCellReadOnly}
               />
             );
 
@@ -315,7 +359,7 @@ export const useTaskRowColumns = ({
                 isDarkMode={isDarkMode}
                 activeDatePicker={activeDatePicker}
                 onActiveDatePickerChange={setActiveDatePicker}
-                disabled={!canCreateTask || isReadOnly}
+                disabled={!canCreateTask || isLockedCellReadOnly}
               />
             );
 
@@ -325,7 +369,7 @@ export const useTaskRowColumns = ({
                 className="flex items-center justify-center px-2 border-r border-gray-200 dark:border-gray-700"
                 style={{ width }}
               >
-                <TaskListDueTimeCell task={task} disabled={!canCreateTask || isReadOnly} />
+                <TaskListDueTimeCell task={task} disabled={!canCreateTask || isLockedCellReadOnly} />
               </div>
             );
 
@@ -350,7 +394,7 @@ export const useTaskRowColumns = ({
                 labelsAdapter={labelsAdapter}
                 isDarkMode={isDarkMode}
                 columnId={columnId}
-                disabled={isReadOnly}
+                disabled={isLockedCellReadOnly}
               />
             );
 
@@ -381,7 +425,7 @@ export const useTaskRowColumns = ({
                 task={task}
                 projectId={projectId}
                 isDarkMode={isDarkMode}
-                disabled={isReadOnly}
+                disabled={isLockedCellReadOnly}
               />
             );
 
@@ -453,7 +497,12 @@ export const useTaskRowColumns = ({
       }
 
       return (
-        <div data-column-id={columnId} style={{ width: `var(--col-width-${columnId})` }}>
+        <div
+          data-column-id={columnId}
+          style={{ width: `var(--col-width-${columnId})` }}
+          title={LOCKED_COLUMN_IDS.has(columnId) ? fieldLockedTooltip : undefined}
+          data-field-locked={LOCKED_COLUMN_IDS.has(columnId) && isFieldLocked ? 'true' : undefined}
+        >
           {content}
         </div>
       );
@@ -486,6 +535,10 @@ export const useTaskRowColumns = ({
       canCreateTask,
       isGuest,
       isReadOnly,
+      isFieldLocked,
+      isLockedCellReadOnly,
+      fieldLockedTooltip,
+      isTaskDone,
       openDrawerForTask,
     ]
   );

@@ -19,5 +19,9 @@
   "deadlinePassed": "Fecha límite vencida: <strong>{{task}}</strong> en <strong>{{project}}</strong> vencía el <strong>{{due}}</strong> y no está terminada",
   "deadlinePassedFor": "Fecha límite vencida: <strong>{{task}}</strong> en <strong>{{project}}</strong> vencía el <strong>{{due}}</strong> y no está terminada (asignada a <strong>{{assignee}}</strong>)",
   "orgSwapped": "Tu organización <strong>{{previousOrganization}}</strong> se intercambió con <strong>{{organization}}</strong>. Ahora eres su propietario.",
-  "teamOwnershipChanged": "Tu propiedad de <strong>{{team}}</strong> ha cambiado."
+  "teamOwnershipChanged": "Tu propiedad de <strong>{{team}}</strong> ha cambiado.",
+  "taskFieldRestricted": "Solo los líderes de equipo y los gerentes pueden cambiar esto",
+  "taskApprovalRequired": "Requiere la aprobación del líder de equipo o del jefe de área",
+  "taskSubtasksOpen": "Termina primero todas las subtareas ({{open}} de {{total}} siguen abiertas)",
+  "taskApprovalForbidden": "No puedes cambiar la aprobación de esta tarea"
 }

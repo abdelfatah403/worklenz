@@ -16,6 +16,12 @@ import { isTaskCreationRestricted } from "../../shared/task-creation-restriction
 import { createQuickTaskRecord } from "../../shared/create-quick-task-record";
 import { verifyNonGuestProjectAccessSocket } from "../authorization";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
+import {
+  clearRestrictedCreationFields,
+  getRestrictionMessage,
+  isNewTaskBlockedByApproval,
+  TASK_RESTRICTION_CODES,
+} from "../../shared/task-edit-restrictions";
 import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 
 export async function getTaskCompleteInfo(task: any) {
@@ -98,6 +104,18 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
           });
           return;
         }
+      }
+
+      // A Member who may create tasks keeps the defaults: no dates, assignees or labels of their own.
+      await clearRestrictedCreationFields(userId, body.project_id, body);
+      // A new task is not approved yet, so it cannot be created directly in a "done" status.
+      if (await isNewTaskBlockedByApproval(body.project_id, body.status_id, body.parent_task_id)) {
+        respond({
+          error: true,
+          code: TASK_RESTRICTION_CODES.APPROVAL_REQUIRED,
+          message: await getRestrictionMessage(userId, TASK_RESTRICTION_CODES.APPROVAL_REQUIRED),
+        });
+        return;
       }
 
       // A new task cannot be given a start date or deadline before today.

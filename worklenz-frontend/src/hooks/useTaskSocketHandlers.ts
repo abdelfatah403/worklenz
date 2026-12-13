@@ -99,6 +99,7 @@ import {
   evt_project_task_create,
   evt_project_task_list_create_subtask,
 } from '@/shared/worklenz-analytics-events';
+import useTaskRestrictionSocketEvents from '@/hooks/useTaskRestrictionSocketEvents';
 
 interface ICustomColumnUpdateEvent {
   task_id: string;
@@ -295,6 +296,10 @@ export const useTaskSocketHandlers = () => {
         }
         return;
       }
+
+      // Done gate (open subtasks, or no approval): the reason arrives with TASK_CHANGE_REJECTED
+      // (useTaskRestrictionSocketEvents), which also reloads the list.
+      if (response.done_blocked) return;
 
       // Phase completion guard: only the phase assignee (or admin) can mark done
       if (response.phase_guard_blocked) {
@@ -1419,6 +1424,7 @@ export const useTaskSocketHandlers = () => {
   );
 
   const handleProjectSprintsUpdated = useSprintPhaseRefresh(projectId);
+  useTaskRestrictionSocketEvents(projectId);
 
   // Register socket event listeners
   useEffect(() => {

@@ -396,6 +396,7 @@
     "completed": "任务已成功移动。",
     "moveFailed": "无法移动任务，请重试。"
   },
+  "approvalColumn": "审批",
   "pastDateNotAllowed": "不能设置过去的日期",
   "deadlineOverdue": "已逾期",
   "deadlineDueToday": "今天到期"

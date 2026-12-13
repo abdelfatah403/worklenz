@@ -12,6 +12,10 @@ import {
 import { checkTaskDependencyStatus } from '@/utils/check-task-dependency-status';
 import { getContrastColor } from '@/utils/colorUtils';
 import alertService from '@/services/alerts/alertService';
+import useTaskDoneGate from '@/hooks/useTaskDoneGate';
+import { taskApprovalApiService } from '@/api/tasks/task-approval.api.service';
+import { applyTaskApproval } from '@/features/task-restrictions/apply-task-approval';
+import logger from '@/utils/errorLogger';
 
 interface TaskStatusDropdownProps {
   task: Task;
@@ -30,6 +34,7 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
   variant = 'pill',
 }) => {
   const { t } = useTranslation('task-list-table');
+  const { t: tPermissions } = useTranslation('task-permissions');
   const dispatch = useAppDispatch();
   const { socket, connected } = useSocket();
   const [isOpen, setIsOpen] = useState(false);
@@ -82,10 +87,23 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
     return undefined;
   }, [statusList, task.status]);
 
+  // Done gate: all subtasks done first, then the Team Lead / Head approval. Looked up when the menu opens.
+  const { gate: doneGate, isChecking: isCheckingDoneGate } = useTaskDoneGate({
+    taskId: task.id,
+    isSubtask: !!task.parent_task_id,
+    isDone: currentStatus?.is_done === true,
+    approvalState: task.approval_state,
+    subTasksCount: task.sub_tasks_count,
+    active: isOpen && !disabled,
+  });
+
   // Handle status change
   const handleStatusChange = useCallback(
     async (statusId: string, statusName: string) => {
       if (!task.id || !statusId || !connected) return;
+
+      const isDoneTarget = statusList.find(status => status.id === statusId)?.is_done === true;
+      if (isDoneTarget && (doneGate.blocked || isCheckingDoneGate)) return;
 
       // Check dependencies BEFORE making any changes
       if (task.status !== statusId) {
@@ -100,6 +118,27 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
           setIsOpen(false);
           return;
         }
+      }
+
+      // "Approve and mark done": an authorised approver approves and completes in one step. The
+      // server moves the task and broadcasts the status change.
+      if (isDoneTarget && doneGate.approveAndComplete) {
+        setIsOpen(false);
+        try {
+          const response = await taskApprovalApiService.setApproval(task.id, {
+            mark_done: true,
+            status_id: statusId,
+          });
+          if (response.done && response.body?.approval) {
+            dispatch(applyTaskApproval(task.id, response.body.approval.approval_state));
+            if (response.body.completed) {
+              dispatch(updateTask({ ...task, status: statusId, approval_state: response.body.approval.approval_state, updatedAt: new Date().toISOString() }));
+            }
+          }
+        } catch (error) {
+          logger.error('Approve and mark done failed', error);
+        }
+        return;
       }
 
       // Optimistic update: immediately update the task status in Redux for instant feedback
@@ -122,7 +161,7 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
       );
       setIsOpen(false);
     },
-    [task, connected, socket, projectId, dispatch, t]
+    [task, connected, socket, projectId, dispatch, t, statusList, doneGate, isCheckingDoneGate]
   );
 
   // Calculate dropdown position and handle outside clicks
@@ -275,11 +314,35 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
                   status.name?.toLowerCase() === task.status?.toLowerCase() ||
                   status.id === task.status;
 
+                // Done gate: the done statuses are disabled until the subtasks are done and the
+                // task is approved (an approver gets "Approve and mark done" instead).
+                const isGatedDone = status.is_done === true && !isSelected;
+                const isDoneLocked = isGatedDone && (doneGate.blocked || isCheckingDoneGate);
+                const doneLockReason = !isDoneLocked
+                  ? undefined
+                  : isCheckingDoneGate
+                    ? tPermissions('doneGate.checking', { defaultValue: 'Checking...' })
+                    : doneGate.reason === 'subtasks'
+                      ? tPermissions('doneGate.subtasksOpen', {
+                          defaultValue: 'Finish all subtasks first ({{open}} of {{total}} still open)',
+                          open: doneGate.openSubtasks,
+                          total: doneGate.totalSubtasks,
+                        })
+                      : tPermissions('doneGate.needsApproval', {
+                          defaultValue: 'Needs Team Lead or Head approval',
+                        });
+                const offersApproveAndDone = isGatedDone && !isDoneLocked && doneGate.approveAndComplete;
+
                 return (
                   <button
                     key={status.id}
                     onClick={() => handleStatusChange(status.id!, status.name!)}
+                    disabled={isDoneLocked}
+                    aria-disabled={isDoneLocked}
+                    title={doneLockReason}
+                    data-done-locked={isDoneLocked ? 'true' : undefined}
                     className={`
+                    ${isDoneLocked ? 'opacity-50 cursor-not-allowed' : ''}
                     w-full px-3 py-2.5 text-left text-xs font-medium flex items-center gap-3
                     transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]
                     ${
@@ -309,7 +372,29 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
                     />
 
                     {/* Status Name */}
-                    <span className="flex-1 truncate">{formatStatusName(status.name || '')}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate">{formatStatusName(status.name || '')}</span>
+                      {doneLockReason && (
+                        <span
+                          className={`block whitespace-normal text-[11px] font-normal leading-snug ${
+                            isDarkMode ? 'text-gray-400' : 'text-gray-500'
+                          }`}
+                        >
+                          {doneLockReason}
+                        </span>
+                      )}
+                      {offersApproveAndDone && (
+                        <span
+                          className={`block whitespace-normal text-[11px] font-normal leading-snug ${
+                            isDarkMode ? 'text-blue-300' : 'text-blue-600'
+                          }`}
+                        >
+                          {tPermissions('approval.approveAndMarkDone', {
+                            defaultValue: 'Approve and mark done',
+                          })}
+                        </span>
+                      )}
+                    </span>
 
                     {/* Current Status Badge */}
                     {isSelected && (

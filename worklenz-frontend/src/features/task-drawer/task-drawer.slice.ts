@@ -13,6 +13,7 @@ import { decodeHtmlEntities } from '@/utils/html-entities';
 
 import { Task } from '@/types/task-management.types';
 import { IssueType } from '@/types/project/softwareIssue.types';
+import { TaskApprovalState } from '@/types/tasks/task-approval.types';
 
 const normalizeAssigneeNames = (
   assignees?: IProjectTask['assignees'] | string[] | null,
@@ -225,6 +226,16 @@ const taskDrawerSlice = createSlice({
     },
     setTaskFormViewModel: (state, action) => {
       state.taskFormViewModel = action.payload;
+    },
+    /** The approval of a task changed (approval control, or another client). */
+    setTaskApprovalState: (
+      state,
+      action: PayloadAction<{ taskId: string; approvalState: TaskApprovalState }>
+    ) => {
+      const task = state.taskFormViewModel?.task;
+      if (task && task.id === action.payload.taskId) {
+        task.approval_state = action.payload.approvalState;
+      }
     },
     setLoadingTask: (state, action) => {
       state.loadingTask = action.payload;
@@ -577,6 +588,7 @@ const taskDrawerSlice = createSlice({
 });
 
 export const {
+  setTaskApprovalState,
   setSelectedTaskId,
   setShowTaskDrawer,
   setTaskFormViewModel,

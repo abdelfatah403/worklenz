@@ -24,5 +24,9 @@
     "invitationsPaused": "邀请已暂时停用。请联系管理员。",
     "blockedTaskHost": "此任务包含被屏蔽的链接。请移除后重试。",
     "blockedSignupDomain": "不支持此电子邮件服务商。请使用其他电子邮件地址。"
-  }
+  },
+  "taskFieldRestricted": "只有团队负责人和管理者可以更改此项",
+  "taskApprovalRequired": "需要团队负责人或部门主管批准",
+  "taskSubtasksOpen": "请先完成所有子任务（{{total}} 个中还有 {{open}} 个未完成）",
+  "taskApprovalForbidden": "您无法更改此任务的审批"
 }

@@ -24,5 +24,9 @@
     "invitationsPaused": "Las invitaciones están pausadas temporalmente. Ponte en contacto con tu administrador.",
     "blockedTaskHost": "Esta tarea contiene un enlace bloqueado. Elimínalo y vuelve a intentarlo.",
     "blockedSignupDomain": "Este proveedor de correo no es compatible. Utiliza otra dirección de correo electrónico."
-  }
+  },
+  "taskFieldRestricted": "Solo los líderes de equipo y los gerentes pueden cambiar esto",
+  "taskApprovalRequired": "Requiere la aprobación del líder de equipo o del jefe de área",
+  "taskSubtasksOpen": "Termina primero todas las subtareas ({{open}} de {{total}} siguen abiertas)",
+  "taskApprovalForbidden": "No puedes cambiar la aprobación de esta tarea"
 }

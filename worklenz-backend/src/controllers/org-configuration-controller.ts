@@ -22,7 +22,10 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
         COALESCE(restrict_task_creation, FALSE)     AS restrict_task_creation,
         COALESCE(base_currency, 'USD')              AS base_currency,
         COALESCE(timelog_backdate_limit_days, 0)    AS timelog_backdate_limit_days,
-        COALESCE(enforce_daily_time_limit, FALSE)   AS enforce_daily_time_limit
+        COALESCE(enforce_daily_time_limit, FALSE)   AS enforce_daily_time_limit,
+        COALESCE(members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_task_fields,
+        COALESCE(require_approval_before_done, TRUE)    AS require_approval_before_done,
+        COALESCE(parent_done_requires_subtasks_done, TRUE) AS parent_done_requires_subtasks_done
       FROM organizations
       WHERE user_id = (
         SELECT user_id FROM teams WHERE id = $1 LIMIT 1
@@ -39,6 +42,9 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
         base_currency: 'USD',
         timelog_backdate_limit_days: 0,
         enforce_daily_time_limit: false,
+        members_cannot_edit_task_fields: true,
+        require_approval_before_done: true,
+        parent_done_requires_subtasks_done: true,
       }));
     }
 
@@ -58,7 +64,15 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
-    const { restrict_task_creation, base_currency, timelog_backdate_limit_days, enforce_daily_time_limit } = req.body;
+    const {
+      restrict_task_creation,
+      base_currency,
+      timelog_backdate_limit_days,
+      enforce_daily_time_limit,
+      members_cannot_edit_task_fields,
+      require_approval_before_done,
+      parent_done_requires_subtasks_done,
+    } = req.body;
 
     // restrict_task_creation requires Business Plan
     if (restrict_task_creation !== undefined && !canUseFeature(req.user, "restrict_task_creation")) {
@@ -102,6 +116,22 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
       values.push(enforce_daily_time_limit === true);
     }
 
+    // Member task-field restrictions and the approval gate before Done (task-edit-restrictions.ts).
+    if (members_cannot_edit_task_fields !== undefined) {
+      updates.push(`members_cannot_edit_task_fields = $${idx++}`);
+      values.push(members_cannot_edit_task_fields === true);
+    }
+
+    if (require_approval_before_done !== undefined) {
+      updates.push(`require_approval_before_done = $${idx++}`);
+      values.push(require_approval_before_done === true);
+    }
+
+    if (parent_done_requires_subtasks_done !== undefined) {
+      updates.push(`parent_done_requires_subtasks_done = $${idx++}`);
+      values.push(parent_done_requires_subtasks_done === true);
+    }
+
     if (updates.length === 0) {
       return res.status(400).send(new ServerResponse(false, null, "No fields to update."));
     }
@@ -115,7 +145,10 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
       WHERE user_id = (
         SELECT user_id FROM teams WHERE id = $${idx} LIMIT 1
       )
-      RETURNING restrict_task_creation, COALESCE(base_currency, 'USD') AS base_currency, timelog_backdate_limit_days, COALESCE(enforce_daily_time_limit, FALSE) AS enforce_daily_time_limit;
+      RETURNING restrict_task_creation, COALESCE(base_currency, 'USD') AS base_currency, timelog_backdate_limit_days, COALESCE(enforce_daily_time_limit, FALSE) AS enforce_daily_time_limit,
+                COALESCE(members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_task_fields,
+                COALESCE(require_approval_before_done, TRUE) AS require_approval_before_done,
+                COALESCE(parent_done_requires_subtasks_done, TRUE) AS parent_done_requires_subtasks_done;
     `;
 
     const result = await db.query(q, values);

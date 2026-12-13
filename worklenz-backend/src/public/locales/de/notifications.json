@@ -24,5 +24,9 @@
     "invitationsPaused": "Einladungen sind vorübergehend pausiert. Bitte wenden Sie sich an Ihren Administrator.",
     "blockedTaskHost": "Diese Aufgabe enthält einen gesperrten Link. Bitte entfernen Sie ihn und versuchen Sie es erneut.",
     "blockedSignupDomain": "Dieser E-Mail-Anbieter wird nicht unterstützt. Bitte verwenden Sie eine andere E-Mail-Adresse."
-  }
+  },
+  "taskFieldRestricted": "Nur Teamleiter und Manager können dies ändern",
+  "taskApprovalRequired": "Freigabe durch Teamleiter oder Bereichsleiter erforderlich",
+  "taskSubtasksOpen": "Schließen Sie zuerst alle Unteraufgaben ab ({{open}} von {{total}} noch offen)",
+  "taskApprovalForbidden": "Sie können die Freigabe dieser Aufgabe nicht ändern"
 }

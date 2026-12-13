@@ -127,6 +127,7 @@
       "recurring": "重复任务"
     }
   },
+  "approvalColumn": "审批",
   "pastDateNotAllowed": "不能设置过去的日期",
   "deadlineOverdue": "已逾期",
   "deadlineDueToday": "今天到期"

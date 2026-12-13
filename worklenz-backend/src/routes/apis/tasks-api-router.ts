@@ -26,6 +26,17 @@ import TasksControllerV2 from "../../controllers/tasks-controller-v2";
 import verifyProjectAccess, {verifyNonGuestProjectAccess} from "../../middlewares/verify-project-access";
 import verifyGuestViewAccess from "../../middlewares/verify-guest-view-access";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
+import { RESTRICTED_TASK_FIELDS } from "../../shared/task-edit-restrictions";
+import {
+  bulkTaskIds,
+  denyRestrictedTaskField,
+  denyBlockedCompletion,
+  guardTaskCreation,
+  guardTaskGroupChange,
+  guardTaskUpdate,
+  paramTaskId,
+} from "../../middlewares/task-edit-restrictions";
+import TaskApprovalController from "../../controllers/task-approval-controller";
 
 const tasksApiRouter = express.Router();
 
@@ -36,7 +47,7 @@ function getList(req: Request, res: Response) {
   return TasksControllerV2.getList(req, res);
 }
 
-tasksApiRouter.post("/", taskCreateBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), safeControllerFunction(TasksController.create));
+tasksApiRouter.post("/", taskCreateBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), guardTaskCreation(), safeControllerFunction(TasksController.create));
 tasksApiRouter.get("/project/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(TasksController.getTasksByProject));
 
 // Restricted views for guests - guests cannot access roadmap/gantt
@@ -70,32 +81,32 @@ tasksApiRouter.get("/progress-status/:id", idParamValidator, verifyProjectAccess
 
 tasksApiRouter.get("/assignees/:id", idParamValidator, verifyProjectAccess('params', 'id', { allowPhaseOnly: true }), safeControllerFunction(TasksController.getProjectTaskAssignees));
 
-tasksApiRouter.put("/bulk/status", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStatusValidator, safeControllerFunction(TasksController.bulkChangeStatus));
-tasksApiRouter.put("/bulk/priority", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPriorityValidator, safeControllerFunction(TasksController.bulkChangePriority));
-tasksApiRouter.put("/bulk/phase", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPhaseValidator, safeControllerFunction(TasksController.bulkChangePhase));
+tasksApiRouter.put("/bulk/status", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStatusValidator, denyBlockedCompletion(bulkTaskIds, req => req.body?.status_id), safeControllerFunction(TasksController.bulkChangeStatus));
+tasksApiRouter.put("/bulk/priority", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPriorityValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.PRIORITY, bulkTaskIds), safeControllerFunction(TasksController.bulkChangePriority));
+tasksApiRouter.put("/bulk/phase", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPhaseValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.PHASE, bulkTaskIds), safeControllerFunction(TasksController.bulkChangePhase));
 
 tasksApiRouter.put("/bulk/delete", verifyBulkTaskAccessMiddleware('body', 'tasks', PROJECT_ROLE_PERMISSIONS.DELETE_TASKS), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkDelete));
 tasksApiRouter.put("/bulk/archive", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkArchive));
-tasksApiRouter.put("/bulk/assign-me", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkAssignMe));
-tasksApiRouter.put("/bulk/label", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkAssignLabel));
-tasksApiRouter.put("/bulk/members", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkAssignMembers));
-tasksApiRouter.put("/bulk/due-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksDueDateValidator, safeControllerFunction(TasksController.bulkChangeDueDate));
-tasksApiRouter.put("/bulk/start-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStartDateValidator, safeControllerFunction(TasksController.bulkChangeStartDate));
-tasksApiRouter.put("/duration/:id", verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksController.updateDuration));
-tasksApiRouter.put("/status/:status_id/:task_id", kanbanStatusUpdateValidator, verifyNonGuestTaskAccess('params', 'task_id'), safeControllerFunction(TasksController.updateStatus));
+tasksApiRouter.put("/bulk/assign-me", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, bulkTaskIds), safeControllerFunction(TasksController.bulkAssignMe));
+tasksApiRouter.put("/bulk/label", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.LABELS, bulkTaskIds), safeControllerFunction(TasksController.bulkAssignLabel));
+tasksApiRouter.put("/bulk/members", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, bulkTaskIds), safeControllerFunction(TasksController.bulkAssignMembers));
+tasksApiRouter.put("/bulk/due-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksDueDateValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, bulkTaskIds), safeControllerFunction(TasksController.bulkChangeDueDate));
+tasksApiRouter.put("/bulk/start-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStartDateValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, bulkTaskIds), safeControllerFunction(TasksController.bulkChangeStartDate));
+tasksApiRouter.put("/duration/:id", verifyNonGuestTaskAccess('params', 'id'), denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, paramTaskId()), safeControllerFunction(TasksController.updateDuration));
+tasksApiRouter.put("/status/:status_id/:task_id", kanbanStatusUpdateValidator, verifyNonGuestTaskAccess('params', 'task_id'), denyBlockedCompletion(paramTaskId('task_id'), req => req.params?.status_id), safeControllerFunction(TasksController.updateStatus));
 // Group update endpoint (for drag-drop phase/status/priority changes) - must come before generic /:id
-tasksApiRouter.put("/:id/group", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksController.updateTaskGroup));
-tasksApiRouter.put("/:id", idParamValidator, tasksBodyValidator, verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksController.update));
+tasksApiRouter.put("/:id/group", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), guardTaskGroupChange, safeControllerFunction(TasksController.updateTaskGroup));
+tasksApiRouter.put("/:id", idParamValidator, tasksBodyValidator, verifyNonGuestTaskAccess('params', 'id'), guardTaskUpdate, safeControllerFunction(TasksController.update));
 tasksApiRouter.delete("/:id", verifyNonGuestTaskAccess('params', 'id', PROJECT_ROLE_PERMISSIONS.DELETE_TASKS), safeControllerFunction(TasksController.deleteById));
-tasksApiRouter.post("/quick-task", quickTaskBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), safeControllerFunction(TasksController.createQuickTask));
-tasksApiRouter.post("/home-task", homeTaskBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), safeControllerFunction(TasksController.createHomeTask));
+tasksApiRouter.post("/quick-task", quickTaskBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), guardTaskCreation(), safeControllerFunction(TasksController.createQuickTask));
+tasksApiRouter.post("/home-task", homeTaskBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), guardTaskCreation(), safeControllerFunction(TasksController.createHomeTask));
 tasksApiRouter.post("/convert-to-subtask", verifyNonGuestTaskAccess('body', 'id'), safeControllerFunction(TasksControllerV2.convertToSubtask));
 tasksApiRouter.post("/move-subtask", verifyNonGuestTaskAccess('body', 'id'), safeControllerFunction(TasksControllerV2.moveSubtask));
 tasksApiRouter.get("/subscribers/:id", verifyTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.getSubscribers));
 tasksApiRouter.get("/search", verifyProjectAccess('query', 'projectId', { allowPhaseOnly: true }), safeControllerFunction(TasksControllerV2.searchTasks));
 tasksApiRouter.get("/dependency-status", verifyTaskAccess('query', 'taskId'), safeControllerFunction(TasksControllerV2.getTaskDependencyStatus));
 
-tasksApiRouter.put("/labels/:id", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.assignLabelsToTask));
+tasksApiRouter.put("/labels/:id", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.LABELS, paramTaskId()), safeControllerFunction(TasksControllerV2.assignLabelsToTask));
 
 // Clipboard (copy / cut / paste) and undo. Permissions on the source tasks and on the destination are
 // checked inside the services with the shared access helpers (project access, phase-only, overrides).
@@ -112,6 +123,11 @@ tasksApiRouter.post("/move-project", moveTaskProjectValidator, verifyMoveProject
   verifyNonGuestProjectAccess("body", "destination_project_id"),
   verifyBulkTaskAccessMiddleware("body", "task_ids"),
   safeControllerFunction(TasksControllerV2.moveTasksToProject));
+
+// Task approval (Team Lead / Head approval before Done). Reading is open to anyone who sees the task;
+// changing it is decided per task in the controller (task-edit-restrictions.ts).
+tasksApiRouter.get("/:id/approval", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskApprovalController.get));
+tasksApiRouter.put("/:id/approval", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskApprovalController.update));
 
 // Add custom column value update route
 tasksApiRouter.put("/:taskId/custom-column", verifyNonGuestTaskAccess('params', 'taskId'), TasksControllerV2.updateCustomColumnValue);

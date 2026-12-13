@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Nur Teamleiter und Manager können dies ändern",
+  "approval": {
+    "label": "Freigabe",
+    "states": {
+      "none": "Nicht freigegeben",
+      "pending": "Freigabe ausstehend",
+      "team_lead_approved": "Vom Teamleiter freigegeben",
+      "head_approved": "Vom Bereichsleiter freigegeben",
+      "rejected": "Abgelehnt"
+    },
+    "readOnlyTooltip": "Nur Teamleiter, Bereichsleiter oder Manager können die Freigabe ändern",
+    "noRightsTooltip": "Sie können die Freigabe dieser Aufgabe nicht ändern",
+    "approveAndMarkDone": "Freigeben und als erledigt markieren",
+    "changeAria": "Freigabe ändern",
+    "loading": "Wird geprüft...",
+    "approvedAndDone": "Freigegeben und als erledigt markiert",
+    "approvedNotDoneTitle": "Freigegeben, aber nicht als erledigt markiert",
+    "blockedByPhaseAssignee": "Nur die für die Phase zuständige Person kann diese Aufgabe abschließen",
+    "blockedByDependencies": "Schließen Sie zuerst die Abhängigkeiten der Aufgabe ab"
+  },
+  "doneGate": {
+    "needsApproval": "Freigabe durch Teamleiter oder Bereichsleiter erforderlich",
+    "subtasksOpen": "Schließen Sie zuerst alle Unteraufgaben ab ({{open}} von {{total}} noch offen)",
+    "checking": "Wird geprüft..."
+  },
+  "settings": {
+    "title": "Aufgabenregeln",
+    "membersCannotEditFields": "Mitglieder können Termine, Zuständige, Labels, Phase und Priorität nicht bearbeiten",
+    "membersCannotEditFieldsDescription": "Nur Teamleiter, Bereichsleiter, Projektmanager, Admins und Inhaber können diese Felder einer Aufgabe ändern.",
+    "parentDoneRequiresSubtasksDone": "Eine übergeordnete Aufgabe kann erst erledigt werden, wenn alle Unteraufgaben erledigt sind",
+    "parentDoneRequiresSubtasksDoneDescription": "Eine Aufgabe mit Unteraufgaben kann erst als erledigt markiert werden, wenn jede Unteraufgabe erledigt ist. Archivierte Unteraufgaben werden ignoriert.",
+    "requireApprovalBeforeDone": "Freigabe vor „Erledigt“ verlangen",
+    "requireApprovalBeforeDoneDescription": "Eine Aufgabe kann erst als erledigt markiert werden, nachdem ein Teamleiter oder Bereichsleiter sie freigegeben hat. Mitglieder können die Freigabe nicht ändern.",
+    "note": "Änderungen gelten sofort für die gesamte Organisation. Automatisierungen und Integrationen sind nicht betroffen."
+  }
+}

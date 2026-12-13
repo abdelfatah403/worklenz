@@ -51,6 +51,7 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { CrownOutlined } from '@/shared/antd-imports';
 import { Calendar1 } from 'lucide-react';
 import type { Dayjs } from 'dayjs';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
 import { disablePastTaskDates } from '@/utils/task-date-rules';
 
@@ -206,6 +207,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     const { rejectPastDate } = usePastTaskDateGuard();
     const dispatch = useAppDispatch();
     const isDarkMode = useSelector((state: RootState) => state.themeReducer?.mode === 'dark');
+    const { canEditRestrictedFields } = useTaskFieldPermissions();
 
     // Get data from Redux store
     const statusList = useAppSelector(state => state.taskStatusReducer.status);
@@ -886,6 +888,9 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
             </Dropdown>
           </Tooltip>
 
+          {/* Members cannot change priority, phase, labels, assignees or dates: those actions are hidden. */}
+          {canEditRestrictedFields && (
+            <>
           {/* Change Priority */}
           <Tooltip title={withShortcutHint(t('CHANGE_PRIORITY'), 'priority')} placement="top">
             <Dropdown
@@ -1038,6 +1043,8 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
               />
             </Dropdown>
           </Tooltip>
+            </>
+          )}
 
           {/* Move to Project */}
           <ActionButton
@@ -1048,6 +1055,8 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
             isDarkMode={isDarkMode}
           />
 
+          {canEditRestrictedFields && (
+            <>
           {/* Set Due Date */}
           <Tooltip
             title={withShortcutHint(t('SET_DUE_DATE', { defaultValue: 'Set Deadline' }), 'dueDate')}
@@ -1089,6 +1098,8 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
               />
             </Dropdown>
           </Tooltip>
+            </>
+          )}
 
           {/* Archive */}
           <Tooltip

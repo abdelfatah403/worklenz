@@ -7,6 +7,7 @@ import {getTaskDetails, logStartDateChange} from "../../services/activity-logs/a
 import momentTime from "moment-timezone";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestrictedForTask} from "../../shared/task-creation-restriction";
+import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 import {checkTaskDatesNotInPast} from "../../shared/task-past-date-guard";
 
 export async function on_task_start_date_change(_io: Server, socket: Socket, data?: string) {
@@ -23,6 +24,9 @@ export async function on_task_start_date_change(_io: Server, socket: Socket, dat
     if (await isTaskCreationRestrictedForTask(getLoggedInUserIdFromSocket(socket), body.task_id)) {
       return;
     }
+
+    // Members cannot change dates, assignees, labels, phase or priority (task-edit-restrictions.ts).
+    if (await rejectRestrictedFieldChangeSocket(socket, getLoggedInUserIdFromSocket(socket), body.task_id, RESTRICTED_TASK_FIELDS.DATES)) return;
 
     const q = `UPDATE tasks
                SET start_date = $2

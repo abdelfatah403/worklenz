@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Vetëm drejtuesit e ekipit dhe menaxherët mund ta ndryshojnë këtë",
+  "approval": {
+    "label": "Miratimi",
+    "states": {
+      "none": "E pamiratuar",
+      "pending": "Në pritje të miratimit",
+      "team_lead_approved": "Miratuar nga drejtuesi i ekipit",
+      "head_approved": "Miratuar nga shefi i sektorit",
+      "rejected": "E refuzuar"
+    },
+    "readOnlyTooltip": "Vetëm drejtuesi i ekipit, shefi i sektorit ose menaxheri mund ta ndryshojë miratimin",
+    "noRightsTooltip": "Nuk mund ta ndryshoni miratimin e kësaj detyre",
+    "approveAndMarkDone": "Mirato dhe shëno si të përfunduar",
+    "changeAria": "Ndrysho miratimin",
+    "loading": "Duke kontrolluar...",
+    "approvedAndDone": "U miratua dhe u shënua si e përfunduar",
+    "approvedNotDoneTitle": "U miratua, por nuk u shënua si e përfunduar",
+    "blockedByPhaseAssignee": "Vetëm personi i caktuar për fazën mund ta përfundojë këtë detyrë",
+    "blockedByDependencies": "Përfundoni fillimisht varësitë e detyrës"
+  },
+  "doneGate": {
+    "needsApproval": "Kërkon miratimin e drejtuesit të ekipit ose të shefit të sektorit",
+    "subtasksOpen": "Përfundoni fillimisht të gjitha nëndetyrat ({{open}} nga {{total}} ende të hapura)",
+    "checking": "Duke kontrolluar..."
+  },
+  "settings": {
+    "title": "Rregullat e detyrave",
+    "membersCannotEditFields": "Anëtarët nuk mund të ndryshojnë datat, të caktuarit, etiketat, fazën dhe prioritetin",
+    "membersCannotEditFieldsDescription": "Vetëm drejtuesit e ekipit, shefat e sektorëve, menaxherët e projektit, administratorët dhe pronarët mund t'i ndryshojnë këto fusha të një detyre.",
+    "parentDoneRequiresSubtasksDone": "Detyra kryesore nuk mund të përfundohet derisa të përfundojnë të gjitha nëndetyrat",
+    "parentDoneRequiresSubtasksDoneDescription": "Një detyrë me nëndetyra mund të shënohet si e përfunduar vetëm kur çdo nëndetyrë është përfunduar. Nëndetyrat e arkivuara nuk merren parasysh.",
+    "requireApprovalBeforeDone": "Kërko miratim para përfundimit",
+    "requireApprovalBeforeDoneDescription": "Një detyrë mund të shënohet si e përfunduar vetëm pasi ta ketë miratuar drejtuesi i ekipit ose shefi i sektorit. Anëtarët nuk mund ta ndryshojnë miratimin.",
+    "note": "Ndryshimet hyjnë në fuqi menjëherë për të gjithë organizatën. Automatizimet dhe integrimet nuk preken."
+  }
+}

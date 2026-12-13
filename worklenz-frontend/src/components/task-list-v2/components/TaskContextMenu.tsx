@@ -55,6 +55,7 @@ import {
   RocketOutlined,
 } from '@/shared/antd-imports';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 
 interface TaskContextMenuProps {
   task: Task;
@@ -75,6 +76,13 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const { t } = useTranslation('task-list-table');
+  // Members cannot assign anyone, themselves included (server-enforced).
+  const { t: tPermissions } = useTranslation('task-permissions');
+  const { canEditRestrictedFields } = useTaskFieldPermissions();
+  const canAssignToMe = canCreateTask && canEditRestrictedFields;
+  const fieldLockedTooltip = canEditRestrictedFields
+    ? undefined
+    : tPermissions('fieldLockedTooltip', { defaultValue: 'Only team leads and managers can change this' });
   const { t: tDuplicate } = useTranslation('task-duplicate');
   const { t: tClipboard } = useTranslation('clipboard');
 
@@ -610,9 +618,10 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
         key: 'assignToMe',
         label: (
           <button
-            onClick={canCreateTask ? handleAssignToMe : undefined}
-            disabled={updatingAssignToMe || !canCreateTask}
-            className={`flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 w-full text-left ${!canCreateTask ? disabledCls : ''}`}
+            onClick={canAssignToMe ? handleAssignToMe : undefined}
+            disabled={updatingAssignToMe || !canAssignToMe}
+            title={fieldLockedTooltip}
+            className={`flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 w-full text-left ${!canAssignToMe ? disabledCls : ''}`}
           >
             {updatingAssignToMe ? (
               <LoadingOutlined className="text-gray-500 dark:text-gray-400" />
@@ -928,6 +937,8 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
     handleDuplicateTask,
     onClose,
     t,
+    canAssignToMe,
+    fieldLockedTooltip,
   ]);
 
   return (

@@ -19,6 +19,7 @@ import { fetchOrgConfig, updateOrgConfig } from '@/features/org-config/org-confi
 import { useAuthService } from '@/hooks/useAuth';
 import { canUseFeature, hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
+import { TaskRulesSettingsCard } from './task-rules-settings-card';
 
 const ConfigurationSettings = () => {
   const { t } = useTranslation('settings/configuration');
@@ -172,6 +173,8 @@ const ConfigurationSettings = () => {
           })}
         </Typography.Text>
       </Card>
+
+      <TaskRulesSettingsCard canEdit={isOwnerOrAdmin} />
 
       <Card
         title={

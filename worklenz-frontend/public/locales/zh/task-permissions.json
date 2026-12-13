@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "只有团队负责人和管理者可以更改此项",
+  "approval": {
+    "label": "审批",
+    "states": {
+      "none": "未审批",
+      "pending": "待审批",
+      "team_lead_approved": "团队负责人已批准",
+      "head_approved": "部门主管已批准",
+      "rejected": "已拒绝"
+    },
+    "readOnlyTooltip": "只有团队负责人、部门主管或管理者可以更改审批",
+    "noRightsTooltip": "您无法更改此任务的审批",
+    "approveAndMarkDone": "批准并标记为完成",
+    "changeAria": "更改审批",
+    "loading": "正在检查...",
+    "approvedAndDone": "已批准并标记为完成",
+    "approvedNotDoneTitle": "已批准，但未标记为完成",
+    "blockedByPhaseAssignee": "只有阶段负责人可以完成此任务",
+    "blockedByDependencies": "请先完成任务的依赖项"
+  },
+  "doneGate": {
+    "needsApproval": "需要团队负责人或部门主管批准",
+    "subtasksOpen": "请先完成所有子任务（{{total}} 个中还有 {{open}} 个未完成）",
+    "checking": "正在检查..."
+  },
+  "settings": {
+    "title": "任务规则",
+    "membersCannotEditFields": "成员不能编辑日期、负责人、标签、阶段和优先级",
+    "membersCannotEditFieldsDescription": "只有团队负责人、部门主管、项目经理、管理员和所有者可以更改任务的这些字段。",
+    "parentDoneRequiresSubtasksDone": "所有子任务完成前，父任务不能完成",
+    "parentDoneRequiresSubtasksDoneDescription": "带有子任务的任务只有在每个子任务都完成后才能标记为完成。已归档的子任务不计入。",
+    "requireApprovalBeforeDone": "完成前需要审批",
+    "requireApprovalBeforeDoneDescription": "任务只有在团队负责人或部门主管批准后才能标记为完成。成员不能更改审批。",
+    "note": "更改会立即对整个组织生效。自动化和集成不受影响。"
+  }
+}

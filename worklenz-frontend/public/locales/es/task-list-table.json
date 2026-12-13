@@ -396,6 +396,7 @@
     "completed": "Tareas movidas correctamente.",
     "moveFailed": "No se pudieron mover las tareas. Inténtalo de nuevo."
   },
+  "approvalColumn": "Aprobación",
   "pastDateNotAllowed": "No puedes establecer una fecha en el pasado",
   "deadlineOverdue": "Vencida",
   "deadlineDueToday": "Vence hoy"

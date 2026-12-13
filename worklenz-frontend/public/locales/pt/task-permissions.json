@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Apenas líderes de equipe e gestores podem alterar isto",
+  "approval": {
+    "label": "Aprovação",
+    "states": {
+      "none": "Não aprovada",
+      "pending": "Aprovação pendente",
+      "team_lead_approved": "Aprovada pelo líder de equipe",
+      "head_approved": "Aprovada pelo chefe de área",
+      "rejected": "Rejeitada"
+    },
+    "readOnlyTooltip": "Apenas um líder de equipe, chefe de área ou gestor pode alterar a aprovação",
+    "noRightsTooltip": "Você não pode alterar a aprovação desta tarefa",
+    "approveAndMarkDone": "Aprovar e marcar como concluída",
+    "changeAria": "Alterar aprovação",
+    "loading": "Verificando...",
+    "approvedAndDone": "Aprovada e marcada como concluída",
+    "approvedNotDoneTitle": "Aprovada, mas não marcada como concluída",
+    "blockedByPhaseAssignee": "Apenas o responsável pela fase pode concluir esta tarefa",
+    "blockedByDependencies": "Conclua primeiro as dependências da tarefa"
+  },
+  "doneGate": {
+    "needsApproval": "Requer aprovação do líder de equipe ou do chefe de área",
+    "subtasksOpen": "Conclua primeiro todas as subtarefas ({{open}} de {{total}} ainda abertas)",
+    "checking": "Verificando..."
+  },
+  "settings": {
+    "title": "Regras de tarefas",
+    "membersCannotEditFields": "Membros não podem editar datas, responsáveis, etiquetas, fase e prioridade",
+    "membersCannotEditFieldsDescription": "Apenas líderes de equipe, chefes de área, gerentes de projeto, administradores e proprietários podem alterar estes campos de uma tarefa.",
+    "parentDoneRequiresSubtasksDone": "A tarefa principal não pode ser concluída até que todas as subtarefas estejam concluídas",
+    "parentDoneRequiresSubtasksDoneDescription": "Uma tarefa com subtarefas só pode ser marcada como concluída quando todas as subtarefas estiverem concluídas. Subtarefas arquivadas são ignoradas.",
+    "requireApprovalBeforeDone": "Exigir aprovação antes de concluir",
+    "requireApprovalBeforeDoneDescription": "Uma tarefa só pode ser marcada como concluída depois de aprovada por um líder de equipe ou chefe de área. Membros não podem alterar a aprovação.",
+    "note": "As alterações entram em vigor imediatamente para toda a organização. Automações e integrações não são afetadas."
+  }
+}

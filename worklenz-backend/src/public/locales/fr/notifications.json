@@ -24,5 +24,9 @@
     "invitationsPaused": "Les invitations sont temporairement suspendues. Veuillez contacter votre administrateur.",
     "blockedTaskHost": "Cette tâche contient un lien bloqué. Veuillez le supprimer et réessayer.",
     "blockedSignupDomain": "Ce fournisseur de messagerie n’est pas pris en charge. Veuillez utiliser une autre adresse e-mail."
-  }
+  },
+  "taskFieldRestricted": "Seuls les chefs d'équipe et les responsables peuvent modifier ceci",
+  "taskApprovalRequired": "Approbation du chef d'équipe ou du chef de service requise",
+  "taskSubtasksOpen": "Terminez d'abord toutes les sous-tâches ({{open}} sur {{total}} encore ouvertes)",
+  "taskApprovalForbidden": "Vous ne pouvez pas modifier l'approbation de cette tâche"
 }

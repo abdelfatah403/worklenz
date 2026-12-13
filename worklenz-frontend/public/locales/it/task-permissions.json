@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Solo i team leader e i manager possono modificarlo",
+  "approval": {
+    "label": "Approvazione",
+    "states": {
+      "none": "Non approvata",
+      "pending": "In attesa di approvazione",
+      "team_lead_approved": "Approvata dal team leader",
+      "head_approved": "Approvata dal responsabile di area",
+      "rejected": "Rifiutata"
+    },
+    "readOnlyTooltip": "Solo un team leader, un responsabile di area o un manager può modificare l'approvazione",
+    "noRightsTooltip": "Non puoi modificare l'approvazione di questa attività",
+    "approveAndMarkDone": "Approva e segna come completata",
+    "changeAria": "Modifica approvazione",
+    "loading": "Verifica in corso...",
+    "approvedAndDone": "Approvata e segnata come completata",
+    "approvedNotDoneTitle": "Approvata, ma non segnata come completata",
+    "blockedByPhaseAssignee": "Solo l'assegnatario della fase può completare questa attività",
+    "blockedByDependencies": "Completa prima le dipendenze dell'attività"
+  },
+  "doneGate": {
+    "needsApproval": "Serve l'approvazione del team leader o del responsabile di area",
+    "subtasksOpen": "Completa prima tutte le sottoattività ({{open}} su {{total}} ancora aperte)",
+    "checking": "Verifica in corso..."
+  },
+  "settings": {
+    "title": "Regole delle attività",
+    "membersCannotEditFields": "I membri non possono modificare date, assegnatari, etichette, fase e priorità",
+    "membersCannotEditFieldsDescription": "Solo team leader, responsabili di area, project manager, amministratori e proprietari possono modificare questi campi di un'attività.",
+    "parentDoneRequiresSubtasksDone": "L'attività principale non può essere completata finché tutte le sottoattività non sono completate",
+    "parentDoneRequiresSubtasksDoneDescription": "Un'attività con sottoattività può essere segnata come completata solo quando ogni sottoattività è completata. Le sottoattività archiviate vengono ignorate.",
+    "requireApprovalBeforeDone": "Richiedi l'approvazione prima del completamento",
+    "requireApprovalBeforeDoneDescription": "Un'attività può essere segnata come completata solo dopo l'approvazione di un team leader o di un responsabile di area. I membri non possono modificare l'approvazione.",
+    "note": "Le modifiche hanno effetto immediato per tutta l'organizzazione. Automazioni e integrazioni non sono interessate."
+  }
+}

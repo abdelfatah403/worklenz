@@ -134,6 +134,7 @@
       "recurring": "Tarefa recorrente"
     }
   },
+  "approvalColumn": "Aprovação",
   "pastDateNotAllowed": "Não é possível definir uma data no passado",
   "deadlineOverdue": "Atrasada",
   "deadlineDueToday": "Vence hoje"

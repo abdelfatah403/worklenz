@@ -396,6 +396,7 @@
     "completed": "Attività spostate correttamente.",
     "moveFailed": "Impossibile spostare le attività. Riprova."
   },
+  "approvalColumn": "Approvazione",
   "pastDateNotAllowed": "Non puoi impostare una data nel passato",
   "deadlineOverdue": "In ritardo",
   "deadlineDueToday": "Scade oggi"

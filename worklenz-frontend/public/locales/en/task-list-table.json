@@ -393,6 +393,7 @@
     "completed": "Tasks moved successfully.",
     "moveFailed": "Could not move tasks. Please try again."
   },
+  "approvalColumn": "Approval",
   "pastDateNotAllowed": "You can't set a date in the past",
   "deadlineOverdue": "Overdue",
   "deadlineDueToday": "Due today"

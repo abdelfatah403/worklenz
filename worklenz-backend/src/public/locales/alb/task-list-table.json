@@ -134,6 +134,7 @@
       "recurring": "Detyrë përsëritëse"
     }
   },
+  "approvalColumn": "Miratimi",
   "pastDateNotAllowed": "Nuk mund të caktoni një datë në të kaluarën",
   "deadlineOverdue": "Me vonesë",
   "deadlineDueToday": "Afati është sot"

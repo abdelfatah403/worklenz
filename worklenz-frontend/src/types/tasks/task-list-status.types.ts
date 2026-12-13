@@ -18,6 +18,8 @@ export interface ITaskListStatusChangeResponse {
   completed_deps?: boolean;
   /** Phase completion guard: true when the current user is not the phase assignee */
   phase_guard_blocked?: boolean;
+  /** The done gate refused the change: open subtasks, or no Team Lead / Head approval. */
+  done_blocked?: 'subtasks' | 'approval';
   /** Display name of the phase assignee who should complete this task */
   phase_assignee_name?: string | null;
   /**

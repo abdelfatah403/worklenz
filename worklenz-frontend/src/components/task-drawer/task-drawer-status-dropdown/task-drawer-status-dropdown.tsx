@@ -14,13 +14,20 @@ import { ITaskStatus } from '@/types/tasks/taskStatus.types';
 import { checkTaskDependencyStatus } from '@/utils/check-task-dependency-status';
 import { getContrastColor } from '@/utils/colorUtils';
 import { Select } from '@/shared/antd-imports';
-import { CSSProperties, useMemo } from 'react';
+import { CSSProperties, useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import './task-drawer-status-dropdown.css';
 import { updateEnhancedKanbanTaskStatus } from '@/features/enhanced-kanban/enhanced-kanban.slice';
 import { updateTask } from '@/features/task-management/task-management.slice';
 import { store } from '@/app/store';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_task_completed } from '@/shared/worklenz-analytics-events';
+import useTaskDoneGate from '@/hooks/useTaskDoneGate';
+import { taskApprovalApiService } from '@/api/tasks/task-approval.api.service';
+import { applyTaskApproval } from '@/features/task-restrictions/apply-task-approval';
+import logger from '@/utils/errorLogger';
+
+const NO_STATUSES: ITaskStatus[] = [];
 
 interface TaskDrawerStatusDropdownProps {
   statuses: ITaskStatus[];
@@ -35,13 +42,51 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const { tab } = useTabSearchParam();
   const { trackMixpanelEvent } = useMixpanelTracking();
+  const { t: tPermissions } = useTranslation('task-permissions');
 
   const getTaskProgress = (taskId: string) => {
     socket?.emit(SocketEvents.GET_TASK_PROGRESS.toString(), taskId);
   };
 
+  // Done gate: all subtasks done first, then the Team Lead / Head approval. Looked up when the menu opens.
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const storeStatuses = useAppSelector(state => state.taskStatusReducer?.status ?? NO_STATUSES);
+  const isDoneStatus = useCallback(
+    (statusId?: string) => {
+      const status = statuses.find(item => item.id === statusId);
+      return (
+        status?.is_done === true ||
+        storeStatuses.some(item => item.id === statusId && item.is_done === true)
+      );
+    },
+    [statuses, storeStatuses]
+  );
+  const { gate: doneGate, isChecking: isCheckingDoneGate } = useTaskDoneGate({
+    taskId: task.id,
+    isSubtask: !!task.parent_task_id,
+    isDone: isDoneStatus(task.status_id),
+    approvalState: task.approval_state,
+    subTasksCount: task.sub_tasks_count,
+    active: isMenuOpen && !disabled,
+  });
+  const doneLockReason = isCheckingDoneGate
+    ? tPermissions('doneGate.checking', { defaultValue: 'Checking...' })
+    : doneGate.reason === 'subtasks'
+      ? tPermissions('doneGate.subtasksOpen', {
+          defaultValue: 'Finish all subtasks first ({{open}} of {{total}} still open)',
+          open: doneGate.openSubtasks,
+          total: doneGate.totalSubtasks,
+        })
+      : doneGate.reason === 'approval'
+        ? tPermissions('doneGate.needsApproval', { defaultValue: 'Needs Team Lead or Head approval' })
+        : undefined;
+  const isDoneLocked = doneGate.blocked || isCheckingDoneGate;
+
   const handleStatusChange = async (statusId: string) => {
     if (!task.id || !statusId) return;
+
+    const isDoneTarget = isDoneStatus(statusId) && statusId !== task.status_id;
+    if (isDoneTarget && isDoneLocked) return;
 
     // Check dependencies BEFORE emitting the socket event
     if (task.status_id !== statusId) {
@@ -53,6 +98,27 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
         );
         return;
       }
+    }
+
+    // "Approve and mark done": an authorised approver approves and completes in one step; the server
+    // moves the task and broadcasts the status change to the project.
+    if (isDoneTarget && doneGate.approveAndComplete) {
+      try {
+        const response = await taskApprovalApiService.setApproval(task.id, {
+          mark_done: true,
+          status_id: statusId,
+        });
+        if (response.done && response.body?.approval) {
+          dispatch(applyTaskApproval(task.id, response.body.approval.approval_state));
+          if (response.body.completed) {
+            dispatch(setTaskStatus({ id: task.id, status_id: statusId } as ITaskListStatusChangeResponse));
+            socket?.emit(SocketEvents.GET_TASK_PROGRESS.toString(), task.id);
+          }
+        }
+      } catch (error) {
+        logger.error('Approve and mark done failed', error);
+      }
+      return;
     }
 
     socket?.emit(
@@ -70,6 +136,8 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
     socket?.once(
       SocketEvents.TASK_STATUS_CHANGE.toString(),
       (data: ITaskListStatusChangeResponse) => {
+        // The done gate refused the change (open subtasks, or no approval): nothing to apply.
+        if (data?.done_blocked) return;
         dispatch(setTaskStatus(data));
         // Track task completion if status changed to done category
         if (data.statusCategory?.is_done) {
@@ -114,11 +182,22 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
 
   const options = useMemo(
     () =>
-      statuses.map(status => ({
-        value: status.id,
-        label: status.name,
-      })),
-    [statuses]
+      statuses.map(status => {
+        const isGatedDone = isDoneStatus(status.id) && status.id !== task.status_id;
+        const isLocked = isGatedDone && isDoneLocked;
+        return {
+          value: status.id,
+          label: status.name,
+          disabled: isLocked,
+          title: isLocked ? doneLockReason : undefined,
+          hint: isLocked
+            ? doneLockReason
+            : isGatedDone && doneGate.approveAndComplete
+              ? tPermissions('approval.approveAndMarkDone', { defaultValue: 'Approve and mark done' })
+              : undefined,
+        };
+      }),
+    [statuses, isDoneStatus, isDoneLocked, doneLockReason, doneGate.approveAndComplete, task.status_id, tPermissions]
   );
 
   const selectedStatus = useMemo(
@@ -156,6 +235,17 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
           variant="borderless"
           value={task.status_id}
           onChange={handleStatusChange}
+          onOpenChange={setIsMenuOpen}
+          optionRender={option => (
+            <span data-done-locked={option.data.disabled ? 'true' : undefined}>
+              <span className="block truncate">{option.data.label}</span>
+              {option.data.hint && (
+                <span className="block whitespace-normal text-[11px] leading-snug opacity-70">
+                  {option.data.hint}
+                </span>
+              )}
+            </span>
+          )}
           disabled={disabled}
           dropdownStyle={{ borderRadius: 8, minWidth: 150, maxWidth: 200 }}
           popupMatchSelectWidth={false}

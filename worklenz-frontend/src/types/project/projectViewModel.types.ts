@@ -3,6 +3,7 @@ import { ITeamMemberViewModel } from '../teamMembers/teamMembersGetResponse.type
 import { ITask } from '../tasks/task.types';
 import { InlineMember } from '../teamMembers/inlineMember.types';
 import { StatusCategoryOrder } from './status-category-order.types';
+import { ITaskFieldPermissionFlags } from '@/types/tasks/task-approval.types';
 
 export interface IProjectPermissions {
   settings: boolean;
@@ -39,6 +40,8 @@ export interface IProjectPhaseOwner {
 }
 
 export interface IProjectViewModel extends IProject {
+  /** Member field restrictions and the done gate for the current user (task-approval.types.ts). */
+  task_field_permissions?: ITaskFieldPermissionFlags;
   /** Owners of the project's phases; empty when there are none or phase assignees are off. */
   phase_owners?: IProjectPhaseOwner[];
   task_role_permissions?: { create_tasks: boolean; edit_tasks: boolean; delete_tasks: boolean; comment: boolean };

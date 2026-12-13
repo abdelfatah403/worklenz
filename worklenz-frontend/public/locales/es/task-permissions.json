@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Solo los líderes de equipo y los gerentes pueden cambiar esto",
+  "approval": {
+    "label": "Aprobación",
+    "states": {
+      "none": "Sin aprobar",
+      "pending": "Aprobación pendiente",
+      "team_lead_approved": "Aprobada por el líder de equipo",
+      "head_approved": "Aprobada por el jefe de área",
+      "rejected": "Rechazada"
+    },
+    "readOnlyTooltip": "Solo un líder de equipo, un jefe de área o un gerente puede cambiar la aprobación",
+    "noRightsTooltip": "No puedes cambiar la aprobación de esta tarea",
+    "approveAndMarkDone": "Aprobar y marcar como completada",
+    "changeAria": "Cambiar aprobación",
+    "loading": "Comprobando...",
+    "approvedAndDone": "Aprobada y marcada como completada",
+    "approvedNotDoneTitle": "Aprobada, pero no marcada como completada",
+    "blockedByPhaseAssignee": "Solo el responsable de la fase puede completar esta tarea",
+    "blockedByDependencies": "Completa primero las dependencias de la tarea"
+  },
+  "doneGate": {
+    "needsApproval": "Requiere la aprobación del líder de equipo o del jefe de área",
+    "subtasksOpen": "Termina primero todas las subtareas ({{open}} de {{total}} siguen abiertas)",
+    "checking": "Comprobando..."
+  },
+  "settings": {
+    "title": "Reglas de tareas",
+    "membersCannotEditFields": "Los miembros no pueden editar fechas, responsables, etiquetas, fase ni prioridad",
+    "membersCannotEditFieldsDescription": "Solo los líderes de equipo, jefes de área, gerentes de proyecto, administradores y propietarios pueden cambiar estos campos de una tarea.",
+    "parentDoneRequiresSubtasksDone": "La tarea principal no se puede completar hasta que todas las subtareas estén completadas",
+    "parentDoneRequiresSubtasksDoneDescription": "Una tarea con subtareas solo se puede marcar como completada cuando todas sus subtareas lo están. Las subtareas archivadas no cuentan.",
+    "requireApprovalBeforeDone": "Exigir aprobación antes de completar",
+    "requireApprovalBeforeDoneDescription": "Una tarea solo se puede marcar como completada después de que un líder de equipo o un jefe de área la apruebe. Los miembros no pueden cambiar la aprobación.",
+    "note": "Los cambios se aplican de inmediato a toda la organización. Las automatizaciones e integraciones no se ven afectadas."
+  }
+}

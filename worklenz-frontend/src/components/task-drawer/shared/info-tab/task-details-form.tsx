@@ -26,6 +26,9 @@ import TaskDrawerBlocked from './details/task-drawer-blocked/task-drawer-blocked
 import TaskDrawerStatusDropdown from '@/components/task-drawer/task-drawer-status-dropdown/task-drawer-status-dropdown';
 import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
 import { useAuthService } from '@/hooks/useAuth';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
+import { FieldLock } from '@/components/task-approval/FieldLock';
+import { TaskApprovalControl } from '@/components/task-approval/TaskApprovalControl';
 
 const FORM_INITIAL_VALUES = {
   priority: 'medium',
@@ -94,6 +97,10 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
 
   // Guests cannot edit tasks - disable all fields
   const isReadOnly = isGuest || !canCreateTask;
+  // Members cannot change dates, assignees, labels, phase or priority (server-enforced).
+  const taskFieldPermissions = useTaskFieldPermissions();
+  const isFieldLocked = !taskFieldPermissions.canEditRestrictedFields;
+  const { t: tPermissions } = useTranslation('task-permissions');
 
   const assigneeMembers =
     taskFormViewModel?.task?.assignee_names ||
@@ -102,6 +109,7 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   const hasAssignees = assigneeMembers.length > 0;
 
   const assigneeField = (
+    <FieldLock isLocked={isFieldLocked}>
     <Form.Item
       name="assignees"
       label={
@@ -117,11 +125,12 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
             {t('taskInfoTab.details.unassigned', { defaultValue: 'Unassigned' })}
           </Typography.Text>
         )}
-        {!isGuest && (
+        {!isGuest && !isFieldLocked && (
           <TaskDrawerAssigneeSelector task={(taskFormViewModel?.task as ITaskViewModel) || null} />
         )}
       </Flex>
     </Form.Item>
+    </FieldLock>
   );
 
   useEffect(() => {
@@ -176,12 +185,28 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   const task = taskFormViewModel?.task as ITaskViewModel | undefined;
 
   const phaseField = task && (
-    <TaskDrawerPhaseSelector phases={taskFormViewModel?.phases || []} task={task} />
+    <FieldLock isLocked={isFieldLocked}>
+      <TaskDrawerPhaseSelector phases={taskFormViewModel?.phases || []} task={task} />
+    </FieldLock>
   );
 
   const priorityField = (
-    <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
-      {task && <TaskDrawerPrioritySelector task={task} />}
+    <FieldLock isLocked={isFieldLocked}>
+      <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
+        {task && <TaskDrawerPrioritySelector task={task} />}
+      </Form.Item>
+    </FieldLock>
+  );
+
+  // Approvals are per parent task; the field is shown while the organization requires one before Done.
+  const approvalField = task?.id && !task.parent_task_id && taskFieldPermissions.requireApprovalBeforeDone && (
+    <Form.Item label={tPermissions('approval.label', { defaultValue: 'Approval' })}>
+      <TaskApprovalControl
+        taskId={task.id}
+        approvalState={task.approval_state}
+        isDone={statuses.some(status => status.id === task.status_id && status.is_done === true)}
+        disabled={isGuest}
+      />
     </Form.Item>
   );
 
@@ -209,6 +234,7 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
               />
             )}
           </Form.Item>
+          {approvalField}
           {assigneeField}
           {phaseField}
           {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
@@ -242,13 +268,22 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
           taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
           label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
         />
+        {approvalField}
         {phaseField}
         {assigneeField}
-        {task && <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} />}
+        {task && (
+          <FieldLock isLocked={isFieldLocked}>
+            <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly || isFieldLocked} />
+          </FieldLock>
+        )}
         {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
         {task && <ConditionalProgressInput task={task} form={form} />}
         {priorityField}
-        {task && <TaskDrawerLabels task={task} t={t} isGuest={isGuest} />}
+        {task && (
+          <FieldLock isLocked={isFieldLocked}>
+            <TaskDrawerLabels task={task} t={t} isGuest={isGuest || isFieldLocked} />
+          </FieldLock>
+        )}
 
         <Form.Item name="billable" label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}>
           {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}

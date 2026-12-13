@@ -11,6 +11,7 @@ import {getAssignees, runAssignOrRemove} from "./on-quick-assign-or-remove";
 import WorklenzControllerBase from "../../controllers/worklenz-controller-base";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
 import { advanceBacklogIssuesToTodo } from "../../shared/software-sprint-utils";
+import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 async function autoAssignPhaseAssignee(
   io: Server,
@@ -158,6 +159,9 @@ export async function on_task_phase_change(_io: Server, socket: Socket, body?: a
   try {
     if (!body?.task_id) return;
     if (!(await verifyNonGuestTaskAccessSocket(socket, body.task_id))) return;
+
+    // Members cannot change dates, assignees, labels, phase or priority (task-edit-restrictions.ts).
+    if (await rejectRestrictedFieldChangeSocket(socket, getLoggedInUserIdFromSocket(socket), body.task_id, RESTRICTED_TASK_FIELDS.PHASE)) return;
 
     if (await isAssigneeScopeEditRestrictedForTask(getLoggedInUserIdFromSocket(socket), body.task_id)) {
       return;

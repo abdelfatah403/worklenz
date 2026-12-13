@@ -24,5 +24,9 @@
     "invitationsPaused": "Ftesat janë pezulluar përkohësisht. Ju lutemi kontaktoni administratorin tuaj.",
     "blockedTaskHost": "Kjo detyrë përmban një lidhje të bllokuar. Ju lutemi hiqeni dhe provoni përsëri.",
     "blockedSignupDomain": "Ky ofrues i emailit nuk mbështetet. Ju lutemi përdorni një adresë tjetër emaili."
-  }
+  },
+  "taskFieldRestricted": "Vetëm drejtuesit e ekipit dhe menaxherët mund ta ndryshojnë këtë",
+  "taskApprovalRequired": "Kërkon miratimin e drejtuesit të ekipit ose të shefit të sektorit",
+  "taskSubtasksOpen": "Përfundoni fillimisht të gjitha nëndetyrat ({{open}} nga {{total}} ende të hapura)",
+  "taskApprovalForbidden": "Nuk mund ta ndryshoni miratimin e kësaj detyre"
 }

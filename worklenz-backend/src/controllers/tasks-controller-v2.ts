@@ -869,6 +869,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
              t.billable,
              t.schedule_id,
              t.due_time,
+             t.approval_state,
              t.epic_id,
              t.story_points,
              t.is_blocked,
@@ -1059,7 +1060,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
              t.billable,
              t.schedule_id,
              t.end_date,
-             t.due_time ${passThroughColumns}
+             t.due_time,
+             t.approval_state ${passThroughColumns}
       FROM base t
       LEFT JOIN projects pj ON pj.id = t.project_id
       LEFT JOIN tasks pt ON pt.id = t.parent_task_id
@@ -2499,6 +2501,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         dueDate: task.end_date || task.END_DATE,
         startDate: task.start_date,
         due_time: task.due_time ? String(task.due_time).substring(0, 5) : null,
+        approval_state: task.approval_state || "none",
         completed_at: task.completed_at || undefined,
         timeTracking: {
           estimated: convertToHours(task.total_minutes, false), // total_minutes is in minutes

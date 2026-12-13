@@ -144,4 +144,8 @@ export enum SocketEvents {
   // Project reference board live content (appended last to keep numeric values): the server tells
   // everyone else on a board about items and comments another person just saved.
   REFERENCE_BOARD_CHANGE,
+  // Member field restrictions / approval gate (appended last to keep numeric values): a task change
+  // was refused (payload: code, message, task_id, field), and a task's approval changed.
+  TASK_CHANGE_REJECTED,
+  TASK_APPROVAL_CHANGE,
 }

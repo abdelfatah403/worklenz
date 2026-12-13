@@ -19,5 +19,9 @@
   "deadlinePassed": "Deadline passed: <strong>{{task}}</strong> in <strong>{{project}}</strong> was due on <strong>{{due}}</strong> and is not done",
   "deadlinePassedFor": "Deadline passed: <strong>{{task}}</strong> in <strong>{{project}}</strong> was due on <strong>{{due}}</strong> and is not done (assigned to <strong>{{assignee}}</strong>)",
   "orgSwapped": "Your organization <strong>{{previousOrganization}}</strong> was swapped with <strong>{{organization}}</strong>. You are now its owner.",
-  "teamOwnershipChanged": "Your ownership of <strong>{{team}}</strong> has changed."
+  "teamOwnershipChanged": "Your ownership of <strong>{{team}}</strong> has changed.",
+  "taskFieldRestricted": "Only team leads and managers can change this",
+  "taskApprovalRequired": "Needs Team Lead or Head approval",
+  "taskSubtasksOpen": "Finish all subtasks first ({{open}} of {{total}} still open)",
+  "taskApprovalForbidden": "You cannot change the approval of this task"
 }

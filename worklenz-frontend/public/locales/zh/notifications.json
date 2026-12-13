@@ -19,5 +19,9 @@
   "deadlinePassed": "已过截止日期：<strong>{{project}}</strong> 中的 <strong>{{task}}</strong> 应于 <strong>{{due}}</strong> 完成，但尚未完成",
   "deadlinePassedFor": "已过截止日期：<strong>{{project}}</strong> 中的 <strong>{{task}}</strong> 应于 <strong>{{due}}</strong> 完成，但尚未完成（负责人：<strong>{{assignee}}</strong>）",
   "orgSwapped": "您的组织 <strong>{{previousOrganization}}</strong> 已与 <strong>{{organization}}</strong> 互换。您现在是其所有者。",
-  "teamOwnershipChanged": "您对 <strong>{{team}}</strong> 的所有权已变更。"
+  "teamOwnershipChanged": "您对 <strong>{{team}}</strong> 的所有权已变更。",
+  "taskFieldRestricted": "只有团队负责人和管理者可以更改此项",
+  "taskApprovalRequired": "需要团队负责人或部门主管批准",
+  "taskSubtasksOpen": "请先完成所有子任务（{{total}} 个中还有 {{open}} 个未完成）",
+  "taskApprovalForbidden": "您无法更改此任务的审批"
 }

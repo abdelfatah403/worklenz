@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Seuls les chefs d'équipe et les responsables peuvent modifier ceci",
+  "approval": {
+    "label": "Approbation",
+    "states": {
+      "none": "Non approuvée",
+      "pending": "Approbation en attente",
+      "team_lead_approved": "Approuvée par le chef d'équipe",
+      "head_approved": "Approuvée par le chef de service",
+      "rejected": "Refusée"
+    },
+    "readOnlyTooltip": "Seul un chef d'équipe, un chef de service ou un responsable peut modifier l'approbation",
+    "noRightsTooltip": "Vous ne pouvez pas modifier l'approbation de cette tâche",
+    "approveAndMarkDone": "Approuver et marquer comme terminée",
+    "changeAria": "Modifier l'approbation",
+    "loading": "Vérification...",
+    "approvedAndDone": "Approuvée et marquée comme terminée",
+    "approvedNotDoneTitle": "Approuvée, mais non marquée comme terminée",
+    "blockedByPhaseAssignee": "Seule la personne responsable de la phase peut terminer cette tâche",
+    "blockedByDependencies": "Terminez d'abord les dépendances de la tâche"
+  },
+  "doneGate": {
+    "needsApproval": "Approbation du chef d'équipe ou du chef de service requise",
+    "subtasksOpen": "Terminez d'abord toutes les sous-tâches ({{open}} sur {{total}} encore ouvertes)",
+    "checking": "Vérification..."
+  },
+  "settings": {
+    "title": "Règles des tâches",
+    "membersCannotEditFields": "Les membres ne peuvent pas modifier les dates, les responsables, les étiquettes, la phase et la priorité",
+    "membersCannotEditFieldsDescription": "Seuls les chefs d'équipe, chefs de service, chefs de projet, administrateurs et propriétaires peuvent modifier ces champs d'une tâche.",
+    "parentDoneRequiresSubtasksDone": "Une tâche parente ne peut pas être terminée tant que toutes ses sous-tâches ne le sont pas",
+    "parentDoneRequiresSubtasksDoneDescription": "Une tâche avec des sous-tâches ne peut être marquée comme terminée que lorsque chaque sous-tâche est terminée. Les sous-tâches archivées sont ignorées.",
+    "requireApprovalBeforeDone": "Exiger une approbation avant de terminer",
+    "requireApprovalBeforeDoneDescription": "Une tâche ne peut être marquée comme terminée qu'après l'approbation d'un chef d'équipe ou d'un chef de service. Les membres ne peuvent pas modifier l'approbation.",
+    "note": "Les modifications s'appliquent immédiatement à toute l'organisation. Les automatisations et les intégrations ne sont pas concernées."
+  }
+}

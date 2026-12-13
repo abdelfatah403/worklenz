@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Only team leads and managers can change this",
+  "approval": {
+    "label": "Approval",
+    "states": {
+      "none": "Not approved",
+      "pending": "Pending approval",
+      "team_lead_approved": "Team Lead approved",
+      "head_approved": "Head approved",
+      "rejected": "Rejected"
+    },
+    "readOnlyTooltip": "Only a Team Lead, Head or manager can change the approval",
+    "noRightsTooltip": "You cannot change the approval of this task",
+    "approveAndMarkDone": "Approve and mark done",
+    "changeAria": "Change approval",
+    "loading": "Checking...",
+    "approvedAndDone": "Approved and marked done",
+    "approvedNotDoneTitle": "Approved, but not marked done",
+    "blockedByPhaseAssignee": "Only the phase assignee can complete this task",
+    "blockedByDependencies": "Complete the task dependencies first"
+  },
+  "doneGate": {
+    "needsApproval": "Needs Team Lead or Head approval",
+    "subtasksOpen": "Finish all subtasks first ({{open}} of {{total}} still open)",
+    "checking": "Checking..."
+  },
+  "settings": {
+    "title": "Task rules",
+    "membersCannotEditFields": "Members can't edit dates, assignees, labels, phase and priority",
+    "membersCannotEditFieldsDescription": "Only Team Leads, Heads, Project Managers, Admins and Owners can change these fields on a task.",
+    "parentDoneRequiresSubtasksDone": "Parent task can't be done until all subtasks are done",
+    "parentDoneRequiresSubtasksDoneDescription": "A task with subtasks can only be marked Done once every subtask is Done. Archived subtasks are ignored.",
+    "requireApprovalBeforeDone": "Require approval before Done",
+    "requireApprovalBeforeDoneDescription": "A task can only be marked Done after a Team Lead or Head approved it. Members cannot change the approval.",
+    "note": "Changes take effect immediately for the whole organization. Automations and integrations are not affected."
+  }
+}

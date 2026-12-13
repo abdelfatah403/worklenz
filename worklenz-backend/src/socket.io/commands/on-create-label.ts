@@ -4,13 +4,17 @@ import WorklenzControllerBase from "../../controllers/worklenz-controller-base";
 import {getRandomColorCode} from "../../shared/utils";
 import {SocketEvents} from "../events";
 
-import {log_error} from "../util";
+import {getLoggedInUserIdFromSocket, log_error} from "../util";
 import {logLabelsUpdate} from "../../services/activity-logs/activity-logs.service";
+import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 export async function on_create_label(_io: Server, socket: Socket, data?: string) {
   try {
     const body = JSON.parse(data as string);
     if (body.label?.length > 30) return;
+
+    // Members cannot change dates, assignees, labels, phase or priority (task-edit-restrictions.ts).
+    if (await rejectRestrictedFieldChangeSocket(socket, getLoggedInUserIdFromSocket(socket), body.task_id, RESTRICTED_TASK_FIELDS.LABELS)) return;
 
     body.color = getRandomColorCode();
 

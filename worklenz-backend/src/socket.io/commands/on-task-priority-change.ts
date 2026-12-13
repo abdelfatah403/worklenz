@@ -8,6 +8,7 @@ import {getTaskDetails, logPriorityChange} from "../../services/activity-logs/ac
 import { ExternalNotificationsService } from "../../services/external-notifications.service";
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
+import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 export async function on_task_priority_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -18,6 +19,9 @@ export async function on_task_priority_change(_io: Server, socket: Socket, data?
       logUnauthorizedSocketAccess(socket, 'TASK_PRIORITY_CHANGE', 'task', body.task_id);
       return;
     }
+
+    // Members cannot change dates, assignees, labels, phase or priority (task-edit-restrictions.ts).
+    if (await rejectRestrictedFieldChangeSocket(socket, getLoggedInUserIdFromSocket(socket), body.task_id, RESTRICTED_TASK_FIELDS.PRIORITY)) return;
     
     const task_data = await getTaskDetails(body.task_id, "priority_id");
 

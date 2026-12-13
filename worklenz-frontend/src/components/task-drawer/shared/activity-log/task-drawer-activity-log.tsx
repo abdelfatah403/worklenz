@@ -30,6 +30,12 @@ import { useAuthService } from '@/hooks/useAuth';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
+import { ApprovalTag } from '@/components/task-approval/TaskApprovalControl';
+import { TASK_APPROVAL_STATES, TaskApprovalState } from '@/types/tasks/task-approval.types';
+
+/** Activity log values of the approval are the raw states; anything else reads as "not approved". */
+const toApprovalState = (value?: string | null): TaskApprovalState =>
+  TASK_APPROVAL_STATES.find(state => state === value) ?? 'none';
 
 const TaskDrawerActivityLog = () => {
   const dispatch = useAppDispatch();
@@ -43,6 +49,7 @@ const TaskDrawerActivityLog = () => {
   const lastDeletedTaskIdRef = useRef(lastDeletedTaskId);
   lastDeletedTaskIdRef.current = lastDeletedTaskId;
   const { t, i18n } = useTranslation('task-drawer/task-drawer');
+  const { t: tPermissions } = useTranslation('task-permissions');
   const currentSession = useAuthService().getCurrentSession();
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
   const { trackAppSumoEvent } = useAppSumoTracking();
@@ -227,6 +234,16 @@ const TaskDrawerActivityLog = () => {
           </Flex>
         );
 
+      case 'approval':
+        return (
+          <Flex gap={4} align="center">
+            <ApprovalTag state={toApprovalState(activity.previous)} t={tPermissions} />
+            <ArrowRightOutlined />
+            &nbsp;
+            <ApprovalTag state={toApprovalState(activity.current)} t={tPermissions} />
+          </Flex>
+        );
+
       default:
         return (
           <Flex gap={4} align="center">
@@ -279,6 +296,8 @@ const TaskDrawerActivityLog = () => {
         return t('taskActivityLogTab.attributes.project', { defaultValue: 'project' });
       case 'archive':
         return t('taskActivityLogTab.attributes.archive', { defaultValue: 'archive' });
+      case 'approval':
+        return tPermissions('approval.label', { defaultValue: 'Approval' }).toLowerCase();
       default:
         return rawAttribute;
     }

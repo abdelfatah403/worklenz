@@ -9,6 +9,7 @@ import { logUnauthorizedSocketAccess, verifyNonGuestTaskAccessSocket } from "../
 import { canUserEditTask } from "../../shared/assignee-task-scope";
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
+import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 
 export async function on_gannt_drag_change(_io: Server, socket: Socket, data?: string) {
@@ -28,6 +29,9 @@ export async function on_gannt_drag_change(_io: Server, socket: Socket, data?: s
       logUnauthorizedSocketAccess(socket, "GANNT_DRAG_CHANGE", "task", body.task_id);
       return;
     }
+
+    // Members cannot change task dates (task-edit-restrictions.ts).
+    if (await rejectRestrictedFieldChangeSocket(socket, userId, body.task_id, RESTRICTED_TASK_FIELDS.DATES)) return;
 
     const chartStartDate = moment(body.chart_start);
 

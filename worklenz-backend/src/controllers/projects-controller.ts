@@ -20,6 +20,7 @@ import { ActivityLoggingService } from "../services/activity-logging.service";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { getProjectRolePermissionFlags, getVisibleProjectIds } from "../shared/project-role-permissions";
+import { getTaskFieldPermissionFlags } from "../shared/task-edit-restrictions";
 import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import { buildProjectPhaseOwnersSql } from "../shared/phase-owner";
 import { isTeamLeadFromSession } from "../shared/team-permissions";
@@ -1021,6 +1022,8 @@ export default class ProjectsController extends WorklenzControllerBase {
         const access = await getProjectAccessForRequest(req, req.params.id);
         data.permissions = access.permissions;
         data.task_role_permissions = await getProjectRolePermissionFlags(req.user?.id, req.params.id);
+        // Member field restrictions and the approval gate (task-edit-restrictions.ts).
+        data.task_field_permissions = await getTaskFieldPermissionFlags(req.user?.id, req.params.id);
         data.is_project_manager = access.isProjectManager;
         // Phase-only access: the UI shows only the task views (List, Board, Roadmap).
         data.is_phase_only = access.isPhaseOnly === true;

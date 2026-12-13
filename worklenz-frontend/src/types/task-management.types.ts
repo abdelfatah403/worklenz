@@ -1,3 +1,4 @@
+import { TaskApprovalState } from '@/types/tasks/task-approval.types';
 import { InlineMember } from './teamMembers/inlineMember.types';
 import { EntityState } from '@reduxjs/toolkit';
 import { ITaskListColumn } from './tasks/taskList.types';
@@ -23,6 +24,8 @@ export interface Task {
   due_date?: string;
   dueDate?: string; // Alternative due date field
   due_time?: string | null; // Due time stored separately (HH:mm)
+  /** Team Lead / Head approval (the done gate). */
+  approval_state?: TaskApprovalState;
   startDate?: string; // Start date field
   completedAt?: string; // Completion date
   updatedAt?: string; // Update timestamp (camelCase from API)

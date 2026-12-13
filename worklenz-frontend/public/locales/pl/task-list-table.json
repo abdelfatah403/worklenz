@@ -396,6 +396,7 @@
     "completed": "Zadania zostały przeniesione.",
     "moveFailed": "Nie można przenieść zadań. Spróbuj ponownie."
   },
+  "approvalColumn": "Zatwierdzenie",
   "pastDateNotAllowed": "Nie można ustawić daty z przeszłości",
   "deadlineOverdue": "Po terminie",
   "deadlineDueToday": "Termin dzisiaj"

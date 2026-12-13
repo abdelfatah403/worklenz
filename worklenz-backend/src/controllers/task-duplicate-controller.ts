@@ -7,6 +7,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import { copyObject, getKey } from "../shared/storage";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import { PoolClient } from "pg";
+import { isNewTaskBlockedByApproval } from "../shared/task-edit-restrictions";
 
 interface DuplicateOptions {
   dates?: boolean;
@@ -779,6 +780,24 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
       newTask.schedule_id = null;
       newTask.manual_progress = false;
       newTask.progress_value = 0;
+      // A copy is a new task: it is never approved, whatever the original was.
+      newTask.approval_state = "none";
+      newTask.approved_by = null;
+      newTask.approved_at = null;
+      // ...and while approval is required it cannot start in a "done" status.
+      if (await isNewTaskBlockedByApproval(effectiveDestinationProjectId, newTask.status_id, newTask.parent_task_id)) {
+        const openStatus = await client.query(
+          `SELECT ts.id
+           FROM task_statuses ts
+                  JOIN sys_task_status_categories cat ON cat.id = ts.category_id
+           WHERE ts.project_id = $1
+             AND cat.is_done IS NOT TRUE
+           ORDER BY cat.is_todo DESC, ts.sort_order
+           LIMIT 1`,
+          [effectiveDestinationProjectId]
+        );
+        if (openStatus.rows[0]?.id) newTask.status_id = openStatus.rows[0].id;
+      }
 
       if (!dates) {
         newTask.start_date = null;

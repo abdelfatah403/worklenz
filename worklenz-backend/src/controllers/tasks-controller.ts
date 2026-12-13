@@ -994,7 +994,7 @@ export default class TasksController extends TasksControllerBase {
       task.assignee_names = task.names;
 
       const planningResult = await db.query(
-        "SELECT story_points, epic_id, release_id, is_blocked, issue_type FROM tasks WHERE id = $1;",
+        "SELECT story_points, epic_id, release_id, is_blocked, issue_type, approval_state FROM tasks WHERE id = $1;",
         [task.id]
       );
       task.story_points = planningResult.rows[0]?.story_points ?? null;
@@ -1002,6 +1002,7 @@ export default class TasksController extends TasksControllerBase {
       task.release_id = planningResult.rows[0]?.release_id ?? null;
       task.is_blocked = planningResult.rows[0]?.is_blocked === true;
       task.issue_type = planningResult.rows[0]?.issue_type || "task";
+      task.approval_state = planningResult.rows[0]?.approval_state || "none";
 
       const totalMinutes = task.total_minutes;
       const hours = Math.floor(totalMinutes / 60);

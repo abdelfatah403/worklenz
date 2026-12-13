@@ -5,6 +5,7 @@ import { getLoggedInUserIdFromSocket, notifyProjectUpdates } from "../util";
 import { log_error } from "../../shared/utils";
 import { verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess } from "../authorization";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
+import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 export async function on_task_due_time_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -20,6 +21,9 @@ export async function on_task_due_time_change(_io: Server, socket: Socket, data?
     if (await isTaskCreationRestrictedForTask(getLoggedInUserIdFromSocket(socket), body.task_id)) {
       return;
     }
+
+    // Members cannot change dates, assignees, labels, phase or priority (task-edit-restrictions.ts).
+    if (await rejectRestrictedFieldChangeSocket(socket, getLoggedInUserIdFromSocket(socket), body.task_id, RESTRICTED_TASK_FIELDS.DATES)) return;
 
     // due_time is expected as "HH:mm" or null to clear
     const q = `UPDATE tasks SET due_time = $2 WHERE id = $1 RETURNING due_time;`;

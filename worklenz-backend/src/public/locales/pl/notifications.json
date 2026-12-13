@@ -24,5 +24,9 @@
     "invitationsPaused": "Zaproszenia zostały tymczasowo wstrzymane. Skontaktuj się z administratorem.",
     "blockedTaskHost": "To zadanie zawiera zablokowany link. Usuń go i spróbuj ponownie.",
     "blockedSignupDomain": "Ten dostawca poczty nie jest obsługiwany. Użyj innego adresu e-mail."
-  }
+  },
+  "taskFieldRestricted": "Tylko liderzy zespołów i menedżerowie mogą to zmienić",
+  "taskApprovalRequired": "Wymaga zatwierdzenia przez lidera zespołu lub kierownika działu",
+  "taskSubtasksOpen": "Najpierw ukończ wszystkie podzadania (otwarte: {{open}} z {{total}})",
+  "taskApprovalForbidden": "Nie możesz zmienić zatwierdzenia tego zadania"
 }

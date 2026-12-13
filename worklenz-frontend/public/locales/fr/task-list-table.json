@@ -396,6 +396,7 @@
     "completed": "Tâches déplacées avec succès.",
     "moveFailed": "Impossible de déplacer les tâches. Réessayez."
   },
+  "approvalColumn": "Approbation",
   "pastDateNotAllowed": "Vous ne pouvez pas définir une date dans le passé",
   "deadlineOverdue": "En retard",
   "deadlineDueToday": "À rendre aujourd'hui"

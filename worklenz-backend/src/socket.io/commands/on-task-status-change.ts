@@ -13,6 +13,7 @@ import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../au
 import { checkPhaseCompletionGuard } from "../../shared/phase-completion-guard";
 import { recordTaskStatusHistory } from "../../services/reporting-analytics/task-status-history.service";
 import { withAutoStartDate } from "../../services/tasks/task-auto-start.service";
+import { emitDoneBlocked, getDoneBlocker } from "../../shared/task-edit-restrictions";
 
 export async function on_task_status_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -58,6 +59,25 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
         phase_assignee_name: phaseGuard.blockerName,
       });
     }
+
+    // Done gate: all subtasks done first, then the Team Lead / Head approval (task-edit-restrictions.ts).
+    const doneBlocker = await getDoneBlocker(body.task_id, body.status_id);
+    if (doneBlocker) {
+      const {color_code, color_code_dark} = await TasksControllerV2.getTaskStatusColor(taskData.status_id);
+
+      socket.emit(SocketEvents.TASK_STATUS_CHANGE.toString(), {
+        id: body.task_id,
+        parent_task: body.parent_task,
+        status_id: taskData.status_id,       // revert to previous status
+        color_code: color_code + TASK_STATUS_COLOR_ALPHA,
+        color_code_dark,
+        completed_deps: true,
+        done_blocked: doneBlocker.reason,    // signals the done gate fired ("subtasks" | "approval")
+      });
+      await emitDoneBlocked(socket, userId, doneBlocker);
+      return;
+    }
+
     const q2 = "SELECT handle_on_task_status_change($1, $2, $3) AS res;";
     // Moving to a "doing" status gives a task without a start date today's date (database trigger);
     // withAutoStartDate logs that change and sends the start-date event to this client.

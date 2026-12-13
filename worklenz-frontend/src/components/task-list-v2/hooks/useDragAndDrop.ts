@@ -24,6 +24,8 @@ import { useAuthService } from '@/hooks/useAuth';
 import logger from '@/utils/errorLogger';
 import type { TFunction } from 'i18next';
 import { moveSubtaskToParent as performMoveSubtaskToParent } from './move-subtask-to-parent';
+import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
+import alertService from '@/services/alerts/alertService';
 
 interface TaskSortUpdate {
   task_id: string;
@@ -45,6 +47,10 @@ export const useDragAndDrop = (
   const { projectId } = useParams();
   const currentGrouping = useAppSelector(selectCurrentGrouping);
   const currentSession = useAuthService().getCurrentSession();
+  const { canEditRestrictedFields } = useTaskFieldPermissions();
+  // Phase and priority are fields a Member may not change, so a Member cannot drag across those groups.
+  const isGroupChangeLocked =
+    !canEditRestrictedFields && (currentGrouping === 'phase' || currentGrouping === 'priority');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [overGroupId, setOverGroupId] = useState<string | null>(null);
@@ -370,6 +376,14 @@ export const useDragAndDrop = (
       const activeGroup = getTaskGroup(activeTask.id);
       const overGroup = getOverGroup(over);
 
+      // No drop target in another phase / priority group for a Member.
+      if (isGroupChangeLocked && activeGroup && overGroup && activeGroup.id !== overGroup.id) {
+        setOverId(null);
+        setOverGroupId(null);
+        setDropPosition(null);
+        return;
+      }
+
       if (!activeGroup || !overGroup) {
         setOverId(null);
         setOverGroupId(null);
@@ -408,7 +422,7 @@ export const useDragAndDrop = (
         setDropPosition(activeGroup.id === overGroup.id ? null : 'after');
       }
     },
-    [allTasks, getOverGroup, getOverTask, getTaskGroup, resolveMoveTargetParentId]
+    [allTasks, getOverGroup, getOverTask, getTaskGroup, resolveMoveTargetParentId, isGroupChangeLocked]
   );
 
   const handleSubtaskDragEnd = useCallback(
@@ -491,6 +505,19 @@ export const useDragAndDrop = (
         return;
       }
 
+      // Dragging into another phase or priority group changes that field: not for Members.
+      if (!isSameGroup && isGroupChangeLocked) {
+        alertService.error(
+          '',
+          t
+            ? t('task-permissions:fieldLockedTooltip', {
+                defaultValue: 'Only team leads and managers can change this',
+              })
+            : 'Only team leads and managers can change this'
+        );
+        return;
+      }
+
       // Don't reorder top-level tasks against a subtask target — resolve to parent row
       const effectiveOverTask =
         overTask?.parent_task_id ? getTaskById(overTask.parent_task_id) || overTask : overTask;
@@ -521,6 +548,8 @@ export const useDragAndDrop = (
       }
     },
     [
+      isGroupChangeLocked,
+      t,
       allTasks,
       currentGrouping,
       dispatch,

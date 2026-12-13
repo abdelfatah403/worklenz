@@ -1,0 +1,37 @@
+{
+  "fieldLockedTooltip": "Tylko liderzy zespołów i menedżerowie mogą to zmienić",
+  "approval": {
+    "label": "Zatwierdzenie",
+    "states": {
+      "none": "Niezatwierdzone",
+      "pending": "Oczekuje na zatwierdzenie",
+      "team_lead_approved": "Zatwierdzone przez lidera zespołu",
+      "head_approved": "Zatwierdzone przez kierownika działu",
+      "rejected": "Odrzucone"
+    },
+    "readOnlyTooltip": "Tylko lider zespołu, kierownik działu lub menedżer może zmienić zatwierdzenie",
+    "noRightsTooltip": "Nie możesz zmienić zatwierdzenia tego zadania",
+    "approveAndMarkDone": "Zatwierdź i oznacz jako ukończone",
+    "changeAria": "Zmień zatwierdzenie",
+    "loading": "Sprawdzanie...",
+    "approvedAndDone": "Zatwierdzono i oznaczono jako ukończone",
+    "approvedNotDoneTitle": "Zatwierdzono, ale nie oznaczono jako ukończone",
+    "blockedByPhaseAssignee": "Tylko osoba przypisana do fazy może ukończyć to zadanie",
+    "blockedByDependencies": "Najpierw ukończ zależności zadania"
+  },
+  "doneGate": {
+    "needsApproval": "Wymaga zatwierdzenia przez lidera zespołu lub kierownika działu",
+    "subtasksOpen": "Najpierw ukończ wszystkie podzadania (otwarte: {{open}} z {{total}})",
+    "checking": "Sprawdzanie..."
+  },
+  "settings": {
+    "title": "Reguły zadań",
+    "membersCannotEditFields": "Członkowie nie mogą edytować dat, przypisanych osób, etykiet, fazy ani priorytetu",
+    "membersCannotEditFieldsDescription": "Tylko liderzy zespołów, kierownicy działów, kierownicy projektów, administratorzy i właściciele mogą zmieniać te pola zadania.",
+    "parentDoneRequiresSubtasksDone": "Zadania nadrzędnego nie można ukończyć, dopóki wszystkie podzadania nie są ukończone",
+    "parentDoneRequiresSubtasksDoneDescription": "Zadanie z podzadaniami można oznaczyć jako ukończone dopiero wtedy, gdy każde podzadanie jest ukończone. Zarchiwizowane podzadania są pomijane.",
+    "requireApprovalBeforeDone": "Wymagaj zatwierdzenia przed ukończeniem",
+    "requireApprovalBeforeDoneDescription": "Zadanie można oznaczyć jako ukończone dopiero po zatwierdzeniu przez lidera zespołu lub kierownika działu. Członkowie nie mogą zmieniać zatwierdzenia.",
+    "note": "Zmiany obowiązują natychmiast w całej organizacji. Nie dotyczą automatyzacji ani integracji."
+  }
+}

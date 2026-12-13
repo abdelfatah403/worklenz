@@ -134,6 +134,7 @@
       "recurring": "Wiederkehrende Aufgabe"
     }
   },
+  "approvalColumn": "Freigabe",
   "pastDateNotAllowed": "Sie können kein Datum in der Vergangenheit festlegen",
   "deadlineOverdue": "Überfällig",
   "deadlineDueToday": "Heute fällig"

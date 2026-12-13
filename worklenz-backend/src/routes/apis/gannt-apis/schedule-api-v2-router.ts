@@ -16,6 +16,8 @@ import { requireAnyFeature } from "../../../shared/entitlements/gates";
 import { PLANNER_FEATURES } from "../../../shared/entitlements/feature-registry";
 import { manageOrganizationSettingsValidator } from "../../../middlewares/validators/organization-permission-validator";
 import { requireProjectPermission } from "../../../middlewares/validators/require-project-permission";
+import { RESTRICTED_TASK_FIELDS } from "../../../shared/task-edit-restrictions";
+import { denyRestrictedTaskField, paramTaskId } from "../../../middlewares/task-edit-restrictions";
 
 const scheduleApiRouter = express.Router();
 
@@ -94,6 +96,7 @@ scheduleApiRouter.put(
   "/tasks/:taskId/dates",
   validateUuidParam("taskId", "params"),
   verifyNonGuestTaskAccess('params', 'taskId'),
+  denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, paramTaskId('taskId')),
   safeControllerFunction(TaskTimelineController.updateTaskDates)
 );
 

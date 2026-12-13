@@ -19,5 +19,9 @@
   "deadlinePassed": "Termin minął: <strong>{{task}}</strong> w <strong>{{project}}</strong> miało termin <strong>{{due}}</strong> i nie jest ukończone",
   "deadlinePassedFor": "Termin minął: <strong>{{task}}</strong> w <strong>{{project}}</strong> miało termin <strong>{{due}}</strong> i nie jest ukończone (przypisane do: <strong>{{assignee}}</strong>)",
   "orgSwapped": "Twoja organizacja <strong>{{previousOrganization}}</strong> została zamieniona z <strong>{{organization}}</strong>. Jesteś teraz jej właścicielem.",
-  "teamOwnershipChanged": "Twoja własność zespołu <strong>{{team}}</strong> uległa zmianie."
+  "teamOwnershipChanged": "Twoja własność zespołu <strong>{{team}}</strong> uległa zmianie.",
+  "taskFieldRestricted": "Tylko liderzy zespołów i menedżerowie mogą to zmienić",
+  "taskApprovalRequired": "Wymaga zatwierdzenia przez lidera zespołu lub kierownika działu",
+  "taskSubtasksOpen": "Najpierw ukończ wszystkie podzadania (otwarte: {{open}} z {{total}})",
+  "taskApprovalForbidden": "Nie możesz zmienić zatwierdzenia tego zadania"
 }

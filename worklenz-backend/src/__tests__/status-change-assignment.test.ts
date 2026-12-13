@@ -18,6 +18,17 @@ jest.mock("../socket.io/util", () => ({ getLoggedInUserIdFromSocket: jest.fn().m
 jest.mock("../shared/utils", () => ({ log_error: jest.fn() }));
 jest.mock("../shared/assignee-task-scope", () => ({ canUserEditTask: jest.fn().mockResolvedValue(true), isAssigneeScopeEditRestrictedForTask: jest.fn().mockResolvedValue(false) }));
 jest.mock("../shared/phase-completion-guard", () => ({ checkPhaseCompletionGuard: jest.fn().mockResolvedValue({ blocked: false }) }));
+jest.mock("../shared/task-edit-restrictions", () => ({
+  getDoneBlocker: jest.fn().mockResolvedValue(null),
+  getDoneBlockers: jest.fn().mockResolvedValue([]),
+  pickDoneBlocker: jest.fn().mockReturnValue(null),
+  emitDoneBlocked: jest.fn(),
+  emitTaskChangeRejected: jest.fn(),
+  changesPriorityOrPhase: jest.fn().mockResolvedValue(false),
+  isMemberFieldEditRestrictedForTasks: jest.fn().mockResolvedValue(false),
+  RESTRICTED_TASK_FIELDS: { PRIORITY: "priority", PHASE: "phase" },
+  TASK_RESTRICTION_CODES: { FIELD_RESTRICTED: "MEMBER_FIELD_RESTRICTED" },
+}));
 jest.mock("../shared/phase-auto-advance", () => ({ autoAdvanceToNextPhase: jest.fn() }));
 jest.mock("../services/reporting-analytics/task-status-history.service", () => ({ recordTaskStatusHistory: jest.fn() }));
 jest.mock("../services/activity-logs/activity-logs.service", () => ({ getTaskDetails: jest.fn().mockResolvedValue({ status_id: "old-status" }), logStatusChange: jest.fn(), logPhaseChange: jest.fn(), logPriorityChange: jest.fn(), logProgressChange: jest.fn() }));

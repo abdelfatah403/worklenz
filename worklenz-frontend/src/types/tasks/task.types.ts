@@ -9,6 +9,7 @@ import { ISubTask } from './subTask.types';
 import { ITaskPhase } from './taskPhase.types';
 import { ITaskPriority } from './taskPriority.types';
 import { ITaskStatus } from './taskStatus.types';
+import { TaskApprovalState } from '@/types/tasks/task-approval.types';
 
 export interface ITaskCustomColumnSelectionOption {
   selection_id: string;
@@ -113,6 +114,8 @@ export interface IProjectMemberViewModel extends IProjectMember {
 }
 
 export interface ITaskViewModel extends ITask {
+  /** Team Lead / Head approval (the done gate). */
+  approval_state?: TaskApprovalState;
   story_points?: number | null;
   is_blocked?: boolean;
   issue_type?: IssueType;

@@ -6,6 +6,7 @@ import { logUnauthorizedSocketAccess, verifyNonGuestTaskAccessSocket } from "../
 import { canUserEditTask } from "../../shared/assignee-task-scope";
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
+import { getRestrictionMessage, RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket, TASK_RESTRICTION_CODES } from "../../shared/task-edit-restrictions";
 import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 
 interface IScheduleTaskDragData {
@@ -46,6 +47,16 @@ export async function on_schedule_task_drag_change(io: any, socket: Socket, data
             socket.emit(SocketEvents.SCHEDULE_TASK_UPDATE.toString(), {
                 success: false,
                 error: "You do not have permission to edit this task",
+                task_id
+            });
+            return;
+        }
+
+        // Members cannot change task dates (task-edit-restrictions.ts).
+        if (await rejectRestrictedFieldChangeSocket(socket, userId, task_id, RESTRICTED_TASK_FIELDS.DATES)) {
+            socket.emit(SocketEvents.SCHEDULE_TASK_UPDATE.toString(), {
+                success: false,
+                error: await getRestrictionMessage(userId, TASK_RESTRICTION_CODES.FIELD_RESTRICTED),
                 task_id
             });
             return;

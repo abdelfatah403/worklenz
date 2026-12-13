@@ -24,5 +24,9 @@
     "invitationsPaused": "Gli inviti sono temporaneamente sospesi. Contatta l’amministratore.",
     "blockedTaskHost": "Questa attività contiene un link bloccato. Rimuovilo e riprova.",
     "blockedSignupDomain": "Questo provider email non è supportato. Usa un altro indirizzo email."
-  }
+  },
+  "taskFieldRestricted": "Solo i team leader e i manager possono modificarlo",
+  "taskApprovalRequired": "Serve l'approvazione del team leader o del responsabile di area",
+  "taskSubtasksOpen": "Completa prima tutte le sottoattività ({{open}} su {{total}} ancora aperte)",
+  "taskApprovalForbidden": "Non puoi modificare l'approvazione di questa attività"
 }
