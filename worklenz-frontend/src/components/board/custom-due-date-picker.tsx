@@ -8,6 +8,8 @@ import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import logger from '@/utils/errorLogger';
 import { useAuthService } from '@/hooks/useAuth';
 import { getUserSession } from '@/utils/session-helper';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
+import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
 
 const CustomDueDatePicker = ({
   task,
@@ -17,12 +19,15 @@ const CustomDueDatePicker = ({
   onDateChange: (date: Dayjs | null) => void;
 }) => {
   const { socket } = useSocket();
+  const { rejectPastDate } = usePastTaskDateGuard();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement>(null); // Add ref to container
 
   const dueDayjs = task?.end_date ? dayjs(task.end_date, 'YYYY-MM-DD') : null;
 
   const handleDateChange = (date: Dayjs | null) => {
+    // A new deadline in the past is never sent (the server refuses it too). Clearing is allowed.
+    if (rejectPastDate(date, dueDayjs)) return;
     onDateChange(date);
     setIsDatePickerOpen(false);
     try {
@@ -51,6 +56,7 @@ const CustomDueDatePicker = ({
     <div ref={containerRef} onClick={handleContainerClick}>
       {task && task.end_date ? (
         <DatePicker
+          disabledDate={disablePastTaskDates}
           value={dueDayjs}
           format={'MMM DD, YYYY'}
           onChange={handleDateChange}
@@ -62,6 +68,7 @@ const CustomDueDatePicker = ({
       ) : (
         <Flex gap={4} align="center" style={{ position: 'relative', width: 26, height: 26 }}>
           <DatePicker
+            disabledDate={disablePastTaskDates}
             open={isDatePickerOpen}
             value={dueDayjs}
             format={'MMM DD, YYYY'}

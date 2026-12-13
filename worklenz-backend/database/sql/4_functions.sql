@@ -356,7 +356,7 @@ BEGIN
     RETURNING id INTO _default_status_id;
 
     INSERT INTO task_statuses (name, project_id, team_id, category_id)
-    VALUES ('Doing', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE));
+    VALUES ('Working on it', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE));
 
     INSERT INTO task_statuses (name, project_id, team_id, category_id)
     VALUES ('Done', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE));
@@ -707,7 +707,7 @@ BEGIN
     INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
     VALUES ('To Do', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE), 0);
     INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
-    VALUES ('Doing', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE), 1);
+    VALUES ('Working on it', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE), 1);
     INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
     VALUES ('Done', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE), 2);
 

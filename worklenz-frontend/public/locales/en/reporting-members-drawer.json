@@ -48,7 +48,7 @@
   "projectColumn": "Project",
   "statusColumn": "Status",
   "priorityColumn": "Priority",
-  "dueDateColumn": "Due Date",
+  "dueDateColumn": "Deadline",
   "completedDateColumn": "Completed Date",
   "estimatedTimeColumn": "Estimated Time",
   "loggedTimeColumn": "Logged Time",

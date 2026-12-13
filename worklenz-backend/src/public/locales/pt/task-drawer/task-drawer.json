@@ -10,7 +10,7 @@
       "task-key": "Chave da Tarefa",
       "phase": "Fase",
       "assignees": "Responsáveis",
-      "due-date": "Data de Vencimento",
+      "due-date": "Prazo",
       "time-estimation": "Estimativa de Tempo",
       "priority": "Prioridade",
       "labels": "Etiquetas",

@@ -37,6 +37,7 @@ import { ITaskAssigneesUpdateResponse } from '@/types/tasks/task-assignee-update
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse.types';
 import { getUserSession } from '@/utils/session-helper';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
 
 interface PlannerAddTaskModalProps {
   open: boolean;
@@ -547,7 +548,7 @@ const PlannerAddTaskModal = ({ open, defaultDate, defaultMemberId, onClose }: Pl
         )}
 
         <Form.Item name="date" label={t('date', { defaultValue: 'Date' })}>
-          <DatePicker style={{ width: '100%' }} format="MMM DD, YYYY" />
+          <DatePicker disabledDate={disablePastTaskDates} style={{ width: '100%' }} format="MMM DD, YYYY" />
         </Form.Item>
 
         <Form.Item

@@ -149,7 +149,7 @@ const GroupEntryColumnHeader: React.FC<GroupEntryColumnHeaderProps> = ({ groupBy
         {t('colTimeLogged', { defaultValue: 'Time Logged' })}
       </span>
       <span style={{ ...textStyle, ...flexCol(GROUPED_COLUMN_WIDTHS.dueDate) }}>
-        {t('colDueDate', { defaultValue: 'Due Date' })}
+        {t('colDueDate', { defaultValue: 'Deadline' })}
       </span>
       <span style={{ ...textStyle, ...flexCol(GROUPED_COLUMN_WIDTHS.createdAt) }}>
         {t('colLoggedOn', { defaultValue: 'Logged On' })}

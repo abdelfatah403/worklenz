@@ -329,7 +329,7 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
       },
       {
         key: 'dueDate',
-        title: t('tasks.dueDate', { defaultValue: 'Due Date' }),
+        title: t('tasks.dueDate', { defaultValue: 'Deadline' }),
         width: '14%',
         dataIndex: 'end_date',
         render: (_, record) => <HomeTasksDatePicker record={record} />,

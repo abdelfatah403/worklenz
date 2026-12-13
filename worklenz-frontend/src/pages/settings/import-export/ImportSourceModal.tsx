@@ -344,7 +344,7 @@ export const ImportSourceModal: React.FC<ImportSourceModalProps> = ({
       { value: 'timeTracking', label: tt('fields.timeTracking', 'Time Tracking') },
       { value: 'estimation', label: tt('fields.estimation', 'Estimation') },
       { value: 'startDate', label: tt('fields.startDate', 'Start Date') },
-      { value: 'dueDate', label: tt('fields.dueDate', 'Due Date') },
+      { value: 'dueDate', label: tt('fields.dueDate', 'Deadline') },
       { value: 'dueTime', label: tt('fields.dueTime', 'Due Time') },
       { value: 'completedDate', label: tt('fields.completedDate', 'Completed Date') },
       { value: 'createdDate', label: tt('fields.createdDate', 'Created Date') },

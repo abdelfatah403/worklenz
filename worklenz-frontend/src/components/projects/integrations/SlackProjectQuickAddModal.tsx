@@ -54,7 +54,7 @@ const NOTIFICATION_TYPE_DEFINITIONS = [
   {
     value: 'due_date_changed',
     labelKey: 'notificationTypes.dueDateChanged',
-    defaultValue: 'Due Date Changed',
+    defaultValue: 'Deadline Changed',
   },
 ];
 

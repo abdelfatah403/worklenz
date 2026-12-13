@@ -8,6 +8,7 @@ import { addTask, addTaskToTop } from '../../../features/tasks/tasks.slice';
 import { setTaskCardDisabled } from '../../../features/board/create-card.slice';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useTranslation } from 'react-i18next';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
 interface StatusProps {
   status: string;
   position: 'top' | 'bottom';
@@ -153,6 +154,7 @@ const TaskCreateCard = forwardRef<InputRef, StatusProps>(({ status, position }, 
         >
           <div style={{ height: '100%', width: '100%' }}>
             <DatePicker
+              disabledDate={disablePastTaskDates}
               className={`custom-placeholder ${!dueDate ? 'create-task-empty-date' : isToday ? 'selected-date' : isTomorrow ? 'selected-date' : isItPrevDate ? 'red-colored' : ''}`}
               placeholder={t('dueDate')}
               style={{

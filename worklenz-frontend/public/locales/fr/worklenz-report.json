@@ -37,7 +37,7 @@
   "statusColumn": "Statut",
   "unknownStatus": "Sans statut",
   "priorityColumn": "Priorité",
-  "dueDateColumn": "Échéance",
+  "dueDateColumn": "Date limite",
   "timeLoggedColumn": "Temps enregistré",
   "dateColumn": "Date",
   "projectAndTaskColumn": "Projet / Tâche",

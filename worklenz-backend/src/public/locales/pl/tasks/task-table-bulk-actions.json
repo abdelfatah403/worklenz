@@ -41,7 +41,7 @@
   "SET_DUE_DATE": "Ustaw termin",
   "CLEAR_DUE_DATE": "Wyczyść termin",
   "DUE_DATE_UPDATED": "Termin został pomyślnie zaktualizowany",
-  "DUE_DATE_CLEARED": "Termin płatności został pomyślnie usunięty",
+  "DUE_DATE_CLEARED": "Termin został pomyślnie usunięty",
   "archiveSuccessTitle": "Aktualizacja zbiorcza została ukończona",
   "archiveSuccessMessage": "{{parentCount}} zadania i {{subtaskCount}} podzadania {{action}}d.",
   "SET_START_DATE": "Ustaw datę rozpoczęcia",

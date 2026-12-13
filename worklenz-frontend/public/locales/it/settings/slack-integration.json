@@ -103,8 +103,8 @@
       "taskAssigned": "Compito assegnato",
       "commentAdded": "Commento aggiunto",
       "statusChanged": "Stato modificato",
-      "dueDateChanged": "Data di scadenza modificata",
-      "dueDateReminder": "Promemoria della data di scadenza",
+      "dueDateChanged": "Scadenza modificata",
+      "dueDateReminder": "Promemoria della scadenza",
       "assigneeChanged": "Assegnatario cambiato",
       "priorityChanged": "Priorità modificata"
     },

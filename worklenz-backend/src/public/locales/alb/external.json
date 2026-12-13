@@ -16,7 +16,7 @@
       "title": "Prioriteti u ndryshua"
     },
     "due_date_changed": {
-      "title": "Data e afatit u ndryshua"
+      "title": "Afati u ndryshua"
     },
     "task_updated": {
       "title": "Detyra u përditësua"
@@ -35,11 +35,11 @@
     "status": "📊 Statusi",
     "currentStatus": "📊 Statusi aktual",
     "priority": "Prioriteti",
-    "dueDate": "Data e afatit",
+    "dueDate": "Afati",
     "assignees": "👥 Të caktuarit",
     "comment": "Komenti",
     "priorityChanged": "🔺 Prioriteti ndryshuar",
-    "dueDateChanged": "📅 Data e afatit u ndryshua",
+    "dueDateChanged": "📅 Afati u ndryshua",
     "updatedByWithUser": "Përditësuar nga {{user}}"
   },
   "teams": {
@@ -52,7 +52,7 @@
     "updatedBy": "Përditësuar nga",
     "status": "Statusi",
     "priority": "Prioriteti",
-    "dueDate": "Data e afatit",
+    "dueDate": "Afati",
     "previousStatus": "Statusi i mëparshëm",
     "newStatus": "Statusi i ri",
     "previousPriority": "Prioriteti i mëparshëm",

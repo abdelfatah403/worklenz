@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   Flex,
   DatePicker,
@@ -32,6 +32,10 @@ import {
 import useTabSearchParam from '@/hooks/useTabSearchParam';
 import { updateTask } from '@/features/task-management/task-management.slice';
 import { store } from '@/app/store';
+import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
+import { useDeadlineColors } from '@/components/task-deadline/deadline-colors';
+import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
+import { getDeadlineState, withPastDatesDisabled } from '@/utils/task-date-rules';
 interface TaskDrawerDueDateProps {
   task: ITaskViewModel;
   t: TFunction;
@@ -58,15 +62,27 @@ const TaskDrawerDueDate = ({ task, t, form, disabled = false }: TaskDrawerDueDat
     return false;
   };
 
+  // Deadline cannot be before the start date; past days are disabled for both pickers below.
   const disabledEndDate = (current: Dayjs) => {
-    if (!isShowStartDate || !isValidStartDate) {
-      return current && current < dayjs().startOf('day');
+    if (isValidStartDate && current && startDayjs) {
+      return current.startOf('day').isBefore(startDayjs.startOf('day'));
     }
-    return current && startDayjs && current < startDayjs;
+    return false;
   };
+
+  // The Deadline has its own colours: accent normally, orange today, red when overdue, muted when done.
+  const statuses = useTaskDrawerStatuses();
+  const deadlineColors = useDeadlineColors();
+  const currentStatus = statuses.find(status => status.id === task?.status_id);
+  const isDone = !!currentStatus?.is_done || currentStatus?.category_name?.toLowerCase() === 'done';
+  const deadlineState = getDeadlineState(isValidDueDate ? dueDayjs : null, isDone);
+  const deadlineTone = deadlineColors.tones[deadlineState];
+
+  const { rejectPastDate } = usePastTaskDateGuard();
 
   const handleStartDateChange = (date: Dayjs | null) => {
     if (disabled) return;
+    if (rejectPastDate(date, isValidStartDate ? startDayjs : null)) return;
     try {
       socket?.emit(
         SocketEvents.TASK_START_DATE_CHANGE.toString(),
@@ -94,6 +110,7 @@ const TaskDrawerDueDate = ({ task, t, form, disabled = false }: TaskDrawerDueDat
 
   const handleEndDateChange = (date: Dayjs | null) => {
     if (disabled) return;
+    if (rejectPastDate(date, isValidDueDate ? dueDayjs : null)) return;
     try {
       socket?.emit(
         SocketEvents.TASK_END_DATE_CHANGE.toString(),
@@ -115,7 +132,7 @@ const TaskDrawerDueDate = ({ task, t, form, disabled = false }: TaskDrawerDueDat
         }
       });
     } catch (error) {
-      logger.error('Failed to update due date:', error);
+      logger.error('Failed to update deadline:', error);
     }
   };
 
@@ -161,13 +178,20 @@ const handleDueTimeChange = useCallback(
 
   return (
     <>
-      <Form.Item name="dueDate" label={t('taskInfoTab.details.due-date', { defaultValue: 'Due Date' })}>
+      <Form.Item
+        name="dueDate"
+        label={
+          <span style={{ color: deadlineColors.accent, fontWeight: 500 }}>
+            {t('taskInfoTab.details.due-date', { defaultValue: 'Deadline' })}
+          </span>
+        }
+      >
         <Flex align="center" gap={8}>
           {isShowStartDate && (
             <>
               <DatePicker
                 placeholder={t('taskInfoTab.details.start-date', { defaultValue: 'Start Date' })}
-                disabledDate={(current: Dayjs) => disabledStartDate(current) ?? false}
+                disabledDate={withPastDatesDisabled(disabledStartDate)}
                 onChange={handleStartDateChange}
                 value={isValidStartDate ? startDayjs : null}
                 format={'MMM DD, YYYY'}
@@ -178,8 +202,18 @@ const handleDueTimeChange = useCallback(
             </>
           )}
           <DatePicker
-            placeholder={t('taskInfoTab.details.end-date', { defaultValue: 'End Date' })}
-            disabledDate={(current: Dayjs) => disabledEndDate(current) ?? false}
+            className="worklenz-deadline-picker"
+            data-deadline-state={deadlineState}
+            style={
+              {
+                '--deadline-color': deadlineTone.color,
+                '--deadline-weight': deadlineTone.fontWeight,
+                backgroundColor:
+                  deadlineTone.background === 'transparent' ? undefined : deadlineTone.background,
+              } as React.CSSProperties
+            }
+            placeholder={t('taskInfoTab.details.due-date', { defaultValue: 'Deadline' })}
+            disabledDate={withPastDatesDisabled(disabledEndDate)}
             onChange={handleEndDateChange}
             value={isValidDueDate ? dueDayjs : null}
             format={'MMM DD, YYYY'}

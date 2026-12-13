@@ -103,8 +103,8 @@
       "taskAssigned": "Task Assigned",
       "commentAdded": "Comment Added",
       "statusChanged": "Status Changed",
-      "dueDateChanged": "Due Date Changed",
-      "dueDateReminder": "Due Date Reminder",
+      "dueDateChanged": "Deadline Changed",
+      "dueDateReminder": "Deadline Reminder",
       "assigneeChanged": "Assignee Changed",
       "priorityChanged": "Priority Changed"
     },

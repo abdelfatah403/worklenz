@@ -9,6 +9,7 @@ import { logUnauthorizedSocketAccess, verifyNonGuestTaskAccessSocket } from "../
 import { canUserEditTask } from "../../shared/assignee-task-scope";
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
+import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 
 export async function on_gannt_drag_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -35,6 +36,22 @@ export async function on_gannt_drag_change(_io: Server, socket: Socket, data?: s
 
     const task_start_date_data = await getTaskDetails(body.task_id, "start_date");
     const task_end_date_data = await getTaskDetails(body.task_id, "end_date");
+
+    // A drag cannot move a date to a day before today (dates that stay where they are may be in the past).
+    const pastDate = await checkTaskDatesNotInPast({
+      userId,
+      taskIds: [body.task_id],
+      dates: { start_date: taskStartDate.toDate(), end_date: taskEndDate.toDate() }
+    });
+    if (pastDate) {
+      socket.emit(SocketEvents.GANNT_DRAG_CHANGE.toString(), {
+        task_id: body.task_id,
+        rejected: true,
+        error_code: pastDate.code,
+        message: pastDate.message
+      });
+      return;
+    }
 
     const q = `UPDATE tasks SET start_date = $2, end_date = $3 WHERE id = $1 RETURNING start_date, end_date`;
 

@@ -19,7 +19,7 @@
 
   "tasksByStatusText": "Aufgaben nach Status",
   "tasksByPriorityText": "Aufgaben nach Priorität",
-  "tasksByDueDateText": "Aufgaben nach Fälligkeit",
+  "tasksByDueDateText": "Aufgaben nach Frist",
 
   "todoText": "Zu erledigen",
   "doingText": "Tun",
@@ -30,7 +30,7 @@
   "completedText": "Abgeschlossen",
   "upcomingText": "Bevorstehend",
   "overdueText": "Überfällig",
-  "noDueDateText": "Kein Fälligkeitsdatum",
+  "noDueDateText": "Keine Frist",
 
   "nameColumn": "Name",
   "tasksCountColumn": "Anzahl Aufgaben",
@@ -45,7 +45,7 @@
   "statusColumn": "Status",
   "priorityColumn": "Priorität",
   "phaseColumn": "Phase",
-  "dueDateColumn": "Fälligkeitsdatum",
+  "dueDateColumn": "Frist",
   "completedDateColumn": "Abschlussdatum",
   "estimatedTimeColumn": "Geschätzte Zeit",
   "overloggedTimeColumn": "Übererfasste Zeit",

@@ -76,7 +76,7 @@ export const FieldsDropdown: React.FC<FieldsDropdownProps> = ({
         TIME_TRACKING: 'Time Tracking',
         ESTIMATION: 'Estimation',
         START_DATE: 'Start Date',
-        DUE_DATE: 'Due Date',
+        DUE_DATE: 'Deadline',
         DUE_TIME: 'Due Time',
         COMPLETED_DATE: 'Completed Date',
         CREATED_DATE: 'Created Date',

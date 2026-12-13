@@ -37,7 +37,7 @@
   "statusColumn": "Status",
   "unknownStatus": "Sem status",
   "priorityColumn": "Prioridade",
-  "dueDateColumn": "Data de entrega",
+  "dueDateColumn": "Prazo",
   "timeLoggedColumn": "Tempo registrado",
   "dateColumn": "Data",
   "projectAndTaskColumn": "Projeto / Tarefa",

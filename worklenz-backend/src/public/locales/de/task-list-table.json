@@ -15,8 +15,8 @@
   "estimationColumn": "Schätzung",
   "startDateColumn": "Startdatum",
   "startdateColumn": "Startdatum",
-  "dueDateColumn": "Fälligkeitsdatum",
-  "duedateColumn": "Fälligkeitsdatum",
+  "dueDateColumn": "Frist",
+  "duedateColumn": "Frist",
   "completedDateColumn": "Abschlussdatum",
   "completeddateColumn": "Abschlussdatum",
   "createdDateColumn": "Erstellungsdatum",
@@ -64,11 +64,11 @@
     "delete": "Löschen",
     "searchByNameInputPlaceholder": "Nach Namen suchen"
   },
-  "setDueDate": "Fälligkeitsdatum festlegen",
+  "setDueDate": "Frist festlegen",
   "setStartDate": "Startdatum festlegen",
-  "clearDueDate": "Fälligkeitsdatum löschen",
+  "clearDueDate": "Frist löschen",
   "clearStartDate": "Startdatum löschen",
-  "dueDatePlaceholder": "Fälligkeitsdatum",
+  "dueDatePlaceholder": "Frist",
   "startDatePlaceholder": "Startdatum",
 
   "emptyStates": {
@@ -133,5 +133,8 @@
       "dependencies": "Aufgabe hat Abhängigkeiten",
       "recurring": "Wiederkehrende Aufgabe"
     }
-  }
+  },
+  "pastDateNotAllowed": "Sie können kein Datum in der Vergangenheit festlegen",
+  "deadlineOverdue": "Überfällig",
+  "deadlineDueToday": "Heute fällig"
 }

@@ -34,9 +34,9 @@
     "noTasks": "Keine Aufgaben in dieser Phase",
     "priority": "Priorität",
     "assignees": "Zugewiesene",
-    "dueDate": "Fälligkeitsdatum",
+    "dueDate": "Frist",
     "startDate": "Startdatum",
     "noAssignees": "Nicht zugewiesen",
-    "noDueDate": "Kein Fälligkeitsdatum"
+    "noDueDate": "Keine Frist"
   }
 }

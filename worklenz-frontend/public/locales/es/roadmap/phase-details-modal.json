@@ -34,9 +34,9 @@
     "noTasks": "No hay tareas en esta fase.",
     "priority": "Prioridad",
     "assignees": "Asignados",
-    "dueDate": "Fecha de vencimiento",
+    "dueDate": "Fecha límite",
     "startDate": "Fecha de inicio",
     "noAssignees": "Sin asignar",
-    "noDueDate": "Sin fecha de vencimiento"
+    "noDueDate": "Sin fecha límite"
   }
 }

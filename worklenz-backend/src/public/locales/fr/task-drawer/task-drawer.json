@@ -28,7 +28,7 @@
       "task-key": "Clé de tâche",
       "phase": "Phase",
       "assignees": "Destinataires",
-      "due-date": "Date d'échéance",
+      "due-date": "Date limite",
       "time-estimation": "Estimation du temps",
       "priority": "Priorité",
       "labels": "Étiquettes",

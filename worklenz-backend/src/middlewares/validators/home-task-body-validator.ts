@@ -9,7 +9,7 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
   if (!name?.trim().length)
     return res.status(200).send(new ServerResponse(false, null, "Name is required"));
   if (!end_date?.trim().length)
-    return res.status(200).send(new ServerResponse(false, null, "Due date is required"));
+    return res.status(200).send(new ServerResponse(false, null, "Deadline is required"));
   if (!project_id)
     return res.status(200).send(new ServerResponse(false, null, "Project is required"));
 

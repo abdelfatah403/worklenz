@@ -15,8 +15,8 @@
   "estimationColumn": "Estimativa",
   "startDateColumn": "Data de Início",
   "startdateColumn": "Data de Início",
-  "dueDateColumn": "Data de Vencimento",
-  "duedateColumn": "Data de Vencimento",
+  "dueDateColumn": "Prazo",
+  "duedateColumn": "Prazo",
   "completedDateColumn": "Data de Conclusão",
   "completeddateColumn": "Data de Conclusão",
   "createdDateColumn": "Data de Criação",
@@ -64,11 +64,11 @@
     "delete": "Excluir",
     "searchByNameInputPlaceholder": "Buscar por nome"
   },
-  "setDueDate": "Definir data de vencimento",
+  "setDueDate": "Definir prazo",
   "setStartDate": "Definir data de início",
-  "clearDueDate": "Limpar data de vencimento",
+  "clearDueDate": "Limpar prazo",
   "clearStartDate": "Limpar data de início",
-  "dueDatePlaceholder": "Data de vencimento",
+  "dueDatePlaceholder": "Prazo",
   "startDatePlaceholder": "Data de início",
 
   "emptyStates": {
@@ -133,5 +133,8 @@
       "dependencies": "A tarefa tem dependências",
       "recurring": "Tarefa recorrente"
     }
-  }
+  },
+  "pastDateNotAllowed": "Não é possível definir uma data no passado",
+  "deadlineOverdue": "Atrasada",
+  "deadlineDueToday": "Vence hoje"
 }

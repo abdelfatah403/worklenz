@@ -383,7 +383,7 @@ const AllTasksReportsTable = () => {
       {
         key: 'dueDate',
         dataIndex: 'end_date',
-        title: <CustomTableTitle title={t('dueDateColumn', { defaultValue: 'Due Date' })} />,
+        title: <CustomTableTitle title={t('dueDateColumn', { defaultValue: 'Deadline' })} />,
         width: 95,
         sorter: true,
         render: (value, record) => (

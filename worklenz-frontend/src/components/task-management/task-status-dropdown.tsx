@@ -46,6 +46,7 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
     to_do: '#6b7280',
     doing: '#3b82f6', // blue-500
     'in progress': '#3b82f6',
+    'working on it': '#3b82f6',
     in_progress: '#3b82f6',
     done: '#10b981', // emerald-500
   };
@@ -71,6 +72,11 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
       // Look for common names like "To Do", "Doing", "Done" via normalization
       const byNormalizedName = statusList.find(s => normalize(s.name || '') === normalized);
       if (byNormalizedName) return byNormalizedName;
+
+      // The doing status is not necessarily called "Doing" (the default is "Working on it"):
+      // fall back to the first status of that category.
+      const byCategory = statusList.find(s => normalize(s.category_name || '') === normalized);
+      if (byCategory) return byCategory;
     }
 
     return undefined;

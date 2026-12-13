@@ -45,7 +45,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ themeClasses, isDark
       { label: t('priorityText', { defaultValue: 'Priority' }), key: 'priority' },
       { label: t('attachmentsText', { defaultValue: 'Attachments' }), key: 'attachments_count' },
       { label: t('startDateText', { defaultValue: 'Start Date' }), key: 'start_date' },
-      { label: t('dueDateText', { defaultValue: 'Due Date' }), key: 'end_date' },
+      { label: t('dueDateText', { defaultValue: 'Deadline' }), key: 'end_date' },
       { label: t('completedDateText', { defaultValue: 'Completed Date' }), key: 'completed_at' },
       { label: t('createdDateText', { defaultValue: 'Created Date' }), key: 'created_at' },
       { label: t('lastUpdatedText', { defaultValue: 'Last Updated' }), key: 'updated_at' },

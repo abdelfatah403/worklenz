@@ -10,7 +10,7 @@
       "task-key": "Aufgaben-Schlüssel",
       "phase": "Phase",
       "assignees": "Beauftragte",
-      "due-date": "Fälligkeitsdatum",
+      "due-date": "Frist",
       "time-estimation": "Zeitschätzung",
       "priority": "Priorität",
       "labels": "Labels",

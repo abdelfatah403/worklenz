@@ -48,7 +48,7 @@
   "projectColumn": "Projekt",
   "statusColumn": "Alle Status",
   "priorityColumn": "Priorität",
-  "dueDateColumn": "Fälligkeitsdatum",
+  "dueDateColumn": "Frist",
   "completedDateColumn": "Abschlussdatum",
   "estimatedTimeColumn": "Geschätzte Zeit",
   "loggedTimeColumn": "Erfasste Zeit",

@@ -262,7 +262,7 @@ const TaskDrawerActivityLog = () => {
       case 'start_date':
         return t('taskActivityLogTab.attributes.startDate', { defaultValue: 'start date' });
       case 'end_date':
-        return t('taskActivityLogTab.attributes.endDate', { defaultValue: 'due date' });
+        return t('taskActivityLogTab.attributes.endDate', { defaultValue: 'deadline' });
       case 'estimation':
         return t('taskActivityLogTab.attributes.estimation', { defaultValue: 'time estimation' });
       case 'label':

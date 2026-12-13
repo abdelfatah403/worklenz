@@ -37,7 +37,7 @@
   "statusColumn": "Status",
   "unknownStatus": "Kein Status",
   "priorityColumn": "Priorität",
-  "dueDateColumn": "Fälligkeitsdatum",
+  "dueDateColumn": "Frist",
   "timeLoggedColumn": "Erfasste Zeit",
   "dateColumn": "Datum",
   "projectAndTaskColumn": "Projekt / Aufgabe",

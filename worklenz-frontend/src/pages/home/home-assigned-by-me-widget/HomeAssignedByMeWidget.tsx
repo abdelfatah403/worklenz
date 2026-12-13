@@ -200,7 +200,7 @@ export const HomeAssignedByMeWidget: React.FC = () => {
       },
       {
         key: 'dueDate',
-        title: t('tasks.dueDate', { defaultValue: 'Due Date' }),
+        title: t('tasks.dueDate', { defaultValue: 'Deadline' }),
         // The date picker needs this much, however narrow the rest gets: a percentage would push it out of its cell.
         width: 140,
         dataIndex: 'end_date',

@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "À rendre aujourd'hui : <b>{{task}}</b> dans <b>{{project}}</b> est à rendre le <b>{{due}}</b> (assignée à <b>{{assignee}}</b>)",
   "deadlinePassed": "Échéance dépassée : <b>{{task}}</b> dans <b>{{project}}</b> était à rendre le <b>{{due}}</b> et n'est pas terminée",
   "deadlinePassedFor": "Échéance dépassée : <b>{{task}}</b> dans <b>{{project}}</b> était à rendre le <b>{{due}}</b> et n'est pas terminée (assignée à <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "Vous ne pouvez pas définir une date dans le passé",
   "security": {
     "invitationLimit": "Cet espace de travail a atteint sa limite de sécurité pour les invitations. Veuillez réessayer plus tard.",
     "invitationsPaused": "Les invitations sont temporairement suspendues. Veuillez contacter votre administrateur.",

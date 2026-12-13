@@ -9,6 +9,7 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestrictedForTask} from "../../shared/task-creation-restriction";
+import {checkTaskDatesNotInPast} from "../../shared/task-past-date-guard";
 
 export async function on_task_end_date_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -27,6 +28,31 @@ export async function on_task_end_date_change(_io: Server, socket: Socket, data?
 
     const q = `UPDATE tasks SET end_date = $2 WHERE id = $1 RETURNING end_date, start_date;`;
     const task_data = await getTaskDetails(body.task_id, "end_date");
+
+    // A deadline cannot be moved to a day before today (an unchanged or cleared deadline is fine).
+    const violation = await checkTaskDatesNotInPast({
+      userId: getLoggedInUserIdFromSocket(socket),
+      clientTimeZone: body.time_zone,
+      taskIds: [body.task_id],
+      dates: {end_date: body.end_date}
+    });
+    if (violation) {
+      const current = await db.query(`SELECT end_date, start_date FROM tasks WHERE id = $1;`, [body.task_id]);
+      const [c] = current.rows;
+      // Same payload as a successful change, carrying the dates that are still stored, so every listener
+      // snaps back to the real values; `rejected` lets the client show the message.
+      socket.emit(SocketEvents.TASK_END_DATE_CHANGE.toString(), {
+        id: body.task_id,
+        parent_task: body.parent_task,
+        end_date: c?.end_date ? momentTime.utc(c.end_date).format('YYYY-MM-DD') : null,
+        start_date: c?.start_date ? momentTime.utc(c.start_date).format('YYYY-MM-DD') : null,
+        group_id: body.group_id,
+        rejected: true,
+        error_code: violation.code,
+        message: violation.message
+      });
+      return;
+    }
 
     const result = await db.query(q, [body.task_id, body.end_date]);
     const [d] = result.rows;

@@ -38,6 +38,7 @@ import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import PillToggle from '@/pages/home/PillToggle';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
 
 interface HomeAddTaskModalProps {
   open: boolean;
@@ -486,8 +487,8 @@ const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, onClose, onTask
           </Form.Item>
         )}
 
-        <Form.Item name="due_date" label={t('tasks.dueDate', { defaultValue: 'Due Date' })}>
-          <DatePicker style={{ width: '100%' }} format="MMM DD, YYYY" />
+        <Form.Item name="due_date" label={t('tasks.dueDate', { defaultValue: 'Deadline' })}>
+          <DatePicker disabledDate={disablePastTaskDates} style={{ width: '100%' }} format="MMM DD, YYYY" />
         </Form.Item>
 
         {createMode === 'new' && priorityOptions.length > 0 && (

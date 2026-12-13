@@ -27,7 +27,7 @@
     "tasksCompletedEarly": "Tasks completed early",
     "tasksCompletedLate": "Tasks completed late",
     "overLoggedTasksTooltip": "Tasks that has time logged past their estimated time",
-    "overdueTasksTooltip": "Tasks that are past their due date"
+    "overdueTasksTooltip": "Tasks that are past their deadline"
   },
   "projectDeadline": {
     "title": "Project Deadline",
@@ -60,13 +60,13 @@
     "completedTasks": "Completed tasks",
     "incompleteTasks": "Incomplete tasks",
     "overdueTasks": "Overdue tasks",
-    "overdueTasksTooltip": "Tasks that are past their due date",
+    "overdueTasksTooltip": "Tasks that are past their deadline",
     "totalLoggedHoursTooltip": "Task estimation and logged time for tasks.",
     "includeArchivedTasks": "Include Archived Tasks",
     "export": "Export",
     "name": "Name",
     "status": "Status",
-    "dueDate": "Due Date",
+    "dueDate": "Deadline",
     "lastUpdated": "Last Updated",
     "na": "N/A"
   },

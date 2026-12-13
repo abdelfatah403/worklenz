@@ -143,7 +143,7 @@ export const TimeEntriesGroupEntryRow: React.FC<TimeEntriesGroupEntryRowProps> =
         </span>
 
         <span style={{ ...flexCol(GROUPED_COLUMN_WIDTHS.dueDate), fontSize: 11, opacity: 0.65 }}>
-          {entry.due_date ? dayjs(entry.due_date).format('MMM D') : t('noDueDate', { defaultValue: 'No due date' })}
+          {entry.due_date ? dayjs(entry.due_date).format('MMM D') : t('noDueDate', { defaultValue: 'No deadline' })}
         </span>
 
         <span

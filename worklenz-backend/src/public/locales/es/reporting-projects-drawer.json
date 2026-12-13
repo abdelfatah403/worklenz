@@ -19,7 +19,7 @@
 
   "tasksByStatusText": "Tareas por Estado",
   "tasksByPriorityText": "Tareas por Prioridad",
-  "tasksByDueDateText": "Tareas por Fecha de Vencimiento",
+  "tasksByDueDateText": "Tareas por Fecha límite",
 
   "todoText": "Por Hacer",
   "doingText": "En Proceso",
@@ -30,7 +30,7 @@
   "completedText": "Completado",
   "upcomingText": "Próximo",
   "overdueText": "Atrasado",
-  "noDueDateText": "Sin Fecha de Vencimiento",
+  "noDueDateText": "Sin Fecha límite",
 
   "nameColumn": "Nombre",
   "tasksCountColumn": "Cantidad de Tareas",
@@ -45,7 +45,7 @@
   "statusColumn": "Estado",
   "priorityColumn": "Prioridad",
   "phaseColumn": "Fase",
-  "dueDateColumn": "Fecha de Vencimiento",
+  "dueDateColumn": "Fecha límite",
   "completedDateColumn": "Fecha de Finalización",
   "estimatedTimeColumn": "Tiempo Estimado",
   "overloggedTimeColumn": "Tiempo Excedido",

@@ -18,8 +18,8 @@
   "estimationColumn": "Estimation",
   "startDateColumn": "Date de début",
   "startdateColumn": "Date de début",
-  "dueDateColumn": "Date d'échéance",
-  "duedateColumn": "Date d'échéance",
+  "dueDateColumn": "Date limite",
+  "duedateColumn": "Date limite",
   "completedDateColumn": "Date de fin",
   "completeddateColumn": "Date de fin",
   "createdDateColumn": "Date de création",
@@ -74,11 +74,11 @@
     "deleteConfirmOk": "Supprimer",
     "deleteConfirmCancel": "Annuler"
   },
-  "setDueDate": "Fixer la date d'échéance",
+  "setDueDate": "Fixer la date limite",
   "setStartDate": "Définir la date de début",
-  "clearDueDate": "Effacer la date d'échéance",
+  "clearDueDate": "Effacer la date limite",
   "clearStartDate": "Effacer la date de début",
-  "dueDatePlaceholder": "Date d'échéance",
+  "dueDatePlaceholder": "Date limite",
   "startDatePlaceholder": "Date de début",
   "exampleTasks": {
     "prefix": "par ex.",
@@ -210,5 +210,8 @@
     "completeTaskDependencies": "Veuillez compléter les dépendances des tâches avant de continuer",
     "incompleteDependencies": "Dépendances incomplètes !",
     "someDependenciesNotCompleted": "Certaines tâches n'ont pas été mises à jour. Veuillez vous assurer que toutes les tâches dépendantes sont terminées avant de continuer."
-  }
+  },
+  "pastDateNotAllowed": "Vous ne pouvez pas définir une date dans le passé",
+  "deadlineOverdue": "En retard",
+  "deadlineDueToday": "À rendre aujourd'hui"
 }

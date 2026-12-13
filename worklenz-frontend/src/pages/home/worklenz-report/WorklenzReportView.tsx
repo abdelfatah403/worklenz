@@ -198,7 +198,7 @@ export const WorklenzReportView: React.FC = () => {
           ),
       },
       {
-        title: t('dueDateColumn', { defaultValue: 'Due Date' }),
+        title: t('dueDateColumn', { defaultValue: 'Deadline' }),
         dataIndex: 'end_date',
         key: 'end_date',
         width: 130,

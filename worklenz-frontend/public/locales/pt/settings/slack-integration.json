@@ -103,8 +103,8 @@
       "taskAssigned": "Tarefa atribuída",
       "commentAdded": "Comentário adicionado",
       "statusChanged": "Status alterado",
-      "dueDateChanged": "Data de vencimento alterada",
-      "dueDateReminder": "Lembrete de data de vencimento",
+      "dueDateChanged": "Prazo alterado",
+      "dueDateReminder": "Lembrete de prazo",
       "assigneeChanged": "Responsável alterado",
       "priorityChanged": "Prioridade alterada"
     },

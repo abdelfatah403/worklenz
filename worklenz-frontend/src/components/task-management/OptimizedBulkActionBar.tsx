@@ -48,6 +48,8 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { CrownOutlined } from '@/shared/antd-imports';
 import { Calendar1 } from 'lucide-react';
 import type { Dayjs } from 'dayjs';
+import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
 
 const { Text } = Typography;
 
@@ -192,6 +194,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
   }) => {
     const { t } = useTranslation(['tasks/task-table-bulk-actions', 'task-management']);
     const { t: tCommon } = useTranslation('common');
+    const { rejectPastDate } = usePastTaskDateGuard();
     const dispatch = useAppDispatch();
     const isDarkMode = useSelector((state: RootState) => state.themeReducer?.mode === 'dark');
 
@@ -653,6 +656,8 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     // Due date change handler
     const handleDueDateChange = useCallback(
       async (date: Dayjs | null) => {
+        // A deadline in the past is never sent (the server refuses it too). Clearing is allowed.
+        if (rejectPastDate(date)) return;
         updateLoadingState('dueDate', true);
         try {
           const dateString = date ? date.format('YYYY-MM-DD') : '';
@@ -662,7 +667,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           updateLoadingState('dueDate', false);
         }
       },
-      [onBulkSetDueDate, updateLoadingState]
+      [onBulkSetDueDate, updateLoadingState, rejectPastDate]
     );
 
     const onDueDateDropdownOpenChange = useCallback((open: boolean) => {
@@ -672,6 +677,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     // Start date change handler — NEW
     const handleStartDateChange = useCallback(
       async (date: Dayjs | null) => {
+        if (rejectPastDate(date)) return;
         updateLoadingState('startDate', true);
         try {
           const dateString = date ? date.format('YYYY-MM-DD') : '';
@@ -681,7 +687,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           updateLoadingState('startDate', false);
         }
       },
-      [onBulkSetStartDate, updateLoadingState]
+      [onBulkSetStartDate, updateLoadingState, rejectPastDate]
     );
 
     const onStartDateDropdownOpenChange = useCallback((open: boolean) => {
@@ -932,6 +938,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
                   <DatePicker
                     open
                     onChange={handleStartDateChange}
+                    disabledDate={disablePastTaskDates}
                     style={{ width: '100%' }}
                     getPopupContainer={trigger => trigger.parentElement || document.body}
                     allowClear
@@ -966,7 +973,7 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
           />
 
           {/* Set Due Date */}
-          <Tooltip title={t('SET_DUE_DATE')} placement="top">
+          <Tooltip title={t('SET_DUE_DATE', { defaultValue: 'Set Deadline' })} placement="top">
             <Dropdown
               open={canCreateTask ? dueDateDropdownOpen : false}
               onOpenChange={canCreateTask ? onDueDateDropdownOpenChange : undefined}
@@ -979,10 +986,11 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
                   <DatePicker
                     open
                     onChange={handleDueDateChange}
+                    disabledDate={disablePastTaskDates}
                     style={{ width: '100%' }}
                     getPopupContainer={trigger => trigger.parentElement || document.body}
                     allowClear
-                    placeholder={t('SET_DUE_DATE')}
+                    placeholder={t('SET_DUE_DATE', { defaultValue: 'Set Deadline' })}
                   />
                 </div>
               )}

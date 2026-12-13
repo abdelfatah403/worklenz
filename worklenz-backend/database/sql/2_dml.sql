@@ -113,7 +113,7 @@ BEGIN
 
     INSERT INTO public.pt_statuses (id, name, template_id, category_id)
     VALUES  ('c3242606-5a24-48aa-8320-cc90a05c2589', 'To Do', '39db59be-1dba-448b-87f4-3b955ea699d2', todo_category_id),
-            ('05ed8d04-92b1-4c44-bd06-abee29641f31', 'Doing', '39db59be-1dba-448b-87f4-3b955ea699d2', doing_category_id),
+            ('05ed8d04-92b1-4c44-bd06-abee29641f31', 'Working on it', '39db59be-1dba-448b-87f4-3b955ea699d2', doing_category_id),
             ('66e80bc8-6b29-4e72-a484-1593eb1fb44b', 'Done', '39db59be-1dba-448b-87f4-3b955ea699d2', done_category_id);
 
     INSERT INTO public.pt_tasks (id, name, description, total_minutes, sort_order, priority_id, template_id, parent_task_id, status_id)

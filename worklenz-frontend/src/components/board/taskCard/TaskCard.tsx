@@ -40,6 +40,7 @@ import { SocketEvents } from '@/shared/socket-events';
 import { getUserSession } from '@/utils/session-helper';
 import { safeTextDisplay } from '@/utils/html-entities';
 import { colors } from '@/styles/colors';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
 
 interface taskProps {
   task: IProjectTask;
@@ -297,6 +298,7 @@ const TaskCard: React.FC<taskProps> = ({ task }) => {
               >
                 <div>
                   <DatePicker
+                    disabledDate={disablePastTaskDates}
                     className={`custom-placeholder ${
                       !dueDate
                         ? 'empty-date'

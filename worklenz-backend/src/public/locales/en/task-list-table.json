@@ -15,8 +15,8 @@
   "estimationColumn": "Estimation",
   "startDateColumn": "Start Date",
   "startdateColumn": "Start Date",
-  "dueDateColumn": "Due Date",
-  "duedateColumn": "Due Date",
+  "dueDateColumn": "Deadline",
+  "duedateColumn": "Deadline",
   "completedDateColumn": "Completed Date",
   "completeddateColumn": "Completed Date",
   "createdDateColumn": "Created Date",
@@ -64,11 +64,11 @@
     "delete": "Delete",
     "searchByNameInputPlaceholder": "Search by name"
   },
-  "setDueDate": "Set due date",
+  "setDueDate": "Set deadline",
   "setStartDate": "Set start date",
-  "clearDueDate": "Clear due date",
+  "clearDueDate": "Clear deadline",
   "clearStartDate": "Clear start date",
-  "dueDatePlaceholder": "Due Date",
+  "dueDatePlaceholder": "Deadline",
   "startDatePlaceholder": "Start Date",
 
   "emptyStates": {
@@ -141,5 +141,8 @@
       "dependencies": "Task has dependencies",
       "recurring": "Recurring task"
     }
-  }
+  },
+  "pastDateNotAllowed": "You can't set a date in the past",
+  "deadlineOverdue": "Overdue",
+  "deadlineDueToday": "Due today"
 }

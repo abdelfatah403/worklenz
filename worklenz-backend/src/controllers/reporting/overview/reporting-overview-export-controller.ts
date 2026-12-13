@@ -357,7 +357,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
       { header: "Status", key: "status", width: 20 },
       { header: "Priority", key: "priority", width: 20 },
       { header: "Phase", key: "phase", width: 20 },
-      { header: "Due Date", key: "due_date", width: 20 },
+      { header: "Deadline", key: "due_date", width: 20 },
       { header: "Completed On", key: "completed_on", width: 20 },
       { header: "Days Overdue", key: "days_overdue", width: 20 },
       { header: "Estimated Time", key: "estimated_time", width: 20 },
@@ -386,7 +386,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
     // sheet.mergeCells("A3:D3");
 
     // set table headers
-    sheet.getRow(4).values = ["Task", "Status", "Priority", "Phase", "Due Date", "Completed On", "Days Overdue", "Estimated Time", "Logged Time", "Overlogged Time"];
+    sheet.getRow(4).values = ["Task", "Status", "Priority", "Phase", "Deadline", "Completed On", "Days Overdue", "Estimated Time", "Logged Time", "Overlogged Time"];
     sheet.getRow(4).font = { bold: true };
 
     // set table data
@@ -449,7 +449,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
       { header: "Project", key: "project", width: 20 },
       { header: "Status", key: "status", width: 20 },
       { header: "Priority", key: "priority", width: 20 },
-      { header: "Due Date", key: "due_date", width: 20 },
+      { header: "Deadline", key: "due_date", width: 20 },
       { header: "Completed Date", key: "completed_on", width: 20 },
       { header: "Estimated Time", key: "estimated_time", width: 20 },
       { header: "Logged Time", key: "logged_time", width: 20 },
@@ -477,7 +477,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
     // sheet.mergeCells("A3:D3");
 
     // set table headers
-    sheet.getRow(4).values = ["Task", "Project", "Status", "Priority", "Due Date", "Completed Date", "Estimated Time", "Logged Time", "Overlogged Time"];
+    sheet.getRow(4).values = ["Task", "Project", "Status", "Priority", "Deadline", "Completed Date", "Estimated Time", "Logged Time", "Overlogged Time"];
     sheet.getRow(4).font = { bold: true };
 
     // set table data
@@ -544,7 +544,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
       { header: "Project", key: "project", width: 20 },
       { header: "Status", key: "status", width: 20 },
       { header: "Priority", key: "priority", width: 20 },
-      { header: "Due Date", key: "due_date", width: 20 },
+      { header: "Deadline", key: "due_date", width: 20 },
       { header: "Completed Date", key: "completed_on", width: 20 },
       { header: "Estimated Time", key: "estimated_time", width: 20 },
       { header: "Logged Time", key: "logged_time", width: 20 },
@@ -566,7 +566,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
     sheet.getCell("A2").font = { size: 12 };
 
     // set table headers
-    sheet.getRow(4).values = ["Task", "Project", "Status", "Priority", "Due Date", "Completed Date", "Estimated Time", "Logged Time", "Overlogged Time"];
+    sheet.getRow(4).values = ["Task", "Project", "Status", "Priority", "Deadline", "Completed Date", "Estimated Time", "Logged Time", "Overlogged Time"];
     sheet.getRow(4).font = { bold: true };
 
     // set table data
@@ -620,7 +620,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
       { header: "Project", key: "project", width: 20 },
       { header: "Status", key: "status", width: 20 },
       { header: "Priority", key: "priority", width: 20 },
-      { header: "Due Date", key: "due_date", width: 20 },
+      { header: "Deadline", key: "due_date", width: 20 },
       { header: "Completed Date", key: "completed_on", width: 20 },
       { header: "Estimated Time", key: "estimated_time", width: 20 },
       { header: "Logged Time", key: "logged_time", width: 20 },
@@ -648,7 +648,7 @@ export default class ReportingOverviewExportController extends ReportingOverview
     // sheet.mergeCells("A3:D3");
 
     // set table headers
-    sheet.getRow(4).values = ["Task", "Project", "Status", "Priority", "Due Date", "Completed Date", "Estimated Time", "Logged Time", "Overlogged Time"];
+    sheet.getRow(4).values = ["Task", "Project", "Status", "Priority", "Deadline", "Completed Date", "Estimated Time", "Logged Time", "Overlogged Time"];
     sheet.getRow(4).font = { bold: true };
 
     // set table data

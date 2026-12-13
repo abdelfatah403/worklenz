@@ -16,7 +16,7 @@
       "title": "Prioridad cambiada"
     },
     "due_date_changed": {
-      "title": "Fecha de vencimiento cambiada"
+      "title": "Fecha límite cambiada"
     },
     "task_updated": {
       "title": "Tarea actualizada"
@@ -35,11 +35,11 @@
     "status": "📊 Estado",
     "currentStatus": "📊 Estado actual",
     "priority": "Prioridad",
-    "dueDate": "Fecha de vencimiento",
+    "dueDate": "Fecha límite",
     "assignees": "👥 Asignados",
     "comment": "Comentario",
     "priorityChanged": "🔺 Prioridad cambiada",
-    "dueDateChanged": "📅 Fecha de vencimiento cambiada",
+    "dueDateChanged": "📅 Fecha límite cambiada",
     "updatedByWithUser": "Actualizado por {{user}}"
   },
   "teams": {
@@ -52,7 +52,7 @@
     "updatedBy": "Actualizado por",
     "status": "Estado",
     "priority": "Prioridad",
-    "dueDate": "Fecha de vencimiento",
+    "dueDate": "Fecha límite",
     "previousStatus": "Estado anterior",
     "newStatus": "Nuevo estado",
     "previousPriority": "Prioridad anterior",

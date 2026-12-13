@@ -50,8 +50,8 @@
   "estimationColumn": "Vlerësimi",
   "startDateColumn": "Data e Fillimit",
   "startdateColumn": "Data e Fillimit",
-  "dueDateColumn": "Data e Afatit",
-  "duedateColumn": "Data e Afatit",
+  "dueDateColumn": "Afati",
+  "duedateColumn": "Afati",
   "completedDateColumn": "Data e Përfundimit",
   "completeddateColumn": "Data e Përfundimit",
   "createdDateColumn": "Data e Krijimit",
@@ -122,11 +122,11 @@
     "deleteConfirmCancel": "Anulo",
     "moveToProject": "Zhvendos në projekt"
   },
-  "setDueDate": "Cakto datën e afatit",
+  "setDueDate": "Cakto afatin",
   "setStartDate": "Cakto datën e fillimit",
-  "clearDueDate": "Pastro datën e afatit",
+  "clearDueDate": "Pastro afatin",
   "clearStartDate": "Pastro datën e fillimit",
-  "dueDatePlaceholder": "Data e afatit",
+  "dueDatePlaceholder": "Afati",
   "startDatePlaceholder": "Data e fillimit",
   "exampleTasks": {
     "prefix": "p.sh.",
@@ -395,5 +395,8 @@
     "completedWithWarnings": "Detyrat u zhvendosën me {{count}} paralajmërime. Kontrollo projektin e destinacionit.",
     "completed": "Detyrat u zhvendosën me sukses.",
     "moveFailed": "Detyrat nuk u zhvendosën. Provo përsëri."
-  }
+  },
+  "pastDateNotAllowed": "Nuk mund të caktoni një datë në të kaluarën",
+  "deadlineOverdue": "Me vonesë",
+  "deadlineDueToday": "Afati është sot"
 }

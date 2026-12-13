@@ -36,7 +36,7 @@
     "statusChanged": "Status geändert",
     "taskCompleted": "Aufgabe abgeschlossen",
     "commentAdded": "Kommentar hinzugefügt",
-    "dueDateChanged": "Fälligkeitsdatum geändert"
+    "dueDateChanged": "Frist geändert"
   },
   "validation": {
     "selectChannel": "Bitte wählen Sie einen Slack-Kanal aus",

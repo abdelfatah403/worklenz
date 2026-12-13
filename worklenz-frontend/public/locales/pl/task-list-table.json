@@ -395,5 +395,8 @@
     "completedWithWarnings": "Przeniesiono zadania z {{count}} ostrzeżeniami mapowania. Sprawdź projekt docelowy.",
     "completed": "Zadania zostały przeniesione.",
     "moveFailed": "Nie można przenieść zadań. Spróbuj ponownie."
-  }
+  },
+  "pastDateNotAllowed": "Nie można ustawić daty z przeszłości",
+  "deadlineOverdue": "Po terminie",
+  "deadlineDueToday": "Termin dzisiaj"
 }

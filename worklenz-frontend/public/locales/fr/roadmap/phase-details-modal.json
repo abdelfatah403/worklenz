@@ -34,9 +34,9 @@
     "noTasks": "Aucune tâche dans cette phase",
     "priority": "Priorité",
     "assignees": "Destinataires",
-    "dueDate": "Date d'échéance",
+    "dueDate": "Date limite",
     "startDate": "Date de début",
     "noAssignees": "Non attribué",
-    "noDueDate": "Pas de date d'échéance"
+    "noDueDate": "Pas de date limite"
   }
 }

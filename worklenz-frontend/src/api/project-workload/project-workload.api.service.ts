@@ -69,7 +69,7 @@ export const normalizeMemberTasks = (rawTasks: any, member: any): ITaskAllocatio
       endDate: base.end_date ? String(base.end_date).split('T')[0] : '',
       priority: base.priority_name || 'Medium',
       priorityColor: base.priority_color || '#1890ff',
-      status: base.status_name || 'In Progress',
+      status: base.status_name || 'Working on it',
       statusColor: base.status_color || '#52c41a',
       completionPercentage: 0,
       entryType: base.entry_type,
@@ -171,7 +171,7 @@ const transformToWorkloadData = (data: any): IWorkloadData => {
             endDate: endDateStr,
             priority: task.priority_name || 'Medium',
             priorityColor: task.priority_color || '#1890ff',
-            status: task.status_name || 'In Progress',
+            status: task.status_name || 'Working on it',
             statusColor: task.status_color || '#52c41a',
             completionPercentage: 0,
           });

@@ -66,7 +66,7 @@ const HomeStatCards: React.FC<HomeStatCardsProps> = ({ period }) => {
 
   const periodWord = period === 'today' ? 'today' : 'this week';
   const tasksTooltip = t('statCards.tasksTooltip', { periodWord, defaultValue: 'Total tasks assigned for {{periodWord}}.' });
-  const overdueTooltip = t('statCards.overdueTooltip', { defaultValue: 'Tasks past their due date.' });
+  const overdueTooltip = t('statCards.overdueTooltip', { defaultValue: 'Tasks past their deadline.' });
   const completedTooltip = t('statCards.completedTooltip', { periodWord, defaultValue: 'Tasks completed {{periodWord}}.' });
   const focusTimeTooltip = t('statCards.focusTimeTooltip', { periodWord, defaultValue: 'Time spent on tasks {{periodWord}}.' });
 

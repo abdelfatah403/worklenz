@@ -24,7 +24,7 @@
     "tasksCompletedEarly": "Vorzeitig abgeschlossene Aufgaben",
     "tasksCompletedLate": "Verspätet abgeschlossene Aufgaben",
     "overLoggedTasksTooltip": "Aufgaben, bei denen mehr Zeit erfasst wurde als geschätzt",
-    "overdueTasksTooltip": "Aufgaben, deren Fälligkeitsdatum überschritten wurde"
+    "overdueTasksTooltip": "Aufgaben, deren Frist überschritten wurde"
   },
   "common": {
     "seeAll": "Alle anzeigen",
@@ -33,7 +33,7 @@
     "completedTasks": "Abgeschlossene Aufgaben",
     "incompleteTasks": "Unvollständige Aufgaben",
     "overdueTasks": "Überfällige Aufgaben",
-    "overdueTasksTooltip": "Aufgaben, deren Fälligkeitsdatum überschritten wurde",
+    "overdueTasksTooltip": "Aufgaben, deren Frist überschritten wurde",
     "totalLoggedHoursTooltip": "Zeitschätzung und erfasste Zeit für Aufgaben.",
     "includeArchivedTasks": "Archivierte Aufgaben einbeziehen",
     "export": "Exportieren",

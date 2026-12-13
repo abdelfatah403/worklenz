@@ -768,7 +768,7 @@ const PhaseDetailsModal: React.FC<PhaseDetailsModalProps> = ({
                               >
                                 {dayjs(task.end_date).isValid()
                                   ? dayjs(task.end_date).format('MMM DD')
-                                  : 'No due date'}
+                                  : 'No deadline'}
                               </Text>
                             </div>
                           ) : (

@@ -117,7 +117,7 @@ const HomeMyTasksView: React.FC = () => {
     'assigned-by-me': t('tasks.assignedByMe', { defaultValue: 'Assigned by me' }),
     overdue: t('tasks.overdue', { defaultValue: 'Overdue' }),
     unassigned: t('myTasksView.sideUnassigned', { defaultValue: 'Unassigned' }),
-    'no-due': t('tasks.noDueDate', { defaultValue: 'No due date' }),
+    'no-due': t('tasks.noDueDate', { defaultValue: 'No deadline' }),
   }), [t]);
 
   // A link can open this page on one of the side filters, e.g. `?filter=assigned-by-me`.
@@ -499,7 +499,7 @@ const HomeMyTasksView: React.FC = () => {
       },
       {
         key: 'due',
-        title: renderSortableTitle(t('myTasksView.columnDue', { defaultValue: 'Due Date' }), 'end_date'),
+        title: renderSortableTitle(t('myTasksView.columnDue', { defaultValue: 'Deadline' }), 'end_date'),
         width: '13%',
         render: (_, record) => <HomeTasksDatePicker record={record} />,
       },

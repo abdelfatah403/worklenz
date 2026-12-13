@@ -16,7 +16,7 @@
       "title": "Priority Changed"
     },
     "due_date_changed": {
-      "title": "Due Date Changed"
+      "title": "Deadline Changed"
     },
     "task_updated": {
       "title": "Task Updated"
@@ -35,11 +35,11 @@
     "status": "📊 Status",
     "currentStatus": "📊 Current Status",
     "priority": "Priority",
-    "dueDate": "Due Date",
+    "dueDate": "Deadline",
     "assignees": "👥 Assignees",
     "comment": "Comment",
     "priorityChanged": "🔺 Priority Changed",
-    "dueDateChanged": "📅 Due Date Changed",
+    "dueDateChanged": "📅 Deadline Changed",
     "updatedByWithUser": "Updated by {{user}}"
   },
   "teams": {
@@ -52,7 +52,7 @@
     "updatedBy": "Updated By",
     "status": "Status",
     "priority": "Priority",
-    "dueDate": "Due Date",
+    "dueDate": "Deadline",
     "previousStatus": "Previous Status",
     "newStatus": "New Status",
     "previousPriority": "Previous Priority",

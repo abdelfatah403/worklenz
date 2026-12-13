@@ -210,7 +210,7 @@ const LastUpdatedTasks = () => {
     },
     {
       key: 'dueDate',
-      title: t('common.dueDate', { defaultValue: 'Due Date' }),
+      title: t('common.dueDate', { defaultValue: 'Deadline' }),
       dataIndex: 'end_date',
       render: (_: any, record: IInsightTasks) => (
         <Typography.Text>

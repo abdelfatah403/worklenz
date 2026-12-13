@@ -36,7 +36,7 @@
     "statusChanged": "Stan zmieniony",
     "taskCompleted": "Zadanie ukończone",
     "commentAdded": "Komentarz dodano",
-    "dueDateChanged": "Zmieniono termin płatności"
+    "dueDateChanged": "Zmieniono termin"
   },
   "validation": {
     "selectChannel": "Wybierz kanał Slack",

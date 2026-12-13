@@ -8,7 +8,10 @@ import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { getUserSession } from '@/utils/session-helper';
-import { getDueDateStatus, getDueDateColor, getDueDateAriaLabel } from '@/utils/dueDateColorHelper';
+import { getDueDateStatus, getDueDateAriaLabel } from '@/utils/dueDateColorHelper';
+import { useDeadlineColors } from '@/components/task-deadline/deadline-colors';
+import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
+import { getDeadlineState, withPastDatesDisabled } from '@/utils/task-date-rules';
 import './home-tasks-date-picker.css';
 
 // Extend dayjs with the calendar plugin
@@ -21,6 +24,8 @@ type HomeTasksDatePickerProps = {
 const HomeTasksDatePicker = ({ record }: HomeTasksDatePickerProps) => {
   const { socket } = useSocket();
   const { t } = useTranslation('home');
+  const { rejectPastDate } = usePastTaskDateGuard();
+  const deadlineColors = useDeadlineColors();
 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -38,6 +43,8 @@ const HomeTasksDatePicker = ({ record }: HomeTasksDatePickerProps) => {
   }, [initialDate]);
 
   const handleEndDateChanged = (value: Dayjs | null, task: IProjectTask) => {
+    // A new deadline in the past is never sent (the server refuses it too). Clearing is allowed.
+    if (rejectPastDate(value, selectedDate)) return;
     setSelectedDate(value);
     if (!task.id) return;
 
@@ -68,7 +75,13 @@ const HomeTasksDatePicker = ({ record }: HomeTasksDatePickerProps) => {
 
   // Get due date status and color
   const dueDateStatus = useMemo(() => getDueDateStatus(selectedDate), [selectedDate]);
-  const dueDateColor = useMemo(() => getDueDateColor(dueDateStatus), [dueDateStatus]);
+  // Same Deadline colours as the task list, drawer and board (accent / today / overdue / done).
+  const isDone = !!record.status_category?.is_done || !!record.completed_at;
+  const dueDateColor = useMemo(
+    () =>
+      selectedDate ? deadlineColors.tones[getDeadlineState(selectedDate, isDone)].color : undefined,
+    [selectedDate, isDone, deadlineColors]
+  );
   const ariaLabel = useMemo(() => getDueDateAriaLabel(dueDateStatus), [dueDateStatus]);
 
   // Apply color directly to input element after render
@@ -99,10 +112,10 @@ const HomeTasksDatePicker = ({ record }: HomeTasksDatePickerProps) => {
       <DatePicker
         className="due-date-picker"
         allowClear
-        disabledDate={
+        disabledDate={withPastDatesDisabled(
           record.start_date ? current => current.isBefore(dayjs(record.start_date)) : undefined
-        }
-        placeholder={t('tasks.dueDatePlaceholder')}
+        )}
+        placeholder={t('tasks.dueDatePlaceholder', { defaultValue: 'Set Deadline' })}
         value={selectedDate}
         onChange={value => handleEndDateChanged(value || null, record || null)}
         format={value => getFormattedDate(value)}

@@ -16,7 +16,7 @@
       "title": "Priorität geändert"
     },
     "due_date_changed": {
-      "title": "Fälligkeitsdatum geändert"
+      "title": "Frist geändert"
     },
     "task_updated": {
       "title": "Aufgabe aktualisiert"
@@ -35,11 +35,11 @@
     "status": "📊 Status",
     "currentStatus": "📊 Aktueller Status",
     "priority": "Priorität",
-    "dueDate": "Fälligkeitsdatum",
+    "dueDate": "Frist",
     "assignees": "👥 Zugewiesene",
     "comment": "Kommentar",
     "priorityChanged": "🔺 Priorität geändert",
-    "dueDateChanged": "📅 Fälligkeitsdatum geändert",
+    "dueDateChanged": "📅 Frist geändert",
     "updatedByWithUser": "Aktualisiert von {{user}}"
   },
   "teams": {
@@ -52,7 +52,7 @@
     "updatedBy": "Aktualisiert von",
     "status": "Status",
     "priority": "Priorität",
-    "dueDate": "Fälligkeitsdatum",
+    "dueDate": "Frist",
     "previousStatus": "Vorheriger Status",
     "newStatus": "Neuer Status",
     "previousPriority": "Vorherige Priorität",

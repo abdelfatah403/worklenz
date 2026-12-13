@@ -19,7 +19,7 @@ const AllTasksShowFieldsDropdown = () => {
     { key: 'priority', label: t('priorityColumn', { defaultValue: 'Priority' }) },
     { key: 'assignees', label: t('assigneesColumn', { defaultValue: 'Assignees' }) },
     { key: 'startDate', label: t('startDateColumn', { defaultValue: 'Start Date' }) },
-    { key: 'dueDate', label: t('dueDateColumn', { defaultValue: 'Due Date' }) },
+    { key: 'dueDate', label: t('dueDateColumn', { defaultValue: 'Deadline' }) },
     { key: 'createdDate', label: t('createdDateColumn', { defaultValue: 'Created' }) },
     { key: 'completedDate', label: t('completedDateColumn', { defaultValue: 'Completed' }) },
     { key: 'lastUpdated', label: t('lastUpdatedColumn', { defaultValue: 'Last Updated' }) },

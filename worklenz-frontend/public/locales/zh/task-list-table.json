@@ -395,5 +395,8 @@
     "completedWithWarnings": "任务已移动，存在 {{count}} 条映射警告。请检查目标项目。",
     "completed": "任务已成功移动。",
     "moveFailed": "无法移动任务，请重试。"
-  }
+  },
+  "pastDateNotAllowed": "不能设置过去的日期",
+  "deadlineOverdue": "已逾期",
+  "deadlineDueToday": "今天到期"
 }

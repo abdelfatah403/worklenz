@@ -16,7 +16,7 @@
       "title": "Priorité modifiée"
     },
     "due_date_changed": {
-      "title": "Date d'échéance modifiée"
+      "title": "Date limite modifiée"
     },
     "task_updated": {
       "title": "Tâche mise à jour"
@@ -35,11 +35,11 @@
     "status": "📊 Statut",
     "currentStatus": "📊 Statut actuel",
     "priority": "Priorité",
-    "dueDate": "Date d'échéance",
+    "dueDate": "Date limite",
     "assignees": "👥 Assignés",
     "comment": "Commentaire",
     "priorityChanged": "🔺 Priorité modifiée",
-    "dueDateChanged": "📅 Date d'échéance modifiée",
+    "dueDateChanged": "📅 Date limite modifiée",
     "updatedByWithUser": "Mis à jour par {{user}}"
   },
   "teams": {
@@ -52,7 +52,7 @@
     "updatedBy": "Mis à jour par",
     "status": "Statut",
     "priority": "Priorité",
-    "dueDate": "Date d'échéance",
+    "dueDate": "Date limite",
     "previousStatus": "Statut précédent",
     "newStatus": "Nouveau statut",
     "previousPriority": "Priorité précédente",

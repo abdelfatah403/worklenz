@@ -129,7 +129,7 @@ export const CSV_COLUMN_ALIASES: Record<string, string[]> = {
   timeTracking: ['time tracking', 'time spent', 'time logged'],
   estimation: ['estimate', 'estimation', 'story points', 'points'],
   startDate: ['start date', 'started'],
-  dueDate: ['due date', 'due'],
+  dueDate: ['due date', 'due', 'deadline'],
   dueTime: ['due time'],
   completedDate: ['completed', 'completed date'],
   createdDate: ['created', 'created date'],

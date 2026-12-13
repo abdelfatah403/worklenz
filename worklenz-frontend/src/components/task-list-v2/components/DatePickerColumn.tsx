@@ -6,6 +6,9 @@ import { Task } from '@/types/task-management.types';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { useTranslation } from 'react-i18next';
+import { DeadlineDate } from '@/components/task-deadline/DeadlineDate';
+import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
+import { withPastDatesDisabled } from '@/utils/task-date-rules';
 
 interface DatePickerColumnProps {
   width: string;
@@ -33,6 +36,7 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
   }) => {
     const { socket, connected } = useSocket();
     const { t } = useTranslation('task-list-table');
+    const { rejectPastDate } = usePastTaskDateGuard();
 
     // Local state for optimistic UI — prevents snap-back on controlled DatePicker
     const [localDate, setLocalDate] = useState<dayjs.Dayjs | null>(dateValue ?? null);
@@ -61,11 +65,8 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
     };
 
     const disabledEndDate = (current: dayjs.Dayjs) => {
-      // Due date cannot be before start date.
-      // If there is no valid start date, this component does not impose
-      // any additional constraint (e.g. no "no past due date" restriction) —
-      // that would be a different product rule than the invariant being
-      // enforced here (end date >= start date).
+      // Deadline cannot be before start date. Past days are disabled separately
+      // (withPastDatesDisabled below) for both fields.
       if (isValidStartDate && current && startDayjs) {
         return current.startOf('day').isBefore(startDayjs.startOf('day'));
       }
@@ -76,6 +77,9 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
     const handleDateChange = useCallback(
       (date: dayjs.Dayjs | null) => {
         if (!connected || !socket) return;
+
+        // A new date in the past is never sent (the server refuses it too). Clearing is allowed.
+        if (rejectPastDate(date, dateValue)) return;
 
         // Optimistic update immediately
         setLocalDate(date);
@@ -99,7 +103,7 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
         // Close the date picker after selection
         onActiveDatePickerChange(null);
       },
-      [connected, socket, task.id, field, onActiveDatePickerChange]
+      [connected, socket, task.id, field, onActiveDatePickerChange, dateValue, rejectPastDate]
     );
 
     // Handle clear date — use onMouseDown + preventDefault to fire before
@@ -119,9 +123,11 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
     }, [field, onActiveDatePickerChange]);
 
     const isActive = activeDatePicker === field;
-    const placeholder = field === 'dueDate' ? t('dueDatePlaceholder', { defaultValue: 'Due Date' }) : t('startDatePlaceholder', { defaultValue: 'Start Date' });
-    const clearTitle = field === 'dueDate' ? t('clearDueDate', { defaultValue: 'Clear due date' }) : t('clearStartDate', { defaultValue: 'Clear start date' });
-    const setTitle = field === 'dueDate' ? t('setDueDate', { defaultValue: 'Set due date' }) : t('setStartDate', { defaultValue: 'Set start date' });
+    // A finished task's deadline is shown muted, never as overdue.
+    const isDone = task.status === 'done' || !!task.completedAt;
+    const placeholder = field === 'dueDate' ? t('dueDatePlaceholder', { defaultValue: 'Deadline' }) : t('startDatePlaceholder', { defaultValue: 'Start Date' });
+    const clearTitle = field === 'dueDate' ? t('clearDueDate', { defaultValue: 'Clear deadline' }) : t('clearStartDate', { defaultValue: 'Clear start date' });
+    const setTitle = field === 'dueDate' ? t('setDueDate', { defaultValue: 'Set deadline' }) : t('setStartDate', { defaultValue: 'Set start date' });
 
     return (
       <div
@@ -136,9 +142,9 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
               value={localDate}
               onChange={handleDateChange}
               placeholder={placeholder}
-              disabledDate={(current: dayjs.Dayjs) => 
-                field === 'startDate' ? disabledStartDate(current) : disabledEndDate(current)
-              }
+              disabledDate={withPastDatesDisabled(
+                field === 'startDate' ? disabledStartDate : disabledEndDate
+              )}
               allowClear={false}
               suffixIcon={null}
               open={true}
@@ -178,7 +184,9 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
               handleOpenDatePicker();
             }}
           >
-            {localDate ? (
+            {localDate && field === 'dueDate' ? (
+              <DeadlineDate date={localDate} isDone={isDone} />
+            ) : localDate ? (
               <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                 {localDate.format('MMM DD, YYYY')}
               </span>

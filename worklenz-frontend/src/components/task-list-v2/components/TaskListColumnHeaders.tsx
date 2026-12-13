@@ -14,6 +14,7 @@ import { AddCustomColumnButton, CustomColumnHeader } from './CustomColumnCompone
 import type { ColumnConfig } from '../constants/columns';
 import { isTaskListProfilingEnabled, recordTaskListRender } from '../task-list-profiling';
 import { useColumnResize } from '../hooks/useColumnResize';
+import { useDeadlineColors } from '@/components/task-deadline/deadline-colors';
 
 interface TaskListColumnHeadersProps {
   visibleColumns: ColumnConfig[];
@@ -46,6 +47,7 @@ export const TaskListColumnHeaders = React.memo((props: TaskListColumnHeadersPro
     isGuest,
   } = props;
   const { t } = useTranslation('task-list-table');
+  const deadlineColors = useDeadlineColors();
   const { handleResizeKeyDown, handleResizeMouseDown } = useColumnResize(props);
   const reorderableColumnIds = useMemo(
     () => visibleColumns.filter(column => !column.isSticky).map(column => column.id),
@@ -167,7 +169,10 @@ export const TaskListColumnHeaders = React.memo((props: TaskListColumnHeadersPro
                         paddingRight: '20px',
                         flex: 1,
                         cursor: !column.isSticky ? 'grab' : 'default',
+                        // The Deadline column has its own accent so it stands out from Start Date.
+                        ...(column.id === 'dueDate' && { color: deadlineColors.accent }),
                       }}
+                      data-deadline-header={column.id === 'dueDate' ? 'true' : undefined}
                     >
                       {t(column.label || '', { defaultValue: column.label || '' })}
                     </span>

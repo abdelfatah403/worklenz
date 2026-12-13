@@ -103,8 +103,8 @@
       "taskAssigned": "Aufgabe zugewiesen",
       "commentAdded": "Kommentar hinzugefügt",
       "statusChanged": "Status geändert",
-      "dueDateChanged": "Fälligkeitsdatum geändert",
-      "dueDateReminder": "Fälligkeits-Erinnerung",
+      "dueDateChanged": "Frist geändert",
+      "dueDateReminder": "Frist-Erinnerung",
       "assigneeChanged": "Zuständiger geändert",
       "priorityChanged": "Priorität geändert"
     },

@@ -27,7 +27,7 @@ const DEFAULT_FIELDS: TaskListField[] = [
   { key: 'TIME_TRACKING', label: 'Time', visible: true, order: 9 },
   { key: 'ESTIMATION', label: 'Estimation', visible: false, order: 10 },
   { key: 'START_DATE', label: 'Start Date', visible: false, order: 11 },
-  { key: 'DUE_DATE', label: 'Due Date', visible: true, order: 12 },
+  { key: 'DUE_DATE', label: 'Deadline', visible: true, order: 12 },
   { key: 'DUE_TIME', label: 'Due Time', visible: false, order: 13 },
   { key: 'COMPLETED_DATE', label: 'Completed Date', visible: false, order: 14 },
   { key: 'CREATED_DATE', label: 'Created Date', visible: false, order: 15 },

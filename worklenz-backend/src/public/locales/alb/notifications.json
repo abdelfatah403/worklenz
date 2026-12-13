@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "Afati është sot: <b>{{task}}</b> në <b>{{project}}</b> duhet të përfundojë më <b>{{due}}</b> (caktuar për <b>{{assignee}}</b>)",
   "deadlinePassed": "Afati kaloi: <b>{{task}}</b> në <b>{{project}}</b> duhej të përfundonte më <b>{{due}}</b> dhe nuk është kryer",
   "deadlinePassedFor": "Afati kaloi: <b>{{task}}</b> në <b>{{project}}</b> duhej të përfundonte më <b>{{due}}</b> dhe nuk është kryer (caktuar për <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "Nuk mund të caktoni një datë në të kaluarën",
   "security": {
     "invitationLimit": "Kjo hapësirë pune ka arritur kufirin e sigurisë për ftesat. Ju lutemi provoni përsëri më vonë.",
     "invitationsPaused": "Ftesat janë pezulluar përkohësisht. Ju lutemi kontaktoni administratorin tuaj.",

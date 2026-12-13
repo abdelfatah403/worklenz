@@ -17,6 +17,7 @@ import {
   roadmapExportFileName,
 } from "../services/roadmap/roadmap-export";
 import { RoadmapExportBusyError, runRoadmapExport } from "../services/roadmap/roadmap-export-runner";
+import { checkTaskDatesNotInPast } from "../shared/task-past-date-guard";
 
 export default class GanttController extends WorklenzControllerBase {
   @HandleExceptions()
@@ -357,7 +358,17 @@ export default class GanttController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async updateTaskDates(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const { task_id, start_date, end_date } = req.body;
-    
+
+    // A drag cannot move a date to a day before today (dates that stay where they are may be in the past).
+    const pastDate = await checkTaskDatesNotInPast({
+      userId: req.user?.id,
+      taskIds: [task_id],
+      dates: { start_date, end_date },
+    });
+    if (pastDate) {
+      return res.status(200).send(new ServerResponse(false, null, pastDate.message));
+    }
+
     const q = `
       UPDATE tasks 
       SET start_date = $2, end_date = $3, updated_at = NOW()
@@ -388,6 +399,16 @@ export default class GanttController extends WorklenzControllerBase {
       if (!validation.rows[0]?.status_valid || !validation.rows[0]?.phase_valid) {
         return res.status(400).send(new ServerResponse(false, null, "Status and phase must belong to the project"));
       }
+    }
+
+    // A new task cannot be given a start date or deadline before today.
+    const pastDate = await checkTaskDatesNotInPast({
+      userId: req.user?.id,
+      projectId: project_id,
+      dates: { start_date, end_date },
+    });
+    if (pastDate) {
+      return res.status(200).send(new ServerResponse(false, null, pastDate.message));
     }
 
     // Get default status if not provided

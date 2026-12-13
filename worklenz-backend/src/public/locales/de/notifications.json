@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "Heute fällig: <b>{{task}}</b> in <b>{{project}}</b> ist fällig am <b>{{due}}</b> (zugewiesen an <b>{{assignee}}</b>)",
   "deadlinePassed": "Frist überschritten: <b>{{task}}</b> in <b>{{project}}</b> war fällig am <b>{{due}}</b> und ist nicht erledigt",
   "deadlinePassedFor": "Frist überschritten: <b>{{task}}</b> in <b>{{project}}</b> war fällig am <b>{{due}}</b> und ist nicht erledigt (zugewiesen an <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "Sie können kein Datum in der Vergangenheit festlegen",
   "security": {
     "invitationLimit": "Dieser Arbeitsbereich hat das Sicherheitslimit für Einladungen erreicht. Bitte versuchen Sie es später erneut.",
     "invitationsPaused": "Einladungen sind vorübergehend pausiert. Bitte wenden Sie sich an Ihren Administrator.",

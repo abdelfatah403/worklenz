@@ -96,7 +96,7 @@ describe('HomeAssignedByMeWidget', () => {
       'Task Name',
       'Assignee',
       'Project',
-      'Due Date',
+      'Deadline',
     ]);
 
     const first = screen.getByText('Task 1').closest('tr') as HTMLElement;

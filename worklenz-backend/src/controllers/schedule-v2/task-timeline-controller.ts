@@ -7,6 +7,7 @@ import WorklenzControllerBase from "../worklenz-controller-base";
 import { getColor } from "../../shared/utils";
 import { SocketEvents } from "../../socket.io/events";
 import { IO } from "../../shared/io";
+import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 import { buildPrivilegedWorkspaceRoleExemptSql } from "../../shared/assignee-task-scope";
 
 // Subtasks (no longer excluded — see getTasksForTimeline) roughly double the row
@@ -205,6 +206,16 @@ export default class TaskTimelineController extends WorklenzControllerBase {
         // Validate date range
         if (start_date && end_date && new Date(end_date) < new Date(start_date)) {
             return res.status(400).send(new ServerResponse(false, null, "End date must be after start date"));
+        }
+
+        // A drag cannot move a date to a day before today (dates that stay where they are may be in the past).
+        const pastDate = await checkTaskDatesNotInPast({
+            userId: req.user?.id,
+            taskIds: [taskId],
+            dates: { start_date, end_date }
+        });
+        if (pastDate) {
+            return res.status(400).send(new ServerResponse(false, null, pastDate.message));
         }
 
         // Update task dates

@@ -50,8 +50,8 @@
   "estimationColumn": "Estimation",
   "startDateColumn": "Start Date",
   "startdateColumn": "Start Date",
-  "dueDateColumn": "Due Date",
-  "duedateColumn": "Due Date",
+  "dueDateColumn": "Deadline",
+  "duedateColumn": "Deadline",
   "completedDateColumn": "Completed Date",
   "completeddateColumn": "Completed Date",
   "createdDateColumn": "Created Date",
@@ -122,11 +122,11 @@
     "deleteConfirmCancel": "Cancel",
     "moveToProject": "Move to project"
   },
-  "setDueDate": "Set due date",
+  "setDueDate": "Set deadline",
   "setStartDate": "Set start date",
-  "clearDueDate": "Clear due date",
+  "clearDueDate": "Clear deadline",
   "clearStartDate": "Clear start date",
-  "dueDatePlaceholder": "Due Date",
+  "dueDatePlaceholder": "Deadline",
   "startDatePlaceholder": "Start Date",
   "exampleTasks": {
     "prefix": "e.g.",
@@ -392,5 +392,8 @@
     "completedWithWarnings": "Tasks moved with {{count}} mapping warnings. Review the destination project.",
     "completed": "Tasks moved successfully.",
     "moveFailed": "Could not move tasks. Please try again."
-  }
+  },
+  "pastDateNotAllowed": "You can't set a date in the past",
+  "deadlineOverdue": "Overdue",
+  "deadlineDueToday": "Due today"
 }

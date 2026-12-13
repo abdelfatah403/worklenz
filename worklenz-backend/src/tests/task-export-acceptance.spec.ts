@@ -121,7 +121,7 @@ describe("TE-34: CSV correctness (Acceptance Criteria)", () => {
       "Reporter",
       "Labels",
       "Start Date",
-      "Due Date",
+      "Deadline",
       "Completed Date",
       "Estimated Time",
       "Time Spent",

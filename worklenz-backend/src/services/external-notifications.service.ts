@@ -114,7 +114,7 @@ export class ExternalNotificationsService {
                          notificationType === "task_completed" ? "Task Completed" :
                          notificationType === "comment_added" ? "Comment Added" :
                          notificationType === "priority_changed" ? "Priority Changed" :
-                         notificationType === "due_date_changed" ? "Due Date Changed" :
+                         notificationType === "due_date_changed" ? "Deadline Changed" :
                          notificationType === "task_updated" ? "Task Updated" : "Task Status Changed";
 
     const title = t(`slack.${titleKey}.title`, { defaultValue: defaultTitle });
@@ -218,7 +218,7 @@ export class ExternalNotificationsService {
     } else if (notificationType === "due_date_changed") {
       fields.push({
         type: "mrkdwn",
-        text: `*${t("slack.dueDateChanged", { defaultValue: "📅 Due Date Changed" })}*\n${t("slack.updatedByWithUser", { user: userName, defaultValue: `Updated by ${userName}` })}`
+        text: `*${t("slack.dueDateChanged", { defaultValue: "📅 Deadline Changed" })}*\n${t("slack.updatedByWithUser", { user: userName, defaultValue: `Updated by ${userName}` })}`
       });
     } else if (notificationType === "task_updated") {
       fields.push({
@@ -310,7 +310,7 @@ export class ExternalNotificationsService {
                          notificationType === "task_completed" ? "Task Completed" :
                          notificationType === "comment_added" ? "Comment Added" :
                          notificationType === "priority_changed" ? "Priority Changed" :
-                         notificationType === "due_date_changed" ? "Due Date Changed" :
+                         notificationType === "due_date_changed" ? "Deadline Changed" :
                          notificationType === "task_updated" ? "Task Updated" : "Task Status Changed";
 
     const title = t(`slack.${titleKey}.title`, { defaultValue: defaultTitle });
@@ -368,7 +368,7 @@ export class ExternalNotificationsService {
       });
     } else if (notificationType === "due_date_changed") {
       facts.push({
-        title: `${t("teams.dueDate", { defaultValue: "Due Date" })}:`,
+        title: `${t("teams.dueDate", { defaultValue: "Deadline" })}:`,
         value: t("slack.updatedByWithUser", { user: userName, defaultValue: `Updated by ${userName}` })
       });
     } else if (notificationType === "task_updated") {

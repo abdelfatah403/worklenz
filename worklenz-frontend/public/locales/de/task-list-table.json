@@ -50,8 +50,8 @@
   "estimationColumn": "Schätzung",
   "startDateColumn": "Startdatum",
   "startdateColumn": "Startdatum",
-  "dueDateColumn": "Fälligkeitsdatum",
-  "duedateColumn": "Fälligkeitsdatum",
+  "dueDateColumn": "Frist",
+  "duedateColumn": "Frist",
   "completedDateColumn": "Abschlussdatum",
   "completeddateColumn": "Abschlussdatum",
   "createdDateColumn": "Erstellungsdatum",
@@ -122,11 +122,11 @@
     "deleteConfirmCancel": "Abbrechen",
     "moveToProject": "In Projekt verschieben"
   },
-  "setDueDate": "Fälligkeitsdatum festlegen",
+  "setDueDate": "Frist festlegen",
   "setStartDate": "Startdatum festlegen",
-  "clearDueDate": "Fälligkeitsdatum löschen",
+  "clearDueDate": "Frist löschen",
   "clearStartDate": "Startdatum löschen",
-  "dueDatePlaceholder": "Fälligkeitsdatum",
+  "dueDatePlaceholder": "Frist",
   "startDatePlaceholder": "Startdatum",
   "exampleTasks": {
     "prefix": "z.B.",
@@ -395,5 +395,8 @@
     "completedWithWarnings": "Aufgaben mit {{count}} Zuordnungswarnungen verschoben. Bitte das Zielprojekt prüfen.",
     "completed": "Aufgaben erfolgreich verschoben.",
     "moveFailed": "Aufgaben konnten nicht verschoben werden. Bitte erneut versuchen."
-  }
+  },
+  "pastDateNotAllowed": "Sie können kein Datum in der Vergangenheit festlegen",
+  "deadlineOverdue": "Überfällig",
+  "deadlineDueToday": "Heute fällig"
 }

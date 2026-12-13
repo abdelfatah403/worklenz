@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import Avatars from '@/components/avatars/avatars';
 import { safeTextDisplay } from '@/utils/html-entities';
+import { disablePastTaskDates } from '@/utils/task-date-rules';
 
 interface SubTaskProps {
   subtask: IProjectTask;
@@ -91,6 +92,7 @@ const SubTaskCard: React.FC<SubTaskProps> = ({ subtask }) => {
       <Col span={10}>
         <Flex>
           <DatePicker
+            disabledDate={disablePastTaskDates}
             className={`custom-placeholder ${!subTaskDueDate ? 'empty-date' : isSubToday || isSubTomorrow ? 'selected-date' : isItSubPrevDate ? 'red-colored' : ''}`}
             placeholder={t('dueDate')}
             style={{
@@ -147,8 +149,9 @@ const SubTaskCard: React.FC<SubTaskProps> = ({ subtask }) => {
           ))}
         </Avatar.Group>
         <DatePicker
+          disabledDate={disablePastTaskDates}
           className={`custom-placeholder ${!subTaskDueDate ? 'empty-date' : isSubToday || isSubTomorrow ? 'selected-date' : isItSubPrevDate ? 'red-colored' : ''}`}
-          placeholder="Due date"
+          placeholder="Deadline"
           style={{
             fontSize: '12px',
             opacity: subTaskDueDate ? 1 : 0,

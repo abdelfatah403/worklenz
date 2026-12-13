@@ -16,6 +16,7 @@ import { isTaskCreationRestricted } from "../../shared/task-creation-restriction
 import { createQuickTaskRecord } from "../../shared/create-quick-task-record";
 import { verifyNonGuestProjectAccessSocket } from "../authorization";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
+import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 
 export async function getTaskCompleteInfo(task: any) {
   if (!task) return null;
@@ -97,6 +98,18 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
           });
           return;
         }
+      }
+
+      // A new task cannot be given a start date or deadline before today.
+      const pastDate = await checkTaskDatesNotInPast({
+        userId,
+        clientTimeZone: body.time_zone,
+        projectId: body.project_id,
+        dates: { start_date: body.start_date, end_date: body.end_date }
+      });
+      if (pastDate) {
+        respond({ error: true, error_code: pastDate.code, message: pastDate.message });
+        return;
       }
 
       body.total_minutes = toMinutes(body.total_hours, body.total_minutes);

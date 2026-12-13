@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "Vence hoy: <b>{{task}}</b> en <b>{{project}}</b> vence el <b>{{due}}</b> (asignada a <b>{{assignee}}</b>)",
   "deadlinePassed": "Fecha límite vencida: <b>{{task}}</b> en <b>{{project}}</b> vencía el <b>{{due}}</b> y no está terminada",
   "deadlinePassedFor": "Fecha límite vencida: <b>{{task}}</b> en <b>{{project}}</b> vencía el <b>{{due}}</b> y no está terminada (asignada a <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "No puedes establecer una fecha en el pasado",
   "security": {
     "invitationLimit": "Este espacio de trabajo ha alcanzado el límite de seguridad de invitaciones. Vuelve a intentarlo más tarde.",
     "invitationsPaused": "Las invitaciones están pausadas temporalmente. Ponte en contacto con tu administrador.",

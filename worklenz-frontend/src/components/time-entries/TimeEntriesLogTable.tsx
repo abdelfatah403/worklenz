@@ -431,11 +431,11 @@ export const TimeEntriesLogTable: React.FC<TimeEntriesLogTableProps> = ({
       },
       {
         key: 'dueDate',
-        title: renderSortableTitle(t('colDueDate', { defaultValue: 'Due Date' }), 'due_date'),
+        title: renderSortableTitle(t('colDueDate', { defaultValue: 'Deadline' }), 'due_date'),
         width: widths.dueDate,
         render: (_, record) => {
           if (!record.due_date) {
-            return <span style={{ opacity: 0.5, fontSize: 11 }}>{t('noDueDate', { defaultValue: 'No due date' })}</span>;
+            return <span style={{ opacity: 0.5, fontSize: 11 }}>{t('noDueDate', { defaultValue: 'No deadline' })}</span>;
           }
           const isOverdue = !record.is_done && dayjs(record.due_date).isBefore(dayjs(), 'day');
           return (

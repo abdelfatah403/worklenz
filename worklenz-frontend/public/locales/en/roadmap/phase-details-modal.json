@@ -34,9 +34,9 @@
     "noTasks": "No tasks in this phase",
     "priority": "Priority",
     "assignees": "Assignees",
-    "dueDate": "Due Date",
+    "dueDate": "Deadline",
     "startDate": "Start Date",
     "noAssignees": "Unassigned",
-    "noDueDate": "No due date"
+    "noDueDate": "No deadline"
   }
 }

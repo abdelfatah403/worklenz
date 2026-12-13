@@ -268,7 +268,7 @@ const ProjectViewGantt: React.FC = React.memo(() => {
             ? statusCategories 
             : [
                 { id: 'todo', name: 'Todo', color_code: '#94A3B8' },
-                { id: 'doing', name: 'Doing', color_code: '#3B82F6' },
+                { id: 'doing', name: 'Working on it', color_code: '#3B82F6' },
                 { id: 'done', name: 'Done', color_code: '#10B981' }
               ];
           

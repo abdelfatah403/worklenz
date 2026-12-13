@@ -7,6 +7,7 @@ import {getTaskDetails, logStartDateChange} from "../../services/activity-logs/a
 import momentTime from "moment-timezone";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestrictedForTask} from "../../shared/task-creation-restriction";
+import {checkTaskDatesNotInPast} from "../../shared/task-past-date-guard";
 
 export async function on_task_start_date_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -28,6 +29,31 @@ export async function on_task_start_date_change(_io: Server, socket: Socket, dat
                WHERE id = $1
                RETURNING start_date, end_date;`;
     const task_data = await getTaskDetails(body.task_id, "start_date");
+
+    // A start date cannot be moved to a day before today (an unchanged or cleared start date is fine).
+    const violation = await checkTaskDatesNotInPast({
+      userId: getLoggedInUserIdFromSocket(socket),
+      clientTimeZone: body.time_zone,
+      taskIds: [body.task_id],
+      dates: {start_date: body.start_date}
+    });
+    if (violation) {
+      const current = await db.query(`SELECT start_date, end_date FROM tasks WHERE id = $1;`, [body.task_id]);
+      const [c] = current.rows;
+      // Same payload as a successful change, carrying the dates that are still stored, so every listener
+      // snaps back to the real values; `rejected` lets the client show the message.
+      socket.emit(SocketEvents.TASK_START_DATE_CHANGE.toString(), {
+        id: body.task_id,
+        start_date: c?.start_date ? momentTime.utc(c.start_date).format('YYYY-MM-DD') : null,
+        parent_task: body.parent_task,
+        end_date: c?.end_date ? momentTime.utc(c.end_date).format('YYYY-MM-DD') : null,
+        group_id: body.group_id,
+        rejected: true,
+        error_code: violation.code,
+        message: violation.message
+      });
+      return;
+    }
     const result = await db.query(q, [body.task_id, body.start_date]);
 
     const [d] = result.rows;

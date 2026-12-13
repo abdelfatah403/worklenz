@@ -77,7 +77,7 @@ const DEFAULT_COLUMN_CONFIG: ColumnConfig[] = [
   },
   { key: 'ESTIMATION', label: 'Estimation', showInDropdown: true, order: 11, category: 'time' },
   { key: 'START_DATE', label: 'Start Date', showInDropdown: true, order: 12, category: 'dates' },
-  { key: 'DUE_DATE', label: 'Due Date', showInDropdown: true, order: 13, category: 'dates' },
+  { key: 'DUE_DATE', label: 'Deadline', showInDropdown: true, order: 13, category: 'dates' },
   { key: 'DUE_TIME', label: 'Due Time', showInDropdown: true, order: 14, category: 'dates' },
   {
     key: 'COMPLETED_DATE',

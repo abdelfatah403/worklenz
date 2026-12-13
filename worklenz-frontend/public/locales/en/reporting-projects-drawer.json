@@ -19,7 +19,7 @@
 
   "tasksByStatusText": "Tasks By Status",
   "tasksByPriorityText": "Tasks By Priority",
-  "tasksByDueDateText": "Tasks By Due Date",
+  "tasksByDueDateText": "Tasks By Deadline",
 
   "todoText": "To Do",
   "doingText": "Doing",
@@ -30,7 +30,7 @@
   "completedText": "Completed",
   "upcomingText": "Upcoming",
   "overdueText": "Overdue",
-  "noDueDateText": "No Due Date",
+  "noDueDateText": "No Deadline",
 
   "nameColumn": "Name",
   "tasksCountColumn": "Tasks Count",
@@ -45,7 +45,7 @@
   "statusColumn": "Status",
   "priorityColumn": "Priority",
   "phaseColumn": "Phase",
-  "dueDateColumn": "Due Date",
+  "dueDateColumn": "Deadline",
   "completedDateColumn": "Completed Date",
   "estimatedTimeColumn": "Estimated Time",
   "overloggedTimeColumn": "Overlogged Time",

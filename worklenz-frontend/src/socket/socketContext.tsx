@@ -3,7 +3,8 @@ import io, { Socket } from 'socket.io-client';
 
 import { SOCKET_CONFIG } from './config';
 import logger from '@/utils/errorLogger';
-import { Modal } from '@/shared/antd-imports';
+import { message, Modal } from '@/shared/antd-imports';
+import i18next from 'i18next';
 import { SocketEvents } from '@/shared/socket-events';
 import { getUserSession } from '@/utils/session-helper';
 
@@ -95,6 +96,23 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     socket.on(SocketEvents.INVITATIONS_UPDATE.toString(), (message: string) => {
       logger.info(message);
     });
+
+    // The server refused a task date change (a new date in the past). The payload carries the dates that
+    // are still stored, which the regular listeners apply; this one only tells the person why.
+    const handleRejectedTaskDate = (data: { rejected?: boolean; message?: string } | null) => {
+      if (!data?.rejected) return;
+      message.error({
+        key: 'task-date-in-past',
+        content:
+          data.message ||
+          i18next.t('pastDateNotAllowed', {
+            ns: 'task-list-table',
+            defaultValue: "You can't set a date in the past",
+          }),
+      });
+    };
+    socket.on(SocketEvents.TASK_START_DATE_CHANGE.toString(), handleRejectedTaskDate);
+    socket.on(SocketEvents.TASK_END_DATE_CHANGE.toString(), handleRejectedTaskDate);
 
     socket.on(SocketEvents.SESSION_REVOKED.toString(), () => {
       window.location.assign('/auth/logging-out');

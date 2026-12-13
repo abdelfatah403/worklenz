@@ -52,8 +52,17 @@ import { getKey, getRootDir, uploadBase64 } from "../shared/s3";
 import { isRestrictedFromProPlanFeatures } from "../middlewares/subscription-middleware";
 import { isEnforceMode, teamCanUseFeature } from "../shared/entitlements/gates";
 import { withAutoStartDate } from "../services/tasks/task-auto-start.service";
+import { checkTaskDatesNotInPast } from "../shared/task-past-date-guard";
 
 export default class TasksController extends TasksControllerBase {
+  /** Task ids of a bulk request body (`tasks` is [{ id }] after mapTasksToBulkUpdate). */
+  private static bulkTaskIds(tasks: unknown): string[] {
+    if (!Array.isArray(tasks)) return [];
+    return tasks
+      .map((task: unknown) => (typeof task === "string" ? task : (task as { id?: unknown } | null)?.id))
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+  }
+
   private static async getTaskDrawerCustomColumns(projectId: string | null) {
     if (!projectId) return [];
 
@@ -279,6 +288,16 @@ export default class TasksController extends TasksControllerBase {
       );
     }
 
+    // A new task cannot be given a start date or deadline before today.
+    const pastDate = await checkTaskDatesNotInPast({
+      userId,
+      projectId: req.body.project_id,
+      dates: { start_date: req.body.start, end_date: req.body.end },
+    });
+    if (pastDate) {
+      return res.status(200).send(new ServerResponse(false, null, pastDate.message));
+    }
+
     const q = `SELECT create_task($1) AS task;`;
     const result = await db.query(q, [JSON.stringify(req.body)]);
     const [data] = result.rows;
@@ -379,6 +398,17 @@ export default class TasksController extends TasksControllerBase {
   ): Promise<IWorkLenzResponse> {
     const userId = req.user?.id as string;
 
+    // The form always sends both dates: only a date that is being moved to a new day is checked, so a
+    // task that already has past dates stays editable.
+    const pastDate = await checkTaskDatesNotInPast({
+      userId,
+      taskIds: [req.body.id],
+      dates: { start_date: req.body.start, end_date: req.body.end },
+    });
+    if (pastDate) {
+      return res.status(200).send(new ServerResponse(false, null, pastDate.message));
+    }
+
     await this.notifyStatusChange(userId, req.body.id, req.body.status_id);
 
     const q = `SELECT update_task($1) AS task;`;
@@ -405,6 +435,15 @@ export default class TasksController extends TasksControllerBase {
   ): Promise<IWorkLenzResponse> {
     const { id } = req.params;
     const { start, end } = req.body;
+
+    const pastDate = await checkTaskDatesNotInPast({
+      userId: req.user?.id,
+      taskIds: [id],
+      dates: { start_date: start, end_date: end },
+    });
+    if (pastDate) {
+      return res.status(200).send(new ServerResponse(false, null, pastDate.message));
+    }
 
     const q = `
       UPDATE tasks
@@ -1043,6 +1082,17 @@ export default class TasksController extends TasksControllerBase {
       req.body.total_hours,
       req.body.total_minutes,
     );
+
+    // A new task cannot be given a start date or deadline before today.
+    const pastDate = await checkTaskDatesNotInPast({
+      userId: req.user?.id,
+      projectId: req.body.project_id,
+      dates: { start_date: req.body.start_date, end_date: req.body.end_date },
+    });
+    if (pastDate) {
+      return res.status(200).send(new ServerResponse(false, null, pastDate.message));
+    }
+
     const result = await db.query(q, [JSON.stringify(req.body)]);
     const [data] = result.rows;
     return res.status(200).send(new ServerResponse(true, data));
@@ -1153,6 +1203,15 @@ export default class TasksController extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse,
   ): Promise<IWorkLenzResponse> {
+    const pastDate = await checkTaskDatesNotInPast({
+      userId: req.user?.id,
+      taskIds: TasksController.bulkTaskIds(req.body.tasks),
+      dates: { start_date: req.body.start_date },
+    });
+    if (pastDate) {
+      return res.status(400).send(new ServerResponse(false, null, pastDate.message));
+    }
+
     const q = `SELECT bulk_change_tasks_start_date($1, $2) AS result;`;
     const result = await db.query(q, [JSON.stringify(req.body), req.user?.id]);
     const [data] = result.rows;
@@ -1391,6 +1450,15 @@ export default class TasksController extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse,
   ): Promise<IWorkLenzResponse> {
+    const pastDate = await checkTaskDatesNotInPast({
+      userId: req.user?.id,
+      taskIds: TasksController.bulkTaskIds(req.body.tasks),
+      dates: { end_date: req.body.end_date },
+    });
+    if (pastDate) {
+      return res.status(400).send(new ServerResponse(false, null, pastDate.message));
+    }
+
     const q = `SELECT bulk_change_tasks_due_date($1, $2) AS result;`;
     const result = await db.query(q, [JSON.stringify(req.body), req.user?.id]);
     const [data] = result.rows;

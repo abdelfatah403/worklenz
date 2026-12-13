@@ -103,7 +103,7 @@ describe("task export columns (TE-10)", () => {
       "Reporter",
       "Labels",
       "Start Date",
-      "Due Date",
+      "Deadline",
       "Completed Date",
       "Estimated Time",
       "Time Spent",

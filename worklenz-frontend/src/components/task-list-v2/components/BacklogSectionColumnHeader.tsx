@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { theme } from '@/shared/antd-imports';
+import { useDeadlineColors } from '@/components/task-deadline/deadline-colors';
 
 interface BacklogSectionColumn {
   id: string;
@@ -23,6 +24,7 @@ export const BacklogSectionColumnHeader: React.FC<BacklogSectionColumnHeaderProp
   ({ visibleColumns, pinned = false, isActiveSprint = false }) => {
     const { t } = useTranslation('task-list-table');
     const { token } = theme.useToken();
+    const deadlineColors = useDeadlineColors();
 
     return (
       <div
@@ -72,6 +74,7 @@ export const BacklogSectionColumnHeader: React.FC<BacklogSectionColumnHeaderProp
                   zIndex: 6,
                   background: token.colorBgContainer,
                 }),
+                ...(column.id === 'dueDate' && { color: deadlineColors.accent }),
               }}
             >
               {showLabel ? t(column.label, { defaultValue: column.label }) : null}

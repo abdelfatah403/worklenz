@@ -103,8 +103,8 @@
       "taskAssigned": "Tarea asignada",
       "commentAdded": "Comentario agregado",
       "statusChanged": "Estado cambiado",
-      "dueDateChanged": "Fecha de vencimiento cambiada",
-      "dueDateReminder": "Recordatorio de fecha de vencimiento",
+      "dueDateChanged": "Fecha límite cambiada",
+      "dueDateReminder": "Recordatorio de fecha límite",
       "assigneeChanged": "Responsable cambiado",
       "priorityChanged": "Prioridad cambiada"
     },

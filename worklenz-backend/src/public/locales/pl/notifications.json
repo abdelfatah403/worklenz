@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "Termin mija dzisiaj: <b>{{task}}</b> w <b>{{project}}</b> ma termin <b>{{due}}</b> (przypisane do: <b>{{assignee}}</b>)",
   "deadlinePassed": "Termin minął: <b>{{task}}</b> w <b>{{project}}</b> miało termin <b>{{due}}</b> i nie jest ukończone",
   "deadlinePassedFor": "Termin minął: <b>{{task}}</b> w <b>{{project}}</b> miało termin <b>{{due}}</b> i nie jest ukończone (przypisane do: <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "Nie można ustawić daty z przeszłości",
   "security": {
     "invitationLimit": "Ten obszar roboczy osiągnął limit bezpieczeństwa zaproszeń. Spróbuj ponownie później.",
     "invitationsPaused": "Zaproszenia zostały tymczasowo wstrzymane. Skontaktuj się z administratorem.",

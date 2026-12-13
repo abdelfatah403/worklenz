@@ -34,7 +34,7 @@
     "noTasks": "Nuk ka detyra në këtë fazë",
     "priority": "Prioriteti",
     "assignees": "Të caktuarit",
-    "dueDate": "Data e përfundimit",
+    "dueDate": "Afati",
     "startDate": "Data e fillimit",
     "noAssignees": "I pacaktuar",
     "noDueDate": "Pa afat"

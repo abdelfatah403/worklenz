@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "Scade oggi: <b>{{task}}</b> in <b>{{project}}</b> scade il <b>{{due}}</b> (assegnata a <b>{{assignee}}</b>)",
   "deadlinePassed": "Scadenza superata: <b>{{task}}</b> in <b>{{project}}</b> scadeva il <b>{{due}}</b> e non è completata",
   "deadlinePassedFor": "Scadenza superata: <b>{{task}}</b> in <b>{{project}}</b> scadeva il <b>{{due}}</b> e non è completata (assegnata a <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "Non puoi impostare una data nel passato",
   "security": {
     "invitationLimit": "Questo spazio di lavoro ha raggiunto il limite di sicurezza degli inviti. Riprova più tardi.",
     "invitationsPaused": "Gli inviti sono temporaneamente sospesi. Contatta l’amministratore.",

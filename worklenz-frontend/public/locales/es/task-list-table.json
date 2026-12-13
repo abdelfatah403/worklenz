@@ -50,8 +50,8 @@
   "estimationColumn": "Estimación",
   "startDateColumn": "Fecha de inicio",
   "startdateColumn": "Fecha de inicio",
-  "dueDateColumn": "Fecha de vencimiento",
-  "duedateColumn": "Fecha de vencimiento",
+  "dueDateColumn": "Fecha límite",
+  "duedateColumn": "Fecha límite",
   "completedDateColumn": "Fecha de completado",
   "completeddateColumn": "Fecha de completado",
   "createdDateColumn": "Fecha de creación",
@@ -122,11 +122,11 @@
     "deleteConfirmCancel": "Cancelar",
     "moveToProject": "Mover al proyecto"
   },
-  "setDueDate": "Establecer fecha de vencimiento",
+  "setDueDate": "Establecer fecha límite",
   "setStartDate": "Establecer fecha de inicio",
-  "clearDueDate": "Limpiar fecha de vencimiento",
+  "clearDueDate": "Limpiar fecha límite",
   "clearStartDate": "Limpiar fecha de inicio",
-  "dueDatePlaceholder": "Fecha de vencimiento",
+  "dueDatePlaceholder": "Fecha límite",
   "startDatePlaceholder": "Fecha de inicio",
   "exampleTasks": {
     "prefix": "ej.",
@@ -395,5 +395,8 @@
     "completedWithWarnings": "Tareas movidas con {{count}} advertencias de asignación. Revisa el proyecto de destino.",
     "completed": "Tareas movidas correctamente.",
     "moveFailed": "No se pudieron mover las tareas. Inténtalo de nuevo."
-  }
+  },
+  "pastDateNotAllowed": "No puedes establecer una fecha en el pasado",
+  "deadlineOverdue": "Vencida",
+  "deadlineDueToday": "Vence hoy"
 }

@@ -2168,7 +2168,7 @@ export default class TaskWorklogController extends WorklenzControllerBase {
 
     const csvRows: string[] = [];
     csvRows.push(
-      ["Logged On", "Member", "Task", "Task ID", "Project", "Client", "Status", "Priority", "Billable", "Description", "Time Logged", "Due Date"]
+      ["Logged On", "Member", "Task", "Task ID", "Project", "Client", "Status", "Priority", "Billable", "Description", "Time Logged", "Deadline"]
         .map(h => `"${h}"`)
         .join(",")
     );

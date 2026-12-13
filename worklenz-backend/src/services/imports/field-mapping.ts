@@ -242,6 +242,7 @@ export const TARGET_FIELD_ALIASES: Record<string, string> = {
   duedate: "dueDate",
   due: "dueDate",
   dueat: "dueDate",
+  deadline: "dueDate",
   completeddate: "completedDate",
   completed: "completedDate",
   completedat: "completedDate",

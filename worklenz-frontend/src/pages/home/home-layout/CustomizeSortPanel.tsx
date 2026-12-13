@@ -20,7 +20,7 @@ const SORT_FIELD_ORDER: HomeSortField[] = ['end_date', 'priority', 'status', 'na
 const SORT_FIELD_LABELS: Record<HomeSortField, { key: string; defaultValue: string }> = {
   name: { key: 'tasks.name', defaultValue: 'Task Name' },
   project_name: { key: 'tasks.project', defaultValue: 'Project' },
-  end_date: { key: 'tasks.dueDate', defaultValue: 'Due Date' },
+  end_date: { key: 'tasks.dueDate', defaultValue: 'Deadline' },
   priority: { key: 'tasks.priority', defaultValue: 'Priority' },
   status: { key: 'tasks.status', defaultValue: 'Status' },
 };
@@ -55,7 +55,7 @@ export const CustomizeSortPanel: React.FC<CustomizeSortPanelProps> = ({ sort, on
         >
           <Flex vertical gap={8}>
             <Radio value={DEFAULT_SORT_VALUE}>
-              {t('customize.sortDefault', { defaultValue: 'Default order (due date, soonest first)' })}
+              {t('customize.sortDefault', { defaultValue: 'Default order (deadline, soonest first)' })}
             </Radio>
             {SORT_FIELD_ORDER.map(field => (
               <Radio key={field} value={field}>

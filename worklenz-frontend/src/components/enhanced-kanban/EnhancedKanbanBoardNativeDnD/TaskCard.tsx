@@ -59,6 +59,9 @@ import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { formatStoryPoints } from '@/lib/project/story-points';
 import { IssueTypeBadge } from '@/components/projects/software/issue-type-badge';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
+import { DeadlineDate } from '@/components/task-deadline/DeadlineDate';
+import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
+import { isPastTaskDay } from '@/utils/task-date-rules';
 import { taskListBulkActionsApiService } from '@/api/tasks/task-list-bulk-actions.api.service';
 
 // Simple Portal component
@@ -173,6 +176,10 @@ const TaskCard: React.FC<TaskCardProps> = memo(
     const dispatch = useAppDispatch();
     const { t } = useTranslation('kanban-board');
 
+    const { rejectPastDate } = usePastTaskDateGuard();
+    // A finished task's deadline is shown muted, never as overdue.
+    const isDeadlineDone = !!task.status_category?.is_done || !!task.completed_at;
+
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [selectedDate, setSelectedDate] = useState<Date | null>(() => {
       if (!task.end_date) return null;
@@ -269,6 +276,8 @@ const TaskCard: React.FC<TaskCardProps> = memo(
     const handleDateChange = useCallback(
       (date: Date | null) => {
         if (!task.id || !projectId) return;
+        // A new deadline in the past is never sent (the server refuses it too). Clearing is allowed.
+        if (rejectPastDate(date, selectedDate)) return;
         setIsUpdating(true);
         try {
           setSelectedDate(date);
@@ -284,13 +293,13 @@ const TaskCard: React.FC<TaskCardProps> = memo(
             })
           );
         } catch (error) {
-          logger.error('Failed to update due date:', error);
+          logger.error('Failed to update deadline:', error);
         } finally {
           setIsUpdating(false);
           setShowDatePicker(false);
         }
       },
-      [task.id, projectId, socket]
+      [task.id, projectId, socket, rejectPastDate, selectedDate]
     );
 
     const handleClearDate = useCallback(() => {
@@ -764,9 +773,14 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                     {isUpdating ? (
                       <div className="w-3 h-3 border border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
                     ) : task.end_date ? (
-                      formatDate(task.end_date)
+                      <DeadlineDate
+                        date={task.end_date}
+                        isDone={isDeadlineDone}
+                        label={formatDate(task.end_date)}
+                        fontSize={10}
+                      />
                     ) : (
-                      t('noDueDate')
+                      t('noDueDate', { defaultValue: 'No deadline' })
                     )}
                   </div>
                   {/* Custom Calendar Popup */}
@@ -816,6 +830,8 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                                   date.toDateString() === selectedDate.toDateString();
                                 const isToday =
                                   date && date.toDateString() === today.toDateString();
+                                // Days before today cannot be picked.
+                                const isPastDay = !!date && isPastTaskDay(date);
                                 return (
                                   <button
                                     key={j}
@@ -823,12 +839,15 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                                       'w-5 h-5 rounded-full flex items-center justify-center text-[10px] ' +
                                       (isSelected
                                         ? 'bg-blue-600 text-white'
-                                        : isToday
-                                          ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200'
-                                          : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100')
+                                        : isPastDay
+                                          ? 'cursor-not-allowed text-gray-300 dark:text-gray-600'
+                                          : isToday
+                                            ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200'
+                                            : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100')
                                     }
                                     style={{ outline: 'none' }}
-                                    disabled={!date}
+                                    disabled={!date || isPastDay}
+                                    aria-disabled={!date || isPastDay}
                                     onClick={() => date && handleDateChange(date)}
                                     type="button"
                                   >

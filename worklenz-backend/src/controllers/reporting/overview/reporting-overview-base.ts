@@ -297,7 +297,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       new PointOptionsObject("Completed", TASK_DUE_COMPLETED_COLOR, body.completed),
       new PointOptionsObject("Upcoming", TASK_DUE_UPCOMING_COLOR, body.upcoming),
       new PointOptionsObject("Overdue", TASK_DUE_OVERDUE_COLOR, body.overdue),
-      new PointOptionsObject("No due date", TASK_DUE_NO_DUE_COLOR, body.no_due),
+      new PointOptionsObject("No deadline", TASK_DUE_NO_DUE_COLOR, body.no_due),
     ];
   }
 

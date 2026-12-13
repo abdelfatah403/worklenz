@@ -103,7 +103,7 @@
       "taskAssigned": "Zadanie przydzielone",
       "commentAdded": "Komentarz dodano",
       "statusChanged": "Stan zmieniony",
-      "dueDateChanged": "Zmieniono termin płatności",
+      "dueDateChanged": "Zmieniono termin",
       "dueDateReminder": "Przypomnienie o terminie",
       "assigneeChanged": "Zmieniono cesjonariusza",
       "priorityChanged": "Priorytet zmieniony"

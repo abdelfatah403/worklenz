@@ -50,8 +50,8 @@
   "estimationColumn": "Stima",
   "startDateColumn": "Data di inizio",
   "startdateColumn": "Data di inizio",
-  "dueDateColumn": "Data di scadenza",
-  "duedateColumn": "Data di scadenza",
+  "dueDateColumn": "Scadenza",
+  "duedateColumn": "Scadenza",
   "completedDateColumn": "Data di completamento",
   "completeddateColumn": "Data di completamento",
   "createdDateColumn": "Data di creazione",
@@ -122,11 +122,11 @@
     "deleteConfirmCancel": "Annulla",
     "moveToProject": "Sposta nel progetto"
   },
-  "setDueDate": "Imposta la data di scadenza",
+  "setDueDate": "Imposta la scadenza",
   "setStartDate": "Imposta la data di inizio",
-  "clearDueDate": "Data di scadenza chiara",
+  "clearDueDate": "Cancella scadenza",
   "clearStartDate": "Cancella data di inizio",
-  "dueDatePlaceholder": "Data di scadenza",
+  "dueDatePlaceholder": "Scadenza",
   "startDatePlaceholder": "Data di inizio",
   "exampleTasks": {
     "prefix": "ad es.",
@@ -395,5 +395,8 @@
     "completedWithWarnings": "Attività spostate con {{count}} avvisi di associazione. Controlla il progetto di destinazione.",
     "completed": "Attività spostate correttamente.",
     "moveFailed": "Impossibile spostare le attività. Riprova."
-  }
+  },
+  "pastDateNotAllowed": "Non puoi impostare una data nel passato",
+  "deadlineOverdue": "In ritardo",
+  "deadlineDueToday": "Scade oggi"
 }

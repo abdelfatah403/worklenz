@@ -36,7 +36,7 @@
     "statusChanged": "Status Changed",
     "taskCompleted": "Task Completed",
     "commentAdded": "Comment Added",
-    "dueDateChanged": "Due Date Changed"
+    "dueDateChanged": "Deadline Changed"
   },
   "validation": {
     "selectChannel": "Please select a Slack channel",

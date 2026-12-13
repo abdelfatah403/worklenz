@@ -27,7 +27,7 @@
     "tasksCompletedEarly": "Tâches terminées tôt",
     "tasksCompletedLate": "Tâches terminées en retard",
     "overLoggedTasksTooltip": "Tâches dont le temps est enregistré au-delà de leur temps estimé",
-    "overdueTasksTooltip": "Tâches dont la date d'échéance est dépassée"
+    "overdueTasksTooltip": "Tâches dont la date limite est dépassée"
   },
   "projectDeadline": {
     "title": "Date limite du projet",
@@ -60,13 +60,13 @@
     "completedTasks": "Tâches terminées",
     "incompleteTasks": "Tâches incomplètes",
     "overdueTasks": "Tâches en retard",
-    "overdueTasksTooltip": "Tâches dont la date d'échéance est dépassée",
+    "overdueTasksTooltip": "Tâches dont la date limite est dépassée",
     "totalLoggedHoursTooltip": "Estimation des tâches et temps enregistré pour les tâches.",
     "includeArchivedTasks": "Inclure les tâches archivées",
     "export": "Exporter",
     "name": "Nom",
     "status": "Statut",
-    "dueDate": "Date d'échéance",
+    "dueDate": "Date limite",
     "lastUpdated": "Dernière mise à jour",
     "na": "N/D"
   },

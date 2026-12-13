@@ -31,7 +31,7 @@ const AssignedTasksListTable: React.FC<AssignedTasksListTableProps> = ({
     () => [
       { key: 'name', columnHeader: t('common.name', { defaultValue: 'Name' }), width: 280 },
       { key: 'status', columnHeader: t('common.status', { defaultValue: 'Status' }), width: 100 },
-      { key: 'dueDate', columnHeader: t('common.dueDate', { defaultValue: 'Due Date' }), width: 150 },
+      { key: 'dueDate', columnHeader: t('common.dueDate', { defaultValue: 'Deadline' }), width: 150 },
       { key: 'overdue', columnHeader: t('tasksTable.daysOverdue', { defaultValue: 'Days Overdue' }), width: 150 },
       { key: 'completedDate', columnHeader: t('tasksTable.completedAt', { defaultValue: 'Completed Date' }), width: 150 },
       { key: 'totalAllocation', columnHeader: t('tasksTable.totalAllocation', { defaultValue: 'Total Allocation' }), width: 150 },

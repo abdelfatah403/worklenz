@@ -3,7 +3,7 @@
     "task-key": "Clave de tarea",
     "phase": "Fase",
     "assignees": "Asignados",
-    "due-date": "Fecha de vencimiento",
+    "due-date": "Fecha límite",
     "time-estimation": "Estimación de tiempo",
     "priority": "Prioridad",
     "labels": "Etiquetas",

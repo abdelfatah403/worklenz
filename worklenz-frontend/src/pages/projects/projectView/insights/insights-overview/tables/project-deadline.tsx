@@ -114,7 +114,7 @@ const ProjectDeadline = () => {
     },
     {
       key: 'dueDate',
-      title: t('common.dueDate', { defaultValue: 'Due Date' }),
+      title: t('common.dueDate', { defaultValue: 'Deadline' }),
       // render: (record: IInsightTasks) => (
       render: (_: any, record: IInsightTasks) => (
         <Typography.Text>

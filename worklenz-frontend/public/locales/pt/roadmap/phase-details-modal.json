@@ -34,9 +34,9 @@
     "noTasks": "Nenhuma tarefa nesta fase",
     "priority": "Prioridade",
     "assignees": "Responsáveis",
-    "dueDate": "Data de vencimento",
+    "dueDate": "Prazo",
     "startDate": "Data de início",
     "noAssignees": "Não atribuído",
-    "noDueDate": "Sem data de vencimento"
+    "noDueDate": "Sem prazo"
   }
 }

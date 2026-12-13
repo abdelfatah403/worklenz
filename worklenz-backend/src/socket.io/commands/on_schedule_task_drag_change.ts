@@ -6,6 +6,7 @@ import { logUnauthorizedSocketAccess, verifyNonGuestTaskAccessSocket } from "../
 import { canUserEditTask } from "../../shared/assignee-task-scope";
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
+import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 
 interface IScheduleTaskDragData {
     task_id: string;
@@ -55,6 +56,22 @@ export async function on_schedule_task_drag_change(io: any, socket: Socket, data
             socket.emit(SocketEvents.SCHEDULE_TASK_UPDATE.toString(), {
                 success: false,
                 error: "End date must be after start date",
+                task_id
+            });
+            return;
+        }
+
+        // A drag cannot move a date to a day before today (dates that stay where they are may be in the past).
+        const pastDate = await checkTaskDatesNotInPast({
+            userId,
+            taskIds: [task_id],
+            dates: { start_date, end_date }
+        });
+        if (pastDate) {
+            socket.emit(SocketEvents.SCHEDULE_TASK_UPDATE.toString(), {
+                success: false,
+                error: pastDate.message,
+                error_code: pastDate.code,
                 task_id
             });
             return;

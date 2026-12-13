@@ -18,7 +18,7 @@ export const TASK_EXPORT_STANDARD_COLUMNS: readonly TaskExportColumnDef[] = [
   { id: "reporter", header: "Reporter" },
   { id: "labels", header: "Labels" },
   { id: "start_date", header: "Start Date" },
-  { id: "due_date", header: "Due Date" },
+  { id: "due_date", header: "Deadline" },
   { id: "completed_date", header: "Completed Date" },
   { id: "estimated_time", header: "Estimated Time" },
   { id: "time_spent", header: "Time Spent" },

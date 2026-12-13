@@ -21,7 +21,7 @@ const AllTasksGroupByDropdown = () => {
     { key: 'status', value: 'status', label: t('groupByStatus', { defaultValue: 'Status' }) },
     { key: 'priority', value: 'priority', label: t('groupByPriority', { defaultValue: 'Priority' }) },
     { key: 'assignee', value: 'assignee', label: t('groupByAssignee', { defaultValue: 'Assignee' }) },
-    { key: 'dueDate', value: 'dueDate', label: t('groupByDueDate', { defaultValue: 'Due Date' }) },
+    { key: 'dueDate', value: 'dueDate', label: t('groupByDueDate', { defaultValue: 'Deadline' }) },
     { key: 'phase', value: 'phase', label: t('groupByPhase', { defaultValue: 'Phase' }) },
   ];
 

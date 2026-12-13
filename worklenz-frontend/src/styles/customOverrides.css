@@ -208,3 +208,13 @@ body.dark .ant-menu-item-disabled,
   color: #a0a0a0 !important;
   opacity: 0.9 !important;
 }
+
+/* Task Deadline pickers: the value takes the Deadline state colour (set per picker through CSS variables). */
+.worklenz-deadline-picker.ant-picker .ant-picker-input > input {
+  color: var(--deadline-color);
+  font-weight: var(--deadline-weight, 500);
+}
+
+.worklenz-deadline-picker.ant-picker .ant-picker-suffix {
+  color: var(--deadline-color);
+}

@@ -36,7 +36,7 @@
     "statusChanged": "Statut modifié",
     "taskCompleted": "Tâche terminée",
     "commentAdded": "Commentaire ajouté",
-    "dueDateChanged": "Date d'échéance modifiée"
+    "dueDateChanged": "Date limite modifiée"
   },
   "validation": {
     "selectChannel": "Veuillez sélectionner une chaîne Slack",

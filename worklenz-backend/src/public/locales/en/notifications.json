@@ -18,6 +18,7 @@
   "deadlineDueTodayFor": "Due today: <b>{{task}}</b> in <b>{{project}}</b> is due on <b>{{due}}</b> (assigned to <b>{{assignee}}</b>)",
   "deadlinePassed": "Deadline passed: <b>{{task}}</b> in <b>{{project}}</b> was due on <b>{{due}}</b> and is not done",
   "deadlinePassedFor": "Deadline passed: <b>{{task}}</b> in <b>{{project}}</b> was due on <b>{{due}}</b> and is not done (assigned to <b>{{assignee}}</b>)",
+  "pastTaskDateNotAllowed": "You can't set a date in the past",
   "security": {
     "invitationLimit": "This workspace has reached its invitation safety limit. Please try again later.",
     "invitationsPaused": "Invitations are temporarily paused. Please contact your administrator.",
