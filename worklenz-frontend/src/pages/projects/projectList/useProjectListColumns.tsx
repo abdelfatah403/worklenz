@@ -8,6 +8,7 @@ import { ProjectRateCell } from '@/components/project-list/project-list-table/pr
 import { ProgressListProgress } from '@/components/project-list/project-list-table/project-list-progress/progress-list-progress';
 import { ProjectListUpdatedAt } from '@/components/project-list/project-list-table/project-list-updated-at/project-list-updated';
 import { ProjectNameCell } from '@/components/project-list/project-list-table/project-name/project-name-cell';
+import { ProjectAreaOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-area-owners-cell';
 import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
 import { ProjectTypeCell } from '@/components/project-list/project-list-table/project-list-type/project-type-cell';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -129,6 +130,34 @@ export const useProjectListColumns = ({
         width: 140,
         render: (_: unknown, record: IProjectViewModel) => (
           <ProjectPhaseOwnersCell owners={record.phase_owners} t={t} isDarkMode={isDarkMode} />
+        ),
+      },
+      {
+        title: t('exteriorOwner', { defaultValue: 'Exterior owner' }),
+        dataIndex: 'phase_owners',
+        key: ProjectListFieldKey.EXTERIOR_OWNER,
+        width: 170,
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectAreaOwnersCell
+            owners={record.phase_owners}
+            area="exterior"
+            t={t}
+            isDarkMode={isDarkMode}
+          />
+        ),
+      },
+      {
+        title: t('interiorOwner', { defaultValue: 'Interior owner' }),
+        dataIndex: 'phase_owners',
+        key: ProjectListFieldKey.INTERIOR_OWNER,
+        width: 170,
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectAreaOwnersCell
+            owners={record.phase_owners}
+            area="interior"
+            t={t}
+            isDarkMode={isDarkMode}
+          />
         ),
       },
       {

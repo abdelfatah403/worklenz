@@ -29,6 +29,7 @@ import {
   setShowTaskDrawer,
 } from '@/features/task-drawer/task-drawer.slice';
 import { useTranslation } from 'react-i18next';
+import { SubtaskParentBreadcrumb } from '@/components/task-list-common/subtask-parent-breadcrumb/subtask-parent-breadcrumb';
 import { getTaskDisplayName } from './TaskRowColumns';
 import TaskContextMenu from './TaskContextMenu';
 import CopyTaskToProjectModal from './CopyTaskToProjectModal';
@@ -313,6 +314,10 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                     >
                       {taskDisplayName}
                     </span>
+                    {depth === 0 && task.parent_task_id && (
+                      // A subtask listed on its own (its parent is hidden or filtered out).
+                      <SubtaskParentBreadcrumb parentName={task.parent_task_name} />
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1 flex-shrink-0">

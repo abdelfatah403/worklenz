@@ -442,7 +442,11 @@ export default class TasksControllerV2 extends TasksControllerBase {
     // The scoped expression only references t.id, so it is evaluated in the base CTE;
     // otherwise progress is derived from the joined status category in the outer query.
     const scopedProgressSelect = assigneeScopeMemberParamIndex
-      ? buildAssigneeScopedProgressExpression("t.id", assigneeScopeMemberParamIndex)
+      ? buildAssigneeScopedProgressExpression(
+          "t.id",
+          assigneeScopeMemberParamIndex,
+          assigneeScope?.includeReports === true
+        )
       : null;
     const baseProgressColumns = scopedProgressSelect
       ? `, ${scopedProgressSelect} AS progress_value, ${scopedProgressSelect} AS complete_ratio`
@@ -613,6 +617,14 @@ export default class TasksControllerV2 extends TasksControllerBase {
         );
         if (hasDirectFilters) {
           subTasksFilter = "(parent_task_id IS NULL OR parent_task_id IS NOT NULL)";
+        } else if (assigneeScopeMemberParamIndex && assigneeScope) {
+          // Assignee scope: a subtask in scope whose parent is not is listed on its own (the
+          // parent is not shown just for context); subtasks of visible tasks stay nested.
+          subTasksFilter = `(t.parent_task_id IS NULL OR NOT ${buildScopeVisibleTasksClause(
+            assigneeScope,
+            "t.parent_task_id",
+            assigneeScopeMemberParamIndex
+          )})`;
         } else {
           subTasksFilter = "parent_task_id IS NULL";
         }
@@ -1080,7 +1092,10 @@ export default class TasksControllerV2 extends TasksControllerBase {
       LEFT JOIN timers_agg tmr ON tmr.task_id = t.id
       LEFT JOIN completed_children_agg cca ON cca.parent_task_id = t.id
       LEFT JOIN LATERAL (
-        SELECT phase_id FROM task_phase WHERE task_id = t.id LIMIT 1
+        ${assigneeScopeMemberParamIndex
+          // Assignee scope: a subtask listed on its own falls back to its parent's phase.
+          ? "SELECT phase_id FROM task_phase WHERE task_id IN (t.id, t.parent_task_id) ORDER BY (task_id = t.id) DESC LIMIT 1"
+          : "SELECT phase_id FROM task_phase WHERE task_id = t.id LIMIT 1"}
       ) tph ON TRUE
       LEFT JOIN project_phases pph ON pph.id = tph.phase_id
       LEFT JOIN assignees_agg asg ON asg.task_id = t.id

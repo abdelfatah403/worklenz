@@ -74,5 +74,9 @@
   "projectCount_many": "{{count}} de projets",
   "projectCount_other": "{{count}} projets",
   "phaseOwners": "Responsables de phase",
-  "phaseOwnersNone": "Aucun responsable de phase"
+  "phaseOwnersNone": "Aucun responsable de phase",
+  "exteriorOwner": "Responsable extérieur",
+  "interiorOwner": "Responsable intérieur",
+  "exteriorOwnerNone": "Aucun responsable extérieur",
+  "interiorOwnerNone": "Aucun responsable intérieur"
 }

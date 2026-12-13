@@ -3,9 +3,22 @@ import {
   ProjectListField,
   ProjectListFieldState,
   DEFAULT_PROJECT_FIELDS,
+  ProjectListFieldKey,
 } from '@/types/project-list-field.types';
 
 const LOCAL_STORAGE_KEY = 'worklenz.projectList.fields';
+
+// The Exterior / Interior owner columns replace "Phase owners": the first time a saved field list
+// gets them, "Phase owners" is hidden too (it stays toggleable in Show Fields).
+export const withOwnerColumnsMigration = (
+  fields: ProjectListField[],
+  missing: ProjectListField[]
+): ProjectListField[] => {
+  if (!missing.some(field => field.key === ProjectListFieldKey.EXTERIOR_OWNER)) return fields;
+  return fields.map(field =>
+    field.key === ProjectListFieldKey.PHASE_OWNERS ? { ...field, visible: false } : field
+  );
+};
 
 // Load fields from localStorage or use defaults. Merges in any default fields
 // missing from an older cached array (e.g. a field added after a user's last
@@ -23,7 +36,10 @@ const loadFieldsFromStorage = (): ProjectListField[] => {
         const missing = DEFAULT_PROJECT_FIELDS.filter(
           defaultField => !known.some(field => field.key === defaultField.key)
         );
-        return missing.length > 0 || known.length !== parsed.length ? [...known, ...missing] : known;
+        return withOwnerColumnsMigration(
+          missing.length > 0 || known.length !== parsed.length ? [...known, ...missing] : known,
+          missing
+        );
       }
     }
   } catch (error) {

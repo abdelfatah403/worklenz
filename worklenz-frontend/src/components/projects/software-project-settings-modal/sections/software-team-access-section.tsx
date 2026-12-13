@@ -153,7 +153,7 @@ export const SoftwareTeamAccessSection = ({
             })}
             description={t('restrictTasksToAssigneeHelper', {
               defaultValue:
-                'When enabled, members only see tasks assigned to them. Owners, Admins, Team Leads, Project Managers, and Guests always see all tasks.',
+                "When enabled, members only see their tasks and team leads only their team's tasks. Owners, Admins and Project Managers see all tasks.",
             })}
             isLast
           >

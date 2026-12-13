@@ -124,5 +124,6 @@
   "resetConfirmOk": "Reset",
   "resetDone": "Access is automatic again",
   "ownerOfPhase": "Owner",
-  "ownerOfPhaseTooltip": "They are the owner of this phase (one of its assignees), so they always see it."
+  "ownerOfPhaseTooltip": "They are the owner of this phase (one of its assignees), so they always see it.",
+  "kindTeamLeadTasks": "Team Lead: only their team's tasks"
 }

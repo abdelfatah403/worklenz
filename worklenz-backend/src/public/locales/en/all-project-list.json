@@ -65,5 +65,9 @@
   "projectCount_one": "{{count}} project",
   "projectCount_other": "{{count}} projects",
   "phaseOwners": "Phase owners",
-  "phaseOwnersNone": "No phase owners"
+  "phaseOwnersNone": "No phase owners",
+  "exteriorOwner": "Exterior owner",
+  "interiorOwner": "Interior owner",
+  "exteriorOwnerNone": "No exterior owner",
+  "interiorOwnerNone": "No interior owner"
 }

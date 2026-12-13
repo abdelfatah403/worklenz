@@ -21,6 +21,8 @@ export enum ProjectListFieldKey {
   TASKS_PROGRESS = 'TASKS_PROGRESS',
   PROJECT_MANAGER = 'PROJECT_MANAGER',
   PHASE_OWNERS = 'PHASE_OWNERS',
+  EXTERIOR_OWNER = 'EXTERIOR_OWNER',
+  INTERIOR_OWNER = 'INTERIOR_OWNER',
   UPDATED_AT = 'UPDATED_AT',
   END_DATE = 'END_DATE',
 }
@@ -36,5 +38,8 @@ export const DEFAULT_PROJECT_FIELDS: ProjectListField[] = [
   { key: ProjectListFieldKey.PROJECT_MANAGER, name: 'Project Manager', visible: true, order: 6 },
   { key: ProjectListFieldKey.UPDATED_AT, name: 'Last Updated', visible: true, order: 7 },
   { key: ProjectListFieldKey.END_DATE, name: 'Project End Date', visible: false, order: 8 },
-  { key: ProjectListFieldKey.PHASE_OWNERS, name: 'Phase owners', visible: true, order: 9 },
+  // Hidden by default: the Exterior / Interior owner columns show the phase owners people need.
+  { key: ProjectListFieldKey.PHASE_OWNERS, name: 'Phase owners', visible: false, order: 9 },
+  { key: ProjectListFieldKey.EXTERIOR_OWNER, name: 'Exterior owner', visible: true, order: 10 },
+  { key: ProjectListFieldKey.INTERIOR_OWNER, name: 'Interior owner', visible: true, order: 11 },
 ];

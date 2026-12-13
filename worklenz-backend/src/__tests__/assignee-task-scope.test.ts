@@ -35,7 +35,15 @@ import {
   isAssigneeScopeReadonlyForTask,
   isAssigneeScopeSessionExempt,
   resolveAssigneeTaskScope,
+  assigneeScopeFromRow,
+  buildAssigneeScopeColumnsSql,
+  buildTaskAccessColumnsSql,
+  IAssigneeScopeRow,
+  ITaskAccessRow,
+  taskEditFromRow,
+  taskViewFromRow,
 } from "../shared/assignee-task-scope";
+import { buildMemberAndReportsIdsSql } from "../shared/project-access-overrides";
 
 const mockedDb = db as jest.Mocked<typeof db>;
 
@@ -75,17 +83,18 @@ describe("TVR-19 assignee-scope permission matrix", () => {
     it.each([
       ["Owner", session({ owner: true, role_name: "Owner" }), true],
       ["Admin", session({ is_admin: true, role_name: "Admin" }), true],
-      ["Team Lead", session({ role_name: "Team Lead" }), true],
+      // A Team Lead is limited to their team's tasks when the setting is ON.
+      ["Team Lead", session({ role_name: "Team Lead" }), false],
       ["Guest", session({ is_guest: true, role_name: "Member" }), true],
       ["Member", session({ role_name: "Member" }), false],
     ] as const)("%s → sessionExempt=%s", (_label, user, expected) => {
       expect(isAssigneeScopeSessionExempt(user)).toBe(expected);
     });
 
-    it("treats Team Lead role_name case-insensitively via normalize", () => {
+    it("does not exempt a Team Lead whatever the role_name casing", () => {
       expect(
         isAssigneeScopeSessionExempt(session({ role_name: "team lead" }))
-      ).toBe(true);
+      ).toBe(false);
     });
   });
 
@@ -171,6 +180,7 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       expect(scope).toEqual({
         applyFilter: true,
         teamMemberId: TEAM_MEMBER_ID,
+        includeReports: true,
       });
     });
 
@@ -294,18 +304,29 @@ describe("TVR-19 assignee-scope permission matrix", () => {
     it("Calendar / search multi-project clause includes Guest + privileged role + assignee visibility", () => {
       const clause = buildMultiProjectAssigneeScopeClause("t.id", 2, false);
       expect(clause).toContain("restrict_tasks_to_assignee");
-      expect(clause).toContain("'Owner', 'Admin', 'Team Lead'");
+      expect(clause).toContain("'Owner', 'Admin')");
+      expect(clause).not.toContain("'Team Lead'");
+      // Team scope: assignees include everyone below them in the reports-to chain.
+      expect(clause).toContain("reports_to_member_id");
       expect(clause).toContain("is_guest = TRUE");
       expect(clause).toContain("'GUEST'");
       expect(clause).toContain("'PROJECT_MANAGER'");
       expect(clause).toContain("tasks_assignees");
     });
 
-    it("visible-tasks clause covers assigned task OR parent of assigned subtask", () => {
+    it("visible-tasks clause covers the assigned task, not the parent of an assigned subtask", () => {
       const clause = buildAssigneeVisibleTasksClause("t.id", 3);
       expect(clause).toMatch(/task_id FROM tasks_assignees/);
-      expect(clause).toMatch(/parent_task_id/);
       expect(clause).toContain("$3::UUID");
+      expect(clause).not.toMatch(/SELECT parent_task_id\s+FROM tasks/);
+      expect(clause).not.toContain("scope_chain");
+    });
+
+    it("visible-tasks clause with includeReports covers the whole reports-to chain", () => {
+      const clause = buildAssigneeVisibleTasksClause("t.id", 3, true);
+      expect(clause).toContain("WITH RECURSIVE scope_chain");
+      expect(clause).toContain("tm_sc.reports_to_member_id = sc.id");
+      expect(clause).toContain("team_member_id IN (");
     });
   });
 
@@ -348,27 +369,16 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       expect(await canUserEditTask(USER_ID, TASK_ID, member)).toBe(false);
     });
 
-    it("subtask-only (parent of assigned subtask) → view yes, edit no, readonly yes", async () => {
-      mockViewRow({
-        is_visible: true,
-        is_directly_assigned: false,
-        is_parent_of_visible_subtask: true,
-      });
-      expect(await canUserViewTask(USER_ID, TASK_ID, member)).toBe(true);
+    it("parent of an assigned subtask (not assigned itself) → hidden: the subtask is listed on its own", async () => {
+      // is_parent_of_visible_subtask only counts subtasks granted by a 'tasks' override now.
+      mockViewRow({ is_directly_assigned: false, is_team_assigned: false });
+      expect(await canUserViewTask(USER_ID, TASK_ID, member)).toBe(false);
 
-      mockViewRow({
-        is_directly_assigned: false,
-        is_parent_of_visible_subtask: true,
-      });
+      mockViewRow({ is_directly_assigned: false, is_team_assigned: false });
       expect(await canUserEditTask(USER_ID, TASK_ID, member)).toBe(false);
 
-      mockViewRow({
-        is_directly_assigned: false,
-        is_parent_of_visible_subtask: true,
-      });
-      expect(
-        await isAssigneeScopeReadonlyForTask(USER_ID, TASK_ID, member)
-      ).toBe(true);
+      mockViewRow({ is_directly_assigned: false, is_team_assigned: false });
+      expect(await isAssigneeScopeReadonlyForTask(USER_ID, TASK_ID, member)).toBe(false);
     });
 
     it("multi-assignee (member is one of several) → view and edit", async () => {
@@ -383,11 +393,12 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       expect(visible).toContain("tasks_assignees WHERE team_member_id");
     });
 
-    it("readonly SQL expression matches parent-of-subtask-only case", () => {
+    it("readonly SQL expression only flags the parent of a granted subtask", () => {
       const expr = buildAssigneeScopeReadonlyExpression("t.id", 2);
       expect(expr).toContain("NOT EXISTS");
       expect(expr).toContain("tasks_assignees");
-      expect(expr).toContain("parent_task_id");
+      expect(expr).toContain("project_access_task_grants");
+      expect(expr).not.toContain("JOIN tasks_assignees ta ON ta.task_id = st.id");
     });
   });
 
@@ -531,5 +542,99 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         ])
       );
     });
+  });
+});
+
+describe("restrict_tasks_to_assignee — Team Lead / Head team scope", () => {
+  const lead = session({ role_name: "Team Lead" });
+  const scopeRow = (overrides: Partial<IAssigneeScopeRow> = {}): IAssigneeScopeRow => ({
+    restrict_on: true,
+    team_member_id: TEAM_MEMBER_ID,
+    is_privileged_role: false,
+    is_guest: false,
+    is_project_manager: false,
+    is_phase_only: false,
+    assigned_phase_ids: [],
+    override_level: null,
+    ...overrides,
+  });
+  const taskRow = (overrides: Partial<ITaskAccessRow> = {}): ITaskAccessRow => ({
+    restrict_on: true,
+    team_member_id: TEAM_MEMBER_ID,
+    override_level: null,
+    is_phase_only: false,
+    in_assigned_phase: false,
+    is_guest: false,
+    is_privileged_role: false,
+    is_project_manager: false,
+    is_directly_assigned: false,
+    is_team_assigned: false,
+    is_task_granted: false,
+    is_parent_of_visible_subtask: false,
+    ...overrides,
+  });
+
+  it("a Team Lead gets the team scope (own + reports' tasks) in every grouping when the setting is ON", () => {
+    expect(assigneeScopeFromRow(scopeRow(), lead)).toEqual({
+      applyFilter: true,
+      teamMemberId: TEAM_MEMBER_ID,
+      includeReports: true,
+    });
+  });
+
+  it("setting OFF → unchanged: a Team Lead (or Member) sees every task", () => {
+    expect(assigneeScopeFromRow(scopeRow({ restrict_on: false }), lead).applyFilter).toBe(false);
+    expect(assigneeScopeFromRow(scopeRow({ restrict_on: false }), session()).applyFilter).toBe(false);
+    expect(taskViewFromRow(taskRow({ restrict_on: false }), false)).toBe("visible");
+  });
+
+  it("the project's Project Manager is unaffected", () => {
+    expect(assigneeScopeFromRow(scopeRow({ is_project_manager: true }), lead).applyFilter).toBe(false);
+    expect(taskViewFromRow(taskRow({ is_project_manager: true }), false)).toBe("visible");
+  });
+
+  it("an access override of whole_project is unaffected", () => {
+    expect(assigneeScopeFromRow(scopeRow({ override_level: "whole_project" }), lead).applyFilter).toBe(false);
+    expect(taskViewFromRow(taskRow({ override_level: "whole_project" }), false)).toBe("visible");
+  });
+
+  it("a 'tasks' override stays limited to their own and granted tasks (no team widening)", () => {
+    expect(assigneeScopeFromRow(scopeRow({ override_level: "tasks" }), lead)).toEqual({
+      applyFilter: true,
+      teamMemberId: TEAM_MEMBER_ID,
+    });
+    expect(taskViewFromRow(taskRow({ override_level: "tasks", is_team_assigned: true }), false)).toBe("hidden");
+  });
+
+  it("Owner/Admin are exempt in the DB columns, a Team Lead role is not", () => {
+    const scopeColumns = buildAssigneeScopeColumnsSql("$1", "r_scope");
+    expect(scopeColumns).toContain("IN ('Owner', 'Admin')");
+    expect(scopeColumns).not.toContain("'Team Lead'");
+    expect(buildTaskAccessColumnsSql("$1")).not.toContain("'Team Lead'");
+  });
+
+  it("task with team tasks: a task of someone in their team is visible and editable", () => {
+    const row = taskRow({ is_team_assigned: true });
+    expect(taskViewFromRow(row, false)).toBe("visible");
+    expect(taskEditFromRow(row, false)).toBe(true);
+  });
+
+  it("task without team tasks: an unassigned task, or one of someone outside the team, is hidden", () => {
+    const row = taskRow();
+    expect(taskViewFromRow(row, false)).toBe("hidden");
+    expect(taskEditFromRow(row, false)).toBe(false);
+  });
+
+  it("Head with a two-level chain: the team is read recursively through the reports-to chain", () => {
+    const chain = buildMemberAndReportsIdsSql("$1::UUID");
+    // Level 0 is the Head, level 1 their reports, level 2 the reports' reports (and so on, max depth).
+    expect(chain).toContain("SELECT $1::UUID, 0");
+    expect(chain).toContain("JOIN scope_chain sc ON tm_sc.reports_to_member_id = sc.id");
+    expect(chain).toMatch(/sc\.level < 10/);
+  });
+
+  it("the task access columns read the team assignment through the chain", () => {
+    expect(buildTaskAccessColumnsSql("$1")).toContain("AS is_team_assigned");
+    expect(buildTaskAccessColumnsSql("$1")).toContain("WITH RECURSIVE scope_chain");
   });
 });

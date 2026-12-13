@@ -75,5 +75,9 @@
   "projectCount_one": "{{count}} 个项目",
   "projectCount_other": "{{count}} 个项目",
   "phaseOwners": "阶段负责人",
-  "phaseOwnersNone": "无阶段负责人"
+  "phaseOwnersNone": "无阶段负责人",
+  "exteriorOwner": "外观负责人",
+  "interiorOwner": "室内负责人",
+  "exteriorOwnerNone": "无外观负责人",
+  "interiorOwnerNone": "无室内负责人"
 }

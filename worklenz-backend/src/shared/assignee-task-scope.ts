@@ -2,10 +2,7 @@ import type { PoolClient } from "pg";
 import { Server, Socket } from "socket.io";
 import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
-import {
-  hasTeamAdminPrivileges,
-  isTeamLeadFromSession,
-} from "./team-permissions";
+import { hasTeamAdminPrivileges } from "./team-permissions";
 import { teamMemberIsGuestPredicate } from "./guest-access-sql";
 import {
   buildIsPhaseOnlyAssigneeSql,
@@ -19,6 +16,7 @@ import {
   ACCESS_OVERRIDE_LEVELS,
   AccessOverrideLevel,
   buildEffectiveOverrideLevelSql,
+  buildMemberAndReportsIdsSql,
   buildMemberVisibleTasksSql,
   buildProjectHasLimitingOverridesSql,
   buildTaskGrantedSql,
@@ -32,16 +30,18 @@ export { buildMemberVisibleTasksSql } from "./project-access-overrides";
 /**
  * Assignee-scope enforcement for `projects.restrict_tasks_to_assignee`.
  *
- * When the setting is ON, restricted members only see:
- * - tasks they are assigned to, and
- * - parent tasks of subtasks they are assigned to (context / read-only later).
+ * When the setting is ON, restricted people only see the tasks assigned to them or to anyone below
+ * them in the reports-to chain (so a Member sees their own tasks and a Team Lead / Head their team's
+ * tasks; unassigned tasks are hidden), plus the subtasks of those tasks that are in scope too. A
+ * subtask in scope whose parent is not is listed on its own (with the parent's name for context): the
+ * parent is not shown just for context.
  *
  * TVR-17 / TVR-1 role mapping (always bypass, regardless of setting):
  * - Owner (workspace / team owner)
  * - Admin (workspace role)
- * - Team Lead (workspace role — not Project Manager)
  * - Guest (team_members.is_guest or project access level GUEST)
  * - Project Manager (per-project access level PROJECT_MANAGER)
+ * A Team Lead is NOT exempt: they get the team scope above.
  *
  * TVR-18 / TVR-1 surface scope (this pass):
  * IN SCOPE — List, Board, Roadmap/Gantt, Calendar, in-project search/quick-find,
@@ -89,6 +89,12 @@ export interface AssigneeTaskScope {
    * phases. When set (with applyFilter), the filter is by phase, not by assignee.
    */
   phaseIds?: string[];
+  /**
+   * `restrict_tasks_to_assignee` scope: tasks assigned to anyone below `teamMemberId` in the
+   * reports-to chain count too (a Team Lead / Head sees their team's tasks). Not set for a 'tasks'
+   * access override, which stays limited to their own and the granted tasks.
+   */
+  includeReports?: boolean;
 }
 
 export interface AssigneeScopeSqlFragment {
@@ -97,7 +103,8 @@ export interface AssigneeScopeSqlFragment {
 }
 
 /**
- * Fast session-only exemption (Owner / Admin / Team Lead / Guest).
+ * Fast session-only exemption (Owner / Admin / Guest). A Team Lead is not exempt: they are limited to
+ * their team's tasks when the setting is ON.
  * Project Manager still requires a DB check (per-project).
  * Single-project checks use isSessionExemptForProject first instead: a Team Lead who is
  * not a project member may have phase-only access there.
@@ -107,7 +114,6 @@ export const isAssigneeScopeSessionExempt = (
 ): boolean => {
   if (!session) return false;
   if (hasTeamAdminPrivileges(session)) return true;
-  if (isTeamLeadFromSession(session)) return true;
   if (session.is_guest === true) return true;
   return false;
 };
@@ -146,6 +152,26 @@ export const buildPrivilegedWorkspaceRoleExemptSql = (
 )`;
 
 /**
+ * SQL boolean: requester is Owner / Admin for the project's team (the roles the assignee scope never
+ * limits; a Team Lead gets their team's tasks). Same aliases as buildPrivilegedWorkspaceRoleExemptSql.
+ */
+export const buildAdminRoleExemptSql = (userIdExpression: string): string => `(
+  EXISTS (
+    SELECT 1 FROM teams t_owner
+    WHERE t_owner.id = p.team_id
+      AND t_owner.user_id = ${userIdExpression}
+  )
+  OR EXISTS (
+    SELECT 1
+    FROM team_members tm_priv
+    JOIN roles r_priv ON r_priv.id = tm_priv.role_id
+    WHERE tm_priv.user_id = ${userIdExpression}
+      AND tm_priv.team_id = p.team_id
+      AND COALESCE(r_priv.name, '') IN ('Owner', 'Admin')
+  )
+)`;
+
+/**
  * SQL boolean: requester is a Guest on this project (team guest flag or
  * project access level GUEST). Expects `p` projects alias and optional
  * `tm` team_members row for the same user/team when available.
@@ -178,7 +204,8 @@ export const buildGuestExemptSql = (
 };
 
 /**
- * SQL predicate: task is assigned to the member, or is the parent of such a subtask.
+ * SQL predicate: task is assigned to the member (with `includeReports`, or to anyone below them in the
+ * reports-to chain), or granted to them by a 'tasks' access override.
  * `taskIdExpression` examples: `t.id`, `id`, `subtask.id`
  * `teamMemberIdParamIndex` is the $N position bound to the member's team_member_id.
  *
@@ -187,8 +214,9 @@ export const buildGuestExemptSql = (
  */
 export const buildAssigneeVisibleTasksClause = (
   taskIdExpression: string,
-  teamMemberIdParamIndex: number
-): string => buildMemberVisibleTasksSql(taskIdExpression, `$${teamMemberIdParamIndex}::UUID`);
+  teamMemberIdParamIndex: number,
+  includeReports = false
+): string => buildMemberVisibleTasksSql(taskIdExpression, `$${teamMemberIdParamIndex}::UUID`, includeReports);
 
 
 /**
@@ -202,11 +230,12 @@ export const buildScopeVisibleTasksClause = (
 ): string =>
   scope.phaseIds
     ? buildTaskInPhasesClause(taskIdExpression, `$${paramIndex}`)
-    : buildAssigneeVisibleTasksClause(taskIdExpression, paramIndex);
+    : buildAssigneeVisibleTasksClause(taskIdExpression, paramIndex, scope.includeReports === true);
 
 /**
- * TVR-13: true when the member sees the task only as parent-of-assigned-subtask
- * (not directly assigned). Used as a SELECT expression when assignee-scope filter applies.
+ * TVR-13: true when the member sees the task only as the parent of a subtask granted to them by a
+ * 'tasks' access override (not assigned or granted itself). Used as a SELECT expression when the
+ * assignee-scope filter applies. (The parent of an assigned subtask is no longer shown at all.)
  */
 export const buildAssigneeScopeReadonlyExpression = (
   taskIdExpression: string,
@@ -221,16 +250,7 @@ export const buildAssigneeScopeReadonlyExpression = (
         AND team_member_id = ${p}
     )
     AND NOT ${buildTaskGrantedSql(taskIdExpression, p)}
-    AND (
-      EXISTS (
-        SELECT 1
-        FROM tasks st
-        JOIN tasks_assignees ta ON ta.task_id = st.id
-        WHERE st.parent_task_id = ${taskIdExpression}
-          AND ta.team_member_id = ${p}
-      )
-      OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}
-    )
+    AND ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}
   )`;
 };
 
@@ -260,7 +280,7 @@ export const buildAssigneeScopeFilter = (
   }
 
   return {
-    clause: buildAssigneeVisibleTasksClause(taskIdExpression, paramOffset),
+    clause: buildAssigneeVisibleTasksClause(taskIdExpression, paramOffset, scope.includeReports === true),
     params: [scope.teamMemberId],
   };
 };
@@ -272,11 +292,13 @@ export const buildAssigneeScopeFilter = (
  */
 export const buildAssigneeScopedProgressExpression = (
   taskIdExpression: string,
-  teamMemberIdParamIndex: number
+  teamMemberIdParamIndex: number,
+  includeReports = false
 ): string => {
   const visibleChild = buildAssigneeVisibleTasksClause(
     "st.id",
-    teamMemberIdParamIndex
+    teamMemberIdParamIndex,
+    includeReports
   );
   return `(CASE
     WHEN EXISTS(
@@ -320,8 +342,8 @@ export const buildAssigneeScopedProgressExpression = (
 /**
  * Multi-project filter (home calendar, team quick-search).
  * Assumes `p` is the projects alias and `$userIdParam` is the requester's user id.
- * Session Owner/Admin/Team Lead/Guest callers skip the `restrict_tasks_to_assignee` part
- * (isSessionPrivileged=true); SQL still includes DB-level Owner/Admin/Team Lead/Guest/PM exemptions
+ * Session Owner/Admin/Guest callers skip the `restrict_tasks_to_assignee` part
+ * (isSessionPrivileged=true); SQL still includes DB-level Owner/Admin/Guest/PM exemptions
  * as a safety net. Access overrides apply to everyone but Owners/Admins (isSessionAdmin=true skips
  * the whole clause): 'none' hides the project's tasks, 'whole_project' shows them all, 'phases' and
  * 'tasks' scope them.
@@ -356,7 +378,7 @@ export const buildMultiProjectAssigneeScopeClause = (
 
   return `AND COALESCE(${overrideClause}, (
     COALESCE(p.restrict_tasks_to_assignee, FALSE) = FALSE
-    OR ${buildPrivilegedWorkspaceRoleExemptSql(u)}
+    OR ${buildAdminRoleExemptSql(u)}
     OR ${buildGuestExemptSql(u)}
     OR EXISTS (
       SELECT 1
@@ -367,23 +389,9 @@ export const buildMultiProjectAssigneeScopeClause = (
         AND tm.user_id = ${u}
         AND pal.key = 'PROJECT_MANAGER'
     )
-    OR (
-      ${taskIdExpression} IN (
-        SELECT ta.task_id
-        FROM tasks_assignees ta
-        JOIN team_members tm ON tm.id = ta.team_member_id
-        WHERE tm.user_id = ${u}
-          AND tm.team_id = p.team_id
-      )
-      OR ${taskIdExpression} IN (
-        SELECT st.parent_task_id
-        FROM tasks st
-        JOIN tasks_assignees ta ON ta.task_id = st.id
-        JOIN team_members tm ON tm.id = ta.team_member_id
-        WHERE st.parent_task_id IS NOT NULL
-          AND tm.user_id = ${u}
-          AND tm.team_id = p.team_id
-      )
+    OR EXISTS (
+      SELECT 1 FROM (${memberOfProjectTeam}) mo_scope
+      WHERE ${buildMemberVisibleTasksSql(taskIdExpression, "mo_scope.id", true)}
     )
   ))`;
 };
@@ -408,7 +416,7 @@ export interface IAssigneeScopeRow {
 export const buildAssigneeScopeColumnsSql = (userIdExpression: string, roleAlias: string): string => `
         COALESCE(p.restrict_tasks_to_assignee, FALSE) AS restrict_on,
         tm.id AS team_member_id,
-        ${buildPrivilegedWorkspaceRoleExemptSql(userIdExpression)} AS is_privileged_role,
+        ${buildAdminRoleExemptSql(userIdExpression)} AS is_privileged_role,
         ${buildGuestExemptSql(userIdExpression, "tm")} AS is_guest,
         EXISTS (
           SELECT 1
@@ -468,7 +476,7 @@ export const assigneeScopeFromRow = (
     return { applyFilter: false, teamMemberId: row?.team_member_id || null };
   }
 
-  // TVR-17: DB-backed Owner/Admin/Team Lead/Guest + PM exemptions
+  // TVR-17: DB-backed Owner/Admin/Guest + PM exemptions (a Team Lead gets their team's tasks)
   if (
     row.is_privileged_role === true ||
     row.is_guest === true ||
@@ -480,6 +488,7 @@ export const assigneeScopeFromRow = (
   return {
     applyFilter: true,
     teamMemberId: row.team_member_id || null,
+    includeReports: true,
   };
 };
 
@@ -543,9 +552,11 @@ export interface ITaskAccessRow {
   is_privileged_role: boolean;
   is_project_manager: boolean;
   is_directly_assigned: boolean;
+  /** Assigned to them or to anyone below them in the reports-to chain (their team, for a lead). */
+  is_team_assigned?: boolean;
   /** Granted by a 'tasks' override, directly or through its parent task. */
   is_task_granted: boolean;
-  /** Parent of a subtask they are assigned to or that is granted to them (context, read-only). */
+  /** Parent of a subtask granted to them by a 'tasks' override (context, read-only). */
   is_parent_of_visible_subtask: boolean;
 }
 
@@ -563,7 +574,7 @@ export const buildTaskAccessColumnsSql = (userIdExpression: string): string => `
         ${buildGuestExemptSql(userIdExpression, "tm")} AS is_guest,
         (
           t_team.user_id = ${userIdExpression}
-          OR COALESCE(r.name, '') IN ('Owner', 'Admin', 'Team Lead')
+          OR COALESCE(r.name, '') IN ('Owner', 'Admin')
         ) AS is_privileged_role,
         EXISTS (
           SELECT 1
@@ -577,17 +588,16 @@ export const buildTaskAccessColumnsSql = (userIdExpression: string): string => `
           SELECT 1 FROM tasks_assignees ta
           WHERE ta.task_id = t.id AND ta.team_member_id = tm.id
         ) AS is_directly_assigned,
-        (tm.id IS NOT NULL AND ${buildTaskGrantedSql("t.id", "tm.id")}) AS is_task_granted,
         (
-          EXISTS (
-            SELECT 1
-            FROM tasks st
-            JOIN tasks_assignees ta ON ta.task_id = st.id
-            WHERE st.parent_task_id = t.id
-              AND ta.team_member_id = tm.id
+          tm.id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM tasks_assignees ta_team
+            WHERE ta_team.task_id = t.id
+              AND ta_team.team_member_id IN (${buildMemberAndReportsIdsSql("tm.id")})
           )
-          OR (tm.id IS NOT NULL AND ${buildTaskIsParentOfGrantedSql("t.id", "tm.id")})
-        ) AS is_parent_of_visible_subtask`;
+        ) AS is_team_assigned,
+        (tm.id IS NOT NULL AND ${buildTaskGrantedSql("t.id", "tm.id")}) AS is_task_granted,
+        (tm.id IS NOT NULL AND ${buildTaskIsParentOfGrantedSql("t.id", "tm.id")}) AS is_parent_of_visible_subtask`;
 
 const TASK_ACCESS_FROM_SQL = `
       FROM tasks t
@@ -619,7 +629,8 @@ export const taskViewFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
     row.is_directly_assigned === true || row.is_task_granted === true || row.is_parent_of_visible_subtask === true;
   if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return isVisible ? "visible" : "hidden";
   if (sessionExempt || isRoleOrSettingExempt(row)) return "visible";
-  return isVisible ? "visible" : "hidden";
+  // restrict_tasks_to_assignee: their own tasks and (for a Team Lead / Head) their team's.
+  return isVisible || row.is_team_assigned === true ? "visible" : "hidden";
 };
 
 /** Whether the user may change the task (pure; TVR-13: parent-context viewers may not). */
@@ -634,7 +645,7 @@ export const taskEditFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
     return row.is_directly_assigned === true || row.is_task_granted === true;
   }
   if (sessionExempt || isRoleOrSettingExempt(row)) return true;
-  return row.is_directly_assigned === true;
+  return row.is_directly_assigned === true || row.is_team_assigned === true;
 };
 
 /** Parent-context read-only flag for one task (pure; false when they may edit it or cannot see it). */
@@ -647,7 +658,7 @@ export const taskReadonlyFromRow = (row: ITaskAccessRow | undefined, sessionExem
   const isOwn = row.is_directly_assigned === true || row.is_task_granted === true;
   if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return !isOwn && row.is_parent_of_visible_subtask === true;
   if (sessionExempt || isRoleOrSettingExempt(row)) return false;
-  return !isOwn && row.is_parent_of_visible_subtask === true;
+  return !isOwn && row.is_team_assigned !== true && row.is_parent_of_visible_subtask === true;
 };
 
 const resolveTaskView = async (
@@ -727,7 +738,7 @@ export const getUsersWhoCanViewTask = async (
     );
 
     for (const row of result.rows as Array<ITaskAccessRow & { user_id: string }>) {
-      // The DB-level Owner/Admin/Team Lead flag stands in for the session here.
+      // The DB-level Owner/Admin flag stands in for the session here.
       if (taskViewFromRow(row, false) === "visible") viewable.add(row.user_id);
     }
   } catch (error) {

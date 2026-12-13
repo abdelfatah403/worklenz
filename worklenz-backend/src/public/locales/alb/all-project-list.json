@@ -67,5 +67,9 @@
   "projectCount_one": "{{count}} projekt",
   "projectCount_other": "{{count}} projekte",
   "phaseOwners": "Pronarët e fazave",
-  "phaseOwnersNone": "Pa pronarë fazash"
+  "phaseOwnersNone": "Pa pronarë fazash",
+  "exteriorOwner": "Pronari i eksterierit",
+  "interiorOwner": "Pronari i interierit",
+  "exteriorOwnerNone": "Pa pronar eksterieri",
+  "interiorOwnerNone": "Pa pronar interieri"
 }

@@ -124,5 +124,6 @@
   "resetConfirmOk": "Voltar",
   "resetDone": "O acesso voltou a ser automático",
   "ownerOfPhase": "Responsável",
-  "ownerOfPhaseTooltip": "É responsável por esta fase (um dos seus atribuídos), por isso vê-a sempre."
+  "ownerOfPhaseTooltip": "É responsável por esta fase (um dos seus atribuídos), por isso vê-a sempre.",
+  "kindTeamLeadTasks": "Team Lead: apenas as tarefas da sua equipe"
 }

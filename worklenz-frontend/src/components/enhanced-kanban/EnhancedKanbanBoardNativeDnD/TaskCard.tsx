@@ -6,6 +6,7 @@ import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { setSelectedTaskId, setShowTaskDrawer, setLastDeletedTaskId } from '@/features/task-drawer/task-drawer.slice';
 import { roadmapApi } from '@/pages/projects/projectView/gantt/services/roadmap-api.service';
 import { useTranslation } from 'react-i18next';
+import { SubtaskParentBreadcrumb } from '@/components/task-list-common/subtask-parent-breadcrumb/subtask-parent-breadcrumb';
 import AvatarGroup from '@/components/AvatarGroup';
 import LazyAssigneeSelectorWrapper from '@/components/task-management/lazy-assignee-selector';
 import { format } from 'date-fns';
@@ -745,6 +746,13 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                   {decodeHtmlEntities(task.name)}
                 </div>
               </div>
+              {task.parent_task_id && (
+                // A subtask shown as its own card (its parent is not visible to them).
+                <SubtaskParentBreadcrumb
+                  parentName={task.parent_task_name ? decodeHtmlEntities(task.parent_task_name) : null}
+                  variant="block"
+                />
+              )}
 
               <div
                 className="task-assignees-row"

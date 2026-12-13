@@ -399,5 +399,6 @@
   "approvalColumn": "Miratimi",
   "pastDateNotAllowed": "Nuk mund të caktoni një datë në të kaluarën",
   "deadlineOverdue": "Me vonesë",
-  "deadlineDueToday": "Afati është sot"
+  "deadlineDueToday": "Afati është sot",
+  "parentTaskBreadcrumb": "Nëndetyrë e {{name}}"
 }

@@ -399,5 +399,6 @@
   "approvalColumn": "Approvazione",
   "pastDateNotAllowed": "Non puoi impostare una data nel passato",
   "deadlineOverdue": "In ritardo",
-  "deadlineDueToday": "Scade oggi"
+  "deadlineDueToday": "Scade oggi",
+  "parentTaskBreadcrumb": "Sottoattività di {{name}}"
 }

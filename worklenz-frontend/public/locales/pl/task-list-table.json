@@ -399,5 +399,6 @@
   "approvalColumn": "Zatwierdzenie",
   "pastDateNotAllowed": "Nie można ustawić daty z przeszłości",
   "deadlineOverdue": "Po terminie",
-  "deadlineDueToday": "Termin dzisiaj"
+  "deadlineDueToday": "Termin dzisiaj",
+  "parentTaskBreadcrumb": "Podzadanie zadania {{name}}"
 }

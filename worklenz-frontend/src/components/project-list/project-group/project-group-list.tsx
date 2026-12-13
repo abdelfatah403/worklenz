@@ -24,6 +24,7 @@ import {
 import { ProjectGroupListProps } from '@/types/project/project.types';
 import ProjectClipboardActions, { PasteProjectHere } from '@/features/clipboard/ProjectClipboardActions';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
+import { ProjectAreaOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-area-owners-cell';
 import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
 import { projectsApi } from '@/api/projects/projects.v1.api.service';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -433,6 +434,33 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         render: (_: unknown, record: IProjectViewModel) => (
           <ProjectPhaseOwnersCell
             owners={record.phase_owners}
+            t={t}
+            isDarkMode={themeMode === 'dark'}
+          />
+        ),
+      },
+      // 7c. Exterior / Interior owners: owners of the phases named "Exterior" / "Interior"
+      {
+        title: t('exteriorOwner', { defaultValue: 'Exterior owner' }),
+        key: 'EXTERIOR_OWNER',
+        width: 170,
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectAreaOwnersCell
+            owners={record.phase_owners}
+            area="exterior"
+            t={t}
+            isDarkMode={themeMode === 'dark'}
+          />
+        ),
+      },
+      {
+        title: t('interiorOwner', { defaultValue: 'Interior owner' }),
+        key: 'INTERIOR_OWNER',
+        width: 170,
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectAreaOwnersCell
+            owners={record.phase_owners}
+            area="interior"
             t={t}
             isDarkMode={themeMode === 'dark'}
           />

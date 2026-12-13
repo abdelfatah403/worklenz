@@ -18,6 +18,8 @@ export const describeAccessKind = (
       return t('kindMemberWhole', { defaultValue: 'Member: whole project' });
     case 'member_assigned_tasks':
       return t('kindMemberTasks', { defaultValue: 'Member: only their assigned tasks' });
+    case 'team_lead_team_tasks':
+      return t('kindTeamLeadTasks', { defaultValue: "Team Lead: only their team's tasks" });
     case 'selected_tasks':
       return t('kindSelectedTasks', {
         defaultValue: 'Selected tasks ({{count}}) and their assigned tasks',

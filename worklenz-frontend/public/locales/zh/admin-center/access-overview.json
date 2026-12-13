@@ -124,5 +124,6 @@
   "resetConfirmOk": "重置",
   "resetDone": "访问权限已恢复为自动",
   "ownerOfPhase": "负责人",
-  "ownerOfPhaseTooltip": "其为该阶段的负责人（指派成员之一），因此始终可以看到该阶段。"
+  "ownerOfPhaseTooltip": "其为该阶段的负责人（指派成员之一），因此始终可以看到该阶段。",
+  "kindTeamLeadTasks": "团队负责人：仅其团队的任务"
 }

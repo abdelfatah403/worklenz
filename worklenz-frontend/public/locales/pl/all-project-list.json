@@ -75,5 +75,9 @@
   "projectCount_many": "{{count}} projektów",
   "projectCount_other": "{{count}} projektu",
   "phaseOwners": "Właściciele faz",
-  "phaseOwnersNone": "Brak właścicieli faz"
+  "phaseOwnersNone": "Brak właścicieli faz",
+  "exteriorOwner": "Właściciel eksterieru",
+  "interiorOwner": "Właściciel interieru",
+  "exteriorOwnerNone": "Brak właściciela eksterieru",
+  "interiorOwnerNone": "Brak właściciela interieru"
 }

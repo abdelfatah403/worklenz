@@ -214,5 +214,6 @@
   "approvalColumn": "Approbation",
   "pastDateNotAllowed": "Vous ne pouvez pas définir une date dans le passé",
   "deadlineOverdue": "En retard",
-  "deadlineDueToday": "À rendre aujourd'hui"
+  "deadlineDueToday": "À rendre aujourd'hui",
+  "parentTaskBreadcrumb": "Sous-tâche de {{name}}"
 }

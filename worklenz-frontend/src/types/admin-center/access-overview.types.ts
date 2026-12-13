@@ -8,6 +8,7 @@ export type ProjectAccessKind =
   | 'team_lead'
   | 'member_whole_project'
   | 'member_assigned_tasks'
+  | 'team_lead_team_tasks'
   | 'phase_only'
   | 'selected_tasks'
   | 'guest'

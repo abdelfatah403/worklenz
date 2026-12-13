@@ -82,9 +82,9 @@ describe.each([
 });
 
 describe('projects list fields', () => {
-  it('has a toggleable "Phase owners" field, visible by default', () => {
+  it('has a toggleable "Phase owners" field, hidden by default (Exterior / Interior owner replace it)', () => {
     const field = DEFAULT_PROJECT_FIELDS.find(item => item.key === ProjectListFieldKey.PHASE_OWNERS);
-    expect(field).toMatchObject({ name: 'Phase owners', visible: true });
+    expect(field).toMatchObject({ name: 'Phase owners', visible: false });
     expect(new Set(DEFAULT_PROJECT_FIELDS.map(item => item.order)).size).toBe(DEFAULT_PROJECT_FIELDS.length);
   });
 });

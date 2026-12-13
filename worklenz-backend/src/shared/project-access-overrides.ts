@@ -168,22 +168,41 @@ export const buildTaskIsParentOfGrantedSql = (taskIdExpression: string, teamMemb
       AND st_gp.id IN (${buildGrantedTaskIdsSql(teamMemberIdExpression)})
   )`;
 
+/** Same recursion depth limit as the `team_lead_managed_members` view and my-team-scope.ts. */
+const MAX_REPORTS_DEPTH = 10;
+
+/**
+ * SQL subquery: the team member `teamMemberIdExpression` plus everyone below them in the reports-to
+ * chain (directly or through other members), so a Team Lead / Head covers their whole team.
+ */
+export const buildMemberAndReportsIdsSql = (teamMemberIdExpression: string): string => `
+  WITH RECURSIVE scope_chain(id, level) AS (
+    SELECT ${teamMemberIdExpression}, 0
+    UNION
+    SELECT tm_sc.id, sc.level + 1
+    FROM team_members tm_sc
+    JOIN scope_chain sc ON tm_sc.reports_to_member_id = sc.id
+    WHERE sc.level < ${MAX_REPORTS_DEPTH}
+  )
+  SELECT id FROM scope_chain WHERE id IS NOT NULL`;
+
 /**
  * SQL predicate behind buildAssigneeVisibleTasksClause for any team member id expression: the task is
- * assigned to the member or is the parent of such a subtask, or (with a 'tasks' access override) it is
- * granted to them, a subtask of a granted task, or the parent of a granted subtask.
+ * assigned to the member (with `includeReports`, or to anyone below them in the reports-to chain), or
+ * (with a 'tasks' access override) it is granted to them, a subtask of a granted task, or the parent of
+ * a granted subtask. The parent of an assigned subtask is NOT included: such a subtask is listed on its
+ * own (with its parent's name for context) and the parent stays hidden.
  */
-export const buildMemberVisibleTasksSql = (taskIdExpression: string, teamMemberIdExpression: string): string => {
+export const buildMemberVisibleTasksSql = (
+  taskIdExpression: string,
+  teamMemberIdExpression: string,
+  includeReports = false
+): string => {
   const p = teamMemberIdExpression;
+  const assignees = includeReports ? buildMemberAndReportsIdsSql(p) : p;
   return `(
     ${taskIdExpression} IN (
-      SELECT task_id FROM tasks_assignees WHERE team_member_id = ${p}
-    )
-    OR ${taskIdExpression} IN (
-      SELECT parent_task_id
-      FROM tasks
-      WHERE parent_task_id IS NOT NULL
-        AND id IN (SELECT task_id FROM tasks_assignees WHERE team_member_id = ${p})
+      SELECT task_id FROM tasks_assignees WHERE team_member_id IN (${assignees})
     )
     OR ${buildTaskGrantedSql(taskIdExpression, p)}
     OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}

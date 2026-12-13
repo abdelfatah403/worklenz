@@ -124,5 +124,6 @@
   "resetConfirmOk": "Rikthe",
   "resetDone": "Qasja është sërish automatike",
   "ownerOfPhase": "Pronar",
-  "ownerOfPhaseTooltip": "Është pronari i kësaj faze (një nga të caktuarit e saj), prandaj e sheh gjithmonë."
+  "ownerOfPhaseTooltip": "Është pronari i kësaj faze (një nga të caktuarit e saj), prandaj e sheh gjithmonë.",
+  "kindTeamLeadTasks": "Team Lead: vetëm detyrat e ekipit të tij"
 }

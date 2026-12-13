@@ -350,6 +350,20 @@ describe("access overrides", () => {
       expect(result).toMatchObject({ kind: PROJECT_ACCESS_KINDS.SELECTED_TASKS, level: ACCESS_LEVELS.TASKS });
     });
 
+    it("restrict_tasks_to_assignee on a Team Lead → Tasks (their team's tasks), on a Member → their assigned tasks", () => {
+      const restricted = { applyFilter: true, teamMemberId: MEMBER_TM, includeReports: true };
+      const lead = applyProjectRoleGrants(buildProjectAccess(ctx({ teamRole: TEAM_ROLE_NAMES.TEAM_LEAD as TeamRoleName })), VIEW_ALL);
+      expect(classifyProjectAccess(lead, restricted, unrestricted)).toMatchObject({
+        kind: PROJECT_ACCESS_KINDS.TEAM_LEAD_TEAM_TASKS,
+        level: ACCESS_LEVELS.TASKS,
+      });
+      const member = applyProjectRoleGrants(buildProjectAccess(ctx({})), VIEW_ALL);
+      expect(classifyProjectAccess(member, restricted, unrestricted)).toMatchObject({
+        kind: PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS,
+        level: ACCESS_LEVELS.TASKS,
+      });
+    });
+
     it("phases override on a member → Phases with their phases", () => {
       const access = buildProjectAccess(ctx({ isPhaseOnly: true, overrideLevel: "phases" }));
       const result = classifyProjectAccess(access, { applyFilter: true, teamMemberId: MEMBER_TM, phaseIds: [PHASE_A] }, unrestricted);

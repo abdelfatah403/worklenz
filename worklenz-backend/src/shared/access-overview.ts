@@ -29,6 +29,8 @@ export const PROJECT_ACCESS_KINDS = {
   TEAM_LEAD: "team_lead",
   MEMBER_WHOLE_PROJECT: "member_whole_project",
   MEMBER_ASSIGNED_TASKS: "member_assigned_tasks",
+  /** A Team Lead in a project with restrict_tasks_to_assignee ON: their own and their team's tasks. */
+  TEAM_LEAD_TEAM_TASKS: "team_lead_team_tasks",
   PHASE_ONLY: "phase_only",
   /** A 'tasks' access override: the granted tasks plus their assigned tasks. */
   SELECTED_TASKS: "selected_tasks",
@@ -124,7 +126,14 @@ export const classifyProjectAccess = (
 
   if (access.isGuest) return result(PROJECT_ACCESS_KINDS.GUEST, ACCESS_LEVELS.WHOLE_PROJECT);
   if (access.isProjectManager) return result(PROJECT_ACCESS_KINDS.PROJECT_MANAGER, ACCESS_LEVELS.WHOLE_PROJECT);
-  if (scope.applyFilter) return result(PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS, ACCESS_LEVELS.TASKS);
+  if (scope.applyFilter) {
+    return result(
+      access.teamRole === TEAM_ROLE_NAMES.TEAM_LEAD
+        ? PROJECT_ACCESS_KINDS.TEAM_LEAD_TEAM_TASKS
+        : PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS,
+      ACCESS_LEVELS.TASKS
+    );
+  }
   if (access.teamRole === TEAM_ROLE_NAMES.TEAM_LEAD) {
     return result(PROJECT_ACCESS_KINDS.TEAM_LEAD, ACCESS_LEVELS.WHOLE_PROJECT);
   }

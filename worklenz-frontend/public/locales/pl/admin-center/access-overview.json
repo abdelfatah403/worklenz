@@ -124,5 +124,6 @@
   "resetConfirmOk": "Przywróć",
   "resetDone": "Dostęp jest znów automatyczny",
   "ownerOfPhase": "Właściciel",
-  "ownerOfPhaseTooltip": "Jest właścicielem tej fazy (jedną z przypisanych osób), więc zawsze ją widzi."
+  "ownerOfPhaseTooltip": "Jest właścicielem tej fazy (jedną z przypisanych osób), więc zawsze ją widzi.",
+  "kindTeamLeadTasks": "Lider zespołu: tylko zadania swojego zespołu"
 }

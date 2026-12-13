@@ -396,5 +396,6 @@
   "approvalColumn": "Approval",
   "pastDateNotAllowed": "You can't set a date in the past",
   "deadlineOverdue": "Overdue",
-  "deadlineDueToday": "Due today"
+  "deadlineDueToday": "Due today",
+  "parentTaskBreadcrumb": "Subtask of {{name}}"
 }

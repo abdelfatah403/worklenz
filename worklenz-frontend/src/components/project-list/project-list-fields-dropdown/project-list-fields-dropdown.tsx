@@ -82,6 +82,8 @@ export const ProjectListFieldsDropdown: React.FC = () => {
         TASKS_PROGRESS: 'tasksProgress',
         PROJECT_MANAGER: 'projectManager',
         PHASE_OWNERS: 'phaseOwners',
+        EXTERIOR_OWNER: 'exteriorOwner',
+        INTERIOR_OWNER: 'interiorOwner',
         UPDATED_AT: 'updated_at',
         END_DATE: 'endDate',
       };
