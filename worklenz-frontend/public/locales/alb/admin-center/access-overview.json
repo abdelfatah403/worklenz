@@ -122,5 +122,7 @@
   "resetConfirmTitle": "Të rikthehet në Automatike?",
   "resetConfirmText": "Qasja e {{name}} në {{project}} do të vijë sërish nga anëtarësia.",
   "resetConfirmOk": "Rikthe",
-  "resetDone": "Qasja është sërish automatike"
+  "resetDone": "Qasja është sërish automatike",
+  "ownerOfPhase": "Pronar",
+  "ownerOfPhaseTooltip": "Është pronari i kësaj faze (një nga të caktuarit e saj), prandaj e sheh gjithmonë."
 }

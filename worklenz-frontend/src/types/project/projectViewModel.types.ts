@@ -29,7 +29,18 @@ export interface IProjectPermissions {
   workload: boolean;
 }
 
+/** One person who owns one or more phases of a project (projects list "Phase owners" column). */
+export interface IProjectPhaseOwner {
+  team_member_id: string;
+  name: string;
+  avatar_url?: string | null;
+  /** Names of the phases they own, in the project's phase order. */
+  phases: string[];
+}
+
 export interface IProjectViewModel extends IProject {
+  /** Owners of the project's phases; empty when there are none or phase assignees are off. */
+  phase_owners?: IProjectPhaseOwner[];
   task_role_permissions?: { create_tasks: boolean; edit_tasks: boolean; delete_tasks: boolean; comment: boolean };
   status_category_order?: StatusCategoryOrder | null;
   key?: string;

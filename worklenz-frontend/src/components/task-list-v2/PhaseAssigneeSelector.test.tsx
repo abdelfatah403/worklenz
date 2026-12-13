@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   dispatch: vi.fn(),
   getAssigneeCandidates: vi.fn(),
   updateDefaultAssignee: vi.fn(),
+  updatePhaseOwner: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -19,6 +20,7 @@ vi.mock('@/api/taskAttributes/phases/phases.api.service', () => ({
   phasesApiService: {
     getAssigneeCandidates: state.getAssigneeCandidates,
     updateDefaultAssignee: state.updateDefaultAssignee,
+    updatePhaseOwner: state.updatePhaseOwner,
   },
 }));
 vi.mock('@/hooks/useAppDispatch', () => ({ useAppDispatch: () => state.dispatch }));
@@ -43,7 +45,11 @@ vi.mock('@/components', () => ({
     disabled?: boolean;
   }) => <input type="checkbox" checked={checked} onChange={onChange} disabled={disabled} />,
 }));
-vi.mock('@/shared/antd-imports', () => ({ UserAddOutlined: () => null }));
+vi.mock('@/shared/antd-imports', () => ({
+  UserAddOutlined: () => null,
+  CrownFilled: () => <span data-testid="crown-filled" />,
+  CrownOutlined: () => <span data-testid="crown-outlined" />,
+}));
 
 const PROJECT_ID = 'project-1';
 
@@ -66,21 +72,32 @@ const candidate = (overrides: Partial<IPhaseAssigneeCandidate>): IPhaseAssigneeC
   ...overrides,
 });
 
-const renderSelector = () =>
+const renderSelector = (overrides: Partial<ITaskPhase> = {}, canSetOwner = true) =>
   render(
     <PhaseAssigneeSelector
-      phase={phase}
+      phase={{ ...phase, ...overrides }}
       projectId={PROJECT_ID}
       isOpen
       onClose={vi.fn()}
+      canSetOwner={canSetOwner}
     />
   );
+
+const threeCandidates = [
+  candidate({ id: 'tm-ana', name: 'Ana Adel' }),
+  candidate({ id: 'tm-ben', name: 'Ben Bakr' }),
+  candidate({ id: 'tm-cara', name: 'Cara Camal' }),
+];
+
+const rowNames = () =>
+  screen.getAllByTestId(/^phase-assignee-row-/).map(row => row.getAttribute('data-testid'));
 
 describe('PhaseAssigneeSelector', () => {
   beforeEach(() => {
     state.dispatch.mockReset();
     state.getAssigneeCandidates.mockReset();
     state.updateDefaultAssignee.mockReset();
+    state.updatePhaseOwner.mockReset();
   });
 
   it('lists every team member returned for the project, not only project members', async () => {
@@ -151,5 +168,143 @@ describe('PhaseAssigneeSelector', () => {
     expect(await screen.findByText('Could not load members')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Retry'));
     expect(await screen.findByText('Mona Member')).toBeInTheDocument();
+  });
+
+  describe('phase owner', () => {
+    beforeEach(() => {
+      state.getAssigneeCandidates.mockResolvedValue({ done: true, body: threeCandidates });
+      state.updatePhaseOwner.mockResolvedValue({ done: true, body: {} });
+      state.updateDefaultAssignee.mockResolvedValue({ done: true, body: {} });
+    });
+
+    it('offers "Set as owner" only on the selected assignees and nobody is the owner by default', async () => {
+      renderSelector({ default_assignee_ids: ['tm-ana', 'tm-ben'] });
+      await screen.findByText('Ana Adel');
+
+      expect(screen.getAllByRole('button', { name: 'Set as owner' })).toHaveLength(2);
+      expect(screen.queryByTestId('phase-owner-tag')).not.toBeInTheDocument();
+      // Cara is not on the phase: no owner action on her row.
+      const cara = screen.getByTestId('phase-assignee-row-tm-cara');
+      expect(cara.querySelector('button')).toBeNull();
+    });
+
+    it('sets any assignee as the owner (not the first one) and refreshes the phases', async () => {
+      renderSelector({ default_assignee_ids: ['tm-ana', 'tm-ben'] });
+      await screen.findByText('Ben Bakr');
+
+      const benRow = screen.getByTestId('phase-assignee-row-tm-ben');
+      fireEvent.click(benRow.querySelector('button') as HTMLButtonElement);
+
+      await waitFor(() =>
+        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, 'tm-ben')
+      );
+      expect(state.dispatch).toHaveBeenCalledWith({ type: 'phases/fetch', payload: PROJECT_ID });
+      // Setting the owner never changes who is assigned to the phase.
+      expect(state.updateDefaultAssignee).not.toHaveBeenCalled();
+      // Only one toggle is on, and the owner carries the Owner tag.
+      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+      expect(benRow).toContainElement(screen.getByTestId('phase-owner-tag'));
+      expect(screen.getByTestId('phase-owner-tag')).toHaveTextContent('Owner');
+    });
+
+    it('lists the owner first with an Owner tag, and moves the ownership when another is chosen', async () => {
+      renderSelector({
+        default_assignee_ids: ['tm-ana', 'tm-ben'],
+        owner_team_member_id: 'tm-ben',
+      });
+      await screen.findByText('Ben Bakr');
+
+      expect(rowNames()).toEqual([
+        'phase-assignee-row-tm-ben',
+        'phase-assignee-row-tm-ana',
+        'phase-assignee-row-tm-cara',
+      ]);
+      expect(screen.getByTestId('phase-assignee-row-tm-ben')).toContainElement(
+        screen.getByTestId('phase-owner-tag')
+      );
+      expect(screen.getByRole('button', { name: 'Remove as owner' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set as owner' }));
+      await waitFor(() =>
+        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, 'tm-ana')
+      );
+      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+      expect(screen.getByTestId('phase-assignee-row-tm-ana')).toContainElement(
+        screen.getByTestId('phase-owner-tag')
+      );
+    });
+
+    it('clears the owner when the current owner is clicked again', async () => {
+      renderSelector({
+        default_assignee_ids: ['tm-ana', 'tm-ben'],
+        default_assignees: [
+          { id: 'tm-ben', name: 'Ben Bakr', is_owner: true },
+          { id: 'tm-ana', name: 'Ana Adel', is_owner: false },
+        ],
+      });
+      await screen.findByText('Ben Bakr');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove as owner' }));
+
+      await waitFor(() =>
+        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, null)
+      );
+      expect(screen.queryByTestId('phase-owner-tag')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { pressed: true })).not.toBeInTheDocument();
+    });
+
+    it('drops the Owner tag when the owner is unchecked, without making anyone else the owner', async () => {
+      renderSelector({
+        default_assignee_ids: ['tm-ben', 'tm-ana'],
+        owner_team_member_id: 'tm-ben',
+      });
+      await screen.findByText('Ben Bakr');
+
+      fireEvent.click(screen.getByText('Ben Bakr'));
+
+      await waitFor(() =>
+        expect(state.updateDefaultAssignee).toHaveBeenCalledWith('phase-1', PROJECT_ID, ['tm-ana'])
+      );
+      expect(screen.queryByTestId('phase-owner-tag')).not.toBeInTheDocument();
+      expect(state.updatePhaseOwner).not.toHaveBeenCalled();
+    });
+
+    it('puts the previous owner back when saving fails', async () => {
+      state.updatePhaseOwner.mockRejectedValueOnce(new Error('network'));
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      renderSelector({
+        default_assignee_ids: ['tm-ana', 'tm-ben'],
+        owner_team_member_id: 'tm-ben',
+      });
+      await screen.findByText('Ana Adel');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set as owner' }));
+
+      await waitFor(() => expect(state.updatePhaseOwner).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(screen.getByTestId('phase-assignee-row-tm-ben')).toContainElement(
+          screen.getByTestId('phase-owner-tag')
+        )
+      );
+      consoleError.mockRestore();
+    });
+
+    it('is read-only without the permission: the owner is shown but cannot be changed', async () => {
+      renderSelector(
+        { default_assignee_ids: ['tm-ana', 'tm-ben'], owner_team_member_id: 'tm-ben' },
+        false
+      );
+      await screen.findByText('Ben Bakr');
+
+      expect(screen.getByTestId('phase-owner-tag')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Set as owner' })).not.toBeInTheDocument();
+      const ownerMarker = screen.getByRole('button', { name: 'Remove as owner' });
+      expect(ownerMarker).toBeDisabled();
+      fireEvent.click(ownerMarker);
+      expect(state.updatePhaseOwner).not.toHaveBeenCalled();
+    });
   });
 });

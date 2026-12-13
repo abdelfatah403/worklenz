@@ -241,5 +241,23 @@
     "sprintNoDates": "Sans dates",
     "sprintWeeks": "{{count}} semaines",
     "sprintDays": "{{count}} jours"
-  }
+  },
+  "phaseOwnersTab": "Responsables de phase",
+  "phaseOwnersSectionTitle": "Responsables de phase",
+  "phaseOwnersSectionDescription": "Choisissez le responsable de chaque phase. Le responsable est l'une des personnes assignées à la phase et apparaît en premier, avec une couronne. C'est un libellé : il ne change pas ce que la personne peut faire.",
+  "phaseOwnersPhaseColumn": "Phase",
+  "phaseOwnersAssigneesColumn": "Personnes assignées",
+  "phaseOwnersOwnerColumn": "Responsable",
+  "phaseOwnersNoAssignees": "Aucune personne assignée",
+  "phaseOwnersNoOwner": "Aucun responsable",
+  "phaseOwnersPickPerson": "Choisir une personne",
+  "phaseOwnersSelectLabel": "Responsable de {{phase}}",
+  "phaseOwnersNoAssigneesHint": "Cette phase n'a aucune personne assignée. La personne choisie est ajoutée à la phase et en devient responsable.",
+  "phaseOwnersNeedAssigneesTitle": "Les personnes assignées aux phases sont désactivées",
+  "phaseOwnersNeedAssigneesDescription": "Activez « Activer les personnes assignées aux phases » dans la section Phases et enregistrez, puis choisissez ici le responsable de chaque phase.",
+  "phaseOwnersReadOnly": "Seules les personnes pouvant gérer les phases de ce projet peuvent modifier les responsables de phase.",
+  "phaseOwnersNoPhases": "Ce projet n'a pas encore de phases. Ajoutez d'abord des phases dans la section Phases.",
+  "phaseOwnerSaveError": "Impossible d'enregistrer le responsable de la phase. Réessayez.",
+  "phaseOwnersPhaseOnlyTag": "Phase uniquement",
+  "phaseOwnersPhaseOnlyHint": "N'est pas membre du projet. Cette personne ne verra que les phases auxquelles elle est assignée."
 }

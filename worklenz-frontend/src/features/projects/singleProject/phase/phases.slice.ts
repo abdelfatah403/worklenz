@@ -214,6 +214,37 @@ export const updatePhaseDefaultAssignee = createAsyncThunk(
   }
 );
 
+export const updatePhaseOwner = createAsyncThunk(
+  'phase/updatePhaseOwner',
+  async (
+    {
+      phaseId,
+      projectId,
+      ownerTeamMemberId,
+      addAsAssignee,
+    }: {
+      phaseId: string;
+      projectId: string;
+      ownerTeamMemberId: string | null;
+      addAsAssignee?: boolean;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const response = await phasesApiService.updatePhaseOwner(
+        phaseId,
+        projectId,
+        ownerTeamMemberId,
+        { addAsAssignee }
+      );
+      if (!response.done) return rejectWithValue(response);
+      return response;
+    } catch (error) {
+      return rejectWithValue(error);
+    }
+  }
+);
+
 export const startSprint = createAsyncThunk(
   'phase/startSprint',
   async (
@@ -280,6 +311,22 @@ export const addPhaseWithDates = createAsyncThunk(
     }
   }
 );
+/** Patches the assignee fields (assignees, their owner flag, the owner) of one phase in the list. */
+const applyPhaseAssignees = (state: PhaseState, updated: ITaskPhase | null | undefined) => {
+  if (!updated) return;
+  const idx = state.phaseList.findIndex(p => p.id === updated.id);
+  if (idx === -1) return;
+  state.phaseList[idx] = {
+    ...state.phaseList[idx],
+    default_assignee_id: updated.default_assignee_id,
+    default_assignee_name: updated.default_assignee_name,
+    default_assignee_avatar_url: updated.default_assignee_avatar_url,
+    default_assignee_ids: updated.default_assignee_ids,
+    default_assignees: updated.default_assignees,
+    owner_team_member_id: updated.owner_team_member_id ?? null,
+  };
+};
+
 const phaseSlice = createSlice({
   name: 'phaseReducer',
   initialState,
@@ -318,20 +365,10 @@ const phaseSlice = createSlice({
       state.currentFetchRequestId = null;
     });
     builder.addCase(updatePhaseDefaultAssignee.fulfilled, (state, action) => {
-      if (action.payload?.body) {
-        const updated = action.payload.body;
-        const idx = state.phaseList.findIndex(p => p.id === updated.id);
-        if (idx !== -1) {
-          state.phaseList[idx] = {
-            ...state.phaseList[idx],
-            default_assignee_id: updated.default_assignee_id,
-            default_assignee_name: updated.default_assignee_name,
-            default_assignee_avatar_url: updated.default_assignee_avatar_url,
-            default_assignee_ids: updated.default_assignee_ids,
-            default_assignees: updated.default_assignees,
-          };
-        }
-      }
+      applyPhaseAssignees(state, action.payload?.body);
+    });
+    builder.addCase(updatePhaseOwner.fulfilled, (state, action) => {
+      applyPhaseAssignees(state, action.payload?.body);
     });
 
     // Optimistic updates — patch only the affected item so the popup never remounts.

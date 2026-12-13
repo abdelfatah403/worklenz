@@ -10,6 +10,7 @@ import {IO} from "../shared/io";
 import {isValidUuid} from "../shared/validation-helpers";
 import {buildPhaseVisibilityFilter, resolvePhaseVisibility} from "../shared/phase-visibility";
 import {SocketEvents} from "../socket.io/events";
+import {buildPhaseOwnerIdSql, PHASE_ASSIGNEES_ORDER_SQL} from "../shared/phase-owner";
 import {
   completeSprintRecord,
   getSprintLengthDays,
@@ -22,6 +23,73 @@ export default class TaskPhasesController extends WorklenzControllerBase {
   private static readonly SPRINT_GOAL_MAX_LENGTH = 500;
   private static readonly PHASE_RETURNING_COLUMNS =
     "id, name, color_code, start_date, end_date, sprint_status, sprint_goal, sort_index";
+
+  /**
+   * The assignee columns of a phase payload for the `project_phases` row aliased `phaseAlias`:
+   * `default_assignee_ids`, `default_assignees` (each with `is_owner`, the owner first) and
+   * `owner_team_member_id`. Phases that only have the legacy single `default_assignee_id` (no row in
+   * `project_phase_assignees`) list that person, never as an owner.
+   */
+  private static buildPhaseAssigneeColumnsSql(phaseAlias: string): string {
+    return `
+        COALESCE(
+          (
+            SELECT ARRAY_AGG(ppa.team_member_id ORDER BY ${PHASE_ASSIGNEES_ORDER_SQL})
+            FROM project_phase_assignees ppa
+            WHERE ppa.phase_id = ${phaseAlias}.id
+          ),
+          CASE WHEN ${phaseAlias}.default_assignee_id IS NOT NULL THEN ARRAY[${phaseAlias}.default_assignee_id] ELSE ARRAY[]::UUID[] END
+        ) AS default_assignee_ids,
+        COALESCE(
+          (
+            SELECT JSON_AGG(
+              JSON_BUILD_OBJECT(
+                'id', ppa.team_member_id,
+                'name', COALESCE(tmiv.name, ''),
+                'avatar_url', tmiv.avatar_url,
+                'is_owner', ppa.is_owner
+              )
+              ORDER BY ${PHASE_ASSIGNEES_ORDER_SQL}
+            )
+            FROM project_phase_assignees ppa
+            LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = ppa.team_member_id
+            WHERE ppa.phase_id = ${phaseAlias}.id
+          ),
+          CASE
+            WHEN ${phaseAlias}.default_assignee_id IS NOT NULL THEN (
+              SELECT JSON_BUILD_ARRAY(
+                JSON_BUILD_OBJECT(
+                  'id', ${phaseAlias}.default_assignee_id,
+                  'name', COALESCE(tmiv.name, ''),
+                  'avatar_url', tmiv.avatar_url,
+                  'is_owner', FALSE
+                )
+              )
+              FROM team_member_info_view tmiv
+              WHERE tmiv.team_member_id = ${phaseAlias}.default_assignee_id
+              LIMIT 1
+            )
+            ELSE '[]'::JSON
+          END
+        ) AS default_assignees,
+        ${buildPhaseOwnerIdSql(`${phaseAlias}.id`)} AS owner_team_member_id`;
+  }
+
+  /** RETURNING list shared by the phase assignee and phase owner updates. */
+  private static readonly PHASE_ASSIGNEES_RETURNING_SQL = `
+          project_phases.id,
+          project_phases.name,
+          project_phases.color_code,
+          project_phases.default_assignee_id,
+          (SELECT tmiv.name
+             FROM team_member_info_view tmiv
+            WHERE tmiv.team_member_id = project_phases.default_assignee_id
+            LIMIT 1) AS default_assignee_name,
+          (SELECT tmiv.avatar_url
+             FROM team_member_info_view tmiv
+            WHERE tmiv.team_member_id = project_phases.default_assignee_id
+            LIMIT 1) AS default_assignee_avatar_url,
+          ${TaskPhasesController.buildPhaseAssigneeColumnsSql("project_phases")}`;
 
   /** Normalizes an optional sprint goal: trimmed text, or null when empty. */
   private static parseSprintGoal(value: unknown): string | null {
@@ -134,44 +202,7 @@ export default class TaskPhasesController extends WorklenzControllerBase {
            FROM team_member_info_view tmiv
           WHERE tmiv.team_member_id = pp.default_assignee_id
           LIMIT 1) AS default_assignee_avatar_url,
-        COALESCE(
-          (
-            SELECT ARRAY_AGG(ppa.team_member_id ORDER BY ppa.created_at ASC)
-            FROM project_phase_assignees ppa
-            WHERE ppa.phase_id = pp.id
-          ),
-          CASE WHEN pp.default_assignee_id IS NOT NULL THEN ARRAY[pp.default_assignee_id] ELSE ARRAY[]::UUID[] END
-        ) AS default_assignee_ids,
-        COALESCE(
-          (
-            SELECT JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', ppa.team_member_id,
-                'name', COALESCE(tmiv.name, ''),
-                'avatar_url', tmiv.avatar_url
-              )
-              ORDER BY ppa.created_at ASC
-            )
-            FROM project_phase_assignees ppa
-            LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = ppa.team_member_id
-            WHERE ppa.phase_id = pp.id
-          ),
-          CASE
-            WHEN pp.default_assignee_id IS NOT NULL THEN (
-              SELECT JSON_BUILD_ARRAY(
-                JSON_BUILD_OBJECT(
-                  'id', pp.default_assignee_id,
-                  'name', COALESCE(tmiv.name, ''),
-                  'avatar_url', tmiv.avatar_url
-                )
-              )
-              FROM team_member_info_view tmiv
-              WHERE tmiv.team_member_id = pp.default_assignee_id
-              LIMIT 1
-            )
-            ELSE '[]'::JSON
-          END
-        ) AS default_assignees
+        ${this.buildPhaseAssigneeColumnsSql("pp").trimStart()}
       FROM project_phases pp
       -- Active sprint health metrics. "Blocked" is the status seeded for software projects;
       -- high priority means task_priorities.value >= 2 (High, Critical).
@@ -349,9 +380,14 @@ export default class TaskPhasesController extends WorklenzControllerBase {
     try {
       await client.query("BEGIN");
 
+      // Only the people taken off the phase are deleted: everyone who stays keeps their row, so the
+      // phase owner (is_owner) and the order people were added in survive an edit of the list.
+      // Taking the owner off the phase deletes their row, which clears the ownership (nobody is promoted).
       await client.query(
-        `DELETE FROM project_phase_assignees WHERE phase_id = $1;`,
-        [phaseId]
+        `DELETE FROM project_phase_assignees
+         WHERE phase_id = $1
+           AND NOT (team_member_id = ANY($2::UUID[]));`,
+        [phaseId, assigneeIds]
       );
 
       for (const memberId of assigneeIds) {
@@ -368,43 +404,7 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         SET default_assignee_id = $3
         WHERE id = $1
           AND project_id = $2
-        RETURNING
-          project_phases.id,
-          project_phases.name,
-          project_phases.color_code,
-          project_phases.default_assignee_id,
-          (SELECT tmiv.name
-             FROM team_member_info_view tmiv
-            WHERE tmiv.team_member_id = project_phases.default_assignee_id
-            LIMIT 1) AS default_assignee_name,
-          (SELECT tmiv.avatar_url
-             FROM team_member_info_view tmiv
-            WHERE tmiv.team_member_id = project_phases.default_assignee_id
-            LIMIT 1) AS default_assignee_avatar_url,
-          COALESCE(
-            (
-              SELECT ARRAY_AGG(ppa.team_member_id ORDER BY ppa.created_at ASC)
-              FROM project_phase_assignees ppa
-              WHERE ppa.phase_id = project_phases.id
-            ),
-            ARRAY[]::UUID[]
-          ) AS default_assignee_ids,
-          COALESCE(
-            (
-              SELECT JSON_AGG(
-                JSON_BUILD_OBJECT(
-                  'id', ppa.team_member_id,
-                  'name', COALESCE(tmiv.name, ''),
-                  'avatar_url', tmiv.avatar_url
-                )
-                ORDER BY ppa.created_at ASC
-              )
-              FROM project_phase_assignees ppa
-              LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = ppa.team_member_id
-              WHERE ppa.phase_id = project_phases.id
-            ),
-            '[]'::JSON
-          ) AS default_assignees;
+        RETURNING ${this.PHASE_ASSIGNEES_RETURNING_SQL};
       `;
 
       const result = await client.query(updateQ, [phaseId, projectId, primaryAssigneeId]);
@@ -418,6 +418,128 @@ export default class TaskPhasesController extends WorklenzControllerBase {
       if (data?.color_code) {
         data.color_code = data.color_code + TASK_STATUS_COLOR_ALPHA;
       }
+
+      return res.status(200).send(new ServerResponse(true, data));
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Sets or clears the owner of a phase: `owner_team_member_id` is one of the phase's assignees, or
+   * null to leave the phase without an owner. A phase has at most one owner; choosing another assignee
+   * moves the ownership. `add_as_assignee: true` also accepts an eligible team member who is not on the
+   * phase yet and adds them to it. Ownership is a label (no extra permission). Same permission as
+   * editing the phase's assignees.
+   */
+  @HandleExceptions()
+  public static async updateOwner(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const phaseId = req.params.id;
+    const projectId = req.query.id as string;
+    const invalid = () => res.status(400).send(new ServerResponse(false, null, "Invalid phase owner"));
+
+    if (!isValidUuid(phaseId) || !projectId || !isValidUuid(projectId)) return invalid();
+    if (!Object.prototype.hasOwnProperty.call(req.body ?? {}, "owner_team_member_id")) return invalid();
+
+    const rawOwnerId: unknown = req.body.owner_team_member_id;
+    let ownerId: string | null = null;
+    if (rawOwnerId !== null && rawOwnerId !== "") {
+      if (typeof rawOwnerId !== "string" || !isValidUuid(rawOwnerId.trim())) return invalid();
+      ownerId = rawOwnerId.trim();
+    }
+    const addAsAssignee = req.body.add_as_assignee === true;
+
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+
+      // Locks the phase so two people choosing an owner at the same time cannot both win.
+      const phaseRes = await client.query(
+        `SELECT pp.id, pp.default_assignee_id, p.team_id
+         FROM project_phases pp
+         JOIN projects p ON p.id = pp.project_id
+         WHERE pp.id = $1
+           AND pp.project_id = $2
+           AND p.phase_assignees_enabled IS TRUE
+         FOR UPDATE OF pp;`,
+        [phaseId, projectId]
+      );
+      const [phase] = phaseRes.rows as Array<{ id: string; default_assignee_id: string | null; team_id: string }>;
+      if (!phase) {
+        await client.query("ROLLBACK");
+        return invalid();
+      }
+
+      if (ownerId) {
+        // The owner is one of the phase's assignees (junction row, or the legacy single assignee of a
+        // phase that has no junction row yet) and still an active, non-guest member of the team.
+        // With add_as_assignee, an eligible person who is not on the phase yet is added to it and made
+        // its owner in one step (Project Settings > Phase owners, for a phase without assignees).
+        const assigneeRes = await client.query(
+          `SELECT tm.id,
+                  (
+                    EXISTS (
+                      SELECT 1 FROM project_phase_assignees ppa
+                      WHERE ppa.phase_id = $1 AND ppa.team_member_id = tm.id
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM project_phases pp
+                      WHERE pp.id = $1 AND pp.default_assignee_id = tm.id
+                    )
+                  ) AS is_assignee
+           FROM team_members tm
+           WHERE tm.id = $2
+             AND tm.team_id = $3
+             AND COALESCE(tm.active, FALSE) = TRUE
+             AND COALESCE(tm.is_guest, FALSE) = FALSE;`,
+          [phaseId, ownerId, phase.team_id]
+        );
+        const [candidate] = assigneeRes.rows as Array<{ id: string; is_assignee: boolean }>;
+        if (!candidate || (!candidate.is_assignee && !addAsAssignee)) {
+          await client.query("ROLLBACK");
+          return res.status(400).send(new ServerResponse(false, null, "The phase owner must be one of the phase assignees"));
+        }
+      }
+
+      // The previous owner (if any) loses the flag first: the unique index allows one owner per phase.
+      await client.query(
+        `UPDATE project_phase_assignees
+         SET is_owner = FALSE
+         WHERE phase_id = $1
+           AND is_owner IS TRUE
+           AND team_member_id IS DISTINCT FROM $2::UUID;`,
+        [phaseId, ownerId]
+      );
+
+      if (ownerId) {
+        // Upsert: a phase that only has the legacy single assignee, or a person added through
+        // add_as_assignee, gets its junction row here.
+        await client.query(
+          `INSERT INTO project_phase_assignees (phase_id, team_member_id, is_owner)
+           VALUES ($1, $2, TRUE)
+           ON CONFLICT (phase_id, team_member_id) DO UPDATE SET is_owner = TRUE;`,
+          [phaseId, ownerId]
+        );
+      }
+
+      // The legacy single assignee is only filled in when the phase has none (a first assignee added
+      // through add_as_assignee); otherwise it is left alone, as is everything else about the phase.
+      const result = await client.query(
+        `UPDATE project_phases
+         SET default_assignee_id = COALESCE(default_assignee_id, $3::UUID)
+         WHERE id = $1
+           AND project_id = $2
+         RETURNING ${this.PHASE_ASSIGNEES_RETURNING_SQL};`,
+        [phaseId, projectId, ownerId]
+      );
+      await client.query("COMMIT");
+
+      const [data] = result.rows;
+      if (!data) return invalid();
+      if (data.color_code) data.color_code = data.color_code + TASK_STATUS_COLOR_ALPHA;
 
       return res.status(200).send(new ServerResponse(true, data));
     } catch (error) {

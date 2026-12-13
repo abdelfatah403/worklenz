@@ -3,6 +3,7 @@ import { PoolClient } from "pg";
 import db from "../../config/db";
 import { getBaseUrl } from "../../cron_jobs/helpers";
 import { sendEmail } from "../../shared/email";
+import { buildTaskPhaseIdsSql } from "../../shared/phase-owner";
 import { log_error, sanitizePlainText } from "../../shared/utils";
 import { NotificationsService } from "../notifications/notifications.service";
 import {
@@ -27,6 +28,8 @@ import {
  *   - their Team Lead: the member each assignee reports to (team_members.reports_to_member_id, the same
  *     hierarchy as Home > My Team and the Team Lead reports);
  *   - their Head: the member that Team Lead reports to, when there is one;
+ *   - the owner of the task's phase (project_phase_assignees.is_owner; a subtask without a phase uses its
+ *     parent's), while the project has phase assignees turned on;
  *   - the project's Project Manager(s): project members with the PROJECT_MANAGER access level.
  *
  * Delivery is the normal notification pipeline (bell + socket + Web Push through
@@ -134,12 +137,26 @@ const RECIPIENTS_SQL = `
       AND pal.key = 'PROJECT_MANAGER'
       AND tm.active IS TRUE
   ),
+  phase_owners AS (
+    SELECT DISTINCT tm.id, tm.user_id
+    FROM project_phase_assignees ppa
+           JOIN project_phases pp ON pp.id = ppa.phase_id
+           JOIN projects p ON p.id = pp.project_id
+           JOIN team_members tm ON tm.id = ppa.team_member_id
+    WHERE ppa.is_owner IS TRUE
+      AND pp.project_id = $2::UUID
+      AND p.phase_assignees_enabled IS TRUE
+      AND ppa.phase_id IN (${buildTaskPhaseIdsSql("$1::UUID")})
+      AND tm.active IS TRUE
+  ),
   everyone AS (
     SELECT '${DEADLINE_RECIPIENT_ROLES.ASSIGNEE}' AS role, id, user_id FROM assignees
     UNION ALL
     SELECT '${DEADLINE_RECIPIENT_ROLES.TEAM_LEAD}', id, user_id FROM leads
     UNION ALL
     SELECT '${DEADLINE_RECIPIENT_ROLES.HEAD}', id, user_id FROM heads
+    UNION ALL
+    SELECT '${DEADLINE_RECIPIENT_ROLES.PHASE_OWNER}', id, user_id FROM phase_owners
     UNION ALL
     SELECT '${DEADLINE_RECIPIENT_ROLES.PROJECT_MANAGER}', id, user_id FROM managers
   )

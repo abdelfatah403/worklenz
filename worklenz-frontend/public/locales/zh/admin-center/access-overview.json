@@ -122,5 +122,7 @@
   "resetConfirmTitle": "重置为自动？",
   "resetConfirmText": "{{name}} 对 {{project}} 的访问权限将重新来自其成员身份。",
   "resetConfirmOk": "重置",
-  "resetDone": "访问权限已恢复为自动"
+  "resetDone": "访问权限已恢复为自动",
+  "ownerOfPhase": "负责人",
+  "ownerOfPhaseTooltip": "其为该阶段的负责人（指派成员之一），因此始终可以看到该阶段。"
 }

@@ -87,5 +87,9 @@
   "phaseOnlyHint": "Not a project member. They will see only the phases they are assigned to.",
   "loadingMembers": "Loading members...",
   "loadMembersError": "Could not load members",
-  "retry": "Retry"
+  "retry": "Retry",
+  "phaseOwnerTooltip": "{{name}} — Phase owner",
+  "setAsOwner": "Set as owner",
+  "removeOwner": "Remove as owner",
+  "ownerTag": "Owner"
 }

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { UserAddOutlined } from '@/shared/antd-imports';
+import { CrownFilled, CrownOutlined, UserAddOutlined } from '@/shared/antd-imports';
 import { Avatar, Checkbox } from '@/components';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import {
@@ -14,6 +14,7 @@ import { phasesApiService } from '@/api/taskAttributes/phases/phases.api.service
 import { fetchPhasesByProjectId } from '@/features/projects/singleProject/phase/phases.slice';
 import { useTranslation } from 'react-i18next';
 import { usePhaseAssigneeCandidates } from '@/hooks/usePhaseAssigneeCandidates';
+import { getPhaseAssigneeIds, getPhaseOwnerId } from '@/utils/phase-owner.utils';
 
 interface PhaseAssigneeSelectorProps {
   phase: ITaskPhase;
@@ -22,6 +23,8 @@ interface PhaseAssigneeSelectorProps {
   isOpen: boolean;
   onClose: () => void;
   triggerRef?: React.RefObject<HTMLDivElement | null>;
+  /** Off: the owner is shown but cannot be changed (the "Set as owner" action is hidden). */
+  canSetOwner?: boolean;
 }
 
 const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
@@ -31,20 +34,23 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   isOpen,
   onClose,
   triggerRef,
+  canSetOwner = true,
 }) => {
   const initialAssigneeIds = useMemo(
-    () =>
-      phase.default_assignee_ids && phase.default_assignee_ids.length > 0
-        ? phase.default_assignee_ids
-        : phase.default_assignee_id
-          ? [phase.default_assignee_id]
-          : [],
+    () => getPhaseAssigneeIds(phase),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [phase.default_assignee_ids, phase.default_assignee_id]
+  );
+  const initialOwnerId = useMemo(
+    () => getPhaseOwnerId(phase),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [phase.owner_team_member_id, phase.default_assignees]
   );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
+  const [ownerId, setOwnerId] = useState<string | null>(initialOwnerId);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -57,8 +63,8 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   const { candidates, isLoading, hasError, reload } = usePhaseAssigneeCandidates(projectId, isOpen);
 
   const filteredMembers = useMemo(
-    () => orderCandidates(filterCandidates(candidates, searchQuery), initialAssigneeIds),
-    [candidates, searchQuery, initialAssigneeIds]
+    () => orderCandidates(filterCandidates(candidates, searchQuery), initialAssigneeIds, initialOwnerId),
+    [candidates, searchQuery, initialAssigneeIds, initialOwnerId]
   );
 
   const updateDropdownPosition = useCallback(() => {
@@ -122,8 +128,12 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
       ? prevIds.filter(id => id !== memberId)
       : [...prevIds, memberId];
 
+    const prevOwnerId = ownerId;
+
     try {
       setSelectedAssigneeIds(nextIds);
+      // Taking the owner off the phase clears the ownership; nobody else becomes the owner.
+      if (prevOwnerId && !nextIds.includes(prevOwnerId)) setOwnerId(null);
 
       // Call API to update phase default assignees
       await phasesApiService.updateDefaultAssignee(phase.id, projectId, nextIds);
@@ -134,6 +144,29 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
       console.error('Error updating phase assignees:', error);
       // Reset state on error
       setSelectedAssigneeIds(prevIds);
+      setOwnerId(prevOwnerId);
+    }
+  };
+
+  // Marks one of the phase's assignees as its owner; clicking the current owner clears it.
+  const handleOwnerToggle = async (memberId: string) => {
+    if (!memberId || !projectId || !canSetOwner) return;
+    if (!selectedAssigneeIds.includes(memberId)) return;
+
+    const prevOwnerId = ownerId;
+    const nextOwnerId = prevOwnerId === memberId ? null : memberId;
+
+    try {
+      setOwnerId(nextOwnerId);
+      const response = await phasesApiService.updatePhaseOwner(phase.id, projectId, nextOwnerId);
+      if (response && response.done === false) {
+        setOwnerId(prevOwnerId);
+        return;
+      }
+      dispatch(fetchPhasesByProjectId(projectId));
+    } catch (error) {
+      console.error('Error updating phase owner:', error);
+      setOwnerId(prevOwnerId);
     }
   };
 
@@ -147,8 +180,9 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSelectedAssigneeIds(initialAssigneeIds);
+      setOwnerId(initialOwnerId);
     }
-  }, [isOpen, initialAssigneeIds]);
+  }, [isOpen, initialAssigneeIds, initialOwnerId]);
 
   if (!isOpen) return null;
 
@@ -211,9 +245,16 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
             </button>
           </div>
         ) : filteredMembers.length > 0 ? (
-          filteredMembers.map(member => (
+          filteredMembers.map(member => {
+            const isSelected = Boolean(member.id && selectedAssigneeIds.includes(member.id));
+            const isOwner = isSelected && member.id === ownerId;
+            const ownerActionLabel = isOwner
+              ? t('removeOwner', { defaultValue: 'Remove as owner' })
+              : t('setAsOwner', { defaultValue: 'Set as owner' });
+            return (
             <div
               key={member.id}
+              data-testid={`phase-assignee-row-${member.id}`}
               className={`
                 flex items-center gap-3 px-3 py-2 cursor-pointer transition-colors
                 ${
@@ -232,7 +273,7 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
             >
               <div className="flex-shrink-0" onClick={e => e.stopPropagation()}>
                 <Checkbox
-                  checked={Boolean(member.id && selectedAssigneeIds.includes(member.id))}
+                  checked={isSelected}
                   onChange={() => handleMemberToggle(member.id || '')}
                   disabled={member.pending_invitation}
                   isDarkMode={isDarkMode}
@@ -253,6 +294,19 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
                   >
                     {member.name || member.email}
                   </span>
+                  {isOwner && (
+                    <span
+                      data-testid="phase-owner-tag"
+                      className={`flex-shrink-0 inline-flex items-center gap-1 rounded px-1 text-[10px] leading-4 border ${
+                        isDarkMode
+                          ? 'border-yellow-500/60 text-yellow-300'
+                          : 'border-yellow-500 text-yellow-700'
+                      }`}
+                    >
+                      <CrownFilled aria-hidden />
+                      {t('ownerTag', { defaultValue: 'Owner' })}
+                    </span>
+                  )}
                   {!member.is_project_member && (
                     // Native title: an antd Tooltip would open behind this portal (z-index).
                     <span
@@ -281,8 +335,35 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
                   )}
                 </div>
               </div>
+
+              {isSelected && (canSetOwner || isOwner) && (
+                // Native title: an antd Tooltip would open behind this portal (z-index).
+                <button
+                  type="button"
+                  disabled={!canSetOwner}
+                  aria-pressed={isOwner}
+                  aria-label={ownerActionLabel}
+                  title={canSetOwner ? ownerActionLabel : t('ownerTag', { defaultValue: 'Owner' })}
+                  className={`flex-shrink-0 flex items-center justify-center w-6 h-6 rounded transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
+                    isOwner
+                      ? isDarkMode
+                        ? 'text-yellow-300'
+                        : 'text-yellow-600'
+                      : isDarkMode
+                        ? 'text-gray-400 hover:text-yellow-300'
+                        : 'text-gray-400 hover:text-yellow-600'
+                  } ${canSetOwner ? (isDarkMode ? 'hover:bg-gray-600' : 'hover:bg-gray-100') : 'cursor-default'}`}
+                  onClick={e => {
+                    e.stopPropagation();
+                    void handleOwnerToggle(member.id || '');
+                  }}
+                >
+                  {isOwner ? <CrownFilled /> : <CrownOutlined />}
+                </button>
+              )}
             </div>
-          ))
+            );
+          })
         ) : (
           <div
             className={`p-4 text-center ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}
@@ -331,13 +412,15 @@ const filterCandidates = (
   );
 };
 
-/** Selected first, then project members, then the rest; pending invitations last. */
+/** The owner first, then the other selected, then project members, then the rest; pending invitations last. */
 const orderCandidates = (
   candidates: IPhaseAssigneeCandidate[],
-  selectedIds: string[]
+  selectedIds: string[],
+  ownerId: string | null
 ): IPhaseAssigneeCandidate[] => {
   const selected = new Set(selectedIds);
   const rank = (candidate: IPhaseAssigneeCandidate) =>
+    (ownerId && candidate.id === ownerId ? 0 : 8) +
     (selected.has(candidate.id) ? 0 : 4) +
     (candidate.is_project_member ? 0 : 2) +
     (candidate.pending_invitation ? 1 : 0);

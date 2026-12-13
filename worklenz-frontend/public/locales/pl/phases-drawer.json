@@ -87,5 +87,9 @@
   "phaseOnlyHint": "Nie jest członkiem projektu. Zobaczy tylko fazy, do których jest przypisany.",
   "loadingMembers": "Ładowanie członków...",
   "loadMembersError": "Nie udało się wczytać członków",
-  "retry": "Spróbuj ponownie"
+  "retry": "Spróbuj ponownie",
+  "phaseOwnerTooltip": "{{name}} — Właściciel fazy",
+  "setAsOwner": "Ustaw jako właściciela",
+  "removeOwner": "Usuń jako właściciela",
+  "ownerTag": "Właściciel"
 }

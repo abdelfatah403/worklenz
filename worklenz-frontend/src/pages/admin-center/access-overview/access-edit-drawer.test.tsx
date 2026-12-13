@@ -185,6 +185,26 @@ describe('Access Overview > Edit drawer', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
+  it('Phases: marks the phase the person owns as "Owner" instead of "Assignee"', async () => {
+    getProjectAccess.mockResolvedValue({
+      done: true,
+      body: details({
+        phases: [
+          { id: 'ph-design', name: 'Design', color_code: '#4c9aff', granted: false, assigned: true, is_owner: true },
+          { id: 'ph-3ds', name: '3Ds', color_code: '#36b37e', granted: false, assigned: true, is_owner: false },
+          { id: 'ph-exterior', name: 'Exterior', color_code: '#ff8b00', granted: false, assigned: false },
+        ],
+      }),
+    });
+    renderDrawer();
+    await screen.findByText('Current access');
+    chooseMode('Phases');
+
+    expect(screen.getAllByText('Owner')).toHaveLength(1);
+    expect(screen.getAllByText('Assignee')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Design/ })).toBeDisabled();
+  });
+
   it('Tasks: searches tasks, shows their assigned tasks read-only and saves the chosen tasks', async () => {
     renderDrawer();
     await screen.findByText('Current access');

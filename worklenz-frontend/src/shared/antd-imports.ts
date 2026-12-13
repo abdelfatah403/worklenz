@@ -221,6 +221,7 @@ export {
   RocketOutlined,
   SafetyCertificateOutlined,
   CrownOutlined,
+  CrownFilled,
   FireOutlined,
   SlackOutlined,
   ApiOutlined,

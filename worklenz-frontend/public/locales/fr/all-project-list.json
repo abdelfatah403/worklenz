@@ -72,5 +72,7 @@
   "unnamedGroup": "Groupe sans nom",
   "projectCount_one": "{{count}} projet",
   "projectCount_many": "{{count}} de projets",
-  "projectCount_other": "{{count}} projets"
+  "projectCount_other": "{{count}} projets",
+  "phaseOwners": "Responsables de phase",
+  "phaseOwnersNone": "Aucun responsable de phase"
 }

@@ -87,5 +87,9 @@
   "phaseOnlyHint": "Não é membro do projeto. Verá apenas as fases às quais foi atribuído.",
   "loadingMembers": "Carregando membros...",
   "loadMembersError": "Não foi possível carregar os membros",
-  "retry": "Tentar novamente"
+  "retry": "Tentar novamente",
+  "phaseOwnerTooltip": "{{name}} — Responsável pela fase",
+  "setAsOwner": "Definir como responsável",
+  "removeOwner": "Remover como responsável",
+  "ownerTag": "Responsável"
 }

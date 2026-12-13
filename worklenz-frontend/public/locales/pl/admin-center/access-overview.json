@@ -122,5 +122,7 @@
   "resetConfirmTitle": "Przywrócić automatyczny?",
   "resetConfirmText": "Dostęp {{name}} do {{project}} znów będzie wynikał z członkostwa.",
   "resetConfirmOk": "Przywróć",
-  "resetDone": "Dostęp jest znów automatyczny"
+  "resetDone": "Dostęp jest znów automatyczny",
+  "ownerOfPhase": "Właściciel",
+  "ownerOfPhaseTooltip": "Jest właścicielem tej fazy (jedną z przypisanych osób), więc zawsze ją widzi."
 }

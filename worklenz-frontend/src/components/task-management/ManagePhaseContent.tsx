@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { Modal, Input, Button, Typography, ColorPicker, Tooltip, Avatar, Checkbox, Spin, DatePicker, Tag, Switch, message, theme } from '@/shared/antd-imports';
-import { PlusOutlined, HolderOutlined, EditOutlined, DeleteOutlined, UserOutlined, PlayCircleOutlined, CheckCircleOutlined } from '@/shared/antd-imports';
+import { PlusOutlined, HolderOutlined, EditOutlined, DeleteOutlined, UserOutlined, PlayCircleOutlined, CheckCircleOutlined, CrownFilled, CrownOutlined } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { DndContext, DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -9,7 +9,8 @@ import { createPortal } from 'react-dom';
 import dayjs, { Dayjs } from 'dayjs';
 import { useCreatePhaseMutation } from '@/pages/projects/projectView/gantt/services/roadmap-api.service';
 
-import AvatarGroup from '@/components/AvatarGroup';
+import { PhaseAssigneeAvatars } from '@/components/phase-owner/PhaseAssigneeAvatars';
+import { getPhaseAssigneeIds, getPhaseOwnerId } from '@/utils/phase-owner.utils';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -24,6 +25,7 @@ import {
   deletePhaseOption,
   updatePhaseColor,
   updatePhaseDefaultAssignee,
+  updatePhaseOwner,
   updatePhaseDates,
 } from '@/features/projects/singleProject/phase/phases.slice';
 import { useSprintActions } from '@/hooks/useSprintActions';
@@ -49,6 +51,8 @@ interface PhaseItemProps {
   onDelete: (id: string) => void;
   onColorChange: (id: string, color: string) => void;
   onAssigneeChange: (id: string, assigneeIds: string[]) => void;
+  /** Sets (or clears, with null) the owner of the phase. Resolves to false when it was not saved. */
+  onOwnerChange: (id: string, ownerId: string | null) => Promise<boolean>;
   onDatesChange?: (id: string, startDate: Dayjs | null, endDate: Dayjs | null) => void;
   onStartSprint?: (id: string) => void;
   onCompleteSprint?: (id: string) => void;
@@ -80,6 +84,7 @@ interface PhaseAssigneeDropdownProps {
   isOpen: boolean;
   onClose: () => void;
   onAssigneeSelect: (assigneeIds: string[]) => void;
+  onOwnerSelect: (ownerId: string | null) => Promise<boolean>;
   triggerRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -89,6 +94,7 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   isOpen,
   onClose,
   onAssigneeSelect,
+  onOwnerSelect,
   triggerRef,
 }) => {
   const { t } = useTranslation('phases-drawer');
@@ -96,14 +102,16 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const initialAssigneeIds = useMemo(
-    () =>
-      phase.default_assignee_ids && phase.default_assignee_ids.length > 0
-        ? phase.default_assignee_ids
-        : phase.default_assignee_id
-          ? [phase.default_assignee_id]
-          : [],
+    () => getPhaseAssigneeIds(phase),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [phase.default_assignee_ids, phase.default_assignee_id]
   );
+  const initialOwnerId = useMemo(
+    () => getPhaseOwnerId(phase),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [phase.owner_team_member_id, phase.default_assignees]
+  );
+  const [ownerId, setOwnerId] = useState<string | null>(initialOwnerId);
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<any>(null);
@@ -111,14 +119,16 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSelectedAssigneeIds(initialAssigneeIds);
+      setOwnerId(initialOwnerId);
     }
-  }, [isOpen, initialAssigneeIds]);
+  }, [isOpen, initialAssigneeIds, initialOwnerId]);
 
   const { candidates, isLoading, hasError, reload } = assigneeCandidates;
   const filteredMembers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const selected = new Set(initialAssigneeIds);
     const rank = (candidate: IPhaseAssigneeCandidate) =>
+      (initialOwnerId && candidate.id === initialOwnerId ? 0 : 8) +
       (selected.has(candidate.id) ? 0 : 4) +
       (candidate.is_project_member ? 0 : 2) +
       (candidate.pending_invitation ? 1 : 0);
@@ -130,7 +140,7 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
           (candidate.email || '').toLowerCase().includes(query)
       )
       .sort((a, b) => rank(a) - rank(b));
-  }, [candidates, searchQuery, initialAssigneeIds]);
+  }, [candidates, searchQuery, initialAssigneeIds, initialOwnerId]);
 
   const updateDropdownPosition = useCallback(() => {
     const buttonElement = triggerRef?.current;
@@ -190,7 +200,19 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
       ? selectedAssigneeIds.filter(id => id !== memberId)
       : [...selectedAssigneeIds, memberId];
     setSelectedAssigneeIds(nextIds);
+    // Taking the owner off the phase clears the ownership; nobody else becomes the owner.
+    if (ownerId && !nextIds.includes(ownerId)) setOwnerId(null);
     onAssigneeSelect(nextIds);
+  };
+
+  // Marks one of the phase's assignees as its owner; clicking the current owner clears it.
+  const handleOwnerToggle = async (memberId: string) => {
+    if (!memberId || !selectedAssigneeIds.includes(memberId)) return;
+    const prevOwnerId = ownerId;
+    const nextOwnerId = prevOwnerId === memberId ? null : memberId;
+    setOwnerId(nextOwnerId);
+    const saved = await onOwnerSelect(nextOwnerId);
+    if (!saved) setOwnerId(prevOwnerId);
   };
 
   if (!isOpen) return null;
@@ -243,9 +265,16 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
             </div>
           </div>
         ) : filteredMembers.length > 0 ? (
-          filteredMembers.map(member => (
+          filteredMembers.map(member => {
+            const isSelected = selectedAssigneeIds.includes(member.id);
+            const isOwner = isSelected && member.id === ownerId;
+            const ownerActionLabel = isOwner
+              ? t('removeOwner', { defaultValue: 'Remove as owner' })
+              : t('setAsOwner', { defaultValue: 'Set as owner' });
+            return (
             <div
               key={member.id}
+              data-testid={`phase-assignee-row-${member.id}`}
               onClick={() => {
                 if (!member.pending_invitation) {
                   handleMemberToggle(member.id);
@@ -261,7 +290,7 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
               }}
             >
               <Checkbox
-                checked={selectedAssigneeIds.includes(member.id)}
+                checked={isSelected}
                 disabled={member.pending_invitation}
                 onClick={e => e.stopPropagation()}
                 onChange={() => {
@@ -290,6 +319,16 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
                   >
                     {member.name || member.email}
                   </span>
+                  {isOwner && (
+                    <Tag
+                      color="gold"
+                      icon={<CrownFilled />}
+                      data-testid="phase-owner-tag"
+                      style={{ marginInlineEnd: 0, fontSize: 10, lineHeight: '16px', paddingInline: 4 }}
+                    >
+                      {t('ownerTag', { defaultValue: 'Owner' })}
+                    </Tag>
+                  )}
                   {!member.is_project_member && (
                     // Native title: an antd Tooltip would open behind this portal (z-index).
                     <Tag
@@ -312,8 +351,26 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
                   )}
                 </div>
               </div>
+
+              {isSelected && (
+                // Native title: an antd Tooltip would open behind this portal (z-index).
+                <Button
+                  type="text"
+                  size="small"
+                  aria-pressed={isOwner}
+                  aria-label={ownerActionLabel}
+                  title={ownerActionLabel}
+                  icon={isOwner ? <CrownFilled /> : <CrownOutlined />}
+                  style={{ color: isOwner ? token.colorWarning : token.colorTextTertiary, flexShrink: 0 }}
+                  onClick={e => {
+                    e.stopPropagation();
+                    void handleOwnerToggle(member.id);
+                  }}
+                />
+              )}
             </div>
-          ))
+            );
+          })
         ) : (
           <div style={{ padding: 16, textAlign: 'center', color: token.colorTextSecondary }}>
             <Text style={{ fontSize: 12 }} type="secondary">
@@ -335,6 +392,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
   onDelete,
   onColorChange,
   onAssigneeChange,
+  onOwnerChange,
   onDatesChange,
   onStartSprint,
   onCompleteSprint,
@@ -416,22 +474,20 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
     setColor(phase.color_code || PhaseColorCodes[0]);
   }, [phase.color_code]);
 
-  // Get all default assignee members for this phase
+  // Get all default assignee members for this phase (the owner is flagged; the avatars show them first)
   const defaultAssigneeMembers = useMemo(() => {
-    const ids =
-      phase.default_assignee_ids && phase.default_assignee_ids.length > 0
-        ? phase.default_assignee_ids
-        : phase.default_assignee_id
-          ? [phase.default_assignee_id]
-          : [];
+    const ids = getPhaseAssigneeIds(phase);
     if (ids.length === 0) return [];
+    const ownerId = getPhaseOwnerId(phase);
     return ids.map(assigneeId => {
+      const is_owner = assigneeId === ownerId;
       const fromMembers = members.find(m => (m.team_member_id || m.id) === assigneeId);
       if (fromMembers) {
         return {
-          id: fromMembers.team_member_id || fromMembers.id,
+          id: assigneeId,
           name: fromMembers.name || '',
           avatar_url: fromMembers.avatar_url,
+          is_owner,
         };
       }
       // Phase-only assignees are not project members: take them from the candidates.
@@ -441,6 +497,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
           id: fromCandidates.id,
           name: fromCandidates.name || fromCandidates.email || '',
           avatar_url: fromCandidates.avatar_url || undefined,
+          is_owner,
         };
       }
       const fromPhase = phase.default_assignees?.find(a => a.id === assigneeId);
@@ -448,13 +505,16 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
         id: assigneeId,
         name: fromPhase?.name || phase.default_assignee_name || '',
         avatar_url: fromPhase?.avatar_url || undefined,
+        is_owner,
       };
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     phase.default_assignee_ids,
     phase.default_assignee_id,
     phase.default_assignees,
     phase.default_assignee_name,
+    phase.owner_team_member_id,
     members,
     assigneeCandidates.candidates,
   ]);
@@ -603,7 +663,6 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
                       setIsPhaseAssigneeDropdownOpen(true);
                     }}
                     disabled={disabled}
-                    title={t('manageAssignee', { defaultValue: 'Manage assignee' })}
                     aria-label={t('manageAssignee', { defaultValue: 'Manage assignee' })}
                     style={{
                       display: 'flex',
@@ -614,7 +673,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
                       padding: 2,
                     }}
                   >
-                    <AvatarGroup
+                    <PhaseAssigneeAvatars
                       members={defaultAssigneeMembers}
                       size={22}
                       maxCount={3}
@@ -711,6 +770,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
           onAssigneeSelect={(assigneeIds: string[]) => {
             onAssigneeChange(id, assigneeIds);
           }}
+          onOwnerSelect={(ownerId: string | null) => onOwnerChange(id, ownerId)}
           triggerRef={assigneeButtonRef}
         />
       )}
@@ -1001,6 +1061,23 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
         ).unwrap();
       } catch (error) {
         console.error('Error updating default assignee:', error);
+      }
+    },
+    [finalProjectId, dispatch, disabled]
+  );
+
+  const handleOwnerChange = useCallback(
+    async (phaseId: string, ownerId: string | null): Promise<boolean> => {
+      if (disabled || !finalProjectId) return false;
+
+      try {
+        await dispatch(
+          updatePhaseOwner({ phaseId, projectId: finalProjectId, ownerTeamMemberId: ownerId })
+        ).unwrap();
+        return true;
+      } catch (error) {
+        console.error('Error updating phase owner:', error);
+        return false;
       }
     },
     [finalProjectId, dispatch, disabled]
@@ -1316,6 +1393,7 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
                     onDelete={handleDeletePhase}
                     onColorChange={handleColorChange}
                     onAssigneeChange={handleAssigneeChange}
+                    onOwnerChange={handleOwnerChange}
                     onDatesChange={isSoftware ? handleDatesChange : undefined}
                     onStartSprint={isSoftware ? handleStartSprint : undefined}
                     onCompleteSprint={isSoftware ? handleCompleteSprint : undefined}

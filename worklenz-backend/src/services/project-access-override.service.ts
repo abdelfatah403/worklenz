@@ -53,6 +53,8 @@ export interface IOverridePhaseOption {
   granted: boolean;
   /** The person is an assignee of this phase (they see it under a 'phases' override anyway). */
   assigned: boolean;
+  /** The person is the owner of this phase (one of its assignees, marked as owner). */
+  is_owner: boolean;
 }
 
 export interface IOverrideDetails {
@@ -202,7 +204,13 @@ const buildDetails = async (target: ITarget): Promise<IOverrideDetails> => {
     readOverride(project.id, row.team_member_id),
     db.query(
       `SELECT pp.id, pp.name, pp.color_code,
-              (pp.id IN (${buildAssignedPhaseIdsSql("pp.project_id", "$2::UUID")})) AS assigned
+              (pp.id IN (${buildAssignedPhaseIdsSql("pp.project_id", "$2::UUID")})) AS assigned,
+              EXISTS (
+                SELECT 1 FROM project_phase_assignees ppa_ow
+                WHERE ppa_ow.phase_id = pp.id
+                  AND ppa_ow.team_member_id = $2::UUID
+                  AND ppa_ow.is_owner IS TRUE
+              ) AS is_owner
        FROM project_phases pp
        WHERE pp.project_id = $1::UUID
        ORDER BY COALESCE(pp.sort_index, 0), pp.created_at`,
@@ -258,8 +266,14 @@ const buildDetails = async (target: ITarget): Promise<IOverrideDetails> => {
       }
       : null,
     phase_assignees_enabled: project.phase_assignees_enabled === true,
-    phases: (phasesResult.rows as Array<{ id: string; name: string; color_code: string | null; assigned: boolean }>).map(
-      (phase) => ({ ...phase, assigned: phase.assigned === true, granted: grantedPhases.has(phase.id) })
+    phases: (phasesResult.rows as Array<{ id: string; name: string; color_code: string | null; assigned: boolean; is_owner: boolean }>).map(
+      (phase) => ({
+        ...phase,
+        assigned: phase.assigned === true,
+        // Only an assignee the person sees as such (phase assignees on) is shown as its owner.
+        is_owner: phase.assigned === true && phase.is_owner === true,
+        granted: grantedPhases.has(phase.id),
+      })
     ),
     granted_tasks: grantedTasks,
     assigned_tasks: assignedTasks,

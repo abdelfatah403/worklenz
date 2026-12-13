@@ -122,5 +122,7 @@
   "resetConfirmTitle": "Ripristinare Automatico?",
   "resetConfirmText": "L'accesso di {{name}} a {{project}} deriverà di nuovo dalla sua appartenenza.",
   "resetConfirmOk": "Ripristina",
-  "resetDone": "L'accesso è di nuovo automatico"
+  "resetDone": "L'accesso è di nuovo automatico",
+  "ownerOfPhase": "Responsabile",
+  "ownerOfPhaseTooltip": "È responsabile di questa fase (uno dei suoi assegnatari), quindi la vede sempre."
 }

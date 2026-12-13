@@ -31,5 +31,9 @@
   "phaseOnlyHint": "Nuk është anëtar i projektit. Do të shohë vetëm fazat ku është caktuar.",
   "loadingMembers": "Po ngarkohen anëtarët...",
   "loadMembersError": "Anëtarët nuk u ngarkuan",
-  "retry": "Provo përsëri"
+  "retry": "Provo përsëri",
+  "phaseOwnerTooltip": "{{name}} — Pronari i fazës",
+  "setAsOwner": "Cakto si pronar",
+  "removeOwner": "Hiqe si pronar",
+  "ownerTag": "Pronar"
 }

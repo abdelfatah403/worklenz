@@ -65,5 +65,7 @@
   "collapseAll": "Mblidh të gjitha",
   "unnamedGroup": "Grup pa emër",
   "projectCount_one": "{{count}} projekt",
-  "projectCount_other": "{{count}} projekte"
+  "projectCount_other": "{{count}} projekte",
+  "phaseOwners": "Pronarët e fazave",
+  "phaseOwnersNone": "Pa pronarë fazash"
 }

@@ -39,8 +39,9 @@ import { ITaskPhase } from '@/types/tasks/taskPhase.types';
 import logger from '@/utils/errorLogger';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_project_board_column_setting_click } from '@/shared/worklenz-analytics-events';
-import AvatarGroup from '@/components/AvatarGroup';
 import PhaseAssigneeSelector from './PhaseAssigneeSelector';
+import { PhaseAssigneeAvatars } from '@/components/phase-owner/PhaseAssigneeAvatars';
+import { getPhaseAssigneeViews } from '@/utils/phase-owner.utils';
 
 // ✅ FIX: Max character limit for phase names
 const PHASE_NAME_MAX_LENGTH = 50;
@@ -443,35 +444,15 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     t,
   ]);
 
-  const phaseAssignees = useMemo(() => {
-    if (!currentPhaseData) return [];
-    if (currentPhaseData.default_assignees && currentPhaseData.default_assignees.length > 0) {
-      return currentPhaseData.default_assignees.map(a => ({
-        id: a.id,
-        name: a.name || '',
-        avatar_url: a.avatar_url || undefined,
-      }));
-    }
-    if (currentPhaseData.default_assignee_id) {
-      return [
-        {
-          id: currentPhaseData.default_assignee_id,
-          name: currentPhaseData.default_assignee_name || '',
-          avatar_url: currentPhaseData.default_assignee_avatar_url || undefined,
-        },
-      ];
-    }
-    return [];
-  }, [currentPhaseData]);
+  // Owner first (with a crown badge), then the other assignees.
+  const phaseAssignees = useMemo(() => getPhaseAssigneeViews(currentPhaseData), [currentPhaseData]);
 
   const phaseAssigneeControl =
     currentGrouping === 'phase' && currentPhaseData && phaseAssigneesEnabled ? (
       <div ref={assigneeButtonRef} className="flex items-center ml-2">
         {!canManagePhaseAssignees ? (
           phaseAssignees.length > 0 ? (
-            <div style={{ pointerEvents: 'none' }}>
-              <AvatarGroup members={phaseAssignees} maxCount={3} size={24} isDarkMode={false} />
-            </div>
+            <PhaseAssigneeAvatars members={phaseAssignees} maxCount={3} size={24} isDarkMode={false} />
           ) : null
         ) : phaseAssignees.length > 0 ? (
           // When assignees exist: show avatar group, clicking opens multi-select dropdown
@@ -482,16 +463,9 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
               e.stopPropagation();
               setIsPhaseAssigneeSelectorOpen(true);
             }}
-            title={t('phases-drawer:manageAssignee', { defaultValue: 'Manage phase assignees' })}
+            aria-label={t('phases-drawer:manageAssignee', { defaultValue: 'Manage phase assignees' })}
           >
-            <div style={{ pointerEvents: 'none' }}>
-              <AvatarGroup
-                members={phaseAssignees}
-                maxCount={3}
-                size={24}
-                isDarkMode={false}
-              />
-            </div>
+            <PhaseAssigneeAvatars members={phaseAssignees} maxCount={3} size={24} isDarkMode={false} />
           </button>
         ) : (
           // When no assignee: show plus button

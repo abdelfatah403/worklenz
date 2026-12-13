@@ -100,5 +100,23 @@
     "sprintNoDates": "Sin fechas",
     "sprintWeeks": "{{count}} semanas",
     "sprintDays": "{{count}} días"
-  }
+  },
+  "phaseOwnersTab": "Responsables de fase",
+  "phaseOwnersSectionTitle": "Responsables de fase",
+  "phaseOwnersSectionDescription": "Elija quién es responsable de cada fase. El responsable es una de las personas asignadas a la fase y se muestra primero, con una corona. Es una etiqueta: no cambia lo que puede hacer.",
+  "phaseOwnersPhaseColumn": "Fase",
+  "phaseOwnersAssigneesColumn": "Asignados",
+  "phaseOwnersOwnerColumn": "Responsable",
+  "phaseOwnersNoAssignees": "Aún sin asignados",
+  "phaseOwnersNoOwner": "Sin responsable",
+  "phaseOwnersPickPerson": "Elija una persona",
+  "phaseOwnersSelectLabel": "Responsable de {{phase}}",
+  "phaseOwnersNoAssigneesHint": "Esta fase no tiene asignados. La persona que elija se añade a la fase y pasa a ser su responsable.",
+  "phaseOwnersNeedAssigneesTitle": "Los asignados de fase están desactivados",
+  "phaseOwnersNeedAssigneesDescription": "Active \"Habilitar asignados de fase\" en la sección Fases y guarde; después elija aquí el responsable de cada fase.",
+  "phaseOwnersReadOnly": "Solo quienes pueden gestionar las fases de este proyecto pueden cambiar los responsables de fase.",
+  "phaseOwnersNoPhases": "Este proyecto aún no tiene fases. Añada primero fases en la sección Fases.",
+  "phaseOwnerSaveError": "No se pudo guardar el responsable de la fase. Inténtelo de nuevo.",
+  "phaseOwnersPhaseOnlyTag": "Solo fase",
+  "phaseOwnersPhaseOnlyHint": "No es miembro del proyecto. Solo verá las fases a las que está asignado."
 }

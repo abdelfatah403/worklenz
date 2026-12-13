@@ -17,6 +17,7 @@ export const DEADLINE_RECIPIENT_ROLES = {
   ASSIGNEE: "assignee",
   TEAM_LEAD: "team_lead",
   HEAD: "head",
+  PHASE_OWNER: "phase_owner",
   PROJECT_MANAGER: "project_manager",
 } as const;
 
@@ -130,13 +131,14 @@ const ROLE_ORDER: DeadlineRecipientRole[] = [
   DEADLINE_RECIPIENT_ROLES.ASSIGNEE,
   DEADLINE_RECIPIENT_ROLES.TEAM_LEAD,
   DEADLINE_RECIPIENT_ROLES.HEAD,
+  DEADLINE_RECIPIENT_ROLES.PHASE_OWNER,
   DEADLINE_RECIPIENT_ROLES.PROJECT_MANAGER,
 ];
 
 /**
  * One entry per person: someone who is, say, both the assignee's Team Lead and the project's Project
- * Manager is notified once, under the role closest to the task (assignee, then Team Lead, Head, Project
- * Manager). Members without a user account yet (pending invitations) are skipped.
+ * Manager is notified once, under the role closest to the task (assignee, then Team Lead, Head, phase
+ * owner, Project Manager). Members without a user account yet (pending invitations) are skipped.
  */
 export const resolveDeadlineRecipients = (rows: IDeadlineRecipientRow[]): IDeadlineRecipient[] => {
   const byUser = new Map<string, IDeadlineRecipient>();

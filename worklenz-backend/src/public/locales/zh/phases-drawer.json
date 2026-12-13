@@ -31,5 +31,9 @@
   "phaseOnlyHint": "不是项目成员。只能看到分配给其的阶段。",
   "loadingMembers": "正在加载成员...",
   "loadMembersError": "无法加载成员",
-  "retry": "重试"
+  "retry": "重试",
+  "phaseOwnerTooltip": "{{name}} — 阶段负责人",
+  "setAsOwner": "设为负责人",
+  "removeOwner": "取消负责人",
+  "ownerTag": "负责人"
 }

@@ -111,6 +111,8 @@ export interface IAccessOverridePhase {
   granted: boolean;
   /** The person is an assignee of this phase: they see it under a 'phases' override anyway. */
   assigned: boolean;
+  /** The person is the owner of this phase (one of its assignees, marked as owner). */
+  is_owner?: boolean;
 }
 
 /** GET/PUT/DELETE /admin-center/access-overview/members/:teamMemberId/projects/:projectId */

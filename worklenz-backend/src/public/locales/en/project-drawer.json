@@ -100,5 +100,23 @@
     "sprintNoDates": "No dates",
     "sprintWeeks": "{{count}} weeks",
     "sprintDays": "{{count}} days"
-  }
+  },
+  "phaseOwnersTab": "Phase owners",
+  "phaseOwnersSectionTitle": "Phase owners",
+  "phaseOwnersSectionDescription": "Choose who owns each phase. The owner is one of the phase assignees and is shown first, with a crown. It is a label: it does not change what they can do.",
+  "phaseOwnersPhaseColumn": "Phase",
+  "phaseOwnersAssigneesColumn": "Assignees",
+  "phaseOwnersOwnerColumn": "Owner",
+  "phaseOwnersNoAssignees": "No assignees yet",
+  "phaseOwnersNoOwner": "No owner",
+  "phaseOwnersPickPerson": "Choose a person",
+  "phaseOwnersSelectLabel": "Owner of {{phase}}",
+  "phaseOwnersNoAssigneesHint": "This phase has no assignees. The person you choose is added to the phase and becomes its owner.",
+  "phaseOwnersNeedAssigneesTitle": "Phase assignees are turned off",
+  "phaseOwnersNeedAssigneesDescription": "Turn on \"Enable Phase Assignees\" in the Phases section and save, then choose the owner of each phase here.",
+  "phaseOwnersReadOnly": "Only people who can manage the phases of this project can change phase owners.",
+  "phaseOwnersNoPhases": "This project has no phases yet. Add phases in the Phases section first.",
+  "phaseOwnerSaveError": "Could not save the phase owner. Try again.",
+  "phaseOwnersPhaseOnlyTag": "Phase only",
+  "phaseOwnersPhaseOnlyHint": "Not a project member. They will see only the phases they are assigned to."
 }

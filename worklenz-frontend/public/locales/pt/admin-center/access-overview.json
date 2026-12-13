@@ -122,5 +122,7 @@
   "resetConfirmTitle": "Voltar para Automático?",
   "resetConfirmText": "O acesso de {{name}} a {{project}} voltará a vir da participação.",
   "resetConfirmOk": "Voltar",
-  "resetDone": "O acesso voltou a ser automático"
+  "resetDone": "O acesso voltou a ser automático",
+  "ownerOfPhase": "Responsável",
+  "ownerOfPhaseTooltip": "É responsável por esta fase (um dos seus atribuídos), por isso vê-a sempre."
 }

@@ -122,5 +122,7 @@
   "resetConfirmTitle": "Auf Automatisch zurücksetzen?",
   "resetConfirmText": "Der Zugriff von {{name}} auf {{project}} ergibt sich wieder aus der Mitgliedschaft.",
   "resetConfirmOk": "Zurücksetzen",
-  "resetDone": "Der Zugriff ist wieder automatisch"
+  "resetDone": "Der Zugriff ist wieder automatisch",
+  "ownerOfPhase": "Verantwortlich",
+  "ownerOfPhaseTooltip": "Die Person ist für diese Phase verantwortlich (eine der Zuständigen) und sieht sie daher immer."
 }

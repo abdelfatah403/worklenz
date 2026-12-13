@@ -90,5 +90,23 @@
     "sprintNoDates": "Pa data",
     "sprintWeeks": "{{count}} javë",
     "sprintDays": "{{count}} ditë"
-  }
+  },
+  "phaseOwnersTab": "Pronarët e fazave",
+  "phaseOwnersSectionTitle": "Pronarët e fazave",
+  "phaseOwnersSectionDescription": "Zgjidhni kush është pronari i secilës fazë. Pronari është një nga të caktuarit e fazës dhe shfaqet i pari, me kurorë. Është vetëm një etiketë: nuk ndryshon atë që ai mund të bëjë.",
+  "phaseOwnersPhaseColumn": "Faza",
+  "phaseOwnersAssigneesColumn": "Të caktuarit",
+  "phaseOwnersOwnerColumn": "Pronari",
+  "phaseOwnersNoAssignees": "Ende pa të caktuar",
+  "phaseOwnersNoOwner": "Pa pronar",
+  "phaseOwnersPickPerson": "Zgjidhni një person",
+  "phaseOwnersSelectLabel": "Pronari i {{phase}}",
+  "phaseOwnersNoAssigneesHint": "Kjo fazë nuk ka të caktuar. Personi që zgjidhni shtohet në fazë dhe bëhet pronari i saj.",
+  "phaseOwnersNeedAssigneesTitle": "Të caktuarit e fazave janë çaktivizuar",
+  "phaseOwnersNeedAssigneesDescription": "Aktivizoni \"Aktivizo të caktuarit e fazave\" te seksioni Fazat dhe ruani, pastaj zgjidhni këtu pronarin e secilës fazë.",
+  "phaseOwnersReadOnly": "Vetëm personat që mund të menaxhojnë fazat e këtij projekti mund të ndryshojnë pronarët e fazave.",
+  "phaseOwnersNoPhases": "Ky projekt nuk ka ende faza. Shtoni fillimisht faza te seksioni Fazat.",
+  "phaseOwnerSaveError": "Pronari i fazës nuk u ruajt. Provoni përsëri.",
+  "phaseOwnersPhaseOnlyTag": "Vetëm faza",
+  "phaseOwnersPhaseOnlyHint": "Nuk është anëtar i projektit. Do të shohë vetëm fazat ku është caktuar."
 }

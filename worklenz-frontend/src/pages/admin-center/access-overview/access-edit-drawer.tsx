@@ -18,7 +18,7 @@ import {
   message,
   theme,
 } from '@/shared/antd-imports';
-import { CloseOutlined, LockOutlined } from '@/shared/antd-imports';
+import { CloseOutlined, CrownFilled, LockOutlined } from '@/shared/antd-imports';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { accessOverviewApiService } from '@/api/admin-center/access-overview.api.service';
 import {
@@ -431,11 +431,23 @@ const PhasePicker: React.FC<{
             </Checkbox>
             {phase.assigned && (
               <Tooltip
-                title={t('assigneeOfPhaseTooltip', {
-                  defaultValue: 'They are an assignee of this phase, so they always see it.',
-                })}
+                title={
+                  phase.is_owner
+                    ? t('ownerOfPhaseTooltip', {
+                        defaultValue: 'They are the owner of this phase (one of its assignees), so they always see it.',
+                      })
+                    : t('assigneeOfPhaseTooltip', {
+                        defaultValue: 'They are an assignee of this phase, so they always see it.',
+                      })
+                }
               >
-                <Tag style={{ marginInlineEnd: 0 }}>{t('assigneeOfPhase', { defaultValue: 'Assignee' })}</Tag>
+                {phase.is_owner ? (
+                  <Tag color="gold" icon={<CrownFilled />} style={{ marginInlineEnd: 0 }}>
+                    {t('ownerOfPhase', { defaultValue: 'Owner' })}
+                  </Tag>
+                ) : (
+                  <Tag style={{ marginInlineEnd: 0 }}>{t('assigneeOfPhase', { defaultValue: 'Assignee' })}</Tag>
+                )}
               </Tooltip>
             )}
           </Flex>

@@ -73,5 +73,7 @@
   "collapseAll": "折叠全部",
   "unnamedGroup": "未命名分组",
   "projectCount_one": "{{count}} 个项目",
-  "projectCount_other": "{{count}} 个项目"
+  "projectCount_other": "{{count}} 个项目",
+  "phaseOwners": "阶段负责人",
+  "phaseOwnersNone": "无阶段负责人"
 }

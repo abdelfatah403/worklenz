@@ -8,6 +8,7 @@ import { ProjectRateCell } from '@/components/project-list/project-list-table/pr
 import { ProgressListProgress } from '@/components/project-list/project-list-table/project-list-progress/progress-list-progress';
 import { ProjectListUpdatedAt } from '@/components/project-list/project-list-table/project-list-updated-at/project-list-updated';
 import { ProjectNameCell } from '@/components/project-list/project-list-table/project-name/project-name-cell';
+import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
 import { ProjectTypeCell } from '@/components/project-list/project-list-table/project-list-type/project-type-cell';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -120,6 +121,15 @@ export const useProjectListColumns = ({
         key: ProjectListFieldKey.PROJECT_MANAGER,
         sorter: true,
         render: (_: string, record: IProjectViewModel) => record.project_manager?.name?.trim() || '—',
+      },
+      {
+        title: t('phaseOwners', { defaultValue: 'Phase owners' }),
+        dataIndex: 'phase_owners',
+        key: ProjectListFieldKey.PHASE_OWNERS,
+        width: 140,
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectPhaseOwnersCell owners={record.phase_owners} t={t} isDarkMode={isDarkMode} />
+        ),
       },
       {
         title: t('updated_at', { defaultValue: 'Last Updated' }),

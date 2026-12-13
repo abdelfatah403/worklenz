@@ -122,5 +122,7 @@
   "resetConfirmTitle": "Reset to Automatic?",
   "resetConfirmText": "Access of {{name}} to {{project}} will come from their membership again.",
   "resetConfirmOk": "Reset",
-  "resetDone": "Access is automatic again"
+  "resetDone": "Access is automatic again",
+  "ownerOfPhase": "Owner",
+  "ownerOfPhaseTooltip": "They are the owner of this phase (one of its assignees), so they always see it."
 }

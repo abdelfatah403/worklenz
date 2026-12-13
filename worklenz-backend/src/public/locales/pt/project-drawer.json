@@ -100,5 +100,23 @@
     "sprintNoDates": "Sem datas",
     "sprintWeeks": "{{count}} semanas",
     "sprintDays": "{{count}} dias"
-  }
+  },
+  "phaseOwnersTab": "Responsáveis de fase",
+  "phaseOwnersSectionTitle": "Responsáveis de fase",
+  "phaseOwnersSectionDescription": "Escolha quem é responsável por cada fase. O responsável é uma das pessoas atribuídas à fase e aparece primeiro, com uma coroa. É uma etiqueta: não altera o que a pessoa pode fazer.",
+  "phaseOwnersPhaseColumn": "Fase",
+  "phaseOwnersAssigneesColumn": "Atribuídos",
+  "phaseOwnersOwnerColumn": "Responsável",
+  "phaseOwnersNoAssignees": "Ainda sem atribuídos",
+  "phaseOwnersNoOwner": "Sem responsável",
+  "phaseOwnersPickPerson": "Escolha uma pessoa",
+  "phaseOwnersSelectLabel": "Responsável por {{phase}}",
+  "phaseOwnersNoAssigneesHint": "Esta fase não tem atribuídos. A pessoa escolhida é adicionada à fase e passa a ser a responsável.",
+  "phaseOwnersNeedAssigneesTitle": "Os atribuídos de fase estão desativados",
+  "phaseOwnersNeedAssigneesDescription": "Ative \"Ativar atribuídos de fase\" na secção Fases e guarde; depois escolha aqui o responsável de cada fase.",
+  "phaseOwnersReadOnly": "Só quem pode gerir as fases deste projeto pode alterar os responsáveis de fase.",
+  "phaseOwnersNoPhases": "Este projeto ainda não tem fases. Adicione primeiro fases na secção Fases.",
+  "phaseOwnerSaveError": "Não foi possível guardar o responsável da fase. Tente novamente.",
+  "phaseOwnersPhaseOnlyTag": "Apenas fase",
+  "phaseOwnersPhaseOnlyHint": "Não é membro do projeto. Verá apenas as fases a que está atribuído."
 }

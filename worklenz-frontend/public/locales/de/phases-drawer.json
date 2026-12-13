@@ -87,5 +87,9 @@
   "phaseOnlyHint": "Kein Projektmitglied. Sieht nur die Phasen, denen die Person zugewiesen ist.",
   "loadingMembers": "Mitglieder werden geladen...",
   "loadMembersError": "Mitglieder konnten nicht geladen werden",
-  "retry": "Erneut versuchen"
+  "retry": "Erneut versuchen",
+  "phaseOwnerTooltip": "{{name}} — Phasenverantwortliche/r",
+  "setAsOwner": "Als Verantwortliche/n festlegen",
+  "removeOwner": "Als Verantwortliche/n entfernen",
+  "ownerTag": "Verantwortlich"
 }

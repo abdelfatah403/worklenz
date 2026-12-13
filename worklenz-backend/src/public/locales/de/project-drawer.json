@@ -90,5 +90,23 @@
     "sprintNoDates": "Keine Termine",
     "sprintWeeks": "{{count}} Wochen",
     "sprintDays": "{{count}} Tage"
-  }
+  },
+  "phaseOwnersTab": "Phasenverantwortliche",
+  "phaseOwnersSectionTitle": "Phasenverantwortliche",
+  "phaseOwnersSectionDescription": "Legen Sie fest, wer für jede Phase verantwortlich ist. Die verantwortliche Person ist eine der Phasenzuständigen und wird zuerst angezeigt, mit einer Krone. Es ist nur eine Kennzeichnung: Sie ändert nicht, was die Person tun darf.",
+  "phaseOwnersPhaseColumn": "Phase",
+  "phaseOwnersAssigneesColumn": "Zuständige",
+  "phaseOwnersOwnerColumn": "Verantwortlich",
+  "phaseOwnersNoAssignees": "Noch keine Zuständigen",
+  "phaseOwnersNoOwner": "Niemand verantwortlich",
+  "phaseOwnersPickPerson": "Person auswählen",
+  "phaseOwnersSelectLabel": "Verantwortlich für {{phase}}",
+  "phaseOwnersNoAssigneesHint": "Diese Phase hat keine Zuständigen. Die gewählte Person wird der Phase hinzugefügt und ist dann für sie verantwortlich.",
+  "phaseOwnersNeedAssigneesTitle": "Phasenzuständige sind deaktiviert",
+  "phaseOwnersNeedAssigneesDescription": "Aktivieren Sie „Phasenzuständige aktivieren“ im Abschnitt Phasen und speichern Sie. Danach können Sie hier für jede Phase die verantwortliche Person festlegen.",
+  "phaseOwnersReadOnly": "Nur Personen, die die Phasen dieses Projekts verwalten dürfen, können die Phasenverantwortlichen ändern.",
+  "phaseOwnersNoPhases": "Dieses Projekt hat noch keine Phasen. Fügen Sie zuerst im Abschnitt Phasen welche hinzu.",
+  "phaseOwnerSaveError": "Die verantwortliche Person konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+  "phaseOwnersPhaseOnlyTag": "Nur Phase",
+  "phaseOwnersPhaseOnlyHint": "Kein Projektmitglied. Die Person sieht nur die Phasen, denen sie zugewiesen ist."
 }

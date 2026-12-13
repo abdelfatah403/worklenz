@@ -20,6 +20,7 @@ export enum ProjectListFieldKey {
   STATUS = 'STATUS',
   TASKS_PROGRESS = 'TASKS_PROGRESS',
   PROJECT_MANAGER = 'PROJECT_MANAGER',
+  PHASE_OWNERS = 'PHASE_OWNERS',
   UPDATED_AT = 'UPDATED_AT',
   END_DATE = 'END_DATE',
 }
@@ -35,4 +36,5 @@ export const DEFAULT_PROJECT_FIELDS: ProjectListField[] = [
   { key: ProjectListFieldKey.PROJECT_MANAGER, name: 'Project Manager', visible: true, order: 6 },
   { key: ProjectListFieldKey.UPDATED_AT, name: 'Last Updated', visible: true, order: 7 },
   { key: ProjectListFieldKey.END_DATE, name: 'Project End Date', visible: false, order: 8 },
+  { key: ProjectListFieldKey.PHASE_OWNERS, name: 'Phase owners', visible: true, order: 9 },
 ];

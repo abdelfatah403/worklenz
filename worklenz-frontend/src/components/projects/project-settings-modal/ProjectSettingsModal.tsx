@@ -16,6 +16,7 @@ import useProjectPermissions from '@/hooks/useProjectPermissions';
 
 import StatusesSettingsSection from './sections/statuses-settings-section';
 import PhasesSettingsSection from './sections/phases-settings-section';
+import PhaseOwnersSettingsSection from './sections/phase-owners-settings-section';
 import CustomColumnsSettingsSection from './sections/custom-columns-settings-section';
 import IntegrationsSettingsSection from './sections/integrations-settings-section';
 import TaskExportSettingsSection from './sections/task-export-settings-section';
@@ -57,6 +58,7 @@ import {
   DollarOutlined,
   TagsOutlined,
   FlagOutlined,
+  CrownOutlined,
   TableOutlined,
   ApiOutlined,
   ExportOutlined,
@@ -486,6 +488,19 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
           />
         ),
       },
+      // Phase owners: an existing project only. Editing needs the same permission as phase assignees.
+      ...(editMode && projectId
+        ? [
+            {
+              key: 'phaseOwners',
+              icon: <CrownOutlined />,
+              label: t('phaseOwnersTab', { defaultValue: 'Phase owners' }),
+              children: (
+                <PhaseOwnersSettingsSection projectId={projectId} canManage={permissions.phases} />
+              ),
+            },
+          ]
+        : []),
       {
         key: 'customColumns',
         icon: <TableOutlined />,
@@ -568,6 +583,7 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
     isDeletingProject,
     isOwnerorAdmin,
     canAssignTeamLeads,
+    permissions.phases,
     canDeleteProject,
     canAssignPm,
     canViewExport,

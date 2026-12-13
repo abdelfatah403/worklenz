@@ -241,5 +241,23 @@
     "sprintNoDates": "Brak dat",
     "sprintWeeks": "{{count}} tygodni",
     "sprintDays": "{{count}} dni"
-  }
+  },
+  "phaseOwnersTab": "Właściciele faz",
+  "phaseOwnersSectionTitle": "Właściciele faz",
+  "phaseOwnersSectionDescription": "Wybierz właściciela każdej fazy. Właściciel jest jedną z osób przypisanych do fazy i jest wyświetlany jako pierwszy, z koroną. To tylko etykieta: nie zmienia tego, co ta osoba może robić.",
+  "phaseOwnersPhaseColumn": "Faza",
+  "phaseOwnersAssigneesColumn": "Przypisani",
+  "phaseOwnersOwnerColumn": "Właściciel",
+  "phaseOwnersNoAssignees": "Brak przypisanych osób",
+  "phaseOwnersNoOwner": "Brak właściciela",
+  "phaseOwnersPickPerson": "Wybierz osobę",
+  "phaseOwnersSelectLabel": "Właściciel fazy {{phase}}",
+  "phaseOwnersNoAssigneesHint": "Ta faza nie ma przypisanych osób. Wybrana osoba zostanie dodana do fazy i stanie się jej właścicielem.",
+  "phaseOwnersNeedAssigneesTitle": "Przypisywanie osób do faz jest wyłączone",
+  "phaseOwnersNeedAssigneesDescription": "Włącz „Włącz przypisywanie osób do faz” w sekcji Fazy i zapisz, a następnie wybierz tutaj właściciela każdej fazy.",
+  "phaseOwnersReadOnly": "Tylko osoby, które mogą zarządzać fazami tego projektu, mogą zmieniać właścicieli faz.",
+  "phaseOwnersNoPhases": "Ten projekt nie ma jeszcze faz. Najpierw dodaj fazy w sekcji Fazy.",
+  "phaseOwnerSaveError": "Nie udało się zapisać właściciela fazy. Spróbuj ponownie.",
+  "phaseOwnersPhaseOnlyTag": "Tylko faza",
+  "phaseOwnersPhaseOnlyHint": "Nie jest członkiem projektu. Zobaczy tylko fazy, do których jest przypisana."
 }

@@ -95,6 +95,7 @@ vi.mock('./hooks/useProjectDateSync', () => ({
 
 vi.mock('./sections/statuses-settings-section', () => ({ default: () => null }));
 vi.mock('./sections/phases-settings-section', () => ({ default: () => null }));
+vi.mock('./sections/phase-owners-settings-section', () => ({ default: () => null }));
 vi.mock('./sections/custom-columns-settings-section', () => ({ default: () => null }));
 vi.mock('./sections/integrations-settings-section', () => ({ default: () => null }));
 vi.mock('./sections/task-export-settings-section', () => ({ default: () => null }));

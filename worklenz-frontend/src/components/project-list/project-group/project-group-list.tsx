@@ -23,6 +23,7 @@ import {
 
 import { ProjectGroupListProps } from '@/types/project/project.types';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
+import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
 import { projectsApi } from '@/api/projects/projects.v1.api.service';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -422,6 +423,19 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
           const name = record.project_manager?.name?.trim();
           return name || '—';
         },
+      },
+      // 7b. Phase owners
+      {
+        title: t('phaseOwners', { defaultValue: 'Phase owners' }),
+        key: 'PHASE_OWNERS',
+        width: 140,
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectPhaseOwnersCell
+            owners={record.phase_owners}
+            t={t}
+            isDarkMode={themeMode === 'dark'}
+          />
+        ),
       },
       // 8. Last Updated
       {

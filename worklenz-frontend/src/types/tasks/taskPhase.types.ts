@@ -4,6 +4,8 @@ export interface ITaskPhaseAssignee {
   id: string;
   name: string;
   avatar_url?: string | null;
+  /** This assignee is the owner of the phase (at most one per phase). */
+  is_owner?: boolean;
 }
 
 /**
@@ -31,6 +33,8 @@ export interface ITaskPhase {
   default_assignee_avatar_url?: string | null;
   default_assignee_ids?: string[];
   default_assignees?: ITaskPhaseAssignee[];
+  /** team_members.id of the phase's owner (one of its assignees), or null when it has none. */
+  owner_team_member_id?: string | null;
   start_date?: string | null;
   end_date?: string | null;
   sprint_status?: SprintStatus;

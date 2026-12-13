@@ -69,5 +69,7 @@
   "collapseAll": "Comprimi tutto",
   "unnamedGroup": "Gruppo senza nome",
   "projectCount_one": "{{count}} progetto",
-  "projectCount_other": "{{count}} progetti"
+  "projectCount_other": "{{count}} progetti",
+  "phaseOwners": "Responsabili di fase",
+  "phaseOwnersNone": "Nessun responsabile di fase"
 }

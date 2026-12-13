@@ -21,6 +21,7 @@ import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/gue
 import { getProjectAccessForRequest } from "../shared/project-access";
 import { getProjectRolePermissionFlags, getVisibleProjectIds } from "../shared/project-role-permissions";
 import { buildUserCanListProjectSql } from "../shared/phase-only-access";
+import { buildProjectPhaseOwnersSql } from "../shared/phase-owner";
 import { isTeamLeadFromSession } from "../shared/team-permissions";
 import { stripProjectFinanceFields } from "../shared/strip-finance-fields";
 import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
@@ -712,6 +713,7 @@ export default class ProjectsController extends WorklenzControllerBase {
                                   FROM project_members
                                   WHERE project_id = projects.id) AS members_count,
                                  (SELECT get_project_members(projects.id)) AS names,
+                                 ${buildProjectPhaseOwnersSql("projects.id", "projects.phase_assignees_enabled")} AS phase_owners,
                                  (SELECT name FROM clients WHERE id = projects.client_id) AS client_name,
                                  (SELECT name FROM users WHERE id = projects.owner_id) AS project_owner,
                                  (SELECT name FROM project_categories WHERE id = projects.category_id) AS category_name,
@@ -1955,6 +1957,7 @@ export default class ProjectsController extends WorklenzControllerBase {
                                     FROM project_members
                                     WHERE project_members.project_id = p2.id) AS members_count,
                                    (SELECT get_project_members(p2.id)) AS names,
+                                   ${buildProjectPhaseOwnersSql("p2.id", "p2.phase_assignees_enabled")} AS phase_owners,
                                    (SELECT clients.name FROM clients WHERE clients.id = p2.client_id) AS client_name,
                                    (SELECT users.name FROM users WHERE users.id = p2.owner_id) AS project_owner,
                                    (SELECT project_categories.name FROM project_categories WHERE project_categories.id = p2.category_id) AS category_name,
