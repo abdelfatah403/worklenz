@@ -213,12 +213,15 @@ const LANGUAGE_SOURCE_VALUES = {
     'Cyan',
     'Orange',
     'Magenta',
+    // "Villas" (project type) is spelled the same in French.
+    'Villas',
   ]),
   // Color names that are identical in these languages.
   alb: new Set(['Magenta']),
   // "Board" is the established German loanword (e.g. "Kanban-Board").
   de: new Set(['Portal', 'Portfolio', 'Link', 'Cyan', 'Orange', 'Magenta', 'Board']),
-  es: new Set(['Portal', 'Magenta']),
+  // "Villas" (project type) is spelled the same in Spanish.
+  es: new Set(['Portal', 'Magenta', 'Villas']),
   pt: new Set(['Portal', 'Link', 'Magenta']),
   pl: new Set(['Link', 'Magenta', 'Portfolio']),
   // Product names, technical terms and example names also used in Italian.
