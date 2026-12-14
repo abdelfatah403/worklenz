@@ -24,5 +24,6 @@
   "taskApprovalRequired": "Approbation du chef d'équipe ou du chef de service requise",
   "taskSubtasksOpen": "Terminez d'abord toutes les sous-tâches ({{open}} sur {{total}} encore ouvertes)",
   "taskApprovalForbidden": "Vous ne pouvez pas modifier l'approbation de cette tâche",
-  "taskCreateOutsidePhases": "Vous ne pouvez créer des tâches que dans les phases qui vous sont attribuées"
+  "taskCreateOutsidePhases": "Vous ne pouvez créer des tâches que dans les phases qui vous sont attribuées",
+  "taskAssigneeOutsideTeam": "Vous ne pouvez attribuer des tâches qu'aux membres de votre propre équipe"
 }

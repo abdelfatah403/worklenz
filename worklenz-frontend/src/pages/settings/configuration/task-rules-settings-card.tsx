@@ -7,6 +7,7 @@ import { IOrgConfig, updateOrgConfig } from '@/features/org-config/org-config.sl
 
 type TaskRuleKey =
   | 'members_cannot_edit_task_fields'
+  | 'leads_assign_own_team_only'
   | 'parent_done_requires_subtasks_done'
   | 'require_approval_before_done';
 
@@ -42,6 +43,16 @@ export const TaskRulesSettingsCard: React.FC<TaskRulesSettingsCardProps> = ({ ca
       description: t('settings.membersCannotEditFieldsDescription', {
         defaultValue:
           'Only Team Leads, Heads, Project Managers, Admins and Owners can change these fields on a task.',
+      }),
+    },
+    {
+      key: 'leads_assign_own_team_only',
+      label: t('settings.leadsAssignOwnTeamOnly', {
+        defaultValue: 'Team Leads and Heads only assign tasks to their own team',
+      }),
+      description: t('settings.leadsAssignOwnTeamOnlyDescription', {
+        defaultValue:
+          'A Team Lead or Head can only assign a task to themselves and to the people who report to them (Settings > Team hierarchy). Admins and Owners can assign anyone.',
       }),
     },
     {

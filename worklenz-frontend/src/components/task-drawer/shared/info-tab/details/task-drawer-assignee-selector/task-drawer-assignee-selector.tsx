@@ -1,3 +1,4 @@
+import useAssignableMemberFilter from '@/hooks/useAssignableMemberFilter';
 import { InputRef } from 'antd/es/input';
 import Card from 'antd/es/card';
 import Checkbox from 'antd/es/checkbox';
@@ -51,11 +52,14 @@ const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) =
   const members = useAppSelector(state => state.teamMembersReducer.teamMembers);
   const { trackMixpanelEvent } = useMixpanelTracking();
 
+  // A limited Team Lead / Head only sees their own team (and whoever is already on the task).
+  const isAssignableMember = useAssignableMemberFilter();
   const filteredMembersData = useMemo(() => {
-    return teamMembers?.data?.filter(member =>
-      member.name?.toLowerCase().includes(searchQuery.toLowerCase())
+    return teamMembers?.data?.filter(
+      member =>
+        isAssignableMember(member) && member.name?.toLowerCase().includes(searchQuery.toLowerCase())
     );
-  }, [teamMembers, searchQuery]);
+  }, [teamMembers, searchQuery, isAssignableMember]);
 
   const handleMembersDropdownOpen = (open: boolean) => {
     if (open) {

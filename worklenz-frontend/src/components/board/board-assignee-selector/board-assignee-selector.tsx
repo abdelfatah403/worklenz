@@ -1,3 +1,4 @@
+import useAssignableMemberFilter from '@/hooks/useAssignableMemberFilter';
 import { useMemo, useRef, useState } from 'react';
 import {
   InputRef,
@@ -49,11 +50,14 @@ const BoardAssigneeSelector = ({ task, groupId = null }: BoardAssigneeSelectorPr
 
   const members = useAppSelector(state => state.teamMembersReducer.teamMembers);
 
+  // A limited Team Lead / Head only sees their own team (and whoever is already on the task).
+  const isAssignableMember = useAssignableMemberFilter();
   const filteredMembersData = useMemo(() => {
-    return teamMembers?.data?.filter(member =>
-      member.name?.toLowerCase().includes(searchQuery.toLowerCase())
+    return teamMembers?.data?.filter(
+      member =>
+        isAssignableMember(member) && member.name?.toLowerCase().includes(searchQuery.toLowerCase())
     );
-  }, [teamMembers, searchQuery]);
+  }, [teamMembers, searchQuery, isAssignableMember]);
 
   const handleInviteProjectMemberDrawer = () => {
     dispatch(toggleProjectMemberDrawer());

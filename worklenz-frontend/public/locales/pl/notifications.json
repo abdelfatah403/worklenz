@@ -24,5 +24,6 @@
   "taskApprovalRequired": "Wymaga zatwierdzenia przez lidera zespołu lub kierownika działu",
   "taskSubtasksOpen": "Najpierw ukończ wszystkie podzadania (otwarte: {{open}} z {{total}})",
   "taskApprovalForbidden": "Nie możesz zmienić zatwierdzenia tego zadania",
-  "taskCreateOutsidePhases": "Możesz tworzyć zadania tylko w fazach, do których jesteś przypisany"
+  "taskCreateOutsidePhases": "Możesz tworzyć zadania tylko w fazach, do których jesteś przypisany",
+  "taskAssigneeOutsideTeam": "Możesz przypisywać zadania tylko członkom własnego zespołu"
 }

@@ -29,6 +29,8 @@ import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions"
 import { RESTRICTED_TASK_FIELDS } from "../../shared/task-edit-restrictions";
 import {
   bulkTaskIds,
+  denyAssigneesOutsideOwnTeam,
+  bulkMemberIds,
   denyRestrictedTaskField,
   denyBlockedCompletion,
   guardTaskCreation,
@@ -90,7 +92,7 @@ tasksApiRouter.put("/bulk/delete", verifyBulkTaskAccessMiddleware('body', 'tasks
 tasksApiRouter.put("/bulk/archive", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkArchive));
 tasksApiRouter.put("/bulk/assign-me", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, bulkTaskIds), safeControllerFunction(TasksController.bulkAssignMe));
 tasksApiRouter.put("/bulk/label", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.LABELS, bulkTaskIds), safeControllerFunction(TasksController.bulkAssignLabel));
-tasksApiRouter.put("/bulk/members", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, bulkTaskIds), safeControllerFunction(TasksController.bulkAssignMembers));
+tasksApiRouter.put("/bulk/members", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, bulkTaskIds), denyAssigneesOutsideOwnTeam(bulkTaskIds, bulkMemberIds), safeControllerFunction(TasksController.bulkAssignMembers));
 tasksApiRouter.put("/bulk/due-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksDueDateValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, bulkTaskIds), safeControllerFunction(TasksController.bulkChangeDueDate));
 tasksApiRouter.put("/bulk/start-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStartDateValidator, denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, bulkTaskIds), safeControllerFunction(TasksController.bulkChangeStartDate));
 tasksApiRouter.put("/duration/:id", verifyNonGuestTaskAccess('params', 'id'), denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.DATES, paramTaskId()), safeControllerFunction(TasksController.updateDuration));

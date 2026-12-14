@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "A task with subtasks can only be marked Done once every subtask is Done. Archived subtasks are ignored.",
     "requireApprovalBeforeDone": "Require approval before Done",
     "requireApprovalBeforeDoneDescription": "A task can only be marked Done after a Team Lead or Head approved it. Members cannot change the approval.",
+    "leadsAssignOwnTeamOnly": "Team Leads and Heads only assign tasks to their own team",
+    "leadsAssignOwnTeamOnlyDescription": "A Team Lead or Head can only assign a task to themselves and to the people who report to them (Settings > Team hierarchy). Admins and Owners can assign anyone.",
     "note": "Changes take effect immediately for the whole organization. Automations and integrations are not affected."
   }
 }

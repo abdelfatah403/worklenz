@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "Une tâche avec des sous-tâches ne peut être marquée comme terminée que lorsque chaque sous-tâche est terminée. Les sous-tâches archivées sont ignorées.",
     "requireApprovalBeforeDone": "Exiger une approbation avant de terminer",
     "requireApprovalBeforeDoneDescription": "Une tâche ne peut être marquée comme terminée qu'après l'approbation d'un chef d'équipe ou d'un chef de service. Les membres ne peuvent pas modifier l'approbation.",
+    "leadsAssignOwnTeamOnly": "Les chefs d'équipe et Heads n'attribuent des tâches qu'à leur propre équipe",
+    "leadsAssignOwnTeamOnlyDescription": "Un chef d'équipe ou Head ne peut attribuer une tâche qu'à lui-même et aux personnes qui lui sont rattachées (Paramètres > Hiérarchie de l'équipe). Les administrateurs et propriétaires peuvent l'attribuer à n'importe qui.",
     "note": "Les modifications s'appliquent immédiatement à toute l'organisation. Les automatisations et les intégrations ne sont pas concernées."
   }
 }

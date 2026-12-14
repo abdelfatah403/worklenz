@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "Zadanie z podzadaniami można oznaczyć jako ukończone dopiero wtedy, gdy każde podzadanie jest ukończone. Zarchiwizowane podzadania są pomijane.",
     "requireApprovalBeforeDone": "Wymagaj zatwierdzenia przed ukończeniem",
     "requireApprovalBeforeDoneDescription": "Zadanie można oznaczyć jako ukończone dopiero po zatwierdzeniu przez lidera zespołu lub kierownika działu. Członkowie nie mogą zmieniać zatwierdzenia.",
+    "leadsAssignOwnTeamOnly": "Liderzy zespołów i Heads przypisują zadania tylko własnemu zespołowi",
+    "leadsAssignOwnTeamOnlyDescription": "Lider zespołu lub Head może przypisać zadanie tylko sobie i osobom, które mu podlegają (Ustawienia > Hierarchia zespołu). Administratorzy i właściciele mogą przypisać każdego.",
     "note": "Zmiany obowiązują natychmiast w całej organizacji. Nie dotyczą automatyzacji ani integracji."
   }
 }

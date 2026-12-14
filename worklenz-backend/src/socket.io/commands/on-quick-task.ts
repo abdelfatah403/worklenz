@@ -18,9 +18,11 @@ import { verifyNonGuestProjectAccessSocket } from "../authorization";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
 import {
   clearRestrictedCreationFields,
+  getAssigneesOutsideOwnTeamInProject,
   getRestrictionMessage,
   isNewTaskBlockedByApproval,
   TASK_RESTRICTION_CODES,
+  toAssigneeIds,
 } from "../../shared/task-edit-restrictions";
 import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
 import { resolvePhaseOnlyTaskCreation } from "../../shared/phase-only-task-creation";
@@ -125,6 +127,19 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
 
       // A Member who may create tasks keeps the defaults: no dates, assignees or labels of their own.
       await clearRestrictedCreationFields(userId, body.project_id, body);
+      // A Team Lead / Head only creates tasks for themselves and their own team.
+      const outsideOwnTeam = await getAssigneesOutsideOwnTeamInProject(userId, body.project_id, [
+        ...toAssigneeIds(body.assignees),
+        ...toAssigneeIds(body.assignee_id),
+      ]);
+      if (outsideOwnTeam.length) {
+        respond({
+          error: true,
+          code: TASK_RESTRICTION_CODES.ASSIGNEE_OUTSIDE_TEAM,
+          message: await getRestrictionMessage(userId, TASK_RESTRICTION_CODES.ASSIGNEE_OUTSIDE_TEAM),
+        });
+        return;
+      }
       // A new task is not approved yet, so it cannot be created directly in a "done" status.
       if (await isNewTaskBlockedByApproval(body.project_id, body.status_id, body.parent_task_id)) {
         respond({

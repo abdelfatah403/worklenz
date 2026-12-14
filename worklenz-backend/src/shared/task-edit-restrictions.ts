@@ -5,6 +5,7 @@ import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
 import { SocketEvents } from "../socket.io/events";
 import { I18nHelper } from "./i18n-helper";
+import { getMyTeamMemberIds } from "./my-team-scope";
 import { log_error } from "./utils";
 
 /**
@@ -29,6 +30,13 @@ import { log_error } from "./utils";
  *
  * C. Who may change the approval (getTaskApprovalRights): never a plain Member, never the task's own
  *    assignee unless Admin/Owner/Project Manager.
+ *
+ * D. When organizations.leads_assign_own_team_only is ON (default), a Team Lead (workspace role) or a
+ *    Head (anyone an active member reports to) may only ASSIGN a task to themselves and to the people who
+ *    report to them, directly or through other members (team_members.reports_to_member_id, the hierarchy
+ *    of Settings > Team hierarchy and Home > My Team). It applies in every project, also where they are
+ *    Project Manager. Owners and Admins are not limited, and neither is a Project Manager who is not a
+ *    Team Lead or Head. Unassigning is not limited, and people already on a task stay on it.
  *
  * Every user-facing path that changes those fields calls this module (socket handlers, HTTP endpoints,
  * bulk actions, board/list drag, Gantt/schedule drags, task creation). System writes (template apply,
@@ -55,6 +63,8 @@ export const TASK_RESTRICTION_CODES = {
   APPROVAL_FORBIDDEN: "APPROVAL_FORBIDDEN",
   /** A phase-only assignee tried to create a task outside the phases they are assigned to. */
   PHASE_CREATE_FORBIDDEN: "PHASE_CREATE_FORBIDDEN",
+  /** D: a Team Lead / Head tried to assign a task to someone who does not report to them. */
+  ASSIGNEE_OUTSIDE_TEAM: "ASSIGNEE_OUTSIDE_TEAM",
 } as const;
 
 export type TaskRestrictionCode = (typeof TASK_RESTRICTION_CODES)[keyof typeof TASK_RESTRICTION_CODES];
@@ -99,6 +109,10 @@ const RESTRICTION_MESSAGES: Record<TaskRestrictionCode, { key: string; fallback:
     key: "notifications:taskCreateOutsidePhases",
     fallback: "You can only create tasks in the phases you are assigned to",
   },
+  [TASK_RESTRICTION_CODES.ASSIGNEE_OUTSIDE_TEAM]: {
+    key: "notifications:taskAssigneeOutsideTeam",
+    fallback: "You can only assign tasks to members of your own team",
+  },
 };
 
 /** Same recursion depth limit as the `team_lead_managed_members` view and Home > My Team. */
@@ -137,6 +151,14 @@ export interface ITaskPolicy {
   isLeadOrManager: boolean;
   /** A applies to this user on this project. */
   isFieldRestricted: boolean;
+  /** Setting D is on for the project's organization. */
+  leadsAssignOwnTeamOnly: boolean;
+  /** D applies to this user: a Team Lead / Head who is not an Owner or Admin. */
+  isAssignmentLimitedToOwnTeam: boolean;
+  /** The user's member row on the project's team (null when they have none). */
+  teamMemberId: string | null;
+  /** The project's team. */
+  teamId: string | null;
 }
 
 /** Everything refused: used when the policy cannot be read. */
@@ -147,6 +169,10 @@ const CLOSED_POLICY: ITaskPolicy = {
   isManager: false,
   isLeadOrManager: false,
   isFieldRestricted: true,
+  leadsAssignOwnTeamOnly: true,
+  isAssignmentLimitedToOwnTeam: true,
+  teamMemberId: null,
+  teamId: null,
 };
 
 /**
@@ -160,6 +186,8 @@ const IS_ADMIN_OR_OWNER_ROLE_SQL = `(
 
 /**
  * The user's role facts on a project's team. Expects `p` (projects) in scope and `$1` = user id.
+ * leads_assign_own_team_only is read through TO_JSONB so that this query, which every task edit depends
+ * on, keeps working (rule D on) on a database where its migration has not run yet.
  * The workspace role is read from the member row itself, so a phase-only assignee or a person under
  * an access override keeps their real role (a Team Lead stays a Team Lead).
  */
@@ -167,6 +195,8 @@ const POLICY_COLUMNS_SQL = `
   COALESCE(o.members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_fields,
   COALESCE(o.require_approval_before_done, TRUE)    AS require_approval,
   COALESCE(o.parent_done_requires_subtasks_done, TRUE) AS require_subtasks_done,
+  COALESCE((TO_JSONB(o) ->> 'leads_assign_own_team_only')::BOOLEAN, TRUE) AS leads_assign_own_team_only,
+  p.team_id                                         AS team_id,
   me.id                                             AS team_member_id,
   COALESCE(me.is_guest, FALSE)                      AS is_guest,
   COALESCE(me.is_admin_or_owner, FALSE) OR (tm_owner.user_id = $1) AS is_admin_or_owner,
@@ -211,6 +241,8 @@ interface IPolicyRow {
   members_cannot_edit_fields: boolean;
   require_approval: boolean;
   require_subtasks_done: boolean;
+  leads_assign_own_team_only?: boolean;
+  team_id?: string | null;
   team_member_id: string | null;
   is_guest: boolean;
   is_admin_or_owner: boolean;
@@ -228,6 +260,8 @@ const toPolicy = (row: IPolicyRow | undefined): ITaskPolicy => {
   const isLeadOrManager =
     isManager || (!isGuest && !!row.team_member_id && (row.is_team_lead === true || row.has_reports === true));
   const membersCannotEditFields = row.members_cannot_edit_fields !== false;
+  const leadsAssignOwnTeamOnly = row.leads_assign_own_team_only !== false;
+  const isLeadOrHead = !isGuest && !!row.team_member_id && (row.is_team_lead === true || row.has_reports === true);
   return {
     membersCannotEditFields,
     requireApprovalBeforeDone: row.require_approval !== false,
@@ -235,6 +269,10 @@ const toPolicy = (row: IPolicyRow | undefined): ITaskPolicy => {
     isManager,
     isLeadOrManager,
     isFieldRestricted: membersCannotEditFields && !isLeadOrManager,
+    leadsAssignOwnTeamOnly,
+    isAssignmentLimitedToOwnTeam: leadsAssignOwnTeamOnly && !isAdminOrOwner && isLeadOrHead,
+    teamMemberId: row.team_member_id || null,
+    teamId: row.team_id || null,
   };
 };
 
@@ -804,6 +842,94 @@ export const canChangeApprovalTo = (rights: ITaskApprovalRights, next: TaskAppro
   return touchesHead ? rights.canHeadApprove : rights.canTeamLeadApprove || rights.canHeadApprove;
 };
 
+/**
+ * D: the members of the list this user may NOT assign a task to. Empty when the user is not limited
+ * (setting off, Owner / Admin, or neither Team Lead nor Head) or when everyone is on their own team.
+ * Fails closed: when the team cannot be read, nobody but the user themselves is assignable.
+ */
+export const getAssigneesOutsideOwnTeam = async (
+  policy: ITaskPolicy,
+  memberIds: Array<string | null | undefined>
+): Promise<string[]> => {
+  if (!policy.isAssignmentLimitedToOwnTeam) return [];
+  const ids = toIdList(memberIds).filter(id => id !== policy.teamMemberId);
+  if (!ids.length) return [];
+  if (!policy.teamMemberId || !policy.teamId) return ids;
+  try {
+    const ownTeam = new Set(await getMyTeamMemberIds(policy.teamMemberId, policy.teamId));
+    return ids.filter(id => !ownTeam.has(id));
+  } catch (error) {
+    log_error(error);
+    return ids;
+  }
+};
+
+/** D, resolved from a project (task creation). */
+export const getAssigneesOutsideOwnTeamInProject = async (
+  userId: string | null | undefined,
+  projectId: string | null | undefined,
+  memberIds: Array<string | null | undefined>
+): Promise<string[]> => {
+  if (!toIdList(memberIds).length) return [];
+  return getAssigneesOutsideOwnTeam(await getProjectTaskPolicy(userId, projectId), memberIds);
+};
+
+/** D, resolved from a task. */
+export const getAssigneesOutsideOwnTeamForTask = async (
+  userId: string | null | undefined,
+  taskId: string | null | undefined,
+  memberIds: Array<string | null | undefined>
+): Promise<string[]> => {
+  if (!toIdList(memberIds).length) return [];
+  return getAssigneesOutsideOwnTeam(await getTaskPolicy(userId, taskId), memberIds);
+};
+
+/** D for bulk actions: the members the user may not assign in the project of ANY of the tasks. */
+export const getAssigneesOutsideOwnTeamForTasks = async (
+  userId: string | null | undefined,
+  taskIds: Array<string | null | undefined>,
+  memberIds: Array<string | null | undefined>
+): Promise<string[]> => {
+  const members = toIdList(memberIds);
+  const ids = toIdList(taskIds);
+  if (!members.length || !ids.length) return [];
+  if (!userId) return members;
+  try {
+    const result = await db.query(
+      `SELECT ${POLICY_COLUMNS_SQL}
+       FROM (SELECT DISTINCT project_id FROM tasks WHERE id = ANY ($2::UUID[])) tp
+              JOIN projects p ON p.id = tp.project_id
+       ${POLICY_JOINS_SQL}`,
+      [userId, ids]
+    );
+    if (!result.rows.length) return members;
+    const outside = new Set<string>();
+    for (const row of result.rows as IPolicyRow[]) {
+      for (const id of await getAssigneesOutsideOwnTeam(toPolicy(row), members)) outside.add(id);
+    }
+    return [...outside];
+  } catch (error) {
+    log_error(error);
+    return members;
+  }
+};
+
+/** Team member ids of an `assignees` payload (ids, or objects carrying `team_member_id` / `id`). */
+export const toAssigneeIds = (value: unknown): string[] => {
+  const list = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+  return toIdList(
+    list.map(item => {
+      if (typeof item === "string") return item;
+      if (item && typeof item === "object") {
+        const ref = item as { team_member_id?: unknown; id?: unknown };
+        const id = ref.team_member_id ?? ref.id;
+        return typeof id === "string" ? id : null;
+      }
+      return null;
+    })
+  );
+};
+
 /** HTTP rejection: 403 with a code the frontend understands and a translated message. */
 export const sendRestrictionResponse = async (
   res: IWorkLenzResponse,
@@ -889,6 +1015,39 @@ export const rejectRestrictedFieldChangeInProject = async (
   return sendRestrictionResponse(res, userId, TASK_RESTRICTION_CODES.FIELD_RESTRICTED, { field });
 };
 
+/**
+ * Socket guard for D. Returns TRUE (and tells the client) when one of the new assignees is not on the
+ * user's own team.
+ */
+export const rejectAssigneesOutsideOwnTeamSocket = async (
+  socket: Socket,
+  userId: string | null | undefined,
+  taskId: string | null | undefined,
+  memberIds: Array<string | null | undefined>
+): Promise<boolean> => {
+  const outside = await getAssigneesOutsideOwnTeamForTask(userId, taskId, memberIds);
+  if (!outside.length) return false;
+  await emitTaskChangeRejected(
+    socket,
+    userId,
+    TASK_RESTRICTION_CODES.ASSIGNEE_OUTSIDE_TEAM,
+    taskId,
+    RESTRICTED_TASK_FIELDS.ASSIGNEES
+  );
+  return true;
+};
+
+/** HTTP rejection for D. */
+export const sendAssigneeOutsideTeamResponse = (
+  res: IWorkLenzResponse,
+  userId: string | null | undefined,
+  outside: string[]
+): Promise<IWorkLenzResponse> =>
+  sendRestrictionResponse(res, userId, TASK_RESTRICTION_CODES.ASSIGNEE_OUTSIDE_TEAM, {
+    field: RESTRICTED_TASK_FIELDS.ASSIGNEES,
+    team_member_ids: outside,
+  });
+
 /** HTTP guard for B + B2. Returns the 403 response when any task is blocked, otherwise null. */
 export const rejectBlockedCompletion = async (
   res: IWorkLenzResponse,
@@ -925,7 +1084,26 @@ export interface ITaskFieldPermissionFlags {
   can_approve_all_tasks: boolean;
   /** Team Lead / Head / manager: may hold approval rights on some tasks (resolved per task). */
   may_approve_tasks: boolean;
+  /** Setting D is on. */
+  leads_assign_own_team_only: boolean;
+  /**
+   * D applies to this user: the only members they may assign a task to (themselves and their own
+   * team). NULL when they are not limited.
+   */
+  assignable_team_member_ids: string[] | null;
 }
+
+/** D: the members a limited Team Lead / Head may assign (themselves first), or NULL when not limited. */
+const getAssignableTeamMemberIds = async (policy: ITaskPolicy): Promise<string[] | null> => {
+  if (!policy.isAssignmentLimitedToOwnTeam) return null;
+  if (!policy.teamMemberId || !policy.teamId) return [];
+  try {
+    return [policy.teamMemberId, ...(await getMyTeamMemberIds(policy.teamMemberId, policy.teamId))];
+  } catch (error) {
+    log_error(error);
+    return [policy.teamMemberId];
+  }
+};
 
 /** Flags sent with the project so the frontend can make the controls read-only. */
 export const getTaskFieldPermissionFlags = async (
@@ -940,5 +1118,7 @@ export const getTaskFieldPermissionFlags = async (
     can_edit_restricted_fields: !policy.isFieldRestricted,
     can_approve_all_tasks: policy.isManager,
     may_approve_tasks: policy.isLeadOrManager,
+    leads_assign_own_team_only: policy.leadsAssignOwnTeamOnly,
+    assignable_team_member_ids: await getAssignableTeamMemberIds(policy),
   };
 };

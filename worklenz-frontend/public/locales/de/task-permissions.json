@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "Eine Aufgabe mit Unteraufgaben kann erst als erledigt markiert werden, wenn jede Unteraufgabe erledigt ist. Archivierte Unteraufgaben werden ignoriert.",
     "requireApprovalBeforeDone": "Freigabe vor „Erledigt“ verlangen",
     "requireApprovalBeforeDoneDescription": "Eine Aufgabe kann erst als erledigt markiert werden, nachdem ein Teamleiter oder Bereichsleiter sie freigegeben hat. Mitglieder können die Freigabe nicht ändern.",
+    "leadsAssignOwnTeamOnly": "Teamleiter und Heads weisen Aufgaben nur ihrem eigenen Team zu",
+    "leadsAssignOwnTeamOnlyDescription": "Ein Teamleiter oder Head kann eine Aufgabe nur sich selbst und den Personen zuweisen, die an ihn berichten (Einstellungen > Teamhierarchie). Admins und Eigentümer können jeden zuweisen.",
     "note": "Änderungen gelten sofort für die gesamte Organisation. Automatisierungen und Integrationen sind nicht betroffen."
   }
 }

@@ -14,6 +14,8 @@ export interface IOrgConfig {
   require_approval_before_done: boolean;
   /** A parent task can't be done until all its subtasks are done. */
   parent_done_requires_subtasks_done: boolean;
+  /** Team Leads and Heads only assign tasks to their own team. */
+  leads_assign_own_team_only: boolean;
 }
 
 interface OrgConfigState extends IOrgConfig {
@@ -23,11 +25,12 @@ interface OrgConfigState extends IOrgConfig {
   error: string | null;
 }
 
-/** The three task rules default to ON, as on the server, when a response does not carry them. */
+/** The task rules default to ON, as on the server, when a response does not carry them. */
 const applyTaskRuleSettings = (state: OrgConfigState, payload: Partial<IOrgConfig>) => {
   state.members_cannot_edit_task_fields = payload.members_cannot_edit_task_fields !== false;
   state.require_approval_before_done = payload.require_approval_before_done !== false;
   state.parent_done_requires_subtasks_done = payload.parent_done_requires_subtasks_done !== false;
+  state.leads_assign_own_team_only = payload.leads_assign_own_team_only !== false;
 };
 
 const initialState: OrgConfigState = {
@@ -38,6 +41,7 @@ const initialState: OrgConfigState = {
   members_cannot_edit_task_fields: true,
   require_approval_before_done: true,
   parent_done_requires_subtasks_done: true,
+  leads_assign_own_team_only: true,
   isLoading: false,
   isInitialized: false,
   error: null,
