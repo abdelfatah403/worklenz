@@ -17,7 +17,7 @@ interface TaskRulesSettingsCardProps {
 }
 
 /**
- * Organization-level task rules, all ON by default: what Members may edit on a task, and what a task
+ * Organization-level task rules, ON by default except the optional own-team assignment rule: what Members may edit on a task, and what a task
  * needs before it can be marked Done. Enforced by the server on every path.
  */
 export const TaskRulesSettingsCard: React.FC<TaskRulesSettingsCardProps> = ({ canEdit }) => {
@@ -52,7 +52,7 @@ export const TaskRulesSettingsCard: React.FC<TaskRulesSettingsCardProps> = ({ ca
       }),
       description: t('settings.leadsAssignOwnTeamOnlyDescription', {
         defaultValue:
-          'A Team Lead or Head can only assign a task to themselves and to the people who report to them (Settings > Team hierarchy). Admins and Owners can assign anyone.',
+          'Optional, off by default. A Team Lead or Head can only assign a task to themselves and to the people who report to them (Settings > Team hierarchy). Admins and Owners can assign anyone.',
       }),
     },
     {

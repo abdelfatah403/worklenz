@@ -31,7 +31,7 @@ import { log_error } from "./utils";
  * C. Who may change the approval (getTaskApprovalRights): never a plain Member, never the task's own
  *    assignee unless Admin/Owner/Project Manager.
  *
- * D. When organizations.leads_assign_own_team_only is ON (default), a Team Lead (workspace role) or a
+ * D. When organizations.leads_assign_own_team_only is ON (optional, OFF by default), a Team Lead (workspace role) or a
  *    Head (anyone an active member reports to) may only ASSIGN a task to themselves and to the people who
  *    report to them, directly or through other members (team_members.reports_to_member_id, the hierarchy
  *    of Settings > Team hierarchy and Home > My Team). It applies in every project, also where they are
@@ -187,7 +187,7 @@ const IS_ADMIN_OR_OWNER_ROLE_SQL = `(
 /**
  * The user's role facts on a project's team. Expects `p` (projects) in scope and `$1` = user id.
  * leads_assign_own_team_only is read through TO_JSONB so that this query, which every task edit depends
- * on, keeps working (rule D on) on a database where its migration has not run yet.
+ * on, keeps working (rule D off) on a database where its migration has not run yet.
  * The workspace role is read from the member row itself, so a phase-only assignee or a person under
  * an access override keeps their real role (a Team Lead stays a Team Lead).
  */
@@ -195,7 +195,7 @@ const POLICY_COLUMNS_SQL = `
   COALESCE(o.members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_fields,
   COALESCE(o.require_approval_before_done, TRUE)    AS require_approval,
   COALESCE(o.parent_done_requires_subtasks_done, TRUE) AS require_subtasks_done,
-  COALESCE((TO_JSONB(o) ->> 'leads_assign_own_team_only')::BOOLEAN, TRUE) AS leads_assign_own_team_only,
+  COALESCE((TO_JSONB(o) ->> 'leads_assign_own_team_only')::BOOLEAN, FALSE) AS leads_assign_own_team_only,
   p.team_id                                         AS team_id,
   me.id                                             AS team_member_id,
   COALESCE(me.is_guest, FALSE)                      AS is_guest,
@@ -260,7 +260,7 @@ const toPolicy = (row: IPolicyRow | undefined): ITaskPolicy => {
   const isLeadOrManager =
     isManager || (!isGuest && !!row.team_member_id && (row.is_team_lead === true || row.has_reports === true));
   const membersCannotEditFields = row.members_cannot_edit_fields !== false;
-  const leadsAssignOwnTeamOnly = row.leads_assign_own_team_only !== false;
+  const leadsAssignOwnTeamOnly = row.leads_assign_own_team_only === true;
   const isLeadOrHead = !isGuest && !!row.team_member_id && (row.is_team_lead === true || row.has_reports === true);
   return {
     membersCannotEditFields,

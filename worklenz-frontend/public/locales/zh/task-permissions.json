@@ -33,7 +33,7 @@
     "requireApprovalBeforeDone": "完成前需要审批",
     "requireApprovalBeforeDoneDescription": "任务只有在团队负责人或部门主管批准后才能标记为完成。成员不能更改审批。",
     "leadsAssignOwnTeamOnly": "团队负责人和主管只能将任务分配给自己的团队",
-    "leadsAssignOwnTeamOnlyDescription": "团队负责人或主管只能将任务分配给自己以及向其汇报的人员（设置 > 团队层级）。管理员和所有者可以分配给任何人。",
+    "leadsAssignOwnTeamOnlyDescription": "可选，默认关闭。团队负责人或主管只能将任务分配给自己以及向其汇报的人员（设置 > 团队层级）。管理员和所有者可以分配给任何人。",
     "note": "更改会立即对整个组织生效。自动化和集成不受影响。"
   }
 }

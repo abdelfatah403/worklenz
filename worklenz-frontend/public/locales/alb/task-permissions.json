@@ -33,7 +33,7 @@
     "requireApprovalBeforeDone": "Kërko miratim para përfundimit",
     "requireApprovalBeforeDoneDescription": "Një detyrë mund të shënohet si e përfunduar vetëm pasi ta ketë miratuar drejtuesi i ekipit ose shefi i sektorit. Anëtarët nuk mund ta ndryshojnë miratimin.",
     "leadsAssignOwnTeamOnly": "Drejtuesit e ekipit dhe Heads u caktojnë detyra vetëm ekipit të tyre",
-    "leadsAssignOwnTeamOnlyDescription": "Një drejtues ekipi ose Head mund t'ia caktojë një detyrë vetëm vetes dhe personave që raportojnë tek ai (Cilësimet > Hierarkia e ekipit). Administratorët dhe pronarët mund t'ia caktojnë kujtdo.",
+    "leadsAssignOwnTeamOnlyDescription": "Opsionale, e çaktivizuar si parazgjedhje. Një drejtues ekipi ose Head mund t'ia caktojë një detyrë vetëm vetes dhe personave që raportojnë tek ai (Cilësimet > Hierarkia e ekipit). Administratorët dhe pronarët mund t'ia caktojnë kujtdo.",
     "note": "Ndryshimet hyjnë në fuqi menjëherë për të gjithë organizatën. Automatizimet dhe integrimet nuk preken."
   }
 }
