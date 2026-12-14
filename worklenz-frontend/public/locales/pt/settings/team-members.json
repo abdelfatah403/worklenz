@@ -262,5 +262,7 @@
   "memberIdCopied": "ID do membro copiado para a área de transferência",
   "memberIdCopyFailed": "Falha ao copiar o ID do membro",
   "canAssignProjectTeamLeadsLabel": "Pode atribuir líderes de equipa a projetos",
-  "canAssignProjectTeamLeadsHint": "Permite que este membro escolha os líderes de equipa dos projetos de que é membro, sem o tornar administrador."
+  "canAssignProjectTeamLeadsHint": "Permite que este membro escolha os líderes de equipa dos projetos de que é membro, sem o tornar administrador.",
+  "canCreateTasksLabel": "Pode criar tarefas e subtarefas",
+  "canCreateTasksHint": "Permite que este membro crie tarefas e subtarefas em todos os projetos dos quais é membro, qualquer que seja a sua função e mesmo quando a criação de tarefas está restrita."
 }

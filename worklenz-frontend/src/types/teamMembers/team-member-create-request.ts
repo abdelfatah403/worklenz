@@ -12,4 +12,6 @@ export interface ITeamMemberCreateRequest extends ITeamMember {
   can_create_projects_from_templates?: boolean;
   /** Per-member exception: may assign Team Leads to projects (Owner/Admin only can grant). */
   can_assign_project_team_leads?: boolean;
+  /** Per-member exception: may create tasks and subtasks (Owner/Admin only can grant). */
+  can_create_tasks?: boolean;
 }

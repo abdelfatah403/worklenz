@@ -42,6 +42,8 @@ export interface ITeamMemberViewModel extends ITeamMember {
   /** Phase 5 — Owner/Admin toggle: may create projects from templates. */
   can_create_projects_from_templates?: boolean;
   can_assign_project_team_leads?: boolean;
+  /** Per-member exception: may create tasks and subtasks in their projects. */
+  can_create_tasks?: boolean;
 }
 
 export interface ITeamMemberOverviewGetResponse extends ITeamMember {

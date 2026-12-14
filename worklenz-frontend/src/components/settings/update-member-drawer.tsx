@@ -340,6 +340,7 @@ const UpdateMemberDrawer = ({
             ? {
                 can_assign_project_team_leads:
                   form.getFieldValue('canAssignProjectTeamLeads') === true,
+                can_create_tasks: form.getFieldValue('canCreateTasks') === true,
               }
             : {}),
         };
@@ -452,6 +453,7 @@ const UpdateMemberDrawer = ({
         access: accessLevel,
         manager: teamMember.reports_to_member_id || null,
         canAssignProjectTeamLeads: teamMember.can_assign_project_team_leads === true,
+        canCreateTasks: teamMember.can_create_tasks === true,
       });
     }
   }, [teamMember, isDrawerOpen, initialRoleName, form]);
@@ -801,6 +803,27 @@ const UpdateMemberDrawer = ({
             <Switch
               aria-label={t('canAssignProjectTeamLeadsLabel', {
                 defaultValue: 'Can assign Team Leads to projects',
+              })}
+            />
+          </Form.Item>
+        )}
+
+        {canGrantTeamLeadAssign && (
+          <Form.Item
+            label={t('canCreateTasksLabel', {
+              defaultValue: 'Can create tasks and subtasks',
+            })}
+            name="canCreateTasks"
+            valuePropName="checked"
+            initialValue={false}
+            extra={t('canCreateTasksHint', {
+              defaultValue:
+                'Lets this member create tasks and subtasks in every project they are a member of, whatever their role and even when task creation is restricted.',
+            })}
+          >
+            <Switch
+              aria-label={t('canCreateTasksLabel', {
+                defaultValue: 'Can create tasks and subtasks',
               })}
             />
           </Form.Item>

@@ -18,6 +18,8 @@ export interface IPassportSession extends IUser {
   can_create_projects_from_templates?: boolean;
   /** Per-member exception: may assign Team Leads to projects they can access (Owner/Admin always true). */
   can_assign_project_team_leads?: boolean;
+  /** Per-member exception: may create tasks and subtasks in their projects whatever their role. */
+  can_create_tasks?: boolean;
   is_google?: boolean;
   has_password?: boolean;
   build_v?: string;

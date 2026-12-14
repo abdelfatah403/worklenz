@@ -23,5 +23,6 @@
   "taskFieldRestricted": "Nur Teamleiter und Manager können dies ändern",
   "taskApprovalRequired": "Freigabe durch Teamleiter oder Bereichsleiter erforderlich",
   "taskSubtasksOpen": "Schließen Sie zuerst alle Unteraufgaben ab ({{open}} von {{total}} noch offen)",
-  "taskApprovalForbidden": "Sie können die Freigabe dieser Aufgabe nicht ändern"
+  "taskApprovalForbidden": "Sie können die Freigabe dieser Aufgabe nicht ändern",
+  "taskCreateOutsidePhases": "Sie können Aufgaben nur in den Phasen erstellen, denen Sie zugewiesen sind"
 }

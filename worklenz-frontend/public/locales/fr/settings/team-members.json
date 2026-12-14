@@ -262,5 +262,7 @@
   "memberIdCopied": "ID du membre copié dans le presse-papiers",
   "memberIdCopyFailed": "Échec de la copie de l ID du membre",
   "canAssignProjectTeamLeadsLabel": "Peut attribuer des chefs d'équipe aux projets",
-  "canAssignProjectTeamLeadsHint": "Permet à ce membre de choisir les chefs d'équipe des projets dont il est membre, sans en faire un administrateur."
+  "canAssignProjectTeamLeadsHint": "Permet à ce membre de choisir les chefs d'équipe des projets dont il est membre, sans en faire un administrateur.",
+  "canCreateTasksLabel": "Peut créer des tâches et des sous-tâches",
+  "canCreateTasksHint": "Permet à ce membre de créer des tâches et des sous-tâches dans tous les projets dont il est membre, quel que soit son rôle et même lorsque la création de tâches est restreinte."
 }

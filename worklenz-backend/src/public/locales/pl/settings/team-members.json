@@ -262,5 +262,7 @@
   "memberIdCopied": "Skopiowano ID członka do schowka",
   "memberIdCopyFailed": "Nie udało się skopiować ID członka",
   "canAssignProjectTeamLeadsLabel": "Może przypisywać liderów zespołu do projektów",
-  "canAssignProjectTeamLeadsHint": "Pozwala temu członkowi wybierać liderów zespołu w projektach, do których należy, bez nadawania mu roli administratora."
+  "canAssignProjectTeamLeadsHint": "Pozwala temu członkowi wybierać liderów zespołu w projektach, do których należy, bez nadawania mu roli administratora.",
+  "canCreateTasksLabel": "Może tworzyć zadania i podzadania",
+  "canCreateTasksHint": "Pozwala temu członkowi tworzyć zadania i podzadania w każdym projekcie, do którego należy, niezależnie od roli, nawet gdy tworzenie zadań jest ograniczone."
 }

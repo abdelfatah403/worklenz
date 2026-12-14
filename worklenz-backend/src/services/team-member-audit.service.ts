@@ -22,7 +22,8 @@ const TEAM_MEMBER_SNAPSHOT_SQL = `
          d.name AS department,
          pr.name AS practice,
          COALESCE(tm.can_create_projects_from_templates, FALSE) AS can_create_projects_from_templates,
-         COALESCE(tm.can_assign_project_team_leads, FALSE) AS can_assign_project_team_leads
+         COALESCE(tm.can_assign_project_team_leads, FALSE) AS can_assign_project_team_leads,
+         COALESCE(tm.can_create_tasks, FALSE) AS can_create_tasks
   FROM team_members tm
          LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = tm.id
          LEFT JOIN job_titles jt ON jt.id = tm.job_title_id
@@ -41,6 +42,7 @@ const MEMBER_DETAIL_FIELDS: AuditTrackedField[] = [
 const MEMBER_PERMISSION_FIELDS: AuditTrackedField[] = [
   { key: "can_create_projects_from_templates", label: "Create projects from templates" },
   { key: "can_assign_project_team_leads", label: "Assign Team Leads to projects" },
+  { key: "can_create_tasks", label: "Create tasks and subtasks" },
 ];
 
 const PROJECT_MEMBER_LABELS_SQL = `

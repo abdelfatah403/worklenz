@@ -21,6 +21,7 @@ import {
 import { checkPhaseCompletionGuard } from "../shared/phase-completion-guard";
 import { getProjectAccess } from "../shared/project-access";
 import { getProjectRolePermissionFlags } from "../shared/project-role-permissions";
+import { getRestrictionMessage, TASK_RESTRICTION_CODES } from "../shared/task-edit-restrictions";
 import { copyObject, deleteObject, getKey, getTaskAttachmentKey } from "../shared/storage";
 import { isTaskCreationRestricted } from "../shared/task-creation-restriction";
 import { log_error } from "../shared/utils";
@@ -276,7 +277,11 @@ export default class TaskClipboardService {
   ): Promise<void> {
     const scope = await resolveAssigneeTaskScope(user.id, project.id, user);
     if (scope.applyFilter && scope.phaseIds && (!phaseId || !scope.phaseIds.includes(phaseId))) {
-      fail(403, "You can only paste into the phases you have access to");
+      fail(
+        403,
+        await getRestrictionMessage(user.id, TASK_RESTRICTION_CODES.PHASE_CREATE_FORBIDDEN),
+        TASK_RESTRICTION_CODES.PHASE_CREATE_FORBIDDEN
+      );
     }
   }
 

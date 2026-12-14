@@ -13,7 +13,8 @@ import { getSessionRoleName } from '@/utils/role-permissions.utils';
  * Rules (Business Plan only):
  *  - If the feature is not on a Business plan, everyone can create tasks.
  *  - If project-level `restrict_task_creation` is TRUE on Business Plan → only
- *    Admins/Owners/Team Leads and Project Managers can create.
+ *    Admins/Owners/Team Leads, Project Managers and members holding the per-member
+ *    "Can create tasks and subtasks" exception can create.
  *  - If org-level restriction is active → same rule.
  *
  * The hook returns:
@@ -78,8 +79,10 @@ export const getTaskCreationPermission = ({
     roleName === ROLE_NAMES.ADMIN ||
     roleName === ROLE_NAMES.TEAM_LEAD;
   const isPm = isProjectManager || Boolean(project?.is_project_manager);
+  // Per-member exception "Can create tasks and subtasks" (granted by Owner/Admin, never to guests).
+  const isTaskCreator = session?.can_create_tasks === true && !session?.is_guest;
 
-  return { canCreateTask: isPrivilegedTeamRole || isPm, isRestricted: true };
+  return { canCreateTask: isPrivilegedTeamRole || isPm || isTaskCreator, isRestricted: true };
 };
 
 const useTaskCreationPermission = (

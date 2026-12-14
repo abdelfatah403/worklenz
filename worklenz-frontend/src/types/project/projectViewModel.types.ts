@@ -44,7 +44,14 @@ export interface IProjectViewModel extends IProject {
   task_field_permissions?: ITaskFieldPermissionFlags;
   /** Owners of the project's phases; empty when there are none or phase assignees are off. */
   phase_owners?: IProjectPhaseOwner[];
-  task_role_permissions?: { create_tasks: boolean; edit_tasks: boolean; delete_tasks: boolean; comment: boolean };
+  task_role_permissions?: {
+    create_tasks: boolean;
+    edit_tasks: boolean;
+    delete_tasks: boolean;
+    comment: boolean;
+    /** Phase-only access: the only phases new tasks may be created in. Absent otherwise. */
+    create_task_phase_ids?: string[];
+  };
   status_category_order?: StatusCategoryOrder | null;
   key?: string;
   client_name?: string | null;

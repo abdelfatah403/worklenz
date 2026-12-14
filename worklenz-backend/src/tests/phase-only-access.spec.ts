@@ -350,7 +350,7 @@ describe("project role context — phase-only", () => {
     );
   });
 
-  it("never lets a phase-only assignee create tasks at project level", async () => {
+  it("gives no task creation to a phase-only assignee with no phase to create in", async () => {
     mockedQuery.mockResolvedValue(createQueryResult([]));
     mockedQuery.mockResolvedValueOnce(createQueryResult([roleRow()]));
     const flags = await getProjectRolePermissionFlags(USER_ID, PROJECT_ID);

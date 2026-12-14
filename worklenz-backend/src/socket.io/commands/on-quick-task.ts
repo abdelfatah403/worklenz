@@ -23,6 +23,7 @@ import {
   TASK_RESTRICTION_CODES,
 } from "../../shared/task-edit-restrictions";
 import { checkTaskDatesNotInPast } from "../../shared/task-past-date-guard";
+import { resolvePhaseOnlyTaskCreation } from "../../shared/phase-only-task-creation";
 
 export async function getTaskCompleteInfo(task: any) {
   if (!task) return null;
@@ -89,12 +90,28 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
     if (body.is_dragged) createGaantTask(body);
 
     if (body.name.length > 0) {
-      if (!(await verifyNonGuestProjectAccessSocket(socket, body.project_id, PROJECT_ROLE_PERMISSIONS.CREATE_TASKS))) {
+      const userId = getLoggedInUserIdFromSocket(socket);
+      // A phase-only assignee creates tasks only in their phases (and subtasks only under tasks of
+      // those phases): the phase is forced to one of theirs, anything else is refused.
+      const phaseOnly = await resolvePhaseOnlyTaskCreation(userId, body.project_id, {
+        phaseId: body.phase_id,
+        parentTaskId: typeof body.parent_task_id === "string" ? body.parent_task_id : null,
+      });
+      if (phaseOnly.kind === "denied") {
+        respond({
+          error: true,
+          code: TASK_RESTRICTION_CODES.PHASE_CREATE_FORBIDDEN,
+          message: await getRestrictionMessage(userId, TASK_RESTRICTION_CODES.PHASE_CREATE_FORBIDDEN),
+        });
+        return;
+      }
+      if (phaseOnly.kind === "allowed") {
+        body.phase_id = phaseOnly.phaseId;
+      } else if (!(await verifyNonGuestProjectAccessSocket(socket, body.project_id, PROJECT_ROLE_PERMISSIONS.CREATE_TASKS))) {
         socket.emit(SocketEvents.QUICK_TASK.toString(), { error: true, message: "You do not have permission to create tasks." });
         return;
       }
       // Check restrict_task_creation before proceeding
-      const userId = getLoggedInUserIdFromSocket(socket);
       if (userId && body.project_id) {
         const restricted = await isTaskCreationRestricted(userId, body.project_id);
         if (restricted) {

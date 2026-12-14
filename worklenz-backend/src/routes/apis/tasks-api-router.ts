@@ -37,6 +37,7 @@ import {
   paramTaskId,
 } from "../../middlewares/task-edit-restrictions";
 import TaskApprovalController from "../../controllers/task-approval-controller";
+import { verifyTaskCreationAccess } from "../../middlewares/verify-task-creation-access";
 
 const tasksApiRouter = express.Router();
 
@@ -47,7 +48,7 @@ function getList(req: Request, res: Response) {
   return TasksControllerV2.getList(req, res);
 }
 
-tasksApiRouter.post("/", taskCreateBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), guardTaskCreation(), safeControllerFunction(TasksController.create));
+tasksApiRouter.post("/", taskCreateBodyValidator, verifyTaskCreationAccess(), guardTaskCreation(), safeControllerFunction(TasksController.create));
 tasksApiRouter.get("/project/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(TasksController.getTasksByProject));
 
 // Restricted views for guests - guests cannot access roadmap/gantt
@@ -98,8 +99,8 @@ tasksApiRouter.put("/status/:status_id/:task_id", kanbanStatusUpdateValidator, v
 tasksApiRouter.put("/:id/group", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), guardTaskGroupChange, safeControllerFunction(TasksController.updateTaskGroup));
 tasksApiRouter.put("/:id", idParamValidator, tasksBodyValidator, verifyNonGuestTaskAccess('params', 'id'), guardTaskUpdate, safeControllerFunction(TasksController.update));
 tasksApiRouter.delete("/:id", verifyNonGuestTaskAccess('params', 'id', PROJECT_ROLE_PERMISSIONS.DELETE_TASKS), safeControllerFunction(TasksController.deleteById));
-tasksApiRouter.post("/quick-task", quickTaskBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), guardTaskCreation(), safeControllerFunction(TasksController.createQuickTask));
-tasksApiRouter.post("/home-task", homeTaskBodyValidator, verifyNonGuestProjectAccess('body', 'project_id', PROJECT_ROLE_PERMISSIONS.CREATE_TASKS), guardTaskCreation(), safeControllerFunction(TasksController.createHomeTask));
+tasksApiRouter.post("/quick-task", quickTaskBodyValidator, verifyTaskCreationAccess(), guardTaskCreation(), safeControllerFunction(TasksController.createQuickTask));
+tasksApiRouter.post("/home-task", homeTaskBodyValidator, verifyTaskCreationAccess(), guardTaskCreation(), safeControllerFunction(TasksController.createHomeTask));
 tasksApiRouter.post("/convert-to-subtask", verifyNonGuestTaskAccess('body', 'id'), safeControllerFunction(TasksControllerV2.convertToSubtask));
 tasksApiRouter.post("/move-subtask", verifyNonGuestTaskAccess('body', 'id'), safeControllerFunction(TasksControllerV2.moveSubtask));
 tasksApiRouter.get("/subscribers/:id", verifyTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.getSubscribers));

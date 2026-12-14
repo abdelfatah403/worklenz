@@ -19,6 +19,8 @@ export const TASK_RESTRICTION_CODES = {
   APPROVAL_REQUIRED: 'APPROVAL_REQUIRED',
   SUBTASKS_OPEN: 'SUBTASKS_OPEN',
   APPROVAL_FORBIDDEN: 'APPROVAL_FORBIDDEN',
+  /** A phase-only assignee tried to create a task outside the phases they are assigned to. */
+  PHASE_CREATE_FORBIDDEN: 'PHASE_CREATE_FORBIDDEN',
 } as const;
 
 export type TaskRestrictionCode =

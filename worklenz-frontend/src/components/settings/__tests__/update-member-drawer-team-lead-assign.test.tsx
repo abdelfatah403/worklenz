@@ -145,3 +145,52 @@ describe('Member drawer: "Can assign Team Leads to projects" switch', () => {
     expect(screen.queryByRole('switch', { name: SWITCH_LABEL })).toBeNull();
   });
 });
+
+const TASK_CREATOR_LABEL = 'Can create tasks and subtasks';
+const findTaskCreatorSwitch = () => screen.findByRole('switch', { name: TASK_CREATOR_LABEL });
+
+describe('Member drawer: "Can create tasks and subtasks" switch', () => {
+  beforeEach(() => {
+    mocks.session = { ...ADMIN_SESSION };
+    mocks.getById.mockReset();
+    mocks.update.mockReset().mockResolvedValue({ done: true });
+  });
+  afterEach(() => cleanup());
+
+  it('is off by default and sends true once the admin turns it on', async () => {
+    loadMember({ can_create_tasks: false });
+    renderDrawer();
+
+    const toggle = await findTaskCreatorSwitch();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+    save();
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ role_name: 'Member', can_create_tasks: true });
+  });
+
+  it('shows the saved flag and sends false once the admin turns it off', async () => {
+    loadMember({ can_create_tasks: true });
+    renderDrawer();
+
+    const toggle = await findTaskCreatorSwitch();
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    save();
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ can_create_tasks: false });
+  });
+
+  it('is not offered to a non-admin editing their own record', async () => {
+    mocks.session = { email: 'member@example.test', team_member_id: MEMBER_ID, role_name: 'Member' };
+    loadMember({ job_title: 'Designer' });
+    renderDrawer();
+
+    await screen.findByDisplayValue('Sample Member');
+    expect(screen.queryByRole('switch', { name: TASK_CREATOR_LABEL })).toBeNull();
+  });
+});

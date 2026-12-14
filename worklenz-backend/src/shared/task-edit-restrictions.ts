@@ -53,6 +53,8 @@ export const TASK_RESTRICTION_CODES = {
   APPROVAL_REQUIRED: "APPROVAL_REQUIRED",
   SUBTASKS_OPEN: "SUBTASKS_OPEN",
   APPROVAL_FORBIDDEN: "APPROVAL_FORBIDDEN",
+  /** A phase-only assignee tried to create a task outside the phases they are assigned to. */
+  PHASE_CREATE_FORBIDDEN: "PHASE_CREATE_FORBIDDEN",
 } as const;
 
 export type TaskRestrictionCode = (typeof TASK_RESTRICTION_CODES)[keyof typeof TASK_RESTRICTION_CODES];
@@ -92,6 +94,10 @@ const RESTRICTION_MESSAGES: Record<TaskRestrictionCode, { key: string; fallback:
   [TASK_RESTRICTION_CODES.APPROVAL_FORBIDDEN]: {
     key: "notifications:taskApprovalForbidden",
     fallback: "You cannot change the approval of this task",
+  },
+  [TASK_RESTRICTION_CODES.PHASE_CREATE_FORBIDDEN]: {
+    key: "notifications:taskCreateOutsidePhases",
+    fallback: "You can only create tasks in the phases you are assigned to",
   },
 };
 

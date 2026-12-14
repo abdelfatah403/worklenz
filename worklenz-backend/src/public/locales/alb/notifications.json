@@ -28,5 +28,6 @@
   "taskFieldRestricted": "Vetëm drejtuesit e ekipit dhe menaxherët mund ta ndryshojnë këtë",
   "taskApprovalRequired": "Kërkon miratimin e drejtuesit të ekipit ose të shefit të sektorit",
   "taskSubtasksOpen": "Përfundoni fillimisht të gjitha nëndetyrat ({{open}} nga {{total}} ende të hapura)",
-  "taskApprovalForbidden": "Nuk mund ta ndryshoni miratimin e kësaj detyre"
+  "taskApprovalForbidden": "Nuk mund ta ndryshoni miratimin e kësaj detyre",
+  "taskCreateOutsidePhases": "Mund të krijoni detyra vetëm në fazat ku jeni caktuar"
 }

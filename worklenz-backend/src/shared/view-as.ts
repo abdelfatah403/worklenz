@@ -66,6 +66,7 @@ export interface IMemberSessionRow {
   is_guest_flag: boolean;
   can_assign_project_team_leads: boolean;
   can_create_projects_from_templates: boolean;
+  can_create_tasks?: boolean;
 }
 
 /**
@@ -86,7 +87,8 @@ export const buildActiveMemberRowsSql = (extraCondition = ""): string => `
          COALESCE(is_admin(u.id, tm.team_id), FALSE) AS is_admin,
          COALESCE(tm.is_guest, FALSE) AS is_guest_flag,
          COALESCE(tm.can_assign_project_team_leads, FALSE) AS can_assign_project_team_leads,
-         COALESCE(tm.can_create_projects_from_templates, FALSE) AS can_create_projects_from_templates
+         COALESCE(tm.can_create_projects_from_templates, FALSE) AS can_create_projects_from_templates,
+         COALESCE(tm.can_create_tasks, FALSE) AS can_create_tasks
   FROM team_members tm
          JOIN users u ON u.id = tm.user_id
          JOIN teams t ON t.id = tm.team_id
@@ -157,6 +159,8 @@ export const buildMemberSession = (
   session.can_create_projects_from_templates = userCanCreateProjectsFromTemplates(session);
   session.can_assign_project_team_leads =
     hasTeamAdminPrivileges(session) || (row.can_assign_project_team_leads === true && !session.is_guest);
+  // Same rule as enrichSessionWithTaskCreatorAccess.
+  session.can_create_tasks = row.can_create_tasks === true && !session.is_guest;
   return session;
 };
 

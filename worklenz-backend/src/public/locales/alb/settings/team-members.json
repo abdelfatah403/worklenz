@@ -262,5 +262,7 @@
   "memberIdCopied": "ID e anëtarit u kopjua",
   "memberIdCopyFailed": "Kopjimi i ID së anëtarit dështoi",
   "canAssignProjectTeamLeadsLabel": "Mund të caktojë drejtues ekipi në projekte",
-  "canAssignProjectTeamLeadsHint": "I lejon këtij anëtari të zgjedhë drejtuesit e ekipit për projektet ku është anëtar, pa e bërë administrator."
+  "canAssignProjectTeamLeadsHint": "I lejon këtij anëtari të zgjedhë drejtuesit e ekipit për projektet ku është anëtar, pa e bërë administrator.",
+  "canCreateTasksLabel": "Mund të krijojë detyra dhe nëndetyra",
+  "canCreateTasksHint": "I lejon këtij anëtari të krijojë detyra dhe nëndetyra në çdo projekt ku është anëtar, pavarësisht rolit, edhe kur krijimi i detyrave është i kufizuar."
 }

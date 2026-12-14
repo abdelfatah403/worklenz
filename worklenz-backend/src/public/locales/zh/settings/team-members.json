@@ -262,5 +262,7 @@
   "memberIdCopied": "成员 ID 已复制到剪贴板",
   "memberIdCopyFailed": "复制成员 ID 失败",
   "canAssignProjectTeamLeadsLabel": "可为项目分配团队负责人",
-  "canAssignProjectTeamLeadsHint": "允许此成员为其所在的项目选择团队负责人，而无需将其设为管理员。"
+  "canAssignProjectTeamLeadsHint": "允许此成员为其所在的项目选择团队负责人，而无需将其设为管理员。",
+  "canCreateTasksLabel": "可以创建任务和子任务",
+  "canCreateTasksHint": "允许此成员在其所属的每个项目中创建任务和子任务，无论其角色如何，即使任务创建受到限制。"
 }

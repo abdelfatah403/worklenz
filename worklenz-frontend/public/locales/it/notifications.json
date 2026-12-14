@@ -23,5 +23,6 @@
   "taskFieldRestricted": "Solo i team leader e i manager possono modificarlo",
   "taskApprovalRequired": "Serve l'approvazione del team leader o del responsabile di area",
   "taskSubtasksOpen": "Completa prima tutte le sottoattività ({{open}} su {{total}} ancora aperte)",
-  "taskApprovalForbidden": "Non puoi modificare l'approvazione di questa attività"
+  "taskApprovalForbidden": "Non puoi modificare l'approvazione di questa attività",
+  "taskCreateOutsidePhases": "Puoi creare attività solo nelle fasi a cui sei assegnato"
 }

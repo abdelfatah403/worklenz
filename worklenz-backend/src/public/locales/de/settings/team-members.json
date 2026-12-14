@@ -262,5 +262,7 @@
   "memberIdCopied": "Mitglieds-ID in die Zwischenablage kopiert",
   "memberIdCopyFailed": "Mitglieds-ID konnte nicht kopiert werden",
   "canAssignProjectTeamLeadsLabel": "Kann Projekten Teamleiter zuweisen",
-  "canAssignProjectTeamLeadsHint": "Dieses Mitglied darf die Teamleiter der Projekte festlegen, in denen es Mitglied ist, ohne Admin zu werden."
+  "canAssignProjectTeamLeadsHint": "Dieses Mitglied darf die Teamleiter der Projekte festlegen, in denen es Mitglied ist, ohne Admin zu werden.",
+  "canCreateTasksLabel": "Kann Aufgaben und Unteraufgaben erstellen",
+  "canCreateTasksHint": "Erlaubt diesem Mitglied, in jedem Projekt, dem es angehört, Aufgaben und Unteraufgaben zu erstellen, unabhängig von seiner Rolle und auch wenn die Aufgabenerstellung eingeschränkt ist."
 }

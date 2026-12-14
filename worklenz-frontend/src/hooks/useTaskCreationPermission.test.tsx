@@ -67,4 +67,30 @@ describe('getTaskCreationPermission', () => {
 
     expect(result).toEqual({ canCreateTask: true, isRestricted: true });
   });
+
+  it('lets a member holding "Can create tasks and subtasks" create despite restrictions', () => {
+    const result = getTaskCreationPermission({
+      session: { ...makeSession('member', true), can_create_tasks: true },
+      project: { restrict_task_creation: true, task_role_permissions: { create_tasks: true } },
+      orgConfig: {},
+    });
+    expect(result).toEqual({ canCreateTask: true, isRestricted: true });
+  });
+
+  it('keeps the restriction for members without the flag, and for guests with it', () => {
+    expect(
+      getTaskCreationPermission({
+        session: { ...makeSession('member', true), can_create_tasks: false },
+        project: { restrict_task_creation: true },
+        orgConfig: {},
+      }).canCreateTask
+    ).toBe(false);
+    expect(
+      getTaskCreationPermission({
+        session: { ...makeSession('member', true), can_create_tasks: true, is_guest: true },
+        project: { restrict_task_creation: true },
+        orgConfig: {},
+      }).canCreateTask
+    ).toBe(false);
+  });
 });

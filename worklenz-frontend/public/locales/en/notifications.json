@@ -23,5 +23,6 @@
   "taskFieldRestricted": "Only team leads and managers can change this",
   "taskApprovalRequired": "Needs Team Lead or Head approval",
   "taskSubtasksOpen": "Finish all subtasks first ({{open}} of {{total}} still open)",
-  "taskApprovalForbidden": "You cannot change the approval of this task"
+  "taskApprovalForbidden": "You cannot change the approval of this task",
+  "taskCreateOutsidePhases": "You can only create tasks in the phases you are assigned to"
 }

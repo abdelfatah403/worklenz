@@ -1,7 +1,7 @@
 import db from "../config/db";
 import { log_error } from "./utils";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
-import { buildIsPhaseOnlyAssigneeSql, buildTaskInAssignedPhasesSql } from "./phase-only-access";
+import { buildAssignedPhaseIdsSql, buildIsPhaseOnlyAssigneeSql, buildTaskInAssignedPhasesSql } from "./phase-only-access";
 import {
   ACCESS_OVERRIDE_LEVELS,
   AccessOverrideLevel,
@@ -31,7 +31,10 @@ import {
  *   take priority over these grants.
  * - Phase-only assignees (not project members, assigned to phases of the project; see
  *   phase-only-access.ts) are handled as a plain Member: they may view the project, and they hold
- *   the Member task grants only on the tasks of their phases (never project-wide).
+ *   the Member task grants only on the tasks of their phases (never project-wide). They also create
+ *   tasks and subtasks, but only inside the phases they are an assignee of (phase-only-task-creation.ts).
+ * - The per-member exception team_members.can_create_tasks (task-creator-access.ts) adds "Create
+ *   tasks" on every project the member belongs to, whatever their role (never for guests).
  * - Access overrides (project-access-overrides.ts; never for Owner/Admin): 'none' holds no grant at
  *   all; 'whole_project' makes a non-member a plain project Member; 'phases'/'tasks' act as a plain
  *   Member (a Team Lead or Project Manager included) who holds the task grants only on the tasks they
@@ -51,6 +54,8 @@ export interface IProjectRoleContext {
   overrideLevel?: AccessOverrideLevel | null;
   /** Access override 'none': no grant at all on this project. */
   isDenied?: boolean;
+  /** Per-member exception team_members.can_create_tasks (never true for guests). */
+  canCreateTasks?: boolean;
   assignedRoles: string[];
 }
 
@@ -62,7 +67,13 @@ export interface IProjectRolePermissionResult {
 export type IProjectRolePermissionFlags = Record<
   "create_tasks" | "edit_tasks" | "delete_tasks" | "comment",
   boolean
->;
+> & {
+  /**
+   * Phase-only access: the only phases new tasks may be created in (the phases the user is an
+   * assignee of, in phase order). Absent when task creation is not limited to some phases.
+   */
+  create_task_phase_ids?: string[];
+};
 
 /**
  * Role-context query. `userIdExpression` is the user (default `$1`); `fromClause` may put a source of
@@ -83,6 +94,7 @@ const buildRoleContextSelect = (
          COALESCE(pal.key = 'GUEST', FALSE) AS is_project_guest,
          COALESCE(pal.key = 'PROJECT_MANAGER', FALSE) AS is_project_manager,
          psa.scheme_id AS assigned_scheme_id,
+         COALESCE(tm.can_create_tasks, FALSE) AS can_create_tasks,
          ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", "r")} AS is_phase_only,
          ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level,
          ARRAY(
@@ -119,6 +131,7 @@ interface IRoleContextRow {
   override_level?: string | null;
   assigned_roles: string[] | null;
   assigned_scheme_id: string | null;
+  can_create_tasks?: boolean;
 }
 
 /** Maps a role-context query row to the permission check context. */
@@ -135,6 +148,7 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
       isProjectMember: false,
       isProjectManager: false,
       isPhaseOnly: true,
+      canCreateTasks: row.can_create_tasks === true && !row.is_team_guest,
       assignedRoles: [],
     };
   }
@@ -146,6 +160,7 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
     roleName: isGuest ? GUEST_ROLE_NAME : teamRole,
     isProjectMember: row.is_project_member,
     isProjectManager: !isGuest && row.is_project_manager === true,
+    canCreateTasks: !isGuest && row.can_create_tasks === true,
     assignedRoles: row.assigned_roles || [],
   };
 };
@@ -161,7 +176,7 @@ const toOverrideRoleContext = (row: IRoleContextRow, overrideLevel: AccessOverri
   if (overrideLevel === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) {
     if (row.is_project_member) return { ...toRoleContext({ ...row, override_level: null }), overrideLevel };
     // Not a project member: a plain project Member there.
-    return { ...common, roleName: isGuest ? GUEST_ROLE_NAME : TEAM_ROLE_NAMES.MEMBER, isProjectMember: true, isProjectManager: false, assignedRoles: [] };
+    return { ...common, roleName: isGuest ? GUEST_ROLE_NAME : TEAM_ROLE_NAMES.MEMBER, isProjectMember: true, isProjectManager: false, canCreateTasks: !isGuest && row.can_create_tasks === true, assignedRoles: [] };
   }
   // 'phases' / 'tasks': a plain Member on the tasks they see (getProjectRoleContextForTask).
   if (!row.is_project_member) {
@@ -172,6 +187,7 @@ const toOverrideRoleContext = (row: IRoleContextRow, overrideLevel: AccessOverri
     roleName: isGuest ? GUEST_ROLE_NAME : TEAM_ROLE_NAMES.MEMBER,
     isProjectMember: true,
     isProjectManager: false,
+    canCreateTasks: !isGuest && row.can_create_tasks === true,
     assignedRoles: row.assigned_roles || [],
   };
 };
@@ -383,6 +399,17 @@ const getGrantedPermissions = async (
     granted.add(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS);
   }
 
+  // Phase-only assignees create tasks in their phases (the creation paths keep the new task inside
+  // them, phase-only-task-creation.ts), and members holding the per-member "Can create tasks and
+  // subtasks" exception create tasks in the projects they belong to, whatever their role. Neither
+  // applies to guests, nor to a non-member who only sees some phases or tasks through an override.
+  const isGuestRole = context.roleName === GUEST_ROLE_NAME;
+  const isPurePhaseOnly = context.isPhaseOnly === true && !context.overrideLevel;
+  const holdsCreatorFlag = context.canCreateTasks === true && context.isPhaseOnly !== true;
+  if (!isGuestRole && context.isProjectMember && (isPurePhaseOnly || holdsCreatorFlag)) {
+    granted.add(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS);
+  }
+
   return permissions.filter(permission => granted.has(permission) &&
     (permission === PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT || !isMemberOrGuest || context.isProjectMember));
 };
@@ -482,7 +509,9 @@ export async function getProjectRolePermissionFlags(
     const projectContext = await getProjectRoleContext(userId, projectId);
     if (!projectContext) return denied;
     // Phase-only assignees get the Member task grants, which the task-level checks limit to the
-    // tasks of their phases. They do not create tasks at project level (no phase would hold them).
+    // tasks of their phases. They create tasks only in the phases they are an assignee of
+    // (create_task_phase_ids); a non-member scoped by a 'phases'/'tasks' override does not create.
+    const isPurePhaseOnly = projectContext.isPhaseOnly === true && !projectContext.overrideLevel;
     const context = projectContext.isPhaseOnly
       ? { ...projectContext, isProjectMember: true }
       : projectContext;
@@ -494,14 +523,38 @@ export async function getProjectRolePermissionFlags(
       PROJECT_ROLE_PERMISSIONS.COMMENT,
     ]);
 
+    const createTaskPhaseIds = isPurePhaseOnly ? await getCreatableAssignedPhaseIds(userId, projectId) : undefined;
+    const canCreate =
+      (!projectContext.isPhaseOnly || (isPurePhaseOnly && !!createTaskPhaseIds?.length)) &&
+      granted.includes(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS);
+
     return {
-      create_tasks: !projectContext.isPhaseOnly && granted.includes(PROJECT_ROLE_PERMISSIONS.CREATE_TASKS),
+      create_tasks: canCreate,
       edit_tasks: granted.includes(PROJECT_ROLE_PERMISSIONS.EDIT_TASKS),
       delete_tasks: granted.includes(PROJECT_ROLE_PERMISSIONS.DELETE_TASKS),
       comment: granted.includes(PROJECT_ROLE_PERMISSIONS.COMMENT),
+      ...(createTaskPhaseIds ? { create_task_phase_ids: createTaskPhaseIds } : {}),
     };
   } catch (error) {
     log_error(error);
     return denied;
   }
+}
+
+/**
+ * The phases of the project the user is an assignee of (phase-only task creation targets), in phase
+ * order. Override-granted phases are not included: only a phase's own assignees create tasks in it.
+ */
+export async function getCreatableAssignedPhaseIds(userId: string, projectId: string): Promise<string[]> {
+  const result = await db.query(
+    `SELECT pp.id
+     FROM project_phases pp
+     JOIN projects p ON p.id = pp.project_id
+     JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = $1 AND tm.active = TRUE
+     WHERE pp.project_id = $2
+       AND pp.id IN (${buildAssignedPhaseIdsSql("$2", "tm.id")})
+     ORDER BY pp.sort_index ASC NULLS LAST, pp.name ASC`,
+    [userId, projectId]
+  );
+  return (result.rows as Array<{ id: string }>).map(row => row.id);
 }

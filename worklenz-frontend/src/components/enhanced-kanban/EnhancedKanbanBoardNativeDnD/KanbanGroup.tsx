@@ -40,6 +40,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { getContrastColor } from '@/utils/colorUtils';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
+import { canCreateTopLevelTaskInGroup } from '@/utils/phase-only-task-creation';
 import { UNASSIGNED_GROUP_ID } from '@/utils/assign-task-to-member';
 import { openCreateIssueModal } from '@/features/projects/singleProject/create-issue/create-issue-modal.slice';
 
@@ -169,6 +170,9 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
     const phaseList = useAppSelector(state => state.phaseReducer.phaseList);
     const isSoftwareProject = isSoftwareProjectType(project?.project_type);
     const canCreateTask = canCreateTaskPermission;
+    // A new task may be added to this column (phase-only users: their own phases only).
+    const canAddTaskInGroup =
+      canCreateTask && canCreateTopLevelTaskInGroup(project?.task_role_permissions, groupBy, group.id);
     const { trackMixpanelEvent } = useMixpanelTracking();
     const [showNewCardTop, setShowNewCardTop] = useState(false);
     const [showNewCardBottom, setShowNewCardBottom] = useState(false);
@@ -436,7 +440,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
     };
 
     const handleOpenCreateCard = (position: 'top' | 'bottom') => {
-      if (!canCreateTask) return;
+      if (!canAddTaskInGroup) return;
       if (isSoftwareProject) {
         dispatch(openCreateIssueModal(getCreateIssueTarget()));
         return;
@@ -670,7 +674,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
               </div>
 
               {/* Only show action buttons when expanded */}
-              {!isCollapsed && canCreateTask && (
+              {!isCollapsed && canAddTaskInGroup && (
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -731,7 +735,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
           {!isCollapsed && (
             <div className="enhanced-kanban-group-tasks">
               {/* Create card at top */}
-              {(showNewCardTop && canCreateTask) && (
+              {(showNewCardTop && canAddTaskInGroup) && (
                 <EnhancedKanbanCreateTaskCard
                   sectionId={group.id}
                   setShowNewCard={setShowNewCardTop}
@@ -813,7 +817,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
             )}
 
             {/* Create card at bottom */}
-            {(showNewCardBottom && canCreateTask) && (
+            {(showNewCardBottom && canAddTaskInGroup) && (
               <EnhancedKanbanCreateTaskCard
                 sectionId={group.id}
                 setShowNewCard={setShowNewCardBottom}
@@ -822,7 +826,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
             )}
 
             {/* Footer Add Task Button */}
-            {!showNewCardTop && !showNewCardBottom && group.tasks.length > 0 && canCreateTask && (
+            {!showNewCardTop && !showNewCardBottom && group.tasks.length > 0 && canAddTaskInGroup && (
               <button
                 type="button"
                 className="h-10 w-full rounded-md border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors flex items-center justify-center gap-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 mt-2"

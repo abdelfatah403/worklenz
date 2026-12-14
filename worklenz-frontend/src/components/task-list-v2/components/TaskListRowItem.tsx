@@ -24,6 +24,8 @@ export interface TaskListRowItemProps {
   overId: string | null;
   dropPosition: 'before' | 'after' | 'into' | null;
   canCreateTask: boolean;
+  /** A new top-level task may be added to this group (phase-only users: their phases only). */
+  canAddTaskInGroup?: boolean;
   isWorkReadOnly: boolean;
   isActiveAddRow: boolean;
   onActivateAddRow: (groupId: string) => void;
@@ -56,6 +58,7 @@ export const TaskListRowItem: React.FC<TaskListRowItemProps> = React.memo(
     overId,
     dropPosition,
     canCreateTask,
+    canAddTaskInGroup = canCreateTask,
     isWorkReadOnly,
     isActiveAddRow,
     onActivateAddRow,
@@ -108,7 +111,7 @@ export const TaskListRowItem: React.FC<TaskListRowItemProps> = React.memo(
 
     const renderContent = () => {
       if ('isAddTaskRow' in item && item.isAddTaskRow) {
-        if (!canCreateTask || isWorkReadOnly) return null;
+        if (!canAddTaskInGroup || isWorkReadOnly) return null;
         return (
           <AddTaskRow
             groupId={item.groupId}
@@ -183,7 +186,7 @@ export const TaskListRowItem: React.FC<TaskListRowItemProps> = React.memo(
             isDarkMode={isDarkMode}
           />
         )}
-        {showInsertDivider && previousItem && canCreateTask && !isWorkReadOnly && (
+        {showInsertDivider && previousItem && canAddTaskInGroup && !isWorkReadOnly && (
           <InsertTaskDivider
             key="insert-divider"
             isVisible={true}
@@ -198,7 +201,7 @@ export const TaskListRowItem: React.FC<TaskListRowItemProps> = React.memo(
           />
         )}
         <React.Fragment key={item.id ?? `virtuoso-item-${index}`}>{renderContent()}</React.Fragment>
-        {isLastInGroup && canCreateTask && !isWorkReadOnly && (
+        {isLastInGroup && canAddTaskInGroup && !isWorkReadOnly && (
           <InsertTaskDivider
             key="insert-divider-bottom"
             isVisible={true}

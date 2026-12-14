@@ -835,7 +835,9 @@ export default class TeamMembersController extends WorklenzControllerBase {
                             COALESCE(team_members.can_create_projects_from_templates, FALSE)
                               AS can_create_projects_from_templates,
                             COALESCE(team_members.can_assign_project_team_leads, FALSE)
-                              AS can_assign_project_team_leads
+                              AS can_assign_project_team_leads,
+                            COALESCE(team_members.can_create_tasks, FALSE)
+                              AS can_create_tasks
                     FROM team_members
                            LEFT JOIN users u ON team_members.user_id = u.id
                     WHERE ${searchQuery} team_id = $1
@@ -958,7 +960,8 @@ export default class TeamMembersController extends WorklenzControllerBase {
             reports_to_member_id,
             active,
             COALESCE(can_create_projects_from_templates, FALSE) AS can_create_projects_from_templates,
-            COALESCE(can_assign_project_team_leads, FALSE) AS can_assign_project_team_leads
+            COALESCE(can_assign_project_team_leads, FALSE) AS can_assign_project_team_leads,
+            COALESCE(can_create_tasks, FALSE) AS can_create_tasks
       FROM team_members
       WHERE id = $1
         AND team_id = $2;
@@ -1152,6 +1155,19 @@ export default class TeamMembersController extends WorklenzControllerBase {
             req.params.id,
             teamId,
           ]
+        );
+      }
+    }
+
+    // Per-member exception: Owner/Admin may let a member create tasks and subtasks in the projects they
+    // belong to, whatever their role and the project's "restrict task creation" setting.
+    if (Object.prototype.hasOwnProperty.call(req.body, "can_create_tasks")) {
+      if (hasTeamAdminPrivileges(req.user)) {
+        await db.query(
+          `UPDATE team_members
+           SET can_create_tasks = $1
+           WHERE id = $2::UUID AND team_id = $3::UUID;`,
+          [req.body.can_create_tasks === true, req.params.id, teamId]
         );
       }
     }

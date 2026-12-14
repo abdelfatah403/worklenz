@@ -262,5 +262,7 @@
   "memberIdCopied": "Member ID copied to clipboard",
   "memberIdCopyFailed": "Failed to copy Member ID",
   "canAssignProjectTeamLeadsLabel": "Can assign Team Leads to projects",
-  "canAssignProjectTeamLeadsHint": "Lets this member choose the Team Leads of the projects they are a member of, without making them an admin."
+  "canAssignProjectTeamLeadsHint": "Lets this member choose the Team Leads of the projects they are a member of, without making them an admin.",
+  "canCreateTasksLabel": "Can create tasks and subtasks",
+  "canCreateTasksHint": "Lets this member create tasks and subtasks in every project they are a member of, whatever their role and even when task creation is restricted."
 }

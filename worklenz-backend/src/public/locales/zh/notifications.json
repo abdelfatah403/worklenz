@@ -28,5 +28,6 @@
   "taskFieldRestricted": "只有团队负责人和管理者可以更改此项",
   "taskApprovalRequired": "需要团队负责人或部门主管批准",
   "taskSubtasksOpen": "请先完成所有子任务（{{total}} 个中还有 {{open}} 个未完成）",
-  "taskApprovalForbidden": "您无法更改此任务的审批"
+  "taskApprovalForbidden": "您无法更改此任务的审批",
+  "taskCreateOutsidePhases": "您只能在分配给您的阶段中创建任务"
 }

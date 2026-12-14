@@ -262,5 +262,7 @@
   "memberIdCopied": "ID membro copiato negli appunti",
   "memberIdCopyFailed": "Impossibile copiare l ID membro",
   "canAssignProjectTeamLeadsLabel": "Può assegnare Team Leader ai progetti",
-  "canAssignProjectTeamLeadsHint": "Consente a questo membro di scegliere i Team Leader dei progetti di cui è membro, senza renderlo amministratore."
+  "canAssignProjectTeamLeadsHint": "Consente a questo membro di scegliere i Team Leader dei progetti di cui è membro, senza renderlo amministratore.",
+  "canCreateTasksLabel": "Può creare attività e sottoattività",
+  "canCreateTasksHint": "Consente a questo membro di creare attività e sottoattività in ogni progetto di cui fa parte, qualunque sia il suo ruolo e anche quando la creazione di attività è limitata."
 }

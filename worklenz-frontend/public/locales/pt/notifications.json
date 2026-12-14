@@ -23,5 +23,6 @@
   "taskFieldRestricted": "Apenas líderes de equipe e gestores podem alterar isto",
   "taskApprovalRequired": "Requer aprovação do líder de equipe ou do chefe de área",
   "taskSubtasksOpen": "Conclua primeiro todas as subtarefas ({{open}} de {{total}} ainda abertas)",
-  "taskApprovalForbidden": "Você não pode alterar a aprovação desta tarefa"
+  "taskApprovalForbidden": "Você não pode alterar a aprovação desta tarefa",
+  "taskCreateOutsidePhases": "Você só pode criar tarefas nas fases às quais está atribuído"
 }

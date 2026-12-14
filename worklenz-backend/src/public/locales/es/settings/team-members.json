@@ -262,5 +262,7 @@
   "memberIdCopied": "ID de miembro copiado al portapapeles",
   "memberIdCopyFailed": "Error al copiar el ID de miembro",
   "canAssignProjectTeamLeadsLabel": "Puede asignar líderes de equipo a proyectos",
-  "canAssignProjectTeamLeadsHint": "Permite a este miembro elegir los líderes de equipo de los proyectos de los que es miembro, sin convertirlo en administrador."
+  "canAssignProjectTeamLeadsHint": "Permite a este miembro elegir los líderes de equipo de los proyectos de los que es miembro, sin convertirlo en administrador.",
+  "canCreateTasksLabel": "Puede crear tareas y subtareas",
+  "canCreateTasksHint": "Permite a este miembro crear tareas y subtareas en todos los proyectos de los que es miembro, sea cual sea su rol e incluso cuando la creación de tareas está restringida."
 }

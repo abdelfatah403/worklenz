@@ -69,6 +69,7 @@ import { useTaskListMode } from '@/features/task-management/task-list-mode-conte
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { useAuthService } from '@/hooks/useAuth';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
+import { canCreateTopLevelTaskInGroup } from '@/utils/phase-only-task-creation';
 import { useTaskSocketHandlers } from '@/hooks/useTaskSocketHandlers';
 import { useSocket } from '@/socket/socketContext';
 import { evt_project_task_list_visit } from '@/shared/worklenz-analytics-events';
@@ -656,7 +657,10 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
                             isSoftwareProject={isSoftwareProject}
                             currentGrouping={currentGrouping}
                             projectId={urlProjectId || ''}
-                            canCreateTask={canCreateTask}
+                            canCreateTask={
+                              canCreateTask &&
+                              canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, group.id)
+                            }
                             onTaskCreated={(task, groupId, openDrawer) =>
                               handleTaskCreated(task, groupId, openDrawer, null)
                             }
@@ -683,6 +687,10 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
                             overId={overId}
                             dropPosition={dropPosition}
                             canCreateTask={canCreateTask}
+                            canAddTaskInGroup={
+                              canCreateTask &&
+                              canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, group.id)
+                            }
                             isWorkReadOnly={isWorkReadOnly}
                             isActiveAddRow={!!activeAddRowsByGroup[group.id]}
                             onActivateAddRow={handleActivateAddRow}
