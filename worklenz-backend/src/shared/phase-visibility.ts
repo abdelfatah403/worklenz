@@ -16,7 +16,7 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
  * Lead only the phases in which they or their team have tasks.
  *
  * - "Has tasks" means a non-archived task in the phase that is assigned to the person (or, for a
- *   Team Lead, to anyone who reports to them, directly or indirectly), or whose subtask is.
+ *   Team Lead, to anyone who reports to them, directly or indirectly), or whose subtask (at any depth) is.
  * - A phase the person is an assignee of (phase assignees enabled) is always shown.
  * - Owner and Admin always see every phase.
  * - The project's Project Manager (and guests, who have their own restrictions) are not limited,
@@ -71,12 +71,21 @@ export const buildPhaseHasMemberTasksClause = (
           AND ta.team_member_id = ANY(${memberIdsParam}::UUID[])
       )
       OR EXISTS (
+        WITH RECURSIVE descendants(id) AS (
+          SELECT st.id
+          FROM tasks st
+          WHERE st.parent_task_id = t.id
+            AND st.archived IS FALSE
+          UNION
+          SELECT child.id
+          FROM tasks child
+          JOIN descendants d ON child.parent_task_id = d.id
+          WHERE child.archived IS FALSE
+        )
         SELECT 1
-        FROM tasks st
-        JOIN tasks_assignees ta ON ta.task_id = st.id
-        WHERE st.parent_task_id = t.id
-          AND st.archived IS FALSE
-          AND ta.team_member_id = ANY(${memberIdsParam}::UUID[])
+        FROM descendants d2
+        JOIN tasks_assignees ta ON ta.task_id = d2.id
+        WHERE ta.team_member_id = ANY(${memberIdsParam}::UUID[])
       )
     )
 ))`;

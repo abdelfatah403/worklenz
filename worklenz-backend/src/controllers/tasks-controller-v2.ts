@@ -1093,8 +1093,21 @@ export default class TasksControllerV2 extends TasksControllerBase {
       LEFT JOIN completed_children_agg cca ON cca.parent_task_id = t.id
       LEFT JOIN LATERAL (
         ${assigneeScopeMemberParamIndex
-          // Assignee scope: a subtask listed on its own falls back to its parent's phase.
-          ? "SELECT phase_id FROM task_phase WHERE task_id IN (t.id, t.parent_task_id) ORDER BY (task_id = t.id) DESC LIMIT 1"
+          // Assignee scope: a subtask listed on its own takes the phase of its nearest ancestor that
+          // has one (parent, then grandparent, ...), since the parent is not listed to carry it.
+          ? `WITH RECURSIVE phase_chain(task_id, parent_task_id, depth) AS (
+               SELECT t.id, t.parent_task_id, 0
+               UNION ALL
+               SELECT pc_t.id, pc_t.parent_task_id, pc.depth + 1
+               FROM phase_chain pc
+               JOIN tasks pc_t ON pc_t.id = pc.parent_task_id
+               WHERE pc.depth < 10
+             )
+             SELECT tp_c.phase_id
+             FROM phase_chain pc2
+             JOIN task_phase tp_c ON tp_c.task_id = pc2.task_id
+             ORDER BY pc2.depth
+             LIMIT 1`
           : "SELECT phase_id FROM task_phase WHERE task_id = t.id LIMIT 1"}
       ) tph ON TRUE
       LEFT JOIN project_phases pph ON pph.id = tph.phase_id
@@ -2786,9 +2799,17 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
     // A phase the requester may not see takes its tasks with it: they must not show up in a phase
     // group, in Backlog, or in the flat task list.
+    // `task.phase` falls back to a placeholder name when the task has no phase, so the real phase name
+    // is read from the query row: a task without a phase belongs to Backlog, it is never hidden or
+    // put in a phase that happens to carry the placeholder name.
+    const phaseNameByTaskId = new Map<string, unknown>(tasks.map((row) => [row.id, row.phase_name]));
+    const getRealPhaseName = (task: any): string => {
+      const source = phaseNameByTaskId.has(task.id) ? phaseNameByTaskId.get(task.id) : task.phase;
+      return typeof source === "string" ? source.trim() : "";
+    };
     if (phaseGroupsRestricted && groupBy === GroupBy.PHASE) {
       filteredTransformedTasks = filteredTransformedTasks.filter((task: any) => {
-        const phaseName = typeof task.phase === "string" ? task.phase.trim() : "";
+        const phaseName = getRealPhaseName(task);
         return !phaseName || !!groupedResponse[phaseName.toLowerCase().replace(/\s+/g, "_")];
       });
     }
@@ -2816,8 +2837,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
         }
       } else if (groupBy === GroupBy.PHASE) {
         // For phase grouping, check if task has a valid phase
-        if (task.phase && task.phase.trim() !== "") {
-          groupKey = task.phase.toLowerCase().replace(/\s+/g, "_");
+        const realPhaseName = getRealPhaseName(task);
+        if (realPhaseName !== "") {
+          groupKey = realPhaseName.toLowerCase().replace(/\s+/g, "_");
           if (groupedResponse[groupKey]) {
             groupedResponse[groupKey].tasks.push(task);
             groupedResponse[groupKey].taskIds.push(task.id);

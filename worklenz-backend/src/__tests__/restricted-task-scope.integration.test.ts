@@ -358,6 +358,45 @@ integration("restrict_tasks_to_assignee scope (real database)", () => {
       }
     });
 
+    it("in Phase grouping a deeper subtask takes the phase of its nearest ancestor that has one, and that phase is shown", async () => {
+      const phase = (await one<{ id: string }>(
+        "INSERT INTO project_phases (name, color_code, project_id, sort_index) VALUES ('Exterior', '#4c9aff', $1, 0) RETURNING id",
+        [projectId]
+      )).id;
+      // grandparent (in the phase) <- p1 (no phase of its own) <- s1 (assigned to MS)
+      const grandparent = (await one<{ id: string }>(
+        `INSERT INTO tasks (name, project_id, reporter_id, status_id, priority_id, sort_order)
+         SELECT 'task g', project_id, reporter_id, status_id, priority_id, 99 FROM tasks WHERE id = $1 RETURNING id`,
+        [tasks.p1]
+      )).id;
+      await q("UPDATE tasks SET parent_task_id = $1 WHERE id = $2", [grandparent, tasks.p1]);
+      await q("INSERT INTO task_phase (task_id, phase_id) VALUES ($1, $2)", [grandparent, phase]);
+      try {
+        expect(byGroup(await list("MS", "phase"))).toEqual({ exterior: ["s1"] });
+      } finally {
+        await q("UPDATE tasks SET parent_task_id = NULL WHERE id = $1", [tasks.p1]);
+        await q("DELETE FROM task_phase WHERE task_id = $1", [grandparent]);
+        await q("DELETE FROM tasks WHERE id = $1", [grandparent]);
+        await q("DELETE FROM project_phases WHERE id = $1", [phase]);
+      }
+    });
+
+    it("in Phase grouping an assigned task or subtask with no phase lands in Backlog instead of disappearing", async () => {
+      const phase = (await one<{ id: string }>(
+        "INSERT INTO project_phases (name, color_code, project_id, sort_index) VALUES ('Exterior', '#4c9aff', $1, 0) RETURNING id",
+        [projectId]
+      )).id;
+      await q("INSERT INTO task_phase (task_id, phase_id) VALUES ($1, $2)", [tasks.p1, phase]);
+      try {
+        // m2 (task) and s3 (subtask of a phase-less parent) are in no phase; the other phase exists.
+        expect(byGroup(await list("M2", "phase"))).toEqual({ unmapped: ["m2"] });
+        expect(byGroup(await list("LR2", "phase"))).toEqual({ unmapped: ["s3"] });
+      } finally {
+        await q("DELETE FROM task_phase WHERE task_id = $1", [tasks.p1]);
+        await q("DELETE FROM project_phases WHERE id = $1", [phase]);
+      }
+    });
+
     it("a Member assigned to the parent keeps the nested view (sibling subtasks they don't own stay hidden)", async () => {
       expect(rowNames(await list("MP", "status"))).toEqual(["p1"]);
       expect(await subtasksOf("MP", "p1")).toEqual([]);
