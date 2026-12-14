@@ -119,8 +119,8 @@ export default class HomePageController extends WorklenzControllerBase {
   private static getTasksByGroupClosure(groupBy: string, user?: IWorkLenzRequest["user"]) {
     const isTeamLead = isTeamLeadFromSession(user);
 
-    // Team Lead visibility: tasks assigned to them, all tasks in projects they belong to,
-    // and all tasks assigned to any member managed under them (via team_lead_managed_members).
+    // Team Lead visibility (used by GROUP_BY_ALL only): tasks assigned to them, all tasks in projects
+    // they belong to, and all tasks assigned to any member managed under them (via team_lead_managed_members).
     const teamLeadExpandedPredicate = `
                     t.id IN (
                         SELECT task_id
@@ -169,9 +169,9 @@ export default class HomePageController extends WorklenzControllerBase {
 
       case this.GROUP_BY_ASSIGNED_TO_ME:
       default:
-        if (isTeamLead) {
-          return `AND (${teamLeadExpandedPredicate})`;
-        }
+        // "Assigned to me" is strictly tasks (and subtasks) where the caller is an assignee —
+        // Team Leads included. The broader project/managed-member visibility lives only in
+        // GROUP_BY_ALL above.
         return `AND t.id IN (
                     SELECT task_id
                     FROM tasks_assignees
