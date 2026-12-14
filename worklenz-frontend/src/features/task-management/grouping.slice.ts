@@ -48,6 +48,34 @@ const loadGroupingFromLocalStorage = (projectId?: string | null): GroupingType |
   return 'status';
 };
 
+/** Default grouping for a project's task list when the user has not explicitly chosen one. */
+export const DEFAULT_TASK_LIST_GROUPING: GroupingType = 'phase';
+
+/** Returns the grouping the user explicitly stored for this project in this browser, if any. */
+const loadExplicitProjectGrouping = (projectId: string): GroupingType | null => {
+  try {
+    const stored = localStorage.getItem(getLocalStorageKey(projectId));
+    return isGroupingType(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Decides the task list grouping on project load. An explicit choice (stored locally for the
+ * project, or a non-default value saved on the server) wins; otherwise default to phase.
+ * The server column defaults to 'status', so a server 'status' is not treated as explicit.
+ */
+export const resolveTaskListGrouping = (
+  serverGrouping: GroupingType,
+  projectId: string
+): { grouping: GroupingType; isExplicit: boolean } => {
+  const stored = loadExplicitProjectGrouping(projectId);
+  if (stored) return { grouping: stored, isExplicit: true };
+  if (serverGrouping !== 'status') return { grouping: serverGrouping, isExplicit: true };
+  return { grouping: DEFAULT_TASK_LIST_GROUPING, isExplicit: false };
+};
+
 const saveGroupingToLocalStorage = (grouping: GroupingType | null, projectId?: string | null): void => {
   try {
     const key = getLocalStorageKey(projectId);
@@ -83,12 +111,14 @@ const groupingSlice = createSlice({
       state.currentGrouping = action.payload;
     },
 
-    // Called on project load to initialize from server value — also updates localStorage
+    // Called on project load: resolves the grouping from the stored choice, server value or default
     initGroupingFromServer: (state, action: PayloadAction<{ grouping: GroupingType; projectId: string }>) => {
-      const { grouping, projectId } = action.payload;
+      const { grouping: serverGrouping, projectId } = action.payload;
+      const { grouping, isExplicit } = resolveTaskListGrouping(serverGrouping, projectId);
       state.currentGrouping = grouping;
       state.projectId = projectId;
-      saveGroupingToLocalStorage(grouping, projectId);
+      // Only persist explicit choices so the phase default is not recorded as a user preference.
+      if (isExplicit) saveGroupingToLocalStorage(grouping, projectId);
     },
 
     addCustomPhase: (state, action: PayloadAction<string>) => {
