@@ -154,4 +154,18 @@ export interface IProjectViewModel extends IProject {
   can_create_projects_from_templates?: boolean;
 }
 
-export type ProjectType = 'general' | 'software';
+/**
+ * `general` and `software` change how a project behaves; the real-estate types only label it (they behave
+ * like `general`). See lib/project/project-types.ts.
+ */
+export type ProjectType =
+  | 'general'
+  | 'software'
+  | 'apartments'
+  | 'villas'
+  | 'apartments_villas'
+  | 'mall'
+  | 'residential_tower'
+  | 'commercial_tower'
+  | 'apartments_mall'
+  | 'lands';

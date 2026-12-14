@@ -8,6 +8,7 @@ import {
   IWorklenzTemplate,
 } from '@/types/project-templates/project-templates.types';
 import apiClient from '../api-client';
+import type { ProjectType } from '@/types/project/projectViewModel.types';
 import { ICustomProjectTemplateCreateRequest, ICustomProjectTemplateImportRequest, ICustomProjectTemplateImportResult, ICustomProjectTemplateDefinitionPayload, ICustomFromWorklenzTemplateRequest } from '@/types/project/projectTemplate.types';
 
 const rootUrl = `${API_BASE_URL}/project-templates`;
@@ -76,6 +77,7 @@ export const projectTemplatesApiService = {
     template_id: string;
     project_name?: string;
     color_code?: string;
+    project_type?: ProjectType;
   }): Promise<IServerResponse<IProjectTemplate>> => {
     const response = await apiClient.post(`${rootUrl}/import-template`, body, {
       headers: { 'X-Silent-Request': '1' },

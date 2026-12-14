@@ -13,7 +13,7 @@ import {
   Input,
   Modal,
   SearchOutlined,
-  Segmented,
+  Select,
   Skeleton,
   Switch,
   Tooltip,
@@ -28,6 +28,8 @@ import { useAuthService } from '@/hooks/useAuth';
 import { useOrganizationPermission } from '@/hooks/useOrganizationPermission';
 import { ORGANIZATION_PERMISSIONS } from '@/types/admin-center/permission-schemes.types';
 import { projectColors } from '@/lib/project/project-constants';
+import { PROJECT_TYPE_DEFINITIONS, toProjectType } from '@/lib/project/project-types';
+import { ProjectTypeLabel, getProjectTypeLabel } from '@/components/project-type/project-type-label';
 import {
   projectsApi,
   useCreateProjectMutation,
@@ -274,21 +276,19 @@ export const CreateProjectModal = ({
   const isSoftwareProject = projectType === 'software';
 
   const projectTypeOptions = useMemo(
-    () => [
-      {
-        label: t('projectTypeGeneral', { defaultValue: 'General' }),
-        value: 'general' as ProjectType,
-      },
-      {
-        label: t('projectTypeSoftware', { defaultValue: 'Software' }),
-        value: 'software' as ProjectType,
-      },
-    ],
+    () =>
+      PROJECT_TYPE_DEFINITIONS.map(definition => ({
+        // Shown in the dropdown (colored dot + name) and, through optionLabelProp, in the closed field.
+        label: <ProjectTypeLabel definition={definition} t={t} />,
+        value: definition.value,
+        // Plain text for type-ahead search and screen readers.
+        title: getProjectTypeLabel(t, definition),
+      })),
     [t]
   );
 
   const handleProjectTypeChange = useCallback((value: ProjectType | string) => {
-    const nextType = value === 'software' ? 'software' : 'general';
+    const nextType = toProjectType(value);
     setProjectType(nextType);
     if (nextType === 'software') {
       setSelectedTemplateId(null);
@@ -466,11 +466,13 @@ export const CreateProjectModal = ({
             color_code: color,
             start_date: options?.start_date || new Date().toISOString().slice(0, 10),
             settings_overrides: options?.settings_overrides,
+            project_type: projectType,
           })
           : await projectTemplatesApiService.createFromWorklenzTemplate({
             template_id: selectedTemplateId,
             project_name: name || undefined,
             color_code: color,
+            project_type: projectType,
           });
 
       if (response.done && response.body.project_id) {
@@ -497,7 +499,7 @@ export const CreateProjectModal = ({
         t('createError', { defaultValue: 'Failed to create project. Please try again.' })
       );
     },
-    [dispatch, navigate, selectedTemplateId, selectedTemplateType, t, trackMixpanelEvent]
+    [dispatch, navigate, projectType, selectedTemplateId, selectedTemplateType, t, trackMixpanelEvent]
   );
 
   const createBlankProject = useCallback(
@@ -577,7 +579,7 @@ export const CreateProjectModal = ({
     try {
       if (!isSoftwareProject && selectedTemplateId) {
         const projectId = await createFromTemplate(name, selectedColor);
-        finishCreate(projectId, { showSetupBanner: true, projectType: 'general' });
+        finishCreate(projectId, { showSetupBanner: true, projectType });
         return;
       }
 
@@ -853,9 +855,12 @@ export const CreateProjectModal = ({
                 label={t('projectType', { defaultValue: 'Project type' })}
                 style={{ marginBottom: 16 }}
               >
-                <Segmented
-                  block
+                <Select<ProjectType>
+                  size="large"
+                  style={{ width: '100%' }}
                   options={projectTypeOptions}
+                  optionLabelProp="label"
+                  optionFilterProp="title"
                   value={projectType}
                   onChange={handleProjectTypeChange}
                   disabled={isCreating}

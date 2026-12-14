@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { createElement, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { fetchProjectCategories } from '@/features/projects/lookups/projectCategories/projectCategoriesSlice';
@@ -7,6 +7,13 @@ import { fetchProjectStatuses } from '@/features/projects/lookups/projectStatuse
 import { fetchProjectPriorities } from '@/features/projects/priority/projectPrioritySlice';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { ProjectStatusLabel } from '@/components/project-status/project-status-label';
+import { ProjectTypeLabel } from '@/components/project-type/project-type-label';
+import {
+  getProjectTypeDefinition,
+  REAL_ESTATE_PROJECT_TYPE_DEFINITIONS,
+  type ProjectTypeDefinition,
+} from '@/lib/project/project-types';
 import { ProjectListFieldKey } from '@/types/project-list-field.types';
 
 import { ColumnFilterOptions, NONE_FILTER_VALUE, toColumnFilterItems } from './project-list.constants';
@@ -56,15 +63,33 @@ export const useProjectListFilterOptions = (): ColumnFilterOptions => {
     () => ({
       [ProjectListFieldKey.PROJECT_TYPE]: [
         {
-          text: t('projectTypeSoftware', { defaultValue: 'Software Project' }),
+          text: createElement(ProjectTypeLabel, {
+            definition: getProjectTypeDefinition('software') as ProjectTypeDefinition,
+            t,
+            label: t('projectTypeSoftware', { defaultValue: 'Software Project' }),
+          }),
           value: 'software',
         },
         {
-          text: t('projectTypeGeneral', { defaultValue: 'General Project' }),
+          text: createElement(ProjectTypeLabel, {
+            definition: getProjectTypeDefinition('general') as ProjectTypeDefinition,
+            t,
+            label: t('projectTypeGeneral', { defaultValue: 'General Project' }),
+          }),
           value: 'general',
         },
+        ...REAL_ESTATE_PROJECT_TYPE_DEFINITIONS.map(definition => ({
+          text: createElement(ProjectTypeLabel, { definition, t }),
+          value: definition.value,
+        })),
       ],
-      [ProjectListFieldKey.STATUS]: toColumnFilterItems(projectStatuses),
+      [ProjectListFieldKey.STATUS]: projectStatuses.map(status => ({
+        text: createElement(ProjectStatusLabel, {
+          name: status.name,
+          fallbackColor: status.color_code,
+        }),
+        value: status.id || '',
+      })),
       [ProjectListFieldKey.PRIORITY]: [
         { text: t('filter.noPriority'), value: NONE_FILTER_VALUE },
         ...toColumnFilterItems(priorities),

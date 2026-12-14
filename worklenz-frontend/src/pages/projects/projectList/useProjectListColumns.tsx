@@ -10,6 +10,8 @@ import { ProjectListUpdatedAt } from '@/components/project-list/project-list-tab
 import { ProjectNameCell } from '@/components/project-list/project-list-table/project-name/project-name-cell';
 import { ProjectAreaOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-area-owners-cell';
 import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
+import { ProjectManagerCell } from '@/components/project-list/project-list-table/project-list-manager/project-manager-cell';
+import { ProjectStatusLabel } from '@/components/project-status/project-status-label';
 import { ProjectTypeCell } from '@/components/project-list/project-list-table/project-list-type/project-type-cell';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -107,6 +109,9 @@ export const useProjectListColumns = ({
         filteredValue: filterValues[ProjectListFieldKey.STATUS],
         filterMultiple: true,
         sorter: true,
+        render: (_: string, record: IProjectViewModel) => (
+          <ProjectStatusLabel name={record.status} fallbackColor={record.status_color} />
+        ),
       },
       {
         title: t('tasksProgress'),
@@ -121,7 +126,9 @@ export const useProjectListColumns = ({
         dataIndex: 'project_manager_name',
         key: ProjectListFieldKey.PROJECT_MANAGER,
         sorter: true,
-        render: (_: string, record: IProjectViewModel) => record.project_manager?.name?.trim() || '—',
+        render: (_: string, record: IProjectViewModel) => (
+          <ProjectManagerCell record={record} isDarkMode={isDarkMode} />
+        ),
       },
       {
         title: t('phaseOwners', { defaultValue: 'Phase owners' }),

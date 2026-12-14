@@ -57,6 +57,8 @@ import {
 import logger from '@/utils/errorLogger';
 import { simpleDateFormat } from '@/utils/simpleDateFormat';
 import { ProjectRateCell } from '@/components/project-list/project-list-table/project-list-favorite/project-rate-cell';
+import { ProjectManagerCell } from '@/components/project-list/project-list-table/project-list-manager/project-manager-cell';
+import { ProjectStatusLabel } from '@/components/project-status/project-status-label';
 import { ProjectTypeCell } from '@/components/project-list/project-list-table/project-list-type/project-type-cell';
 import { ProjectListUpdatedAt } from '@/components/project-list/project-list-table/project-list-updated-at/project-list-updated';
 
@@ -381,7 +383,9 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         sorter: (a: IProjectViewModel, b: IProjectViewModel) =>
           (a.status || '').localeCompare(b.status || ''),
         showSorterTooltip: false,
-        render: (text: string) => text || '—',
+        render: (_: string, record: IProjectViewModel) => (
+          <ProjectStatusLabel name={record.status} fallbackColor={record.status_color} />
+        ),
       },
       // 6. Tasks Progress
       {
@@ -421,10 +425,9 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         key: 'PROJECT_MANAGER',
         sorter: true,
         showSorterTooltip: false,
-        render: (_: unknown, record: IProjectViewModel) => {
-          const name = record.project_manager?.name?.trim();
-          return name || '—';
-        },
+        render: (_: unknown, record: IProjectViewModel) => (
+          <ProjectManagerCell record={record} isDarkMode={themeMode === 'dark'} />
+        ),
       },
       // 7b. Phase owners
       {

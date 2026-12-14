@@ -1,9 +1,9 @@
-import { Form, FormInstance, Select, Typography } from '@/shared/antd-imports';
+import { Form, FormInstance, Select } from '@/shared/antd-imports';
 import { TFunction } from 'i18next';
 
 import { IProjectStatus } from '@/types/project/projectStatus.types';
 
-import { getStatusIcon } from '@/utils/projectUtils';
+import { ProjectStatusLabel } from '@/components/project-status/project-status-label';
 
 interface ProjectStatusSectionProps {
   statuses: IProjectStatus[];
@@ -17,10 +17,7 @@ const ProjectStatusSection = ({ statuses, form, t, disabled }: ProjectStatusSect
     key: index,
     value: status.id,
     label: (
-      <Typography.Text style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        {status.icon && status.color_code && getStatusIcon(status.icon, status.color_code)}
-        {status.name}
-      </Typography.Text>
+      <ProjectStatusLabel name={status.name} fallbackColor={status.color_code} />
     ),
   }));
 

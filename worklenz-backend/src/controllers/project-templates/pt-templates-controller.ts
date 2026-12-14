@@ -24,6 +24,7 @@ import { getColor } from "../../shared/utils";
 import { getProjectAccessForRequest } from "../../shared/project-access";
 import { stripFinanceFromTemplateSettings } from "../../shared/strip-finance-fields";
 import { hasTeamAdminPrivileges } from "../../shared/team-permissions";
+import { normalizeTemplateProjectType } from "../../shared/project-types";
 
 export default class ProjectTemplatesController extends ProjectTemplatesControllerBase {
   @HandleExceptions()
@@ -331,6 +332,7 @@ export default class ProjectTemplatesController extends ProjectTemplatesControll
         phase_label: data.phase_label,
         color_code: safeColorCode || data.color_code,
         image_url: data.image_url,
+        project_type: normalizeTemplateProjectType(req.body.project_type),
         team_id: req.user?.team_id || null,
         user_id: req.user?.id || null,
         folder_id: null,
@@ -669,6 +671,7 @@ export default class ProjectTemplatesController extends ProjectTemplatesControll
         notes: data.description ? data.description.substring(0, 500) : null, // truncate to DB limit of 500 chars
         phase_label: data.phase_label,
         color_code: safeColorCode || data.color_code,
+        project_type: normalizeTemplateProjectType(req.body.project_type),
         team_id: req.user?.team_id || null,
         user_id: req.user?.id || null,
         folder_id: null,

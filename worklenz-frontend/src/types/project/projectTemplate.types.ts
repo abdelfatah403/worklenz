@@ -1,3 +1,5 @@
+import type { ProjectType } from '@/types/project/projectViewModel.types';
+
 /**
  * Custom project template create / apply contracts (schema_version 2+).
  * @see docs/project-templates-config-preservation-phase0.md
@@ -115,6 +117,8 @@ export interface ICustomProjectTemplateImportRequest {
   start_date?: string | null;
   /** Editable overrides from the review step; does not mutate the template. */
   settings_overrides?: IProjectTemplateSettingsOverrides | null;
+  /** Project type picked in the create-project modal (templates are never `software`). */
+  project_type?: ProjectType;
 }
 
 export interface IProjectTemplateApplySkip {

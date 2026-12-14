@@ -25,6 +25,7 @@ import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import { buildProjectPhaseOwnersSql } from "../shared/phase-owner";
 import { isTeamLeadFromSession } from "../shared/team-permissions";
 import { stripProjectFinanceFields } from "../shared/strip-finance-fields";
+import { isProjectType, normalizeProjectType } from "../shared/project-types";
 import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
 import { captureProjectSettings, logProjectSettingChanges } from "../services/project-settings-audit.service";
 import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
@@ -122,7 +123,7 @@ export default class ProjectsController extends WorklenzControllerBase {
     req.body.project_member_added_log = LOG_DESCRIPTIONS.PROJECT_MEMBER_ADDED;
     req.body.project_manager_id = req.body.project_manager ? req.body.project_manager.id : null;
     req.body.priority_id = req.body.priority_id || null;
-    req.body.project_type = req.body.project_type === "software" ? "software" : "general";
+    req.body.project_type = normalizeProjectType(req.body.project_type);
 
     if (Object.prototype.hasOwnProperty.call(req.body, "members_can_view_client_team")) {
       if (typeof req.body.members_can_view_client_team !== "boolean") {
@@ -444,7 +445,7 @@ export default class ProjectsController extends WorklenzControllerBase {
     const types = text
       .split(" ")
       .map(type => type.trim())
-      .filter(type => type === "software" || type === "general");
+      .filter(isProjectType);
     if (types.length === 0) return { clause: "", params: [] };
     const { clause } = SqlHelper.buildInClause(types, paramOffset);
     return {
@@ -742,6 +743,15 @@ export default class ProjectsController extends WorklenzControllerBase {
                                                                 ORDER BY created_at
                                                                 LIMIT 1)) AS project_manager_name,
 
+                                  (SELECT tmi.avatar_url
+                                    FROM team_member_info_view tmi
+                                    WHERE tmi.team_member_id = (SELECT team_member_id
+                                                                FROM project_members
+                                                                WHERE project_id = projects.id
+                                                                  AND project_access_level_id = (SELECT id FROM project_access_levels WHERE key = 'PROJECT_MANAGER')
+                                                                ORDER BY created_at
+                                                                LIMIT 1)) AS project_manager_avatar_url,
+
                                   (SELECT default_view
                                     FROM project_members prm
                                     WHERE prm.project_id = projects.id
@@ -796,7 +806,8 @@ export default class ProjectsController extends WorklenzControllerBase {
      if (project.project_manager_team_member_id) {
         project.project_manager = {
           id : project.project_manager_team_member_id,
-          name: project.project_manager_name ?? null
+          name: project.project_manager_name ?? null,
+          avatar_url: project.project_manager_avatar_url ?? null
         };
      }
 
@@ -1985,6 +1996,14 @@ export default class ProjectsController extends WorklenzControllerBase {
                                                                     AND project_members.project_access_level_id = (SELECT project_access_levels.id FROM project_access_levels WHERE project_access_levels.key = 'PROJECT_MANAGER')
                                                                   ORDER BY project_members.created_at
                                                                   LIMIT 1)) AS project_manager_name,
+                                   (SELECT tmi.avatar_url
+                                      FROM team_member_info_view tmi
+                                      WHERE tmi.team_member_id = (SELECT project_members.team_member_id
+                                                                  FROM project_members
+                                                                  WHERE project_members.project_id = p2.id
+                                                                    AND project_members.project_access_level_id = (SELECT project_access_levels.id FROM project_access_levels WHERE project_access_levels.key = 'PROJECT_MANAGER')
+                                                                  ORDER BY project_members.created_at
+                                                                  LIMIT 1)) AS project_manager_avatar_url,
                                    (SELECT project_members.default_view
                                       FROM project_members
                                       WHERE project_members.project_id = p2.id
@@ -2063,7 +2082,8 @@ export default class ProjectsController extends WorklenzControllerBase {
         if (project.project_manager_team_member_id) {
           project.project_manager = {
             id: project.project_manager_team_member_id,
-            name: project.project_manager_name ?? null
+            name: project.project_manager_name ?? null,
+            avatar_url: project.project_manager_avatar_url ?? null
           };
         }
       }
