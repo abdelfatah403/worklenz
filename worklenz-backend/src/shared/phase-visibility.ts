@@ -16,6 +16,7 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
  *
  * - "Has tasks" means a non-archived task in the phase that is assigned to the person (or, for a
  *   Team Lead, to anyone who reports to them, directly or indirectly), or whose subtask is.
+ * - A phase the person is an assignee of (phase assignees enabled) is always shown.
  * - Owner and Admin always see every phase.
  * - The project's Project Manager (and guests, who have their own restrictions) are not limited,
  *   since a PM has to be able to manage every phase of the project.
@@ -52,7 +53,8 @@ export const buildPhaseHasMemberTasksClause = (
   phaseIdExpression: string,
   memberIdsParam: string,
   includeGrants = false
-): string => `EXISTS (
+): string => `(${includeGrants ? "" : `${buildPhaseAssignedToRequesterClause(phaseIdExpression, memberIdsParam)}
+  OR `}EXISTS (
   SELECT 1
   FROM task_phase tp
   JOIN tasks t ON t.id = tp.task_id AND t.archived IS FALSE
@@ -73,7 +75,32 @@ export const buildPhaseHasMemberTasksClause = (
           AND ta.team_member_id = ANY(${memberIdsParam}::UUID[])
       )
     )
+))`;
+
+/**
+ * SQL boolean: the requester (the first id of `memberIdsParam`, always their own team member id in a
+ * member-based PhaseVisibility) is an assignee of the phase, in a project with phase assignees turned on.
+ * A phase assignee always sees that phase (not for a 'tasks' access override, which stays limited to
+ * their own and granted tasks).
+ */
+const buildPhaseAssignedToRequesterClause = (phaseIdExpression: string, memberIdsParam: string): string => {
+  const me = `(${memberIdsParam}::UUID[])[1]`;
+  return `EXISTS (
+  SELECT 1
+  FROM project_phases pp_me
+  JOIN projects p_me ON p_me.id = pp_me.project_id
+  WHERE pp_me.id = ${phaseIdExpression}
+    AND p_me.phase_assignees_enabled IS TRUE
+    AND (
+      pp_me.default_assignee_id = ${me}
+      OR EXISTS (
+        SELECT 1 FROM project_phase_assignees ppa_me
+        WHERE ppa_me.phase_id = pp_me.id
+          AND ppa_me.team_member_id = ${me}
+      )
+    )
 )`;
+};
 
 export interface IPhaseVisibilityRow {
   team_member_id: string;

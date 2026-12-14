@@ -176,3 +176,17 @@ describe("buildPhaseHasMemberTasksClause", () => {
     expect(clause).toContain("ANY($2::UUID[])");
   });
 });
+
+describe("buildPhaseHasMemberTasksClause — phase assignees", () => {
+  it("always shows a phase the requester (first member id) is an assignee of, phase assignees enabled", () => {
+    const clause = buildPhaseHasMemberTasksClause("pp.id", "$2");
+    expect(clause).toContain("pp_me.id = pp.id");
+    expect(clause).toContain("p_me.phase_assignees_enabled IS TRUE");
+    expect(clause).toContain("ppa_me.team_member_id = ($2::UUID[])[1]");
+    expect(clause).toContain("pp_me.default_assignee_id = ($2::UUID[])[1]");
+  });
+
+  it("not for a 'tasks' access override", () => {
+    expect(buildPhaseHasMemberTasksClause("pp.id", "$2", true)).not.toContain("project_phase_assignees");
+  });
+});

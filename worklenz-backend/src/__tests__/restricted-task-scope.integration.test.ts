@@ -8,6 +8,9 @@
  * - Someone assigned only to a subtask sees that subtask as its own row (with the parent's name),
  *   never the parent; someone assigned to the parent keeps the nested view.
  *
+ * - A phase assignee (Member or Team Lead, owner or not) sees every task of the phases they are an
+ *   assignee of (nested with all their subtasks), when the project has phase assignees turned on.
+ *
  * Skipped unless TEST_ACCESS_OVERRIDES_DATABASE_URL points at a DISPOSABLE migrated database (the
  * test seeds its own team, with unique names, and leaves it behind).
  *
@@ -39,7 +42,7 @@ import { buildActiveMemberRowsSql, buildMemberSession, IMemberSessionRow } from 
 
 const integration = process.env.TEST_ACCESS_OVERRIDES_DATABASE_URL ? describe : describe.skip;
 
-type PersonKey = "ADMIN" | "LEAD" | "LR" | "LEAD2" | "LR2" | "HEAD" | "M1" | "M2" | "PM" | "OV" | "MS" | "MP" | "OUT";
+type PersonKey = "ADMIN" | "LEAD" | "LR" | "LEAD2" | "LR2" | "HEAD" | "M1" | "M2" | "PM" | "OV" | "MS" | "MP" | "OUT" | "PL" | "PA";
 type TaskKey = "lr" | "m1" | "m2" | "out" | "un" | "p1" | "s1" | "s2" | "p2" | "s3";
 
 const suffix = randomUUID().slice(0, 8);
@@ -92,6 +95,9 @@ const seed = async () => {
   await addPerson("MS", "Member");
   await addPerson("MP", "Member");
   await addPerson("OUT", "Member");
+  // Phase assignees with no tasks of their own (and no reports): a Team Lead and a Member.
+  await addPerson("PL", "Team Lead");
+  await addPerson("PA", "Member");
 
   projectId = (await one<{ id: string }>(
     `INSERT INTO projects (name, key, team_id, owner_id, status_id, priority_id, restrict_tasks_to_assignee)
@@ -293,6 +299,91 @@ integration("restrict_tasks_to_assignee scope (real database)", () => {
       expect(rowNames(status)).toEqual(["s3"]);
       expect(byGroup(status)).toEqual({ doing: ["s3"] });
       expect(await canUserAccessTaskDetail(people.LEAD2.userId, tasks.p2, sessions.get("LEAD2"))).toBe(false);
+    });
+  });
+
+  describe("phase assignees", () => {
+    const phases = {} as Record<"ext" | "int" | "empty", string>;
+    const addPhase = async (name: string, sort: number) =>
+      (await one<{ id: string }>(
+        "INSERT INTO project_phases (name, color_code, project_id, sort_index) VALUES ($1, '#4c9aff', $2, $3) RETURNING id",
+        [name, projectId, sort]
+      )).id;
+
+    beforeAll(async () => {
+      await q("UPDATE projects SET phase_assignees_enabled = TRUE WHERE id = $1", [projectId]);
+      phases.ext = await addPhase("Exterior", 0);
+      phases.int = await addPhase("Interior", 1);
+      phases.empty = await addPhase("Empty", 2);
+      await q("INSERT INTO task_phase (task_id, phase_id) VALUES ($1, $3), ($2, $3), ($4, $5)", [
+        tasks.p1, tasks.un, phases.ext, tasks.lr, phases.int,
+      ]);
+      // PL through project_phase_assignees (not the owner), PA through the legacy default assignee.
+      await q("INSERT INTO project_phase_assignees (phase_id, team_member_id, is_owner) VALUES ($1, $2, FALSE), ($3, $2, TRUE)", [
+        phases.ext, people.PL.teamMemberId, phases.empty,
+      ]);
+      await q("UPDATE project_phases SET default_assignee_id = $2 WHERE id = $1", [phases.ext, people.PA.teamMemberId]);
+    });
+    afterAll(async () => {
+      await q("DELETE FROM task_phase WHERE phase_id = ANY($1::UUID[])", [Object.values(phases)]);
+      await q("DELETE FROM project_phases WHERE id = ANY($1::UUID[])", [Object.values(phases)]);
+      await q("UPDATE projects SET phase_assignees_enabled = FALSE WHERE id = $1", [projectId]);
+    });
+
+    it.each(["PL", "PA"] as PersonKey[])(
+      "%s (no own tasks) sees every task of their phase, nested, in Status grouping; counts match",
+      async (key) => {
+        const status = await list(key, "status");
+        expect(rowNames(status)).toEqual(["p1", "un"]);
+        expect(byGroup(status)).toEqual({ doing: ["un"], "to do": ["p1"] });
+        for (const group of status.groups) expect(group.taskIds.length).toBe(group.tasks.length);
+        expect(status.totalTasks).toBe(2);
+        expect(status.allTasks.every((task) => !task.parent_task_id)).toBe(true);
+        // The parent's subtasks (whoever they are assigned to) stay nested under it.
+        expect(await subtasksOf(key, "p1")).toEqual(["s1", "s2"]);
+        expect(await search(key, "task")).toEqual(["p1", "s1", "s2", "un"]);
+      }
+    );
+
+    it.each(["PL", "PA"] as PersonKey[])("%s in Phase grouping: their phases are shown, other phases hidden", async (key) => {
+      const phase = await list(key, "phase");
+      expect(byGroup(phase)).toEqual({ exterior: ["p1", "un"] });
+      const titles = phase.groups.map((group) => group.title.toLowerCase());
+      expect(titles).toContain("exterior");
+      expect(titles).not.toContain("interior");
+      // An assigned phase with no tasks is listed too when empty groups are asked for.
+      const withEmpty = (await list(key, "phase", { include_empty: "true" })).groups.map((group) => group.title.toLowerCase());
+      if (key === "PL") expect(withEmpty).toContain("empty");
+      expect(withEmpty).not.toContain("interior");
+      for (const group of phase.groups) expect(group.taskIds.length).toBe(group.tasks.length);
+    });
+
+    it("task detail / deep link and edit: their phase's tasks yes, other tasks no", async () => {
+      const pl = sessions.get("PL");
+      expect(await canUserAccessTaskDetail(people.PL.userId, tasks.s2, pl)).toBe(true);
+      expect(await canUserEditTask(people.PL.userId, tasks.un, pl)).toBe(true);
+      expect(await canUserAccessTaskDetail(people.PL.userId, tasks.lr, pl)).toBe(false);
+      expect(await canUserAccessTaskDetail(people.PA.userId, tasks.lr, sessions.get("PA"))).toBe(false);
+    });
+
+    it("own / team tasks still add up: a Team Lead sees their team's tasks plus their phase's", async () => {
+      await q("INSERT INTO project_phase_assignees (phase_id, team_member_id) VALUES ($1, $2)", [phases.ext, people.LEAD.teamMemberId]);
+      try {
+        expect(rowNames(await list("LEAD", "status"))).toEqual(["lr", "p1", "un"]);
+      } finally {
+        await q("DELETE FROM project_phase_assignees WHERE phase_id = $1 AND team_member_id = $2", [phases.ext, people.LEAD.teamMemberId]);
+      }
+    });
+
+    it("phase assignees turned off on the project → no phase widening", async () => {
+      await q("UPDATE projects SET phase_assignees_enabled = FALSE WHERE id = $1", [projectId]);
+      try {
+        expect(rowNames(await list("PL", "status"))).toEqual([]);
+        expect(rowNames(await list("PA", "status"))).toEqual([]);
+        expect(await canUserAccessTaskDetail(people.PL.userId, tasks.un, sessions.get("PL"))).toBe(false);
+      } finally {
+        await q("UPDATE projects SET phase_assignees_enabled = TRUE WHERE id = $1", [projectId]);
+      }
     });
   });
 });

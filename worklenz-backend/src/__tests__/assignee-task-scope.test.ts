@@ -41,9 +41,10 @@ import {
   IAssigneeScopeRow,
   ITaskAccessRow,
   taskEditFromRow,
+  taskReadonlyFromRow,
   taskViewFromRow,
 } from "../shared/assignee-task-scope";
-import { buildMemberAndReportsIdsSql } from "../shared/project-access-overrides";
+import { buildMemberAndReportsIdsSql, buildMemberVisibleTasksSql } from "../shared/project-access-overrides";
 
 const mockedDb = db as jest.Mocked<typeof db>;
 
@@ -636,5 +637,80 @@ describe("restrict_tasks_to_assignee — Team Lead / Head team scope", () => {
   it("the task access columns read the team assignment through the chain", () => {
     expect(buildTaskAccessColumnsSql("$1")).toContain("AS is_team_assigned");
     expect(buildTaskAccessColumnsSql("$1")).toContain("WITH RECURSIVE scope_chain");
+  });
+});
+
+describe("restrict_tasks_to_assignee — phase assignees see their phases' tasks", () => {
+  const taskRow = (overrides: Partial<ITaskAccessRow> = {}): ITaskAccessRow => ({
+    restrict_on: true,
+    team_member_id: TEAM_MEMBER_ID,
+    override_level: null,
+    is_phase_only: false,
+    in_assigned_phase: false,
+    is_guest: false,
+    is_privileged_role: false,
+    is_project_manager: false,
+    is_directly_assigned: false,
+    is_team_assigned: false,
+    is_task_granted: false,
+    is_parent_of_visible_subtask: false,
+    ...overrides,
+  });
+
+  it("the restricted filter (Member or Team Lead) includes every task of the phases they are an assignee of", () => {
+    const { clause } = buildAssigneeScopeFilter(
+      { applyFilter: true, teamMemberId: TEAM_MEMBER_ID, includeReports: true },
+      "t.id",
+      3
+    );
+    expect(clause).toContain("project_phase_assignees ppa_map");
+    expect(clause).toContain("ppa_map.team_member_id = $3::UUID");
+    expect(clause).toContain("pp_map.default_assignee_id = $3::UUID");
+    // Own phase or (for a subtask) the parent's phase, gated like phase-only access.
+    expect(clause).toContain("tp_map.task_id = t_map.id OR tp_map.task_id = t_map.parent_task_id");
+    expect(clause).toContain("p_map.phase_assignees_enabled IS TRUE");
+  });
+
+  it("the parent check of the subtask-only rows uses the same predicate, so tasks of their phases stay nested", () => {
+    const parentVisible = buildAssigneeVisibleTasksClause("t.parent_task_id", 3, true);
+    expect(parentVisible).toContain("WHERE t_map.id = t.parent_task_id");
+  });
+
+  it("a 'tasks' override (no includeReports) does not get the phase widening", () => {
+    expect(buildMemberVisibleTasksSql("t.id", "tm.id")).not.toContain("project_phase_assignees");
+    const { clause } = buildAssigneeScopeFilter({ applyFilter: true, teamMemberId: TEAM_MEMBER_ID }, "t.id", 3);
+    expect(clause).not.toContain("project_phase_assignees");
+    expect(taskViewFromRow(taskRow({ override_level: "tasks", in_assigned_phase: true }), false)).toBe("hidden");
+  });
+
+  it("the multi-project clause (calendar, quick search) includes their phases' tasks too", () => {
+    expect(buildMultiProjectAssigneeScopeClause("t.id", 1, false)).toContain("ppa_map.team_member_id = mo_scope.id");
+  });
+
+  it("task detail: a task of their phase (no own task) is visible and editable, not read-only", () => {
+    const row = taskRow({ in_assigned_phase: true });
+    expect(taskViewFromRow(row, false)).toBe("visible");
+    expect(taskEditFromRow(row, false)).toBe(true);
+    expect(taskReadonlyFromRow(row, false)).toBe(false);
+  });
+
+  it("task detail: a task of another phase stays hidden", () => {
+    expect(taskViewFromRow(taskRow(), false)).toBe("hidden");
+    expect(taskEditFromRow(taskRow(), false)).toBe(false);
+  });
+
+  it("Member and Team Lead get the same scope shape (phase widening applies to both)", () => {
+    const row: IAssigneeScopeRow = {
+      restrict_on: true,
+      team_member_id: TEAM_MEMBER_ID,
+      is_privileged_role: false,
+      is_guest: false,
+      is_project_manager: false,
+      is_phase_only: false,
+      assigned_phase_ids: [],
+      override_level: null,
+    };
+    expect(assigneeScopeFromRow(row, session()).includeReports).toBe(true);
+    expect(assigneeScopeFromRow(row, session({ role_name: "Team Lead" })).includeReports).toBe(true);
   });
 });

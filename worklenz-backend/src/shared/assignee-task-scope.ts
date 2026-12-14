@@ -32,7 +32,8 @@ export { buildMemberVisibleTasksSql } from "./project-access-overrides";
  *
  * When the setting is ON, restricted people only see the tasks assigned to them or to anyone below
  * them in the reports-to chain (so a Member sees their own tasks and a Team Lead / Head their team's
- * tasks; unassigned tasks are hidden), plus the subtasks of those tasks that are in scope too. A
+ * tasks; unassigned tasks are hidden), plus every task (and subtask) of the phases they are an
+ * assignee of when the project has phase assignees turned on, plus the subtasks of those tasks that are in scope too. A
  * subtask in scope whose parent is not is listed on its own (with the parent's name for context): the
  * parent is not shown just for context.
  *
@@ -91,7 +92,8 @@ export interface AssigneeTaskScope {
   phaseIds?: string[];
   /**
    * `restrict_tasks_to_assignee` scope: tasks assigned to anyone below `teamMemberId` in the
-   * reports-to chain count too (a Team Lead / Head sees their team's tasks). Not set for a 'tasks'
+   * reports-to chain count too (a Team Lead / Head sees their team's tasks), and so do all tasks of the
+   * phases `teamMemberId` is an assignee of (phase assignees enabled). Not set for a 'tasks'
    * access override, which stays limited to their own and the granted tasks.
    */
   includeReports?: boolean;
@@ -629,8 +631,9 @@ export const taskViewFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
     row.is_directly_assigned === true || row.is_task_granted === true || row.is_parent_of_visible_subtask === true;
   if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return isVisible ? "visible" : "hidden";
   if (sessionExempt || isRoleOrSettingExempt(row)) return "visible";
-  // restrict_tasks_to_assignee: their own tasks and (for a Team Lead / Head) their team's.
-  return isVisible || row.is_team_assigned === true ? "visible" : "hidden";
+  // restrict_tasks_to_assignee: their own tasks, (for a Team Lead / Head) their team's, and every task
+  // of the phases they are an assignee of.
+  return isVisible || row.is_team_assigned === true || row.in_assigned_phase === true ? "visible" : "hidden";
 };
 
 /** Whether the user may change the task (pure; TVR-13: parent-context viewers may not). */
@@ -645,7 +648,7 @@ export const taskEditFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
     return row.is_directly_assigned === true || row.is_task_granted === true;
   }
   if (sessionExempt || isRoleOrSettingExempt(row)) return true;
-  return row.is_directly_assigned === true || row.is_team_assigned === true;
+  return row.is_directly_assigned === true || row.is_team_assigned === true || row.in_assigned_phase === true;
 };
 
 /** Parent-context read-only flag for one task (pure; false when they may edit it or cannot see it). */
@@ -658,7 +661,12 @@ export const taskReadonlyFromRow = (row: ITaskAccessRow | undefined, sessionExem
   const isOwn = row.is_directly_assigned === true || row.is_task_granted === true;
   if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return !isOwn && row.is_parent_of_visible_subtask === true;
   if (sessionExempt || isRoleOrSettingExempt(row)) return false;
-  return !isOwn && row.is_team_assigned !== true && row.is_parent_of_visible_subtask === true;
+  return (
+    !isOwn &&
+    row.is_team_assigned !== true &&
+    row.in_assigned_phase !== true &&
+    row.is_parent_of_visible_subtask === true
+  );
 };
 
 const resolveTaskView = async (

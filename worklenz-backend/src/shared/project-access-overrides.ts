@@ -187,11 +187,40 @@ export const buildMemberAndReportsIdsSql = (teamMemberIdExpression: string): str
   SELECT id FROM scope_chain WHERE id IS NOT NULL`;
 
 /**
+ * SQL boolean: the task (or, for a subtask, its parent task) is in a phase the team member is an
+ * assignee of (`project_phase_assignees` or the legacy `project_phases.default_assignee_id`), in a project
+ * with phase assignees turned on (same rule as buildAssignedPhaseIdsSql in phase-only-access.ts).
+ * Works across projects: the phase is reached through the task.
+ */
+export const buildTaskInMemberAssignedPhasesSql = (
+  taskIdExpression: string,
+  teamMemberIdExpression: string
+): string => `EXISTS (
+    SELECT 1
+    FROM tasks t_map
+    JOIN task_phase tp_map ON tp_map.task_id = t_map.id OR tp_map.task_id = t_map.parent_task_id
+    JOIN project_phases pp_map ON pp_map.id = tp_map.phase_id
+    JOIN projects p_map ON p_map.id = pp_map.project_id
+    WHERE t_map.id = ${taskIdExpression}
+      AND p_map.phase_assignees_enabled IS TRUE
+      AND (
+        pp_map.default_assignee_id = ${teamMemberIdExpression}
+        OR EXISTS (
+          SELECT 1 FROM project_phase_assignees ppa_map
+          WHERE ppa_map.phase_id = pp_map.id
+            AND ppa_map.team_member_id = ${teamMemberIdExpression}
+        )
+      )
+  )`;
+
+/**
  * SQL predicate behind buildAssigneeVisibleTasksClause for any team member id expression: the task is
- * assigned to the member (with `includeReports`, or to anyone below them in the reports-to chain), or
- * (with a 'tasks' access override) it is granted to them, a subtask of a granted task, or the parent of
- * a granted subtask. The parent of an assigned subtask is NOT included: such a subtask is listed on its
- * own (with its parent's name for context) and the parent stays hidden.
+ * assigned to the member, or (with a 'tasks' access override) it is granted to them, a subtask of a
+ * granted task, or the parent of a granted subtask. With `includeReports` (the
+ * `restrict_tasks_to_assignee` scope) it is also visible when assigned to anyone below them in the
+ * reports-to chain, or when it (or its parent) is in a phase they are an assignee of: a phase assignee
+ * sees every task of that phase. The parent of an assigned subtask is NOT included otherwise: such a
+ * subtask is listed on its own (with its parent's name for context) and the parent stays hidden.
  */
 export const buildMemberVisibleTasksSql = (
   taskIdExpression: string,
@@ -205,7 +234,10 @@ export const buildMemberVisibleTasksSql = (
       SELECT task_id FROM tasks_assignees WHERE team_member_id IN (${assignees})
     )
     OR ${buildTaskGrantedSql(taskIdExpression, p)}
-    OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}
+    OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}${
+      includeReports ? `
+    OR ${buildTaskInMemberAssignedPhasesSql(taskIdExpression, p)}` : ""
+    }
   )`;
 };
 
