@@ -247,11 +247,11 @@ describe("who may approve (C)", () => {
     expect(await rightsFor({ is_admin_or_owner: true, is_assignee: true })).toEqual({ teamLead: true, head: true });
   });
 
-  it("nobody else approves a task they are assigned to; guests and subtasks never", async () => {
+  it("nobody else approves a task they are assigned to; guests never", async () => {
     expect(await rightsFor({ min_level: 2, max_level: 2, is_assignee: true })).toEqual({ teamLead: false, head: false });
     expect(await rightsFor({ min_level: 1, max_level: 1, is_guest: true })).toEqual({ teamLead: false, head: false });
+    expect(await rightsFor({ is_admin_or_owner: true, is_subtask: true })).toEqual({ teamLead: true, head: true });
     expect(await rightsFor({ is_guest: true, is_project_manager: true })).toEqual({ teamLead: false, head: false });
-    expect(await rightsFor({ is_admin_or_owner: true, is_subtask: true })).toEqual({ teamLead: false, head: false });
     expect(await rightsFor({ team_member_id: null, min_level: 1, max_level: 1 })).toEqual({ teamLead: false, head: false });
   });
 
@@ -275,7 +275,9 @@ describe("who may approve (C)", () => {
     expect(canChangeApprovalTo(head, "none")).toBe(true);
     expect(canChangeApprovalTo(rights({ canHeadApprove: true }), "head_approved")).toBe(true);
     expect(canChangeApprovalTo(rights({}), "pending")).toBe(false);
-    expect(canChangeApprovalTo(rights({ canTeamLeadApprove: true, canHeadApprove: true, isSubtask: true }), "pending")).toBe(false);
+    // Subtasks follow the same rules as parent tasks.
+    expect(canChangeApprovalTo(rights({ canTeamLeadApprove: true, canHeadApprove: true, isSubtask: true }), "pending")).toBe(true);
+    expect(canChangeApprovalTo(rights({ isSubtask: true }), "pending")).toBe(false);
   });
 });
 

@@ -1511,6 +1511,7 @@ const taskManagementSlice = createSlice({
               latest_comment_author: subtask.latest_comment_author || null,
               has_dependencies: subtask.has_dependencies || false,
               schedule_id: subtask.schedule_id || null,
+              approval_state: subtask.approval_state || 'none',
               reporter: subtask.reporter || undefined, // Add reporter field mapping
             };
           });

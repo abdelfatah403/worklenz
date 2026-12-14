@@ -518,7 +518,7 @@ export const getDoneBlockerFromState = (
   if (state.requireSubtasksDone && state.openSubtasks > 0) {
     return { ...base, reason: DONE_BLOCKER_REASONS.SUBTASKS };
   }
-  // Approvals are per parent task: subtasks are not gated by it.
+  // A subtask can carry an approval, but only parent tasks are gated by it when moving to done.
   if (!options.ignoreApproval && state.requireApproval && !state.isSubtask && !isApprovedState(state.approvalState)) {
     return { ...base, reason: DONE_BLOCKER_REASONS.APPROVAL };
   }
@@ -740,8 +740,7 @@ const toApprovalRights = (row: IApprovalRightsRow): ITaskApprovalRights => {
     isSubtask: row.is_subtask === true,
     projectId: row.project_id,
   };
-  // Approvals are per parent task.
-  if (!row.team_member_id || row.is_subtask) return { ...base, canTeamLeadApprove: false, canHeadApprove: false };
+  if (!row.team_member_id) return { ...base, canTeamLeadApprove: false, canHeadApprove: false };
 
   const isManager =
     row.is_admin_or_owner === true || (row.is_guest !== true && row.is_project_manager === true);
@@ -799,7 +798,6 @@ export const getTaskApprovalRights = async (
  * rights. Head rights always include Team Lead rights.
  */
 export const canChangeApprovalTo = (rights: ITaskApprovalRights, next: TaskApprovalState): boolean => {
-  if (rights.isSubtask) return false;
   if (next === rights.approvalState) return rights.canTeamLeadApprove || rights.canHeadApprove;
   const touchesHead =
     next === TASK_APPROVAL_STATES.HEAD_APPROVED || rights.approvalState === TASK_APPROVAL_STATES.HEAD_APPROVED;

@@ -297,8 +297,7 @@ export const useTaskRowColumns = ({
                 className="flex items-center justify-center px-2 border-r border-gray-200 dark:border-gray-700 min-w-0"
                 style={{ width }}
               >
-                {/* Approvals are per parent task. */}
-                {!isSubtask && !task.parent_task_id && task.id && (
+                {task.id && (
                   <TaskApprovalControl
                     taskId={task.id}
                     approvalState={task.approval_state}

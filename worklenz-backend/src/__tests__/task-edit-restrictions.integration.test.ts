@@ -1079,12 +1079,13 @@ integration("member field restrictions, subtasks gate and approval gate (real da
       expect(view).toMatchObject({ approval_state: "rejected", can_team_lead_approve: true, can_head_approve: false });
     });
 
-    it("approvals are per parent task: a subtask has none", async () => {
+    it("a subtask has its own approval, set by the same rules as a parent task", async () => {
       const parent = await addTask("Parent", { assignees: [world.people.member] });
       const subtask = await addTask("Sub", { parentId: parent, assignees: [world.people.member] });
-      expect(await rightsOf("admin", subtask)).toEqual({ teamLead: false, head: false });
-      expect((await setTaskApproval({ userId: world.people.admin.userId, taskId: subtask, state: "head_approved" })).error).toBe(
-        "APPROVAL_SUBTASK"
+      expect(await rightsOf("admin", subtask)).toEqual({ teamLead: true, head: true });
+      expect((await setTaskApproval({ userId: world.people.admin.userId, taskId: subtask, state: "head_approved" })).error).toBeUndefined();
+      expect((await setTaskApproval({ userId: world.people.member.userId, taskId: subtask, state: "none" })).error).toBe(
+        "APPROVAL_FORBIDDEN"
       );
     });
 

@@ -264,14 +264,13 @@ const completeTask = async (
 };
 
 /**
- * Sets the approval of a parent task, optionally completing it in the same step.
+ * Sets the approval of a task or subtask, optionally completing it in the same step.
  * Taking an approval away from a task that is already done does NOT reopen it.
  */
 export const setTaskApproval = async (input: ISetTaskApprovalInput): Promise<ISetTaskApprovalResult> => {
   const { userId, taskId, markDone = false } = input;
   const rights = await getTaskApprovalRights(userId, taskId);
   if (!rights.projectId) return { error: TASK_APPROVAL_ERRORS.NOT_FOUND };
-  if (rights.isSubtask) return { error: TASK_APPROVAL_ERRORS.SUBTASK };
 
   let state: TaskApprovalState;
   if (input.state === undefined || input.state === null) {
