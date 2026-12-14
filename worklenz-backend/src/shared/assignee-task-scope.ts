@@ -16,7 +16,7 @@ import {
   ACCESS_OVERRIDE_LEVELS,
   AccessOverrideLevel,
   buildEffectiveOverrideLevelSql,
-  buildMemberAndReportsIdsSql,
+  buildIsProjectAssigneeSql,
   buildMemberVisibleTasksSql,
   buildProjectHasLimitingOverridesSql,
   buildTaskGrantedSql,
@@ -30,19 +30,23 @@ export { buildMemberVisibleTasksSql } from "./project-access-overrides";
 /**
  * Assignee-scope enforcement for `projects.restrict_tasks_to_assignee`.
  *
- * When the setting is ON, restricted people only see the tasks assigned to them or to anyone below
- * them in the reports-to chain (so a Member sees their own tasks and a Team Lead / Head their team's
- * tasks; unassigned tasks are hidden), plus every task (and subtask) of the phases they are an
- * assignee of when the project has phase assignees turned on, plus the subtasks of those tasks that are in scope too. A
- * subtask in scope whose parent is not is listed on its own (with the parent's name for context): the
- * parent is not shown just for context.
+ * When the setting is ON the scope depends on how the person is assigned:
+ * 1. Assigned to the PROJECT itself (a project member that was not added only by a task assignment,
+ *    see project_members.added_via_task_assignment; no phase-only / 'tasks' access): sees the WHOLE
+ *    project (all tasks, subtasks and phases), Team Leads / Heads included.
+ * 2. Assigned to a PHASE only (phase-only access, not a project member): every task (and subtask) of
+ *    those phases.
+ * 3. Assigned only to a TASK / subtask (added to the project by that assignment): just that task. A
+ *    subtask in scope whose parent is not is listed on its own (with the parent's name for context);
+ *    the parent is not shown just for context. They also see every task of the phases they are an
+ *    assignee of when the project has phase assignees turned on.
  *
  * TVR-17 / TVR-1 role mapping (always bypass, regardless of setting):
  * - Owner (workspace / team owner)
  * - Admin (workspace role)
  * - Guest (team_members.is_guest or project access level GUEST)
  * - Project Manager (per-project access level PROJECT_MANAGER)
- * A Team Lead is NOT exempt: they get the team scope above.
+ * A Team Lead is exempt only as a project assignee (rule 1); added only through a task they get rule 3.
  *
  * TVR-18 / TVR-1 surface scope (this pass):
  * IN SCOPE — List, Board, Roadmap/Gantt, Calendar, in-project search/quick-find,
@@ -57,7 +61,7 @@ export { buildMemberVisibleTasksSql } from "./project-access-overrides";
  * Phase-only access (see phase-only-access.ts): a person who is not a project member but is
  * assigned to phases of the project only sees the tasks (and subtasks) of those phases, on the
  * same surfaces, whatever `restrict_tasks_to_assignee` says. A Team Lead is exempt from the
- * assignee scope only where they are a project member, so the Team Lead session shortcut is
+ * assignee scope only where they are assigned to the project, so the Team Lead session shortcut is
  * not used for that check: it is resolved from the database on every request.
  *
  * Access overrides (project-access-overrides.ts), set by an Owner/Admin per person and project, come
@@ -91,12 +95,11 @@ export interface AssigneeTaskScope {
    */
   phaseIds?: string[];
   /**
-   * `restrict_tasks_to_assignee` scope: tasks assigned to anyone below `teamMemberId` in the
-   * reports-to chain count too (a Team Lead / Head sees their team's tasks), and so do all tasks of the
-   * phases `teamMemberId` is an assignee of (phase assignees enabled). Not set for a 'tasks'
+   * `restrict_tasks_to_assignee` scope of someone assigned only to tasks: all tasks of the phases
+   * `teamMemberId` is an assignee of (phase assignees enabled) count too. Not set for a 'tasks'
    * access override, which stays limited to their own and the granted tasks.
    */
-  includeReports?: boolean;
+  includeAssignedPhases?: boolean;
 }
 
 export interface AssigneeScopeSqlFragment {
@@ -105,8 +108,8 @@ export interface AssigneeScopeSqlFragment {
 }
 
 /**
- * Fast session-only exemption (Owner / Admin / Guest). A Team Lead is not exempt: they are limited to
- * their team's tasks when the setting is ON.
+ * Fast session-only exemption (Owner / Admin / Guest). A Team Lead is not exempt here: the database
+ * decides whether they are assigned to the project.
  * Project Manager still requires a DB check (per-project).
  * Single-project checks use isSessionExemptForProject first instead: a Team Lead who is
  * not a project member may have phase-only access there.
@@ -155,7 +158,7 @@ export const buildPrivilegedWorkspaceRoleExemptSql = (
 
 /**
  * SQL boolean: requester is Owner / Admin for the project's team (the roles the assignee scope never
- * limits; a Team Lead gets their team's tasks). Same aliases as buildPrivilegedWorkspaceRoleExemptSql.
+ * limits; a Team Lead is exempt only as a project assignee). Same aliases as buildPrivilegedWorkspaceRoleExemptSql.
  */
 export const buildAdminRoleExemptSql = (userIdExpression: string): string => `(
   EXISTS (
@@ -206,8 +209,8 @@ export const buildGuestExemptSql = (
 };
 
 /**
- * SQL predicate: task is assigned to the member (with `includeReports`, or to anyone below them in the
- * reports-to chain), or granted to them by a 'tasks' access override.
+ * SQL predicate: task is assigned to the member (with `includeAssignedPhases`, or in a phase they are an
+ * assignee of), or granted to them by a 'tasks' access override.
  * `taskIdExpression` examples: `t.id`, `id`, `subtask.id`
  * `teamMemberIdParamIndex` is the $N position bound to the member's team_member_id.
  *
@@ -217,8 +220,8 @@ export const buildGuestExemptSql = (
 export const buildAssigneeVisibleTasksClause = (
   taskIdExpression: string,
   teamMemberIdParamIndex: number,
-  includeReports = false
-): string => buildMemberVisibleTasksSql(taskIdExpression, `$${teamMemberIdParamIndex}::UUID`, includeReports);
+  includeAssignedPhases = false
+): string => buildMemberVisibleTasksSql(taskIdExpression, `$${teamMemberIdParamIndex}::UUID`, includeAssignedPhases);
 
 
 /**
@@ -232,7 +235,7 @@ export const buildScopeVisibleTasksClause = (
 ): string =>
   scope.phaseIds
     ? buildTaskInPhasesClause(taskIdExpression, `$${paramIndex}`)
-    : buildAssigneeVisibleTasksClause(taskIdExpression, paramIndex, scope.includeReports === true);
+    : buildAssigneeVisibleTasksClause(taskIdExpression, paramIndex, scope.includeAssignedPhases === true);
 
 /**
  * TVR-13: true when the member sees the task only as the parent of a subtask granted to them by a
@@ -282,7 +285,7 @@ export const buildAssigneeScopeFilter = (
   }
 
   return {
-    clause: buildAssigneeVisibleTasksClause(taskIdExpression, paramOffset, scope.includeReports === true),
+    clause: buildAssigneeVisibleTasksClause(taskIdExpression, paramOffset, scope.includeAssignedPhases === true),
     params: [scope.teamMemberId],
   };
 };
@@ -295,12 +298,12 @@ export const buildAssigneeScopeFilter = (
 export const buildAssigneeScopedProgressExpression = (
   taskIdExpression: string,
   teamMemberIdParamIndex: number,
-  includeReports = false
+  includeAssignedPhases = false
 ): string => {
   const visibleChild = buildAssigneeVisibleTasksClause(
     "st.id",
     teamMemberIdParamIndex,
-    includeReports
+    includeAssignedPhases
   );
   return `(CASE
     WHEN EXISTS(
@@ -392,6 +395,10 @@ export const buildMultiProjectAssigneeScopeClause = (
         AND pal.key = 'PROJECT_MANAGER'
     )
     OR EXISTS (
+      SELECT 1 FROM (${memberOfProjectTeam}) mo_pj
+      WHERE ${buildIsProjectAssigneeSql("p.id", "mo_pj.id")}
+    )
+    OR EXISTS (
       SELECT 1 FROM (${memberOfProjectTeam}) mo_scope
       WHERE ${buildMemberVisibleTasksSql(taskIdExpression, "mo_scope.id", true)}
     )
@@ -404,6 +411,8 @@ export interface IAssigneeScopeRow {
   is_privileged_role: boolean;
   is_guest: boolean;
   is_project_manager: boolean;
+  /** Assigned to the project itself (a project member not added only by a task assignment). */
+  is_project_assignee?: boolean;
   is_phase_only: boolean;
   assigned_phase_ids: string[] | null;
   /** Effective access override level (project-access-overrides.ts), null = automatic. */
@@ -428,6 +437,7 @@ export const buildAssigneeScopeColumnsSql = (userIdExpression: string, roleAlias
             AND pm.team_member_id = tm.id
             AND pal.key = 'PROJECT_MANAGER'
         ) AS is_project_manager,
+        (tm.id IS NOT NULL AND ${buildIsProjectAssigneeSql("p.id", "tm.id")}) AS is_project_assignee,
         ${buildIsPhaseOnlyAssigneeSql("p.id", "tm", roleAlias)} AS is_phase_only,
         CASE WHEN tm.id IS NULL THEN ARRAY[]::UUID[]
              ELSE ARRAY(${buildScopedPhaseIdsSql("p.id", "tm.id")}) END AS assigned_phase_ids,
@@ -478,19 +488,22 @@ export const assigneeScopeFromRow = (
     return { applyFilter: false, teamMemberId: row?.team_member_id || null };
   }
 
-  // TVR-17: DB-backed Owner/Admin/Guest + PM exemptions (a Team Lead gets their team's tasks)
+  // TVR-17: DB-backed Owner/Admin/Guest + PM exemptions, and anyone assigned to the project itself
+  // (Team Leads / Heads included) sees the whole project.
   if (
     row.is_privileged_role === true ||
     row.is_guest === true ||
-    row.is_project_manager === true
+    row.is_project_manager === true ||
+    row.is_project_assignee === true
   ) {
     return { applyFilter: false, teamMemberId: row.team_member_id || null };
   }
 
+  // Assigned only to tasks: those tasks (and the tasks of the phases they are an assignee of).
   return {
     applyFilter: true,
     teamMemberId: row.team_member_id || null,
-    includeReports: true,
+    includeAssignedPhases: true,
   };
 };
 
@@ -554,8 +567,8 @@ export interface ITaskAccessRow {
   is_privileged_role: boolean;
   is_project_manager: boolean;
   is_directly_assigned: boolean;
-  /** Assigned to them or to anyone below them in the reports-to chain (their team, for a lead). */
-  is_team_assigned?: boolean;
+  /** Assigned to the project itself (a project member not added only by a task assignment). */
+  is_project_assignee?: boolean;
   /** Granted by a 'tasks' override, directly or through its parent task. */
   is_task_granted: boolean;
   /** Parent of a subtask granted to them by a 'tasks' override (context, read-only). */
@@ -590,14 +603,7 @@ export const buildTaskAccessColumnsSql = (userIdExpression: string): string => `
           SELECT 1 FROM tasks_assignees ta
           WHERE ta.task_id = t.id AND ta.team_member_id = tm.id
         ) AS is_directly_assigned,
-        (
-          tm.id IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM tasks_assignees ta_team
-            WHERE ta_team.task_id = t.id
-              AND ta_team.team_member_id IN (${buildMemberAndReportsIdsSql("tm.id")})
-          )
-        ) AS is_team_assigned,
+        (tm.id IS NOT NULL AND ${buildIsProjectAssigneeSql("p.id", "tm.id")}) AS is_project_assignee,
         (tm.id IS NOT NULL AND ${buildTaskGrantedSql("t.id", "tm.id")}) AS is_task_granted,
         (tm.id IS NOT NULL AND ${buildTaskIsParentOfGrantedSql("t.id", "tm.id")}) AS is_parent_of_visible_subtask`;
 
@@ -613,6 +619,7 @@ const isRoleOrSettingExempt = (row: ITaskAccessRow): boolean =>
   row.restrict_on !== true ||
   row.is_guest === true ||
   row.is_project_manager === true ||
+  row.is_project_assignee === true ||
   row.is_privileged_role === true;
 
 const overrideOf = (row: ITaskAccessRow): AccessOverrideLevel | null => toAccessOverrideLevel(row.override_level);
@@ -631,9 +638,9 @@ export const taskViewFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
     row.is_directly_assigned === true || row.is_task_granted === true || row.is_parent_of_visible_subtask === true;
   if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return isVisible ? "visible" : "hidden";
   if (sessionExempt || isRoleOrSettingExempt(row)) return "visible";
-  // restrict_tasks_to_assignee: their own tasks, (for a Team Lead / Head) their team's, and every task
-  // of the phases they are an assignee of.
-  return isVisible || row.is_team_assigned === true || row.in_assigned_phase === true ? "visible" : "hidden";
+  // restrict_tasks_to_assignee, assigned only to tasks: their own tasks and every task of the phases
+  // they are an assignee of.
+  return isVisible || row.in_assigned_phase === true ? "visible" : "hidden";
 };
 
 /** Whether the user may change the task (pure; TVR-13: parent-context viewers may not). */
@@ -648,7 +655,7 @@ export const taskEditFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
     return row.is_directly_assigned === true || row.is_task_granted === true;
   }
   if (sessionExempt || isRoleOrSettingExempt(row)) return true;
-  return row.is_directly_assigned === true || row.is_team_assigned === true || row.in_assigned_phase === true;
+  return row.is_directly_assigned === true || row.in_assigned_phase === true;
 };
 
 /** Parent-context read-only flag for one task (pure; false when they may edit it or cannot see it). */
@@ -663,7 +670,6 @@ export const taskReadonlyFromRow = (row: ITaskAccessRow | undefined, sessionExem
   if (sessionExempt || isRoleOrSettingExempt(row)) return false;
   return (
     !isOwn &&
-    row.is_team_assigned !== true &&
     row.in_assigned_phase !== true &&
     row.is_parent_of_visible_subtask === true
   );

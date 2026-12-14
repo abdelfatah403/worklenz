@@ -214,28 +214,43 @@ export const buildTaskInMemberAssignedPhasesSql = (
   )`;
 
 /**
+ * SQL boolean: the team member is assigned to the PROJECT itself: they have a `project_members` row
+ * that was not created by a task assignment (`added_via_task_assignment` FALSE: Members tab, Team Leads,
+ * creator, templates). With `restrict_tasks_to_assignee` ON such a person sees the whole project; a
+ * person added only by being assigned to a task does not (they see their task(s)).
+ */
+export const buildIsProjectAssigneeSql = (
+  projectIdExpression: string,
+  teamMemberIdExpression: string
+): string => `EXISTS (
+    SELECT 1 FROM project_members pm_pj
+    WHERE pm_pj.project_id = ${projectIdExpression}
+      AND pm_pj.team_member_id = ${teamMemberIdExpression}
+      AND pm_pj.added_via_task_assignment IS FALSE
+  )`;
+
+/**
  * SQL predicate behind buildAssigneeVisibleTasksClause for any team member id expression: the task is
  * assigned to the member, or (with a 'tasks' access override) it is granted to them, a subtask of a
- * granted task, or the parent of a granted subtask. With `includeReports` (the
- * `restrict_tasks_to_assignee` scope) it is also visible when assigned to anyone below them in the
- * reports-to chain, or when it (or its parent) is in a phase they are an assignee of: a phase assignee
- * sees every task of that phase. The parent of an assigned subtask is NOT included otherwise: such a
- * subtask is listed on its own (with its parent's name for context) and the parent stays hidden.
+ * granted task, or the parent of a granted subtask. With `includeAssignedPhases` (the
+ * `restrict_tasks_to_assignee` scope of someone assigned only to tasks) it is also visible when it (or
+ * its parent) is in a phase they are an assignee of: a phase assignee sees every task of that phase.
+ * The parent of an assigned subtask is NOT included otherwise: such a subtask is listed on its own
+ * (with its parent's name for context) and the parent stays hidden.
  */
 export const buildMemberVisibleTasksSql = (
   taskIdExpression: string,
   teamMemberIdExpression: string,
-  includeReports = false
+  includeAssignedPhases = false
 ): string => {
   const p = teamMemberIdExpression;
-  const assignees = includeReports ? buildMemberAndReportsIdsSql(p) : p;
   return `(
     ${taskIdExpression} IN (
-      SELECT task_id FROM tasks_assignees WHERE team_member_id IN (${assignees})
+      SELECT task_id FROM tasks_assignees WHERE team_member_id = ${p}
     )
     OR ${buildTaskGrantedSql(taskIdExpression, p)}
     OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}${
-      includeReports ? `
+      includeAssignedPhases ? `
     OR ${buildTaskInMemberAssignedPhasesSql(taskIdExpression, p)}` : ""
     }
   )`;

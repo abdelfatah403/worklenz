@@ -263,8 +263,8 @@ export default class ProjectCopyService {
   /** The person copying is already a member (added by create_project). Rate card roles are not copied. */
   private static async copyMembers(client: PoolClient, sourceId: string, targetId: string): Promise<number> {
     const result = await client.query(
-      `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id, default_view, task_list_group_by, board_group_by)
-       SELECT pm.team_member_id, pm.project_access_level_id, $2, pm.role_id, pm.default_view, pm.task_list_group_by, pm.board_group_by
+      `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id, default_view, task_list_group_by, board_group_by, added_via_task_assignment)
+       SELECT pm.team_member_id, pm.project_access_level_id, $2, pm.role_id, pm.default_view, pm.task_list_group_by, pm.board_group_by, pm.added_via_task_assignment
        FROM project_members pm
        WHERE pm.project_id = $1
        ON CONFLICT (team_member_id, project_id) DO NOTHING`,

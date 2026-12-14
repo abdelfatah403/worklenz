@@ -29,7 +29,10 @@ export const PROJECT_ACCESS_KINDS = {
   TEAM_LEAD: "team_lead",
   MEMBER_WHOLE_PROJECT: "member_whole_project",
   MEMBER_ASSIGNED_TASKS: "member_assigned_tasks",
-  /** A Team Lead in a project with restrict_tasks_to_assignee ON: their own and their team's tasks. */
+  /**
+   * Retired: a Team Lead added only through a task now gets MEMBER_ASSIGNED_TASKS, and a Team Lead
+   * assigned to the project sees the whole project. Kept so stored / client values still type-check.
+   */
   TEAM_LEAD_TEAM_TASKS: "team_lead_team_tasks",
   PHASE_ONLY: "phase_only",
   /** A 'tasks' access override: the granted tasks plus their assigned tasks. */
@@ -127,12 +130,7 @@ export const classifyProjectAccess = (
   if (access.isGuest) return result(PROJECT_ACCESS_KINDS.GUEST, ACCESS_LEVELS.WHOLE_PROJECT);
   if (access.isProjectManager) return result(PROJECT_ACCESS_KINDS.PROJECT_MANAGER, ACCESS_LEVELS.WHOLE_PROJECT);
   if (scope.applyFilter) {
-    return result(
-      access.teamRole === TEAM_ROLE_NAMES.TEAM_LEAD
-        ? PROJECT_ACCESS_KINDS.TEAM_LEAD_TEAM_TASKS
-        : PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS,
-      ACCESS_LEVELS.TASKS
-    );
+    return result(PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS, ACCESS_LEVELS.TASKS);
   }
   if (access.teamRole === TEAM_ROLE_NAMES.TEAM_LEAD) {
     return result(PROJECT_ACCESS_KINDS.TEAM_LEAD, ACCESS_LEVELS.WHOLE_PROJECT);

@@ -3,13 +3,13 @@
  * migrated PostgreSQL database: the task list (v3, used by the List and the Board), search and the
  * task-detail check run their real SQL.
  *
- * - A Team Lead / Head sees only the tasks of themselves and of everyone below them in the reports-to
- *   chain (unassigned tasks hidden); a Project Manager and a 'whole_project' override are unaffected.
- * - Someone assigned only to a subtask sees that subtask as its own row (with the parent's name),
- *   never the parent; someone assigned to the parent keeps the nested view.
- *
- * - A phase assignee (Member or Team Lead, owner or not) sees every task of the phases they are an
- *   assignee of (nested with all their subtasks), when the project has phase assignees turned on.
+ * - Someone assigned to the PROJECT itself (a project member not added only by a task assignment: Member,
+ *   Team Lead or Head) sees the whole project, phases included; a Project Manager and a 'whole_project'
+ *   override too, while 'tasks' / 'phases' overrides keep restricting.
+ * - Someone added to the project only by a task assignment (project_members.added_via_task_assignment)
+ *   sees just their task(s): a subtask as its own row (with the parent's name), never the parent.
+ * - A phase assignee who is not a project member (phase-only access) sees every task of the phases they
+ *   are an assignee of (nested with all their subtasks), when the project has phase assignees on.
  *
  * Skipped unless TEST_ACCESS_OVERRIDES_DATABASE_URL points at a DISPOSABLE migrated database (the
  * test seeds its own team, with unique names, and leaves it behind).
@@ -38,11 +38,12 @@ import {
   canUserEditTask,
   resolveAssigneeTaskScope,
 } from "../shared/assignee-task-scope";
+import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import { buildActiveMemberRowsSql, buildMemberSession, IMemberSessionRow } from "../shared/view-as";
 
 const integration = process.env.TEST_ACCESS_OVERRIDES_DATABASE_URL ? describe : describe.skip;
 
-type PersonKey = "ADMIN" | "LEAD" | "LR" | "LEAD2" | "LR2" | "HEAD" | "M1" | "M2" | "PM" | "OV" | "MS" | "MP" | "OUT" | "PL" | "PA";
+type PersonKey = "ADMIN" | "LEAD" | "LR" | "LEAD2" | "LR2" | "HEAD" | "M1" | "M2" | "PM" | "OV" | "MS" | "MP" | "OUT" | "OUT2" | "PL" | "PA";
 type TaskKey = "lr" | "m1" | "m2" | "out" | "un" | "p1" | "s1" | "s2" | "p2" | "s3";
 
 const suffix = randomUUID().slice(0, 8);
@@ -95,7 +96,8 @@ const seed = async () => {
   await addPerson("MS", "Member");
   await addPerson("MP", "Member");
   await addPerson("OUT", "Member");
-  // Phase assignees with no tasks of their own (and no reports): a Team Lead and a Member.
+  await addPerson("OUT2", "Member");
+  // Phase assignees with no tasks of their own, not project members: a Team Lead and a Member.
   await addPerson("PL", "Team Lead");
   await addPerson("PA", "Member");
 
@@ -116,19 +118,17 @@ const seed = async () => {
   priorities = { low: await priority(0), high: await priority(2) };
 
   const members = {} as Record<PersonKey, string>;
+  // Assigned to the project itself: PM, the Team Leads and the Head. Everyone else with a row was only
+  // added to the project by a task assignment. ADMIN, PL and PA are not project members.
+  const projectAssignees: PersonKey[] = ["PM", "LEAD", "LEAD2", "HEAD"];
   for (const key of Object.keys(people) as PersonKey[]) {
-    if (key === "ADMIN" || key === "OUT") continue;
+    if (key === "ADMIN" || key === "PL" || key === "PA" || key === "OUT2") continue;
     members[key] = (await one<{ id: string }>(
-      `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id)
-       VALUES ($1, (SELECT id FROM project_access_levels WHERE key = $3), $2, $4) RETURNING id`,
-      [people[key].teamMemberId, projectId, key === "PM" ? "PROJECT_MANAGER" : "MEMBER", roles.Member]
+      `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id, added_via_task_assignment)
+       VALUES ($1, (SELECT id FROM project_access_levels WHERE key = $3), $2, $4, $5) RETURNING id`,
+      [people[key].teamMemberId, projectId, key === "PM" ? "PROJECT_MANAGER" : "MEMBER", roles.Member, !projectAssignees.includes(key)]
     )).id;
   }
-  members.OUT = (await one<{ id: string }>(
-    `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id)
-     VALUES ($1, (SELECT id FROM project_access_levels WHERE key = 'MEMBER'), $2, $3) RETURNING id`,
-    [people.OUT.teamMemberId, projectId, roles.Member]
-  )).id;
 
   let sort = 0;
   const addTask = async (key: TaskKey, status: "todo" | "doing", prio: "low" | "high", assignee: PersonKey | null, parent?: TaskKey) => {
@@ -206,55 +206,125 @@ integration("restrict_tasks_to_assignee scope (real database)", () => {
     await (db as unknown as { end: () => Promise<void> }).end();
   });
 
-  describe("Team Lead / Head", () => {
-    it("a Team Lead with team tasks sees only their team's tasks, in Status and Priority grouping", async () => {
-      const status = await list("LEAD", "status");
-      expect(rowNames(status)).toEqual(["lr"]);
-      expect(byGroup(status)).toEqual({ "to do": ["lr"] });
-      const priority = await list("LEAD", "priority");
-      expect(rowNames(priority)).toEqual(["lr"]);
-      expect(Object.values(byGroup(priority)).flat()).toEqual(["lr"]);
-      // Counts match the rows.
-      for (const group of status.groups) expect(group.taskIds.length).toBe(group.tasks.length);
-      expect(status.totalTasks).toBe(1);
-    });
+  const ALL_TOP = ["lr", "m1", "m2", "out", "p1", "p2", "un"];
+  const ALL_TASKS = ["lr", "m1", "m2", "out", "p1", "p2", "s1", "s2", "s3", "un"];
 
-    it("a Team Lead without team tasks sees an empty list; unassigned tasks stay hidden", async () => {
-      await q("UPDATE team_members SET reports_to_member_id = NULL WHERE id = $1", [people.LR.teamMemberId]);
-      try {
-        expect(rowNames(await list("LEAD", "status"))).toEqual([]);
-        expect(rowNames(await list("LEAD", "priority"))).toEqual([]);
-      } finally {
-        await q("UPDATE team_members SET reports_to_member_id = $2 WHERE id = $1", [people.LR.teamMemberId, people.LEAD.teamMemberId]);
+  describe("assigned to the project itself", () => {
+    it.each(["LEAD", "LEAD2", "HEAD"] as PersonKey[])(
+      "%s (project member, Team Lead / Head) sees the whole project in Status and Priority grouping",
+      async (key) => {
+        const status = await list(key, "status");
+        expect(rowNames(status)).toEqual(ALL_TOP);
+        expect(byGroup(status)).toEqual({ doing: ["m1", "un"], "to do": ["lr", "m2", "out", "p1", "p2"] });
+        expect(rowNames(await list(key, "priority"))).toEqual(ALL_TOP);
+        for (const group of status.groups) expect(group.taskIds.length).toBe(group.tasks.length);
+        expect(status.totalTasks).toBe(ALL_TOP.length);
+        // Subtasks stay nested under their parents, whoever they are assigned to.
+        expect(await subtasksOf(key, "p1")).toEqual(["s1", "s2"]);
+        expect(await search(key, "task")).toEqual(ALL_TASKS);
       }
+    );
+
+    it("they can open and edit any task, unassigned ones included", async () => {
+      const head = sessions.get("HEAD");
+      for (const key of ["un", "m2", "s1", "p2"] as TaskKey[]) {
+        expect(await canUserAccessTaskDetail(people.HEAD.userId, tasks[key], head)).toBe(true);
+        expect(await canUserEditTask(people.HEAD.userId, tasks[key], head)).toBe(true);
+      }
+      expect((await resolveAssigneeTaskScope(people.LEAD.userId, projectId, sessions.get("LEAD"))).applyFilter).toBe(false);
     });
 
-    it("a Head sees the tasks of both levels of their chain, and can open and edit them", async () => {
-      expect(rowNames(await list("HEAD", "status"))).toEqual(["m1", "m2"]);
-      expect(byGroup(await list("HEAD", "status"))).toEqual({ doing: ["m1"], "to do": ["m2"] });
-      expect(await canUserAccessTaskDetail(people.HEAD.userId, tasks.m2, sessions.get("HEAD"))).toBe(true);
-      expect(await canUserEditTask(people.HEAD.userId, tasks.m2, sessions.get("HEAD"))).toBe(true);
-      expect(await canUserAccessTaskDetail(people.HEAD.userId, tasks.un, sessions.get("HEAD"))).toBe(false);
-      // M1 sees their own and M2's (M2 reports to them), not the Head's chain above.
-      expect(rowNames(await list("M1", "status"))).toEqual(["m1", "m2"]);
-      expect(await search("HEAD", "task")).toEqual(["m1", "m2"]);
+    it("the project is in their project list (and so can be opened)", async () => {
+      const canList = async (key: PersonKey) =>
+        (await one<{ ok: boolean }>(`SELECT ${buildUserCanListProjectSql("$1::UUID", "$2::UUID", "$3::UUID")} AS ok`, [
+          projectId, people[key].userId, teamId,
+        ])).ok;
+      for (const key of ["LEAD", "HEAD", "MS", "PM"] as PersonKey[]) expect(await canList(key)).toBe(true);
+      expect(await canList("PL")).toBe(false); // phase-only access needs phase assignees on (see below)
     });
 
     it("the Project Manager and a whole_project override are unaffected", async () => {
-      const all = ["lr", "m1", "m2", "out", "p1", "p2", "un"];
-      expect(rowNames(await list("PM", "status"))).toEqual(all);
-      expect(rowNames(await list("OV", "priority"))).toEqual(all);
+      expect(rowNames(await list("PM", "status"))).toEqual(ALL_TOP);
+      expect(rowNames(await list("OV", "priority"))).toEqual(ALL_TOP);
+    });
+
+    it("'tasks' and 'phases' overrides keep restricting a project assignee; 'whole_project' restores everything", async () => {
+      const setOverride = (level: string) =>
+        q(
+          `INSERT INTO project_access_overrides (project_id, team_member_id, level) VALUES ($1, $2, $3)
+           ON CONFLICT (project_id, team_member_id) DO UPDATE SET level = EXCLUDED.level`,
+          [projectId, people.LEAD2.teamMemberId, level]
+        );
+      try {
+        await setOverride("tasks");
+        expect(rowNames(await list("LEAD2", "status"))).toEqual([]);
+        await setOverride("phases");
+        expect(rowNames(await list("LEAD2", "status"))).toEqual([]);
+        await setOverride("whole_project");
+        expect(rowNames(await list("LEAD2", "status"))).toEqual(ALL_TOP);
+        await setOverride("none");
+        expect(await canUserAccessTaskDetail(people.LEAD2.userId, tasks.un, sessions.get("LEAD2"))).toBe(false);
+      } finally {
+        await q("DELETE FROM project_access_overrides WHERE project_id = $1 AND team_member_id = $2", [projectId, people.LEAD2.teamMemberId]);
+      }
+    });
+
+    it("making a task-only member a project assignee gives them the whole project", async () => {
+      expect(rowNames(await list("LR", "status"))).toEqual(["lr"]);
+      await q("UPDATE project_members SET added_via_task_assignment = FALSE WHERE team_member_id = $1", [people.LR.teamMemberId]);
+      try {
+        expect(rowNames(await list("LR", "status"))).toEqual(ALL_TOP);
+      } finally {
+        await q("UPDATE project_members SET added_via_task_assignment = TRUE WHERE team_member_id = $1", [people.LR.teamMemberId]);
+      }
     });
 
     it("setting OFF → unchanged: everyone sees every top-level task", async () => {
       await q("UPDATE projects SET restrict_tasks_to_assignee = FALSE WHERE id = $1", [projectId]);
       try {
-        const all = ["lr", "m1", "m2", "out", "p1", "p2", "un"];
-        expect(rowNames(await list("LEAD", "status"))).toEqual(all);
-        expect(rowNames(await list("MS", "status"))).toEqual(all);
+        expect(rowNames(await list("LEAD", "status"))).toEqual(ALL_TOP);
+        expect(rowNames(await list("MS", "status"))).toEqual(ALL_TOP);
       } finally {
         await q("UPDATE projects SET restrict_tasks_to_assignee = TRUE WHERE id = $1", [projectId]);
       }
+    });
+
+    it("a task assignment creates a task-only membership (trigger); an explicit membership stays a project assignment", async () => {
+      const task = (await one<{ id: string }>(
+        `INSERT INTO tasks (name, project_id, reporter_id, status_id, priority_id, sort_order)
+         VALUES ('task trg', $1, $2, $3, $4, 99) RETURNING id`,
+        [projectId, people.ADMIN.userId, statuses.todo, priorities.low]
+      )).id;
+      try {
+        await q("SELECT create_task_assignee($1, $2, $3, $4)", [people.OUT2.teamMemberId, projectId, task, people.ADMIN.userId]);
+        const member = await one<{ added_via_task_assignment: boolean }>(
+          "SELECT added_via_task_assignment FROM project_members WHERE project_id = $1 AND team_member_id = $2",
+          [projectId, people.OUT2.teamMemberId]
+        );
+        expect(member.added_via_task_assignment).toBe(true);
+        // A later assignment of an existing project assignee does not flag them.
+        await q("SELECT create_task_assignee($1, $2, $3, $4)", [people.LEAD.teamMemberId, projectId, task, people.ADMIN.userId]);
+        const lead = await one<{ added_via_task_assignment: boolean }>(
+          "SELECT added_via_task_assignment FROM project_members WHERE project_id = $1 AND team_member_id = $2",
+          [projectId, people.LEAD.teamMemberId]
+        );
+        expect(lead.added_via_task_assignment).toBe(false);
+      } finally {
+        await q("DELETE FROM tasks_assignees WHERE task_id = $1", [task]);
+        await q("DELETE FROM project_members WHERE project_id = $1 AND team_member_id = $2", [projectId, people.OUT2.teamMemberId]);
+        await q("DELETE FROM tasks WHERE id = $1", [task]);
+      }
+    });
+  });
+
+  describe("assigned only to a task", () => {
+    it("a Head's reports are task-only: each sees just their own task, no team scope", async () => {
+      expect(rowNames(await list("M1", "status"))).toEqual(["m1"]);
+      expect(rowNames(await list("M2", "status"))).toEqual(["m2"]);
+      expect(rowNames(await list("LR", "priority"))).toEqual(["lr"]);
+      expect(await canUserAccessTaskDetail(people.M1.userId, tasks.m2, sessions.get("M1"))).toBe(false);
+      expect(await canUserAccessTaskDetail(people.M1.userId, tasks.m1, sessions.get("M1"))).toBe(true);
+      expect(await search("M1", "task")).toEqual(["m1"]);
     });
   });
 
@@ -294,11 +364,11 @@ integration("restrict_tasks_to_assignee scope (real database)", () => {
       expect(await subtasksOf("MS", "p1")).toEqual(["s1"]);
     });
 
-    it("a Team Lead whose report has only a subtask sees that subtask as a row, not its parent", async () => {
-      const status = await list("LEAD2", "status");
+    it("a task-only member with just a subtask sees that subtask as a row, not its parent", async () => {
+      const status = await list("LR2", "status");
       expect(rowNames(status)).toEqual(["s3"]);
       expect(byGroup(status)).toEqual({ doing: ["s3"] });
-      expect(await canUserAccessTaskDetail(people.LEAD2.userId, tasks.p2, sessions.get("LEAD2"))).toBe(false);
+      expect(await canUserAccessTaskDetail(people.LR2.userId, tasks.p2, sessions.get("LR2"))).toBe(false);
     });
   });
 
@@ -366,13 +436,20 @@ integration("restrict_tasks_to_assignee scope (real database)", () => {
       expect(await canUserAccessTaskDetail(people.PA.userId, tasks.lr, sessions.get("PA"))).toBe(false);
     });
 
-    it("own / team tasks still add up: a Team Lead sees their team's tasks plus their phase's", async () => {
-      await q("INSERT INTO project_phase_assignees (phase_id, team_member_id) VALUES ($1, $2)", [phases.ext, people.LEAD.teamMemberId]);
+    it("own tasks still add up: a task-only member who is also a phase assignee sees their task plus their phase's", async () => {
+      await q("INSERT INTO project_phase_assignees (phase_id, team_member_id) VALUES ($1, $2)", [phases.ext, people.M2.teamMemberId]);
       try {
-        expect(rowNames(await list("LEAD", "status"))).toEqual(["lr", "p1", "un"]);
+        expect(rowNames(await list("M2", "status"))).toEqual(["m2", "p1", "un"]);
       } finally {
-        await q("DELETE FROM project_phase_assignees WHERE phase_id = $1 AND team_member_id = $2", [phases.ext, people.LEAD.teamMemberId]);
+        await q("DELETE FROM project_phase_assignees WHERE phase_id = $1 AND team_member_id = $2", [phases.ext, people.M2.teamMemberId]);
       }
+    });
+
+    it("a project assignee sees every phase in Phase grouping, tasks of all of them", async () => {
+      const phase = await list("LEAD", "phase");
+      expect(byGroup(phase)).toEqual({ exterior: ["p1", "un"], interior: ["lr"], "unmapped": ["m1", "m2", "out", "p2"] });
+      const titles = (await list("LEAD", "phase", { include_empty: "true" })).groups.map((group) => group.title.toLowerCase());
+      expect(titles).toEqual(expect.arrayContaining(["exterior", "interior", "empty"]));
     });
 
     it("phase assignees turned off on the project → no phase widening", async () => {

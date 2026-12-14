@@ -6,6 +6,7 @@ import {
   ACCESS_OVERRIDE_LEVELS,
   buildEffectiveOverrideLevelSql,
   buildGrantedTaskIdsSql,
+  buildIsProjectAssigneeSql,
   toAccessOverrideLevel,
 } from "./project-access-overrides";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
@@ -20,9 +21,12 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
  * - Owner and Admin always see every phase.
  * - The project's Project Manager (and guests, who have their own restrictions) are not limited,
  *   since a PM has to be able to manage every phase of the project.
+ * - With `restrict_tasks_to_assignee` ON, anyone assigned to the project itself (a project member not
+ *   added only by a task assignment, Team Leads included) sees every phase, as they see every task.
  *
- * This is separate from the `restrict_tasks_to_assignee` project setting, which limits tasks, not
- * phases, and always applies for Members/Team Leads regardless of that setting.
+ * Outside the project assignee rule above this is separate from the `restrict_tasks_to_assignee`
+ * project setting, which limits tasks, not phases, and applies for Members/Team Leads regardless of
+ * that setting.
  *
  * Phase-only access (phase-only-access.ts): someone who is not a project member but is assigned to
  * phases of the project sees exactly those phases (whether or not they have tasks in them).
@@ -119,6 +123,10 @@ export const buildPhaseVisibilityColumnsSql = (): string => `
             r.name AS role_name,
             (
               COALESCE(tm.is_guest, FALSE) = TRUE
+              OR (
+                COALESCE(p.restrict_tasks_to_assignee, FALSE) = TRUE
+                AND ${buildIsProjectAssigneeSql("p.id", "tm.id")}
+              )
               OR EXISTS (
                 SELECT 1
                 FROM project_members pm

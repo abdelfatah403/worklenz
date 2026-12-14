@@ -350,17 +350,25 @@ describe("access overrides", () => {
       expect(result).toMatchObject({ kind: PROJECT_ACCESS_KINDS.SELECTED_TASKS, level: ACCESS_LEVELS.TASKS });
     });
 
-    it("restrict_tasks_to_assignee on a Team Lead → Tasks (their team's tasks), on a Member → their assigned tasks", () => {
-      const restricted = { applyFilter: true, teamMemberId: MEMBER_TM, includeReports: true };
+    it("restrict_tasks_to_assignee, added only through a task (Member or Team Lead) → Tasks (their assigned tasks)", () => {
+      const restricted = { applyFilter: true, teamMemberId: MEMBER_TM, includeAssignedPhases: true };
       const lead = applyProjectRoleGrants(buildProjectAccess(ctx({ teamRole: TEAM_ROLE_NAMES.TEAM_LEAD as TeamRoleName })), VIEW_ALL);
       expect(classifyProjectAccess(lead, restricted, unrestricted)).toMatchObject({
-        kind: PROJECT_ACCESS_KINDS.TEAM_LEAD_TEAM_TASKS,
+        kind: PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS,
         level: ACCESS_LEVELS.TASKS,
       });
       const member = applyProjectRoleGrants(buildProjectAccess(ctx({})), VIEW_ALL);
       expect(classifyProjectAccess(member, restricted, unrestricted)).toMatchObject({
         kind: PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS,
         level: ACCESS_LEVELS.TASKS,
+      });
+    });
+
+    it("restrict_tasks_to_assignee on a project assignee (no filter) → whole project", () => {
+      const member = applyProjectRoleGrants(buildProjectAccess(ctx({})), VIEW_ALL);
+      expect(classifyProjectAccess(member, { applyFilter: false, teamMemberId: MEMBER_TM }, unrestricted)).toMatchObject({
+        kind: PROJECT_ACCESS_KINDS.MEMBER_WHOLE_PROJECT,
+        level: ACCESS_LEVELS.WHOLE_PROJECT,
       });
     });
 

@@ -129,11 +129,12 @@ const addTask = async (projectId: string, reporterId: string, name: string, pare
     [name, projectId, reporterId, parentId, ++sortOrder]
   )).id;
 
-const addProjectMember = async (projectId: string, teamMemberId: string, roleId: string, accessKey = "MEMBER") =>
+/** `viaTask`: added to the project only by a task assignment (a task-only member, see added_via_task_assignment). */
+const addProjectMember = async (projectId: string, teamMemberId: string, roleId: string, accessKey = "MEMBER", viaTask = false) =>
   (await one<{ id: string }>(
-    `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id)
-     VALUES ($1, (SELECT id FROM project_access_levels WHERE key = $4), $2, $3) RETURNING id`,
-    [teamMemberId, projectId, roleId, accessKey]
+    `INSERT INTO project_members (team_member_id, project_access_level_id, project_id, role_id, added_via_task_assignment)
+     VALUES ($1, (SELECT id FROM project_access_levels WHERE key = $4), $2, $3, $5) RETURNING id`,
+    [teamMemberId, projectId, roleId, accessKey, viaTask]
   )).id;
 
 const assign = async (taskId: string, projectMemberId: string, teamMemberId: string, by: string) =>
@@ -176,7 +177,7 @@ const seed = async (): Promise<IWorld> => {
   }
   await addProjectMember(P, people.LEAD.teamMemberId, roles["Team Lead"]);
   const memP = await addProjectMember(P, people.MEM.teamMemberId, roles.Member);
-  const memR = await addProjectMember(R, people.MEM_R.teamMemberId, roles.Member);
+  const memR = await addProjectMember(R, people.MEM_R.teamMemberId, roles.Member, "MEMBER", true);
   await addProjectMember(P, people.GUEST.teamMemberId, roles.Member, "GUEST");
   await assign(tasks.a1, memP, people.MEM.teamMemberId, ownerUserId);
   await assign(tasks.c1, memP, people.MEM.teamMemberId, ownerUserId);

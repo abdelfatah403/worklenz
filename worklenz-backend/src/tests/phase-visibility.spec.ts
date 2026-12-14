@@ -14,6 +14,7 @@ import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
 import {
   buildPhaseHasMemberTasksClause,
+  buildPhaseVisibilityColumnsSql,
   buildPhaseVisibilityFilter,
   getVisiblePhaseIds,
   resolvePhaseVisibility,
@@ -188,5 +189,18 @@ describe("buildPhaseHasMemberTasksClause — phase assignees", () => {
 
   it("not for a 'tasks' access override", () => {
     expect(buildPhaseHasMemberTasksClause("pp.id", "$2", true)).not.toContain("project_phase_assignees");
+  });
+});
+
+describe("resolvePhaseVisibility — project assignee with restrict_tasks_to_assignee ON", () => {
+  it("the exempt column covers a project member not added only by a task assignment, when the setting is ON", () => {
+    const sql = buildPhaseVisibilityColumnsSql();
+    expect(sql).toContain("p.restrict_tasks_to_assignee");
+    expect(sql).toContain("added_via_task_assignment IS FALSE");
+  });
+
+  it.each(["Member", "Team Lead"])("a %s who is exempt (project assignee) sees every phase", async (role) => {
+    mockedQuery.mockResolvedValueOnce(membership(role, true));
+    expect(await resolvePhaseVisibility(session(), "project-1")).toEqual({ restricted: false });
   });
 });

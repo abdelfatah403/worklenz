@@ -445,7 +445,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       ? buildAssigneeScopedProgressExpression(
           "t.id",
           assigneeScopeMemberParamIndex,
-          assigneeScope?.includeReports === true
+          assigneeScope?.includeAssignedPhases === true
         )
       : null;
     const baseProgressColumns = scopedProgressSelect
