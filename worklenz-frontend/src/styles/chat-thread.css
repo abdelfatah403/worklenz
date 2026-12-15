@@ -2,52 +2,109 @@
    (project-view-updates.tsx) and the client-portal chat box (chat-box.tsx),
    so both surfaces render an identical message-bubble UI. */
 
-/* Time separator between message groups on different days */
-.comment-time-separator {
+/* Thread palette, WhatsApp's own per theme (the app tokens are too close
+   to each other here: white bubbles on a near-white layout disappear). */
+.chat-thread {
+  position: relative;
+  overflow: hidden;
+  /* Wallpaper: a geometric doodle tile over soft gradient blooms. It sits on
+     this non-scrolling wrapper, so messages glide over a fixed backdrop. */
+  background-color: var(--chat-wallpaper);
+  background-image:
+    var(--chat-wallpaper-tile),
+    radial-gradient(60% 55% at 0% 0%, var(--chat-bloom-1), transparent 70%),
+    radial-gradient(55% 50% at 100% 100%, var(--chat-bloom-2), transparent 70%),
+    radial-gradient(45% 45% at 100% 0%, var(--chat-bloom-3), transparent 70%);
+  background-size:
+    180px 180px,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  --chat-wallpaper: #e9eef5;
+  --chat-wallpaper-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%231e3a5f' stroke-width='1.5' stroke-opacity='0.08' stroke-linecap='round'%3E%3Ccircle cx='30' cy='34' r='11'/%3E%3Crect x='104' y='20' width='22' height='22' rx='6' transform='rotate(14 115 31)'/%3E%3Cpath d='M34 126l13 22H21z'/%3E%3Cpath d='M132 108v26M119 121h26'/%3E%3Ccircle cx='152' cy='160' r='5'/%3E%3Cpath d='M64 78q11-16 22 0t22 0'/%3E%3Cpath d='M82 150l7-7 7 7-7 7z'/%3E%3Ccircle cx='92' cy='26' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  --chat-bloom-1: rgba(22, 119, 255, 0.16);
+  --chat-bloom-2: rgba(124, 58, 237, 0.14);
+  --chat-bloom-3: rgba(6, 182, 212, 0.12);
+  --chat-bubble-theirs: #ffffff;
+  --chat-bubble-mine: #d3e5ff;
+  --chat-text: #111b21;
+  --chat-text-secondary: #667781;
+  --chat-accent: #1677ff;
+  --chat-composer-bg: #f0f2f5;
+  --chat-composer-border: #e9edef;
+  --chat-input-bg: #ffffff;
+  --chat-meta-mine: rgba(17, 27, 33, 0.55);
+  --chat-author-0: #1f7aec;
+  --chat-author-1: #00a884;
+  --chat-author-2: #d6336c;
+  --chat-author-3: #e06d06;
+  --chat-author-4: #7950f2;
+  --chat-author-5: #b58900;
+  --chat-author-6: #0b8793;
+  --chat-author-7: #c2255c;
+}
+
+.chat-thread.theme-dark {
+  --chat-wallpaper: #0c1218;
+  --chat-wallpaper-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%239fb8d8' stroke-width='1.5' stroke-opacity='0.09' stroke-linecap='round'%3E%3Ccircle cx='30' cy='34' r='11'/%3E%3Crect x='104' y='20' width='22' height='22' rx='6' transform='rotate(14 115 31)'/%3E%3Cpath d='M34 126l13 22H21z'/%3E%3Cpath d='M132 108v26M119 121h26'/%3E%3Ccircle cx='152' cy='160' r='5'/%3E%3Cpath d='M64 78q11-16 22 0t22 0'/%3E%3Cpath d='M82 150l7-7 7 7-7 7z'/%3E%3Ccircle cx='92' cy='26' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  --chat-bloom-1: rgba(22, 119, 255, 0.3);
+  --chat-bloom-2: rgba(124, 58, 237, 0.24);
+  --chat-bloom-3: rgba(6, 182, 212, 0.18);
+  --chat-bubble-theirs: #202c33;
+  --chat-bubble-mine: #0f4c81;
+  --chat-text: #e9edef;
+  --chat-text-secondary: #8696a0;
+  --chat-accent: #53bdeb;
+  --chat-composer-bg: #202c33;
+  --chat-composer-border: #2a3942;
+  --chat-input-bg: #2a3942;
+  --chat-meta-mine: rgba(233, 237, 239, 0.6);
+  --chat-author-0: #53bdeb;
+  --chat-author-1: #06cf9c;
+  --chat-author-2: #e542a3;
+  --chat-author-3: #ff9e45;
+  --chat-author-4: #9a7cf9;
+  --chat-author-5: #f5c242;
+  --chat-author-6: #00a884;
+  --chat-author-7: #ff6b6b;
+}
+
+/* Date separator between message groups on different days: a floating pill,
+   as in WhatsApp. Scoped and theme-qualified so the task-drawer comment
+   stylesheet (which draws a full-width rule) cannot leak in. */
+.updates-list-container .comment-time-separator {
   text-align: center;
-  margin: 8px 0;
+  margin: 12px 0;
   position: relative;
 }
 
-.comment-time-separator::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 100%;
-  height: 1px;
-  background-color: #e6e6e6;
-  z-index: 0;
+.updates-list-container .comment-time-separator::before {
+  content: none;
 }
 
-.theme-dark .comment-time-separator::before {
-  background-color: #333;
-}
-
-.comment-time-separator span {
-  position: relative;
-  padding: 0 10px;
-  font-size: 11px;
-  z-index: 1;
-}
-
-.theme-light .comment-time-separator span {
-  background-color: #fff;
-  color: #707070;
-}
-
-.theme-dark .comment-time-separator span {
-  background-color: #1e1e1e;
-  color: #d1d0d3;
+.theme-light .updates-list-container .comment-time-separator span,
+.theme-dark .updates-list-container .comment-time-separator span {
+  position: static;
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background-color: var(--chat-bubble-theirs, #fff);
+  color: var(--chat-text-secondary, #707070);
+  font-size: 12px;
+  line-height: 1.2;
+  box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13);
 }
 
 /* Scrollable message list area */
 .updates-list-container {
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1 1 auto;
-  padding: 8px 12px;
+  padding: 12px clamp(12px, 4%, 48px);
   min-height: 0;
   max-height: 100%;
+  /* Plain wallpaper: the layout background */
+  background-color: var(--chat-wallpaper, #f5f5f5);
 }
 
 .updates-list-container::-webkit-scrollbar {
@@ -59,19 +116,151 @@
   border-radius: 3px;
 }
 
-.updates-list-container>div {
-  max-width: 900px;
-  margin: 0 auto;
+/* Thread and composer share a 6xl (1152px) centred column */
+.updates-list-container > div,
+.chat-thread .updates-input-container > * {
+  max-width: 1152px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* Composer / input area - sticky at bottom */
 .updates-input-container {
-  padding: 10px 16px;
-  border-top: 1px solid transparent;
+  padding: 8px 16px;
+  color: var(--chat-text-secondary, inherit);
+  border-top: 1px solid var(--chat-composer-border, transparent);
+  background-color: var(--chat-composer-bg, transparent);
   flex: 0 0 auto;
   position: relative;
   z-index: 10;
   overflow: visible !important;
+}
+
+/* WhatsApp bar: in flow at the bottom, on the wrapper's wallpaper, pill input */
+.chat-thread .updates-input-container {
+  padding: 8px 12px 12px;
+  border-top: none;
+  background: transparent;
+}
+
+.chat-composer-pill {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  padding-left: 12px;
+  border-radius: 22px;
+  background-color: var(--chat-input-bg, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.chat-composer-pill[hidden] {
+  display: none;
+}
+
+.chat-composer-pill .chat-attach-btn {
+  height: 42px;
+  padding: 0 4px;
+}
+
+/* Queued attachments and the reply preview: white pills like the input */
+.chat-thread .updates-input-container .chat-pending-row {
+  background: var(--chat-input-bg, #fff) !important;
+  border-radius: 21px !important;
+  padding: 6px 12px 6px 16px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  color: var(--chat-text, inherit);
+}
+
+/* Idle mic: round accent button, same size as send */
+/* Send and mic: one size, swapped in place */
+.chat-thread .updates-input-container .send-button.ant-btn {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+}
+
+.chat-thread .updates-input-container .chat-composer-mic .chat-attach-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  justify-content: center;
+  padding: 0;
+  opacity: 1;
+  color: #fff !important;
+  background: var(--chat-accent, #1677ff);
+}
+
+/* While recording, the bar replaces the input pill */
+.chat-composer-mic--recording {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-composer-mic--recording .chat-composer-recording {
+  width: 100%;
+  height: 42px !important;
+  border-radius: 21px !important;
+  padding: 0 6px 0 16px !important;
+}
+
+.chat-composer-mic--recording .chat-composer-recording .ant-typography {
+  flex: 1;
+}
+
+.chat-thread .updates-input-container .chat-composer-mic .chat-attach-btn:hover {
+  filter: brightness(1.08);
+}
+
+.chat-thread .updates-list-container {
+  background: transparent;
+}
+
+.chat-thread .custom-mentions-editable {
+  border: none !important;
+  background-color: transparent !important;
+  color: var(--chat-text, inherit) !important;
+  font-size: 15px !important;
+  line-height: 1.45 !important;
+}
+
+.chat-thread .custom-mentions-editable:focus,
+.chat-thread .custom-mentions-editable.theme-dark:focus {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.chat-thread .custom-mentions-editable:empty::before {
+  color: var(--chat-text-secondary, #8696a0);
+  left: 14px;
+}
+
+.chat-thread .mentions-dropdown {
+  background-color: var(--chat-bubble-theirs, #fff) !important;
+  border-color: var(--chat-composer-border, #ddd) !important;
+  color: var(--chat-text, inherit) !important;
+}
+
+.chat-thread .rich-comment-toolbar {
+  display: none;
+}
+
+.chat-thread .updates-input-container .rich-comment-editor-wrapper {
+  border-radius: 22px;
+  border-color: transparent;
+  background-color: var(--chat-input-bg, #fff);
+  color: var(--chat-text, inherit);
+}
+
+.chat-thread .updates-input-container .rich-comment-editor-wrapper:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.chat-thread .updates-input-container .chat-attach-btn,
+.chat-thread .updates-input-container .voice-recorder-btn {
+  color: var(--chat-text-secondary, inherit);
 }
 
 /* ========== CHAT BUBBLE MESSAGE LAYOUT ========== */
@@ -79,11 +268,11 @@
 .chat-msg-row {
   display: flex;
   flex-direction: column;
-  margin-bottom: 10px;
+  margin-bottom: 2px;
 }
 
-.chat-msg-row.grouped {
-  margin-top: -6px;
+.chat-msg-row:not(.grouped) {
+  margin-top: 10px;
 }
 
 /* Message a notification deep link landed on: flash once, then fade back. */
@@ -104,6 +293,7 @@
 .chat-msg-wrapper {
   position: relative;
   z-index: 1;
+  max-width: 65%;
 }
 
 .chat-msg-wrapper:hover {
@@ -111,71 +301,178 @@
 }
 
 .chat-msg-author {
-  font-size: 12px;
-  font-weight: 500;
-  margin-bottom: 2px;
-  padding-left: 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-/* Own messages: right-aligned above the bubble, clear of the avatar column (28px + 8px gap) */
-.chat-msg-author.mine {
-  text-align: right;
-  padding-left: 0;
-  padding-right: 38px;
+.chat-msg-author--0 {
+  color: var(--chat-author-0);
+}
+.chat-msg-author--1 {
+  color: var(--chat-author-1);
+}
+.chat-msg-author--2 {
+  color: var(--chat-author-2);
+}
+.chat-msg-author--3 {
+  color: var(--chat-author-3);
+}
+.chat-msg-author--4 {
+  color: var(--chat-author-4);
+}
+.chat-msg-author--5 {
+  color: var(--chat-author-5);
+}
+.chat-msg-author--6 {
+  color: var(--chat-author-6);
+}
+.chat-msg-author--7 {
+  color: var(--chat-author-7);
 }
 
 /* Job title after the sender's name: lighter than the name, with a dot between them */
 .chat-msg-author-title {
   font-weight: 400;
-  opacity: 0.8;
+  font-size: 11.5px;
+  color: var(--chat-text-secondary, rgba(0, 0, 0, 0.45));
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chat-msg-author-title::before {
-  content: '·';
-  margin: 0 5px;
-}
-
-.theme-light .chat-msg-author {
-  color: rgba(0, 0, 0, 0.45);
-}
-
-.theme-dark .chat-msg-author {
-  color: rgba(255, 255, 255, 0.45);
+  content: "~";
+  margin-right: 3px;
 }
 
 .chat-msg-bubble {
-  display: inline-block;
+  position: relative;
+  display: block;
   max-width: 100%;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.5;
+  padding: 6px 7px 8px 9px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.4;
   word-break: break-word;
   white-space: pre-wrap;
+  box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13);
+  color: var(--chat-text, rgba(0, 0, 0, 0.88));
 }
 
 .chat-msg-bubble.mine {
-  background: #1677ff;
-  color: #fff;
-  border-radius: 10px 10px 2px 10px;
+  background: var(--chat-bubble-mine, #e6f4ff);
 }
 
-.theme-light .chat-msg-bubble.theirs {
-  background: rgba(0, 0, 0, 0.04);
-  color: rgba(0, 0, 0, 0.88);
-  border-radius: 10px 10px 10px 2px;
+.chat-msg-bubble.theirs {
+  background: var(--chat-bubble-theirs, #fff);
 }
 
-.theme-dark .chat-msg-bubble.theirs {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.88);
-  border-radius: 10px 10px 10px 2px;
+/* First bubble of a group: squared corner with a WhatsApp tail */
+.chat-msg-row:not(.grouped) .chat-msg-bubble.theirs {
+  border-top-left-radius: 0;
 }
 
-.chat-msg-bubble.mine .mentions {
-  background: rgba(255, 255, 255, 0.25);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.4);
+.chat-msg-row:not(.grouped) .chat-msg-bubble.mine {
+  border-top-right-radius: 0;
+}
+
+.chat-msg-row:not(.grouped) .chat-msg-bubble::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+}
+
+.chat-msg-row:not(.grouped) .chat-msg-bubble.theirs::before {
+  left: -8px;
+  background: var(--chat-bubble-theirs, #fff);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.chat-msg-row:not(.grouped) .chat-msg-bubble.mine::before {
+  right: -8px;
+  background: var(--chat-bubble-mine, #e6f4ff);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+/* Gutter on both sides: room for the tail, bubbles of a group stay aligned */
+.chat-msg-wrapper {
+  margin: 0 8px;
+}
+
+.chat-msg-avatar {
+  width: 28px;
+  flex-shrink: 0;
+}
+
+.chat-msg-bubble.has-attachments {
+  padding-bottom: 24px;
+}
+
+/* Voice clip: even padding, so the player is centred in the bubble, and the
+   message time sits level with the clip length. */
+.chat-msg-bubble.has-voice {
+  padding: 6px 12px 6px 8px;
+}
+
+.chat-msg-bubble.has-voice .chat-msg-media-wrapper {
+  margin-top: 0;
+  overflow: visible;
+}
+
+.chat-msg-bubble.has-voice .chat-msg-meta {
+  right: 12px;
+  bottom: 6px;
+  line-height: 13px;
+}
+
+.chat-msg-content > p:last-child {
+  margin-bottom: 0;
+}
+
+.chat-thread .chat-msg-bubble .mentions {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: var(--chat-accent, #1677ff);
+  font-weight: 500;
+}
+
+/* Time (and edit marker) tucked into the bubble's bottom-right corner; the
+   content's trailing .chat-msg-meta-spacer keeps the last line clear of it. */
+.chat-msg-meta {
+  position: absolute;
+  right: 7px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--chat-text-secondary, rgba(0, 0, 0, 0.45));
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.chat-msg-bubble.mine .chat-msg-meta {
+  color: var(--chat-meta-mine, rgba(0, 0, 0, 0.45));
+}
+
+.chat-msg-meta-spacer {
+  display: inline-block;
+  height: 0;
+  vertical-align: baseline;
+}
+
+.chat-msg-edited {
+  font-style: italic;
 }
 
 .chat-msg-time {
@@ -356,6 +653,14 @@
   border-left: 3px solid rgba(22, 119, 255, 0.9);
 }
 
+.chat-msg-reply-quote[role="button"] {
+  cursor: pointer;
+}
+
+.chat-msg-reply-quote[role="button"]:focus-visible {
+  outline: 2px solid var(--chat-accent, #1677ff);
+}
+
 .theme-light .chat-msg-bubble.theirs .chat-msg-reply-quote {
   background: rgba(0, 0, 0, 0.05);
 }
@@ -365,8 +670,16 @@
 }
 
 .chat-msg-bubble.mine .chat-msg-reply-quote {
-  background: rgba(255, 255, 255, 0.18);
-  border-left-color: rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.06);
+  border-left-color: var(--chat-accent, #1677ff);
+}
+
+.theme-dark .chat-msg-bubble.mine .chat-msg-reply-quote {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.chat-msg-reply-author {
+  color: var(--chat-accent, #1677ff);
 }
 
 .chat-msg-reply-author {
@@ -424,8 +737,12 @@
 }
 
 .chat-msg-bubble.mine .chat-msg-attachment {
-  background-color: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background-color: rgba(0, 0, 0, 0.06);
+  color: var(--chat-accent, #1677ff);
+}
+
+.theme-dark .chat-msg-bubble.mine .chat-msg-attachment {
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
 .chat-msg-attachment-name {
@@ -459,18 +776,11 @@
   background-color: #000;
 }
 
-.chat-msg-media-audio {
-  display: block;
-  width: 280px;
-  max-width: 100%;
-  height: 40px;
-}
-
 /* Voice message waiting to be sent, in the composer */
 .chat-pending-audio {
   flex: 1;
+  width: auto;
   min-width: 0;
-  height: 32px;
 }
 
 .voice-recorder-dot {
@@ -516,4 +826,48 @@
   border-color: #434343 !important;
   color: #ffffff !important;
   opacity: 1 !important;
+}
+
+/* ========== PHONES AND TOUCH (last, so it wins over the rules above) ========== */
+
+@media (max-width: 768px) {
+  .chat-thread .updates-list-container,
+  .updates-list-container {
+    padding: 8px 8px 4px;
+    overscroll-behavior: contain;
+  }
+
+  .chat-msg-row .chat-msg-wrapper {
+    max-width: 84%;
+  }
+
+  .chat-thread .updates-input-container,
+  .updates-input-container {
+    padding: 6px 8px 8px;
+  }
+
+  .chat-thread .updates-edit-container {
+    min-width: 0 !important;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Under 16px, iOS zooms the page when the field gets focus */
+  .chat-thread .custom-mentions-editable {
+    font-size: 16px !important;
+  }
+
+  .chat-composer-pill .chat-attach-btn {
+    min-width: 36px;
+    justify-content: center;
+  }
+
+  .chat-reply-close {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .chat-thread .reaction {
+    padding: 5px 10px;
+  }
 }

@@ -4,7 +4,8 @@
   "tabs": {
     "all": "Të gjitha",
     "projects": "Projekte",
-    "clients": "Klientë"
+    "clients": "Klientë",
+    "unread": "Të palexuara"
   },
   "searchPlaceholder": "Kërko bisedat",
   "searchProjects": "Kërko projektet",
@@ -34,5 +35,9 @@
   "clientChatLockedBody": "Bisedimi me klientët tuaj direkt nga Kutia hyrëse është i disponueshëm në planin Business.",
   "upgradeNow": "Bëj upgrade tani",
   "today": "Sot",
-  "edited": "(e modifikuar)"
+  "edited": "(e modifikuar)",
+  "chats": "Bisedat",
+  "projectChat": "Biseda e projektit",
+  "clientChat": "Biseda me klientin",
+  "back": "Kthehu"
 }

@@ -4,7 +4,8 @@
   "tabs": {
     "all": "Wszystko",
     "projects": "Projekty",
-    "clients": "Klienci"
+    "clients": "Klienci",
+    "unread": "Nieprzeczytane"
   },
   "searchPlaceholder": "Wyszukaj czaty",
   "searchProjects": "Wyszukaj projekty",
@@ -34,5 +35,9 @@
   "clientChatLockedBody": "Czat z klientami bezpośrednio ze skrzynki odbiorczej jest dostępny w planie Biznes.",
   "upgradeNow": "Uaktualnij teraz",
   "today": "Dzisiaj",
-  "edited": "(edytowano)"
+  "edited": "(edytowano)",
+  "chats": "Rozmowy",
+  "projectChat": "Rozmowa projektu",
+  "clientChat": "Rozmowa z klientem",
+  "back": "Wstecz"
 }

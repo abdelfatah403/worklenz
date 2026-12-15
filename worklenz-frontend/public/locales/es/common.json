@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Vista previa de la grabación",
   "login-success": "¡Inicio de sesión exitoso!",
   "login-failed": "Error al iniciar sesión. Por favor verifica tus credenciales e intenta nuevamente.",
   "signup-success": "¡Registro exitoso! Bienvenido a bordo.",
@@ -187,5 +188,12 @@
   "voiceDenied": "Se bloqueó el acceso al micrófono. Permite el micrófono para este sitio e inténtalo de nuevo.",
   "voiceNoDevice": "No se encontró ningún micrófono.",
   "voiceFailed": "No se pudo grabar el mensaje de voz.",
-  "voiceMaxReached": "Se alcanzó la duración máxima ({{minutes}} min). La grabación se detuvo."
+  "voiceMaxReached": "Se alcanzó la duración máxima ({{minutes}} min). La grabación se detuvo.",
+  "voicePause": "Pausar grabación",
+  "voiceResume": "Reanudar grabación",
+  "voiceSend": "Enviar mensaje de voz",
+  "voicePlayerPlay": "Reproducir",
+  "voicePlayerPause": "Pausar",
+  "voicePlayerSeek": "Posición",
+  "voicePlayerSpeed": "Velocidad de reproducción"
 }

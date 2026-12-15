@@ -1,6 +1,11 @@
 {
+  "originalNotAvailable": "Die ursprüngliche Nachricht ist nicht verfügbar",
+  "voiceMessage": "Sprachnachricht",
+  "copySuccess": "Nachricht kopiert",
+  "copyError": "Nachricht konnte nicht kopiert werden",
   "title": "Projekt-Updates",
   "inputPlaceholder": "Geben Sie hier Ihr Update ein... Verwenden Sie @, um Teammitglieder zu erwähnen",
+  "typeMessage": "Nachricht schreiben",
   "addButton": "Senden",
   "cancelButton": "Abbrechen",
   "deleteButton": "Löschen",
@@ -30,6 +35,9 @@
     "hundred": "100"
   },
   "actions": {
+    "copy": "Text kopieren",
+    "react": "Reaktion hinzufügen",
+    "more": "Weitere Aktionen",
     "edit": "Bearbeiten",
     "save": "Speichern",
     "reply": "Antworten",
@@ -59,5 +67,11 @@
   "editError": "Kommentar konnte nicht bearbeitet werden",
   "writeComment": "Schreiben Sie einen Kommentar...",
   "pressCmdEnterToSubmit": "Drücken Sie Strg+Eingabe (oder Cmd+Eingabe) zum Absenden",
-  "attachmentTooLarge": "Die Datei ist zu groß. Die maximale Größe beträgt {{max}}."
+  "attachmentTooLarge": "Die Datei ist zu groß. Die maximale Größe beträgt {{max}}.",
+  "emojiButton": "Emojis",
+  "emojiGroups": {
+    "smileys": "Gesichter",
+    "gestures": "Gesten",
+    "objects": "Objekte"
+  }
 }

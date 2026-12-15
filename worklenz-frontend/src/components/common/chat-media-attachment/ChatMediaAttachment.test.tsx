@@ -32,7 +32,9 @@ describe('ChatMediaAttachment audio', () => {
     const audio = container.querySelector('audio');
     expect(audio).not.toBeNull();
     expect(audio?.getAttribute('src')).toBe('https://files.example/voice-message-20261208-150509.webm');
-    expect(audio?.hasAttribute('controls')).toBe(true);
+    // Custom player: the native element is hidden, our own play button drives it.
+    expect(audio?.hasAttribute('controls')).toBe(false);
+    expect(container.querySelector('.voice-player-toggle')).not.toBeNull();
     expect(container.querySelector('video')).toBeNull();
   });
 

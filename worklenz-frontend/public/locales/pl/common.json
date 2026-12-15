@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Podgląd nagrania",
   "login-success": "Zaloguj się pomyślnie!",
   "login-failed": "Logowanie nie powiodło się. Sprawdź swoje dane uwierzytelniające i spróbuj ponownie.",
   "signup-success": "Rejestracja powiodła się! Witamy na pokładzie.",
@@ -191,5 +192,12 @@
   "voiceDenied": "Dostęp do mikrofonu został zablokowany. Zezwól tej witrynie na użycie mikrofonu i spróbuj ponownie.",
   "voiceNoDevice": "Nie znaleziono mikrofonu.",
   "voiceFailed": "Nie udało się nagrać wiadomości głosowej.",
-  "voiceMaxReached": "Osiągnięto maksymalną długość ({{minutes}} min). Nagrywanie zostało zatrzymane."
+  "voiceMaxReached": "Osiągnięto maksymalną długość ({{minutes}} min). Nagrywanie zostało zatrzymane.",
+  "voicePause": "Wstrzymaj nagrywanie",
+  "voiceResume": "Wznów nagrywanie",
+  "voiceSend": "Wyślij wiadomość głosową",
+  "voicePlayerPlay": "Odtwórz",
+  "voicePlayerPause": "Wstrzymaj",
+  "voicePlayerSeek": "Pozycja",
+  "voicePlayerSpeed": "Prędkość odtwarzania"
 }

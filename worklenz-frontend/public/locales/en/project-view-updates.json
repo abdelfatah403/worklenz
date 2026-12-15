@@ -1,6 +1,11 @@
 {
+  "originalNotAvailable": "The original message is not available",
+  "voiceMessage": "Voice message",
+  "copySuccess": "Message copied",
+  "copyError": "Could not copy the message",
   "title": "Project Updates",
   "inputPlaceholder": "Type your update here... Use @ to mention team members",
+  "typeMessage": "Type a message",
   "addButton": "Send",
   "cancelButton": "Cancel",
   "deleteButton": "Delete",
@@ -30,6 +35,9 @@
     "hundred": "100"
   },
   "actions": {
+    "copy": "Copy text",
+    "react": "Add reaction",
+    "more": "More actions",
     "edit": "Edit",
     "save": "Save",
     "reply": "Reply",
@@ -59,5 +67,11 @@
   "editSuccess": "Comment updated successfully",
   "editError": "Failed to edit comment",
   "writeComment": "Write a comment...",
-  "pressCmdEnterToSubmit": "Press Ctrl+Enter (or Cmd+Enter) to submit"
+  "pressCmdEnterToSubmit": "Press Ctrl+Enter (or Cmd+Enter) to submit",
+  "emojiButton": "Emoji",
+  "emojiGroups": {
+    "smileys": "Smileys",
+    "gestures": "Gestures",
+    "objects": "Objects"
+  }
 }

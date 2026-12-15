@@ -1,12 +1,16 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Flex, Tooltip, Typography } from '@/shared/antd-imports';
-import { ArrowLeftOutlined, PushpinFilled, PushpinOutlined } from '@ant-design/icons';
+import { Typography } from '@/shared/antd-imports';
+import {
+  ArrowLeftOutlined,
+  MessageOutlined,
+  PushpinFilled,
+  PushpinOutlined,
+} from '@ant-design/icons';
 import ChatBox from '@/pages/client-portal/chats/chat-container/chat-box/chat-box';
 import ProjectViewUpdates from '@/pages/projects/project-view-1/updates/project-view-updates';
-import { useAppSelector } from '@/hooks/useAppSelector';
-import { themeWiseColor } from '@utils/themeWiseColor';
 import { InboxConversation } from '../hooks/useInboxConversations';
+import { ConversationAvatar } from './ConversationListItem';
 
 interface InboxThreadPanelProps {
   selected: InboxConversation | null;
@@ -26,21 +30,13 @@ const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
   onBack,
 }) => {
   const { t } = useTranslation('home-inbox');
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const border = themeWiseColor('#e8e8e8', '#303030', themeMode);
 
   const backButton = onBack && (
     <button
+      type="button"
+      className="wl-chat__icon-btn"
       onClick={onBack}
-      style={{
-        border: 'none',
-        background: 'transparent',
-        cursor: 'pointer',
-        fontSize: 16,
-        display: 'flex',
-        alignItems: 'center',
-        flexShrink: 0,
-      }}
+      aria-label={t('back', { defaultValue: 'Back' })}
     >
       <ArrowLeftOutlined />
     </button>
@@ -48,74 +44,53 @@ const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
 
   if (!selected) {
     return (
-      <Flex vertical style={{ flex: 1, minHeight: 0 }}>
-        {onBack && (
-          <Flex
-            align="center"
-            gap={8}
-            style={{ padding: '10px 16px', borderBottom: `1px solid ${border}`, flexShrink: 0 }}
-          >
-            {backButton}
-          </Flex>
-        )}
-        <Flex align="center" justify="center" style={{ flex: 1 }}>
+      <div className="wl-chat">
+        {onBack && <div className="wl-chat__header">{backButton}</div>}
+        <div className="wl-chat__empty">
+          <MessageOutlined style={{ fontSize: 56, opacity: 0.25 }} />
+          <Typography.Text strong style={{ fontSize: 20, opacity: 0.75 }}>
+            {t('title', { defaultValue: 'Inbox' })}
+          </Typography.Text>
           <Typography.Text type="secondary">
             {t('selectConversation', { defaultValue: 'Select a conversation to view messages' })}
           </Typography.Text>
-        </Flex>
-      </Flex>
+        </div>
+      </div>
     );
   }
 
   if (selected.category === 'client') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div className="wl-chat">
         <ChatBox openedChat={selected} onBack={onBack} />
       </div>
     );
   }
 
+  const pinnedLabel = t('pinnedMessages', { defaultValue: 'Pinned messages' });
+
   return (
-    <>
-      <Flex
-        align="center"
-        justify="space-between"
-        style={{
-          padding: '12px 16px',
-          borderBottom: `1px solid ${border}`,
-        }}
-      >
-        <Flex align="center" gap={8} style={{ minWidth: 0 }}>
-          {backButton}
-          <span
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              flexShrink: 0,
-              background: selected.colorCode || '#1677ff',
-            }}
-          />
-          <Typography.Text strong style={{ fontSize: 14 }} ellipsis>
-            {selected.name}
-          </Typography.Text>
-        </Flex>
-        <Tooltip title={t('pinnedMessages', { defaultValue: 'Pinned messages' })}>
-          <button
-            onClick={onTogglePinnedPanel}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              cursor: 'pointer',
-              fontSize: 15,
-              color: pinnedPanelOpen ? '#1677ff' : undefined,
-            }}
-          >
-            {pinnedPanelOpen ? <PushpinFilled /> : <PushpinOutlined />}
-          </button>
-        </Tooltip>
-      </Flex>
-      <div style={{ flex: 1, minHeight: 0 }}>
+    <div className="wl-chat">
+      <div className="wl-chat__header">
+        {backButton}
+        <ConversationAvatar conversation={selected} size={40} />
+        <div className="wl-chat__header-body">
+          <div className="wl-chat__name">{selected.name}</div>
+          <div className="wl-chat__subtitle">
+            {t('projectChat', { defaultValue: 'Project chat' })}
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`wl-chat__icon-btn${pinnedPanelOpen ? ' wl-chat__icon-btn--active' : ''}`}
+          onClick={onTogglePinnedPanel}
+          aria-label={pinnedLabel}
+          title={pinnedLabel}
+        >
+          {pinnedPanelOpen ? <PushpinFilled /> : <PushpinOutlined />}
+        </button>
+      </div>
+      <div className="wl-chat__thread">
         <ProjectViewUpdates
           key={selected.id}
           projectId={selected.id}
@@ -123,7 +98,7 @@ const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
           fullHeight
         />
       </div>
-    </>
+    </div>
   );
 };
 

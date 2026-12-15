@@ -41,7 +41,6 @@ export async function uploadBuffer(buffer: Buffer, type: string, location: strin
       Key: location,
       // Content of the new object.
       Body: buffer,
-      ContentEncoding: "base64",
       ContentType: type
     };
 

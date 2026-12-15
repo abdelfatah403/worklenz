@@ -2,6 +2,7 @@ import React from 'react';
 import { Image } from '@/shared/antd-imports';
 import { PaperClipOutlined } from '@ant-design/icons';
 import { isVoiceMessageName } from '@/utils/voice-recording';
+import VoiceMessagePlayer from '@/components/common/voice-message-player/VoiceMessagePlayer';
 
 const IMAGE_EXTENSIONS = new Set([
   'jpg',
@@ -61,6 +62,9 @@ export interface ChatMediaAttachmentProps {
   name?: string | null;
   type?: string | null;
   fallbackLabel: string;
+  /** Sender of the message, shown beside a voice clip. */
+  avatarUrl?: string | null;
+  avatarName?: string | null;
 }
 
 export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
@@ -68,6 +72,8 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
   name,
   type,
   fallbackLabel,
+  avatarUrl,
+  avatarName,
 }) => {
   const displayName = name || fallbackLabel;
   const isImage = isImageAttachment(type, name || url);
@@ -97,11 +103,11 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
   if (isAudio) {
     return (
       <div className="chat-msg-media-wrapper">
-        <audio
+        <VoiceMessagePlayer
           src={url}
-          controls
-          preload="metadata"
-          aria-label={displayName}
+          label={displayName}
+          avatarUrl={avatarUrl}
+          avatarName={avatarName}
           className="chat-msg-media-audio"
         />
       </div>
@@ -124,12 +130,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
   }
 
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="chat-msg-attachment"
-    >
+    <a href={url} target="_blank" rel="noopener noreferrer" className="chat-msg-attachment">
       <PaperClipOutlined />
       <span className="chat-msg-attachment-name">{displayName}</span>
     </a>

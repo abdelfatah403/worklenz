@@ -1,73 +1,116 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Flex, Input, Spin, Typography } from '@/shared/antd-imports';
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
-import { useAppSelector } from '@/hooks/useAppSelector';
-import { themeWiseColor } from '@utils/themeWiseColor';
+import { Button, Input, Skeleton, Tooltip, Typography } from '@/shared/antd-imports';
+import { LockOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { InboxConversation } from '../hooks/useInboxConversations';
 import ConversationListItem from './ConversationListItem';
 
-interface ConversationListProps {
+export interface ConversationFilter<K extends string = string> {
+  key: K;
+  label: string;
+  badge: number;
+  locked?: boolean;
+}
+
+interface ConversationListProps<K extends string> {
   conversations: InboxConversation[];
   selectedId: string | null;
   pinnedIds: string[];
   loading: boolean;
   search: string;
+  filters: ConversationFilter<K>[];
+  activeFilter: K;
   showCategoryTag?: boolean;
+  onFilterChange: (key: K) => void;
   onSearchChange: (value: string) => void;
   onSelect: (conversation: InboxConversation) => void;
   onTogglePin: (conversationId: string) => void;
   onNewChat: () => void;
 }
 
-const ConversationList: React.FC<ConversationListProps> = ({
+const ConversationList = <K extends string>({
   conversations,
   selectedId,
   pinnedIds,
   loading,
   search,
+  filters,
+  activeFilter,
   showCategoryTag,
+  onFilterChange,
   onSearchChange,
   onSelect,
   onTogglePin,
   onNewChat,
-}) => {
+}: ConversationListProps<K>) => {
   const { t } = useTranslation('home-inbox');
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const newChatLabel = t('newChat', { defaultValue: 'New chat' });
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Flex gap={6} style={{ flexShrink: 0, padding: '4px 10px 10px' }}>
+    <>
+      <div className="wl-inbox__header">
+        <h2 className="wl-inbox__title">{t('chats', { defaultValue: 'Chats' })}</h2>
+        <Tooltip title={newChatLabel}>
+          <Button
+            type="text"
+            shape="circle"
+            icon={<PlusOutlined />}
+            aria-label={newChatLabel}
+            onClick={onNewChat}
+          />
+        </Tooltip>
+      </div>
+
+      <div className="wl-inbox__search">
         <Input
           placeholder={t('searchPlaceholder', { defaultValue: 'Search chats' })}
-          prefix={
-            <SearchOutlined style={{ color: themeWiseColor('#bfbfbf', '#6b6b6b', themeMode) }} />
-          }
+          prefix={<SearchOutlined style={{ opacity: 0.45 }} />}
           value={search}
           onChange={e => onSearchChange(e.target.value)}
           allowClear
-          size="small"
-          style={{
-            borderRadius: 8,
-            backgroundColor: themeWiseColor('#fafafa', '#1f1f1f', themeMode),
-          }}
+          variant="filled"
+          style={{ borderRadius: 999 }}
         />
-        <Button
-          size="small"
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={onNewChat}
-          title={t('newChat', { defaultValue: 'New chat' })}
-        />
-      </Flex>
+      </div>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div className="wl-inbox__filters" role="group">
+        {filters.map(filter => {
+          const chip = (
+            <button
+              key={filter.key}
+              type="button"
+              className={`wl-inbox__chip${activeFilter === filter.key ? ' wl-inbox__chip--active' : ''}`}
+              aria-pressed={activeFilter === filter.key}
+              onClick={() => onFilterChange(filter.key)}
+            >
+              {filter.label}
+              {filter.locked && <LockOutlined style={{ fontSize: 10 }} />}
+              {filter.badge > 0 && <span className="wl-inbox__chip-count">{filter.badge}</span>}
+            </button>
+          );
+          return filter.locked ? (
+            <Tooltip
+              key={filter.key}
+              title={t('clientsLockedTooltip', { defaultValue: 'Available on the Business plan' })}
+            >
+              {chip}
+            </Tooltip>
+          ) : (
+            chip
+          );
+        })}
+      </div>
+
+      <div className="wl-inbox__list">
         {loading ? (
-          <Flex align="center" justify="center" style={{ padding: 24 }}>
-            <Spin />
-          </Flex>
+          [0, 1, 2, 3, 4].map(index => (
+            <div key={index} className="wl-inbox__skeleton">
+              <Skeleton.Avatar active size={48} />
+              <Skeleton active title={false} paragraph={{ rows: 2, width: ['60%', '90%'] }} />
+            </div>
+          ))
         ) : conversations.length === 0 ? (
-          <Flex vertical align="center" justify="center" gap={10} style={{ padding: 24, textAlign: 'center' }}>
+          <div className="wl-inbox__empty">
             {search ? (
               <>
                 <Typography.Text type="secondary">
@@ -88,11 +131,11 @@ const ConversationList: React.FC<ConversationListProps> = ({
                   })}
                 </Typography.Text>
                 <Button size="small" type="primary" icon={<PlusOutlined />} onClick={onNewChat}>
-                  {t('newChat', { defaultValue: 'New chat' })}
+                  {newChatLabel}
                 </Button>
               </>
             )}
-          </Flex>
+          </div>
         ) : (
           conversations.map(conversation => (
             <ConversationListItem
@@ -107,7 +150,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
           ))
         )}
       </div>
-    </div>
+    </>
   );
 };
 

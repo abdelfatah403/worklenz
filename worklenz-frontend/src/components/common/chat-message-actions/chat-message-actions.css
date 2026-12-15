@@ -1,0 +1,293 @@
+/* Round react / reply buttons beside the bubble. The side padding bridges the
+   gap, so the pointer can travel from the bubble into them. */
+.chat-actions-side {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 0.12s ease;
+}
+
+.chat-msg-row.theirs .chat-actions-side {
+  left: 100%;
+  padding-left: 10px;
+}
+
+.chat-msg-row.mine .chat-actions-side {
+  right: 100%;
+  padding-right: 10px;
+}
+
+.chat-msg-wrapper:hover > .chat-actions-side,
+.chat-actions-side:focus-within,
+.chat-actions-side.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-actions-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--chat-actions-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  color: var(--chat-actions-icon);
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+
+.chat-actions-btn:hover,
+.chat-actions-btn:focus-visible {
+  color: var(--chat-accent, #1677ff);
+  outline: none;
+}
+
+/* Chevron in the bubble's corner, fading the text under it into the bubble */
+.chat-actions-chevron {
+  --chevron-bg: var(--chat-bubble-theirs, #fff);
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 44px;
+  height: 26px;
+  padding: 0 5px 0 0;
+  border: none;
+  border-radius: 0 7px 0 0;
+  background: linear-gradient(to right, transparent, var(--chevron-bg) 45%);
+  color: var(--chat-text-secondary, #667781);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.chat-msg-row.mine .chat-actions-chevron {
+  --chevron-bg: var(--chat-bubble-mine, #d3e5ff);
+}
+
+.chat-msg-wrapper:hover > .chat-actions-chevron,
+.chat-actions-chevron:focus-visible,
+.chat-actions-chevron.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-actions-chevron:hover,
+.chat-actions-chevron:focus-visible {
+  color: var(--chat-text, #111b21);
+  outline: none;
+}
+
+/* Popup: a reaction strip floating above the menu card */
+.chat-actions-popup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.chat-actions-reactions {
+  display: flex;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 24px;
+  background: var(--chat-actions-bg);
+  box-shadow: var(--chat-actions-shadow);
+}
+
+.chat-actions-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.chat-actions-emoji:hover,
+.chat-actions-emoji:focus-visible {
+  transform: scale(1.22);
+  outline: none;
+}
+
+.chat-actions-emoji[aria-pressed="true"] {
+  background: var(--chat-actions-active);
+}
+
+.chat-actions-card {
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--chat-actions-bg);
+  box-shadow: var(--chat-actions-shadow);
+}
+
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--chat-actions-text);
+  font-size: 14px;
+}
+
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item-icon {
+  flex-shrink: 0;
+  margin-inline-end: 14px;
+  color: var(--chat-actions-icon);
+}
+
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item:hover,
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item-active {
+  background: var(--chat-actions-hover);
+}
+
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item-danger,
+.chat-actions-popup
+  .chat-actions-card
+  .ant-dropdown-menu
+  .ant-dropdown-menu-item-danger
+  .ant-dropdown-menu-item-icon {
+  color: var(--chat-actions-danger);
+}
+
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item-danger:hover,
+.chat-actions-popup
+  .chat-actions-card
+  .ant-dropdown-menu
+  .ant-dropdown-menu-item-danger.ant-dropdown-menu-item-active {
+  background: var(--chat-actions-danger-bg);
+}
+
+.chat-actions-popup .chat-actions-card .ant-dropdown-menu .ant-dropdown-menu-item-divider {
+  margin: 6px 4px;
+}
+
+/* Reply arrow uncovered as the bubble is swiped right (--swipe: 0..1) */
+.chat-actions-swipe-hint {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--chat-actions-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  color: var(--chat-accent, #1677ff);
+  opacity: var(--swipe, 0);
+  transform: translateY(-50%) scale(calc(0.6 + 0.4 * var(--swipe, 0)));
+  pointer-events: none;
+}
+
+/* Long-press bottom sheet */
+.chat-actions-sheet .ant-drawer-content {
+  border-radius: 18px 18px 0 0;
+}
+
+.chat-actions-sheet-grip {
+  width: 36px;
+  height: 4px;
+  margin: 10px auto 12px;
+  border-radius: 2px;
+  background: var(--chat-actions-hover);
+}
+
+.chat-actions-sheet .chat-actions-reactions {
+  justify-content: space-between;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0 12px 12px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--chat-actions-border);
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-actions-sheet .chat-actions-emoji {
+  flex: 0 1 44px;
+  min-width: 0;
+  height: 44px;
+  font-size: 27px;
+}
+
+.chat-actions-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  height: 52px;
+  padding: 0 22px;
+  border: none;
+  background: transparent;
+  color: var(--chat-actions-text);
+  font-size: 16px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chat-actions-sheet-item:last-child {
+  margin-bottom: 10px;
+}
+
+.chat-actions-sheet-item svg {
+  flex-shrink: 0;
+  color: var(--chat-actions-icon);
+}
+
+.chat-actions-sheet-item:active,
+.chat-actions-sheet-item:focus-visible {
+  background: var(--chat-actions-hover);
+  outline: none;
+}
+
+.chat-actions-sheet-item.is-danger,
+.chat-actions-sheet-item.is-danger svg {
+  color: var(--chat-actions-danger);
+}
+
+/* Phones: no room beside the bubble; swipe, hold and the chevron cover it */
+@media (max-width: 768px), (pointer: coarse) {
+  .chat-actions-side {
+    display: none;
+  }
+}
+
+/* Touch: the bubble owns sideways drags and press-and-hold, so text selection
+   and the iOS callout must not start (the sheet offers "Copy text"). */
+@media (pointer: coarse) {
+  .chat-thread .chat-msg-bubble {
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-actions-side,
+  .chat-actions-chevron,
+  .chat-actions-emoji {
+    transition: none;
+  }
+}

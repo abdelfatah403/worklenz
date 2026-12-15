@@ -4,7 +4,8 @@
   "tabs": {
     "all": "Todos",
     "projects": "Projetos",
-    "clients": "Clientes"
+    "clients": "Clientes",
+    "unread": "Não lidas"
   },
   "searchPlaceholder": "Pesquisar conversas",
   "searchProjects": "Pesquisar projetos",
@@ -34,5 +35,9 @@
   "clientChatLockedBody": "Conversar com seus clientes diretamente pela Caixa de entrada está disponível no plano Business.",
   "upgradeNow": "Fazer upgrade agora",
   "today": "Hoje",
-  "edited": "(editado)"
+  "edited": "(editado)",
+  "chats": "Conversas",
+  "projectChat": "Conversa do projeto",
+  "clientChat": "Conversa com o cliente",
+  "back": "Voltar"
 }

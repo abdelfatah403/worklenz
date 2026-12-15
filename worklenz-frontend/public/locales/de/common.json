@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Aufnahmevorschau",
   "login-success": "Anmeldung erfolgreich!",
   "login-failed": "Anmeldung fehlgeschlagen. Bitte überprüfen Sie Ihre Anmeldedaten und versuchen Sie es erneut.",
   "signup-success": "Registrierung erfolgreich! Willkommen an Bord.",
@@ -187,5 +188,12 @@
   "voiceDenied": "Der Zugriff auf das Mikrofon wurde blockiert. Erlaube das Mikrofon für diese Seite und versuche es erneut.",
   "voiceNoDevice": "Es wurde kein Mikrofon gefunden.",
   "voiceFailed": "Die Sprachnachricht konnte nicht aufgenommen werden.",
-  "voiceMaxReached": "Maximale Länge erreicht ({{minutes}} Min.). Die Aufnahme wurde beendet."
+  "voiceMaxReached": "Maximale Länge erreicht ({{minutes}} Min.). Die Aufnahme wurde beendet.",
+  "voicePause": "Aufnahme pausieren",
+  "voiceResume": "Aufnahme fortsetzen",
+  "voiceSend": "Sprachnachricht senden",
+  "voicePlayerPlay": "Abspielen",
+  "voicePlayerPause": "Pausieren",
+  "voicePlayerSeek": "Position",
+  "voicePlayerSpeed": "Wiedergabegeschwindigkeit"
 }

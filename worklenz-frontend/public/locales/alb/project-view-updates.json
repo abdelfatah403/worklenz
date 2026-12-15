@@ -1,6 +1,11 @@
 {
+  "originalNotAvailable": "Mesazhi origjinal nuk është i disponueshëm",
+  "voiceMessage": "Mesazh zanor",
+  "copySuccess": "Mesazhi u kopjua",
+  "copyError": "Mesazhi nuk mund të kopjohej",
   "title": "Përditësimet e Projektit",
   "inputPlaceholder": "Shkruani përditësimin tuaj këtu... Përdorni @ për të përmendur anëtarët e ekipit",
+  "typeMessage": "Shkruaj një mesazh",
   "addButton": "Dërgo",
   "cancelButton": "Anulo",
   "deleteButton": "Fshi",
@@ -30,6 +35,9 @@
     "hundred": "100"
   },
   "actions": {
+    "copy": "Kopjo tekstin",
+    "react": "Shto reagim",
+    "more": "Më shumë veprime",
     "edit": "Redakto",
     "save": "Ruaj",
     "reply": "Përgjigju",
@@ -59,5 +67,11 @@
   "editError": "Redaktimi i komentit dështoi",
   "writeComment": "Shkruani një koment...",
   "pressCmdEnterToSubmit": "Shtypni Ctrl+Enter (ose Cmd+Enter) për të dërguar",
-  "attachmentTooLarge": "Skedari është shumë i madh. Madhësia maksimale është {{max}}."
+  "attachmentTooLarge": "Skedari është shumë i madh. Madhësia maksimale është {{max}}.",
+  "emojiButton": "Emotikonë",
+  "emojiGroups": {
+    "smileys": "Fytyra",
+    "gestures": "Gjeste",
+    "objects": "Objekte"
+  }
 }

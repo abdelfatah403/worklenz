@@ -1,0 +1,409 @@
+/* Inbox: WhatsApp Web style two-pane chat. Colours come from Ant tokens via
+   CSS variables set on .wl-inbox (HomeInboxView.tsx). */
+
+.wl-inbox {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--inbox-bg);
+}
+
+.wl-inbox__sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 400px;
+  max-width: 45%;
+  min-height: 0;
+  border-right: 1px solid var(--inbox-border);
+  background: var(--inbox-panel);
+}
+
+.wl-inbox__sidebar--full {
+  width: 100%;
+  max-width: none;
+  border-right: none;
+}
+
+.wl-inbox__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.wl-inbox__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: 60px;
+  padding: 0 16px;
+  background: var(--inbox-header);
+}
+
+.wl-inbox__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--inbox-text);
+}
+
+.wl-inbox__search {
+  flex-shrink: 0;
+  padding: 8px 12px 6px;
+}
+
+.wl-inbox__filters {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 2px 12px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wl-inbox__filters::-webkit-scrollbar {
+  display: none;
+}
+
+.wl-inbox__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 3px 11px;
+  border: 1px solid var(--inbox-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--inbox-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.wl-inbox__chip:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-inbox__chip--active {
+  border-color: var(--inbox-accent);
+  background: var(--inbox-accent-bg);
+  color: var(--inbox-accent);
+  font-weight: 500;
+}
+
+.wl-inbox__chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--inbox-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wl-inbox__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wl-inbox__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.wl-inbox__skeleton {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+/* Conversation row */
+.wl-conv {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.wl-conv:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-conv--active,
+.wl-conv--active:hover {
+  background: var(--inbox-active);
+}
+
+.wl-conv__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.wl-conv__body {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--inbox-border);
+}
+
+.wl-conv:last-child .wl-conv__body {
+  border-bottom-color: transparent;
+}
+
+.wl-conv__top,
+.wl-conv__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wl-conv__bottom {
+  margin-top: 3px;
+}
+
+.wl-conv__name {
+  overflow: hidden;
+  color: var(--inbox-text);
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-conv__time {
+  flex-shrink: 0;
+  color: var(--inbox-text-secondary);
+  font-size: 12px;
+}
+
+.wl-conv--unread .wl-conv__time {
+  color: var(--inbox-accent);
+  font-weight: 600;
+}
+
+.wl-conv__preview {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--inbox-text-secondary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-conv--unread .wl-conv__preview {
+  color: var(--inbox-text);
+  font-weight: 500;
+}
+
+.wl-conv__author {
+  margin-right: 4px;
+  opacity: 0.85;
+}
+
+.wl-conv__badges {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.wl-conv__tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--inbox-hover);
+  color: var(--inbox-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.wl-conv__unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--inbox-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wl-conv__pin {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--inbox-text-secondary);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.wl-conv:hover .wl-conv__pin,
+.wl-conv__pin--pinned {
+  opacity: 1;
+}
+
+.wl-conv__pin--pinned {
+  color: var(--inbox-accent);
+}
+
+/* Thread pane */
+.wl-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  /* same base as the list pane, so both headers take the same tint */
+  background: var(--inbox-panel);
+}
+
+.wl-chat__header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  height: 60px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--inbox-border);
+  background: var(--inbox-header);
+}
+
+.wl-chat__header-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wl-chat__name {
+  overflow: hidden;
+  color: var(--inbox-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-chat__subtitle {
+  color: var(--inbox-text-secondary);
+  font-size: 12px;
+}
+
+.wl-chat__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--inbox-text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.wl-chat__icon-btn:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-chat__icon-btn--active {
+  color: var(--inbox-accent);
+}
+
+.wl-chat__thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.wl-chat__empty {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  border-bottom: 6px solid var(--inbox-accent);
+  background: var(--inbox-bg);
+  text-align: center;
+}
+
+/* Phones: one pane at a time (HomeInboxView), tighter spacing */
+@media (max-width: 768px) {
+  .wl-inbox__header {
+    height: 56px;
+    padding: 0 12px;
+  }
+
+  .wl-inbox__search {
+    padding: 6px 10px;
+  }
+
+  .wl-inbox__filters {
+    padding: 4px 10px 8px;
+  }
+
+  .wl-conv {
+    padding: 0 12px;
+  }
+
+  .wl-conv__avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .wl-chat__header {
+    height: 56px;
+    padding: 0 8px;
+  }
+}
+
+/* Phone: an open chat takes the whole screen (portalled to body). It stays
+   below the 1000+ layers Ant uses for drawers, menus and dialogs. */
+.wl-inbox--phone-chat {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 999;
+  height: 100dvh;
+}

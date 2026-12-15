@@ -1,6 +1,11 @@
 {
+  "originalNotAvailable": "Le message d'origine n'est pas disponible",
+  "voiceMessage": "Message vocal",
+  "copySuccess": "Message copié",
+  "copyError": "Impossible de copier le message",
   "title": "Mises à jour du projet",
   "inputPlaceholder": "Tapez votre mise à jour ici... Utilisez @ pour mentionner les membres de l'équipe",
+  "typeMessage": "Écrivez un message",
   "addButton": "Envoyer",
   "cancelButton": "Annuler",
   "deleteButton": "Supprimer",
@@ -30,6 +35,9 @@
     "hundred": "100"
   },
   "actions": {
+    "copy": "Copier le texte",
+    "react": "Ajouter une réaction",
+    "more": "Plus d'actions",
     "edit": "Modifier",
     "save": "Enregistrer",
     "reply": "Répondre",
@@ -59,5 +67,11 @@
   "editError": "Échec de la modification du commentaire",
   "writeComment": "Écrire un commentaire...",
   "pressCmdEnterToSubmit": "Appuyez sur Ctrl+Entrée (ou Cmd+Entrée) pour envoyer",
-  "attachmentTooLarge": "Le fichier est trop volumineux. La taille maximale est de {{max}}."
+  "attachmentTooLarge": "Le fichier est trop volumineux. La taille maximale est de {{max}}.",
+  "emojiButton": "Émojis",
+  "emojiGroups": {
+    "smileys": "Visages",
+    "gestures": "Gestes",
+    "objects": "Objets"
+  }
 }

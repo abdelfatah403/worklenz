@@ -20,7 +20,7 @@ let recorders: FakeRecorder[] = [];
 
 class FakeRecorder {
   static isTypeSupported = (type: string) => type.startsWith('audio/webm');
-  state: 'inactive' | 'recording' = 'inactive';
+  state: 'inactive' | 'recording' | 'paused' = 'inactive';
   mimeType: string;
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
@@ -31,6 +31,15 @@ class FakeRecorder {
   }
   start() {
     this.state = 'recording';
+  }
+  pause() {
+    this.state = 'paused';
+  }
+  resume() {
+    this.state = 'recording';
+  }
+  requestData() {
+    this.ondataavailable?.({ data: new Blob(['voice-bytes'], { type: 'audio/webm' }) });
   }
   stop() {
     this.state = 'inactive';
@@ -75,6 +84,24 @@ describe('VoiceRecorderButton', () => {
     expect(file.size).toBeGreaterThan(0);
     expect(stopTrack).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Record a voice message' })).toBeTruthy();
+  });
+
+  it('plays the recording back while paused, then carries on', async () => {
+    const createObjectURL = vi.fn(() => 'blob:preview');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    const { container } = render(<VoiceRecorderButton onRecorded={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record a voice message' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause recording' }));
+
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:preview');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume recording' }));
+    expect(recorders[0].state).toBe('recording');
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
   });
 
   it('discards the recording when cancelled', async () => {

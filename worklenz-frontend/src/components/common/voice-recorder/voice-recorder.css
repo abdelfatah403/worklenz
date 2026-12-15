@@ -1,0 +1,134 @@
+/* Recording bar, WhatsApp style: trash · red dot · timer · live waveform ·
+   pause/resume · send. Colours fall back to the app's neutrals and pick up the
+   chat thread's palette (--chat-*) when rendered inside one. */
+.voice-recorder-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 4px 0 10px;
+  border-radius: 21px;
+  background: var(--chat-input-bg, var(--voice-bar-bg, #f0f2f5));
+  color: var(--chat-text, inherit);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  min-width: 0;
+}
+
+.voice-recorder-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--chat-text-secondary, #8696a0);
+  font-size: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.voice-recorder-icon-btn:hover {
+  color: var(--chat-text, #111b21);
+}
+
+.voice-recorder-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff3b30;
+  flex-shrink: 0;
+  animation: voice-recorder-pulse 1.2s ease-in-out infinite;
+}
+
+.voice-recorder-dot--paused {
+  animation: none;
+  opacity: 0.5;
+}
+
+@keyframes voice-recorder-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-recorder-dot {
+    animation: none;
+  }
+}
+
+.voice-recorder-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  min-width: 38px;
+  flex-shrink: 0;
+}
+
+/* Waveform: newest sample on the right, bars scaled by input volume */
+.voice-recorder-wave {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.voice-recorder-wave-bar {
+  /* Fixed width: a wider bar shows more samples, never fatter ones */
+  flex: 0 0 3px;
+  min-height: 3px;
+  border-radius: 2px;
+  background: var(--chat-text-secondary, #8696a0);
+}
+
+.voice-recorder-wave--paused .voice-recorder-wave-bar {
+  opacity: 0.5;
+}
+
+/* Pause / resume: red ring, as WhatsApp draws it */
+.voice-recorder-pause {
+  width: 34px;
+  height: 34px;
+  border: 2px solid #ff3b30;
+  color: #ff3b30;
+  background: transparent;
+  font-size: 15px;
+}
+
+.voice-recorder-pause:hover {
+  color: #ff3b30;
+  background: rgba(255, 59, 48, 0.1);
+}
+
+/* Paused: the clip so far, playable, with a red mic to carry on recording */
+.voice-recorder-preview {
+  flex: 1;
+  min-width: 0;
+}
+
+.voice-recorder-resume,
+.voice-recorder-resume:hover {
+  color: #ff3b30;
+}
+
+.voice-recorder-resume:hover {
+  background: rgba(255, 59, 48, 0.1);
+}
+
+/* Send: filled accent circle, same size as the composer's send button */
+.voice-recorder-send {
+  width: 40px;
+  height: 40px;
+  color: #fff !important;
+  background: var(--chat-accent, #1677ff);
+  font-size: 18px;
+}
+
+.voice-recorder-send:hover {
+  filter: brightness(1.08);
+}

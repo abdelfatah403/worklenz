@@ -344,7 +344,6 @@ async function uploadBufferToS3(
       Bucket: BUCKET,
       Key: location,
       Body: buffer,
-      ContentEncoding: "base64",
       ContentType: type,
     };
 

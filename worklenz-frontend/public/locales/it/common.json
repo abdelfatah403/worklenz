@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Anteprima della registrazione",
   "login-success": "Accesso effettuato!",
   "login-failed": "Accesso non riuscito. Controlla le credenziali e riprova.",
   "signup-success": "Registrazione completata! Benvenuto.",
@@ -187,5 +188,12 @@
   "voiceDenied": "L’accesso al microfono è stato bloccato. Consenti il microfono per questo sito e riprova.",
   "voiceNoDevice": "Nessun microfono trovato.",
   "voiceFailed": "Impossibile registrare il messaggio vocale.",
-  "voiceMaxReached": "Durata massima raggiunta ({{minutes}} min). La registrazione è stata interrotta."
+  "voiceMaxReached": "Durata massima raggiunta ({{minutes}} min). La registrazione è stata interrotta.",
+  "voicePause": "Metti in pausa la registrazione",
+  "voiceResume": "Riprendi la registrazione",
+  "voiceSend": "Invia messaggio vocale",
+  "voicePlayerPlay": "Riproduci",
+  "voicePlayerPause": "Pausa",
+  "voicePlayerSeek": "Posizione",
+  "voicePlayerSpeed": "Velocità di riproduzione"
 }

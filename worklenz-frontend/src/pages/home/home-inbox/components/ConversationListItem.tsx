@@ -1,20 +1,45 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import { formatDate } from '@/utils/dateUtils';
 import { PushpinFilled, PushpinOutlined } from '@ant-design/icons';
-import { useAppSelector } from '@/hooks/useAppSelector';
-import { themeWiseColor } from '@utils/themeWiseColor';
 import { InboxConversation } from '../hooks/useInboxConversations';
+import { AvatarNamesMap } from '@/shared/constants';
 
-export const formatTime = (timeString?: string, yesterdayLabel = 'Yesterday', language?: string) => {
+export const formatTime = (
+  timeString?: string,
+  yesterdayLabel = 'Yesterday',
+  language?: string
+) => {
   if (!timeString) return '';
   const date = dayjs(timeString);
   if (!date.isValid()) return '';
   const now = dayjs();
   if (date.isSame(now, 'day')) return date.format('HH:mm');
   if (date.isSame(now.subtract(1, 'day'), 'day')) return yesterdayLabel;
-  return formatDate(date, 'ddd', language);
+  if (date.isAfter(now.subtract(6, 'day'), 'day')) return formatDate(date, 'ddd', language);
+  return formatDate(date, 'DD/MM/YYYY', language);
+};
+
+/** Round avatar: the project's colour, or a name-derived colour for client chats. */
+export const ConversationAvatar: React.FC<{
+  conversation: Pick<InboxConversation, 'name' | 'colorCode' | 'category'>;
+  size?: number;
+}> = ({ conversation, size = 48 }) => {
+  const initial = (conversation.name || '').trim().charAt(0).toUpperCase();
+  const background =
+    conversation.category === 'project'
+      ? conversation.colorCode || '#1677ff'
+      : AvatarNamesMap[initial] || '#8c8c8c';
+  return (
+    <span
+      className="wl-conv__avatar"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.38), background }}
+      aria-hidden
+    >
+      {initial}
+    </span>
+  );
 };
 
 interface ConversationListItemProps {
@@ -35,133 +60,79 @@ const ConversationListItem: React.FC<ConversationListItemProps> = ({
   onTogglePin,
 }) => {
   const { t, i18n } = useTranslation('home-inbox');
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const [hovered, setHovered] = useState(false);
-
-  const border = themeWiseColor('#e8e8e8', '#303030', themeMode);
-  const hoverBg = themeWiseColor('rgba(0,0,0,.04)', 'rgba(255,255,255,.06)', themeMode);
-  const textSec = themeWiseColor('rgba(0,0,0,.45)', 'rgba(255,255,255,.45)', themeMode);
-  const tagBg = themeWiseColor('rgba(0,0,0,.06)', 'rgba(255,255,255,.1)', themeMode);
+  const unread = !!conversation.unreadCount;
+  const author = conversation.category === 'project' ? conversation.authorName : undefined;
+  const preview =
+    conversation.lastMessage ||
+    (conversation.category === 'project'
+      ? t('noUpdatesYet', { defaultValue: 'No updates yet' })
+      : t('noMessagesYet', { defaultValue: 'No messages yet' }));
 
   return (
     <div
+      className={['wl-conv', isActive ? 'wl-conv--active' : '', unread ? 'wl-conv--unread' : '']
+        .filter(Boolean)
+        .join(' ')}
+      role="button"
+      tabIndex={0}
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        padding: '12px 14px',
-        cursor: 'pointer',
-        borderBottom: `1px solid ${border}`,
-        background: isActive || hovered ? hoverBg : 'transparent',
-        transition: 'background .1s',
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-        <div
-          style={{
-            fontWeight: 600,
-            fontSize: 13,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            minWidth: 0,
-          }}
-        >
-          {conversation.category === 'project' && (
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                flexShrink: 0,
-                background: conversation.colorCode || '#1677ff',
-              }}
-            />
-          )}
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {conversation.name}
+      <ConversationAvatar conversation={conversation} />
+      <div className="wl-conv__body">
+        <div className="wl-conv__top">
+          <span className="wl-conv__name">{conversation.name}</span>
+          <span className="wl-conv__time">
+            {formatTime(
+              conversation.lastMessageTime,
+              t('yesterday', { defaultValue: 'Yesterday' }),
+              i18n.language
+            )}
           </span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          {showCategoryTag && (
-            <span
-              style={{
-                background: tagBg,
-                color: textSec,
-                borderRadius: 4,
-                fontSize: 10,
-                fontWeight: 600,
-                padding: '1px 6px',
-                lineHeight: '16px',
-                textTransform: 'uppercase',
-                flexShrink: 0,
-              }}
-            >
-              {conversation.category === 'project'
-                ? t('categoryProject', { defaultValue: 'Project' })
-                : t('categoryClient', { defaultValue: 'Client' })}
-            </span>
-          )}
-          {(hovered || isPinned) && (
+        <div className="wl-conv__bottom">
+          <span className="wl-conv__preview">
+            {author && conversation.lastMessage && (
+              <span className="wl-conv__author">{author}:</span>
+            )}
+            <span>{preview}</span>
+          </span>
+          <span className="wl-conv__badges">
+            {showCategoryTag && (
+              <span className="wl-conv__tag">
+                {conversation.category === 'project'
+                  ? t('categoryProject', { defaultValue: 'Project' })
+                  : t('categoryClient', { defaultValue: 'Client' })}
+              </span>
+            )}
             <button
+              type="button"
+              className={`wl-conv__pin${isPinned ? ' wl-conv__pin--pinned' : ''}`}
               onClick={e => {
                 e.stopPropagation();
                 onTogglePin();
               }}
-              title={isPinned ? t('unpinChat', { defaultValue: 'Unpin chat' }) : t('pinChat', { defaultValue: 'Pin chat' })}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                padding: 0,
-                lineHeight: 1,
-                color: isPinned ? '#1677ff' : textSec,
-                fontSize: 12,
-              }}
+              aria-label={
+                isPinned
+                  ? t('unpinChat', { defaultValue: 'Unpin chat' })
+                  : t('pinChat', { defaultValue: 'Pin chat' })
+              }
+              title={
+                isPinned
+                  ? t('unpinChat', { defaultValue: 'Unpin chat' })
+                  : t('pinChat', { defaultValue: 'Pin chat' })
+              }
             >
               {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
             </button>
-          )}
-          {!!conversation.unreadCount && (
-            <span
-              style={{
-                background: '#1677ff',
-                color: '#fff',
-                borderRadius: 10,
-                fontSize: 10,
-                fontWeight: 700,
-                padding: '1px 6px',
-                lineHeight: '16px',
-              }}
-            >
-              {conversation.unreadCount}
-            </span>
-          )}
+            {unread && <span className="wl-conv__unread">{conversation.unreadCount}</span>}
+          </span>
         </div>
-      </div>
-      <div style={{ fontSize: 11, color: textSec, marginTop: 2 }}>
-        {(conversation.category === 'project'
-          ? conversation.authorName || conversation.participants?.[0]
-          : conversation.name) || ''}
-        {conversation.lastMessageTime
-          ? ` · ${formatTime(conversation.lastMessageTime, t('yesterday', { defaultValue: 'Yesterday' }), i18n.language)}`
-          : ''}
-      </div>
-      <div
-        style={{
-          fontSize: 12,
-          color: textSec,
-          marginTop: 3,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          fontWeight: conversation.unreadCount ? 600 : 400,
-        }}
-      >
-        {conversation.lastMessage ||
-          (conversation.category === 'project'
-            ? t('noUpdatesYet', { defaultValue: 'No updates yet' })
-            : t('noMessagesYet', { defaultValue: 'No messages yet' }))}
       </div>
     </div>
   );

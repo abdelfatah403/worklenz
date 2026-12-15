@@ -20,6 +20,8 @@ interface CustomMentionsInputProps {
   filterOption?: (searchText: string, option: MentionOption) => boolean;
   style?: React.CSSProperties;
   onKeyDown?: (e: React.KeyboardEvent) => void;
+  /** Plain Enter breaks the line instead of reaching `onKeyDown` (touch keyboards). */
+  enterInsertsNewline?: boolean;
 }
 
 const escapeHtml = (text: string) => {
@@ -40,6 +42,7 @@ const CustomMentionsInput = ({
   filterOption,
   style,
   onKeyDown,
+  enterInsertsNewline = false,
 }: CustomMentionsInputProps) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [filteredOptions, setFilteredOptions] = useState<MentionOption[]>([]);
@@ -95,14 +98,13 @@ const CustomMentionsInput = ({
     try {
       if (!range.startContainer || !range.endContainer) return false;
       if (!document.contains(editableRef.current)) return false;
-      if (
-        !document.contains(range.startContainer) ||
-        !document.contains(range.endContainer)
-      ) return false;
+      if (!document.contains(range.startContainer) || !document.contains(range.endContainer))
+        return false;
       if (
         !editableRef.current.contains(range.startContainer) ||
         !editableRef.current.contains(range.endContainer)
-      ) return false;
+      )
+        return false;
 
       selection.removeAllRanges();
       selection.addRange(range);
@@ -118,10 +120,8 @@ const CustomMentionsInput = ({
     try {
       const range = selection.getRangeAt(0);
       if (!range.startContainer || !range.endContainer) return null;
-      if (
-        !document.contains(range.startContainer) ||
-        !document.contains(range.endContainer)
-      ) return null;
+      if (!document.contains(range.startContainer) || !document.contains(range.endContainer))
+        return null;
       return range;
     } catch {
       return null;
@@ -138,7 +138,10 @@ const CustomMentionsInput = ({
     if (!text) return '';
 
     if (text.includes('\n') && !text.includes('@')) {
-      return text.split('\n').map(line => escapeHtml(line)).join('<br>');
+      return text
+        .split('\n')
+        .map(line => escapeHtml(line))
+        .join('<br>');
     }
 
     const highlightClass =
@@ -182,9 +185,10 @@ const CustomMentionsInput = ({
       result = before + mentionHtml + after;
     }
 
-    result = result.split('\n').map(part =>
-      part.includes('<span') ? part : escapeHtml(part)
-    ).join('<br>');
+    result = result
+      .split('\n')
+      .map(part => (part.includes('<span') ? part : escapeHtml(part)))
+      .join('<br>');
 
     return result;
   };
@@ -249,7 +253,8 @@ const CustomMentionsInput = ({
           if (
             node.nodeType === Node.ELEMENT_NODE &&
             (node as Element).getAttribute('data-mention') === 'true'
-          ) return NodeFilter.FILTER_ACCEPT;
+          )
+            return NodeFilter.FILTER_ACCEPT;
           return NodeFilter.FILTER_SKIP;
         },
       }
@@ -261,7 +266,7 @@ const CustomMentionsInput = ({
         length +=
           currentNode.nodeType === Node.TEXT_NODE
             ? range.endOffset
-            : currentNode.textContent?.length ?? 0;
+            : (currentNode.textContent?.length ?? 0);
         break;
       }
       length += currentNode.textContent?.length ?? 0;
@@ -281,7 +286,8 @@ const CustomMentionsInput = ({
       if (
         node.nodeType === Node.ELEMENT_NODE &&
         (node as Element).getAttribute('data-mention') === 'true'
-      ) return true;
+      )
+        return true;
       node = node.parentNode!;
     }
 
@@ -413,7 +419,7 @@ const CustomMentionsInput = ({
     }
 
     if (e.key === 'Enter') {
-      if (e.shiftKey) {
+      if (e.shiftKey || e.ctrlKey || e.metaKey || enterInsertsNewline) {
         e.preventDefault();
 
         const selection = window.getSelection();
@@ -599,7 +605,10 @@ const CustomMentionsInput = ({
           if (currentPos + textLength >= offset) {
             const nextSibling = node.nextSibling;
             try {
-              if (nextSibling?.nodeType === Node.TEXT_NODE && nextSibling.textContent?.startsWith(' ')) {
+              if (
+                nextSibling?.nodeType === Node.TEXT_NODE &&
+                nextSibling.textContent?.startsWith(' ')
+              ) {
                 newRange.setStart(nextSibling, 1);
               } else {
                 const spaceNode = document.createTextNode(' ');
@@ -657,7 +666,9 @@ const CustomMentionsInput = ({
       if (!value) {
         isUpdatingRef.current = true;
         editableRef.current.innerHTML = '';
-        setTimeout(() => { isUpdatingRef.current = false; }, 0);
+        setTimeout(() => {
+          isUpdatingRef.current = false;
+        }, 0);
       }
       return;
     }
@@ -677,7 +688,9 @@ const CustomMentionsInput = ({
       restoreCursorPosition(offset);
     }
 
-    setTimeout(() => { isUpdatingRef.current = false; }, 0);
+    setTimeout(() => {
+      isUpdatingRef.current = false;
+    }, 0);
   }, [value, themeMode, options]);
 
   useEffect(() => {

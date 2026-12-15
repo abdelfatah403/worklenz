@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Drawer, Flex, Tooltip, Typography } from '@/shared/antd-imports';
+import { Button, Drawer, Flex, Typography, theme } from '@/shared/antd-imports';
 import { LockOutlined } from '@ant-design/icons';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
-import { themeWiseColor } from '@utils/themeWiseColor';
 import { useAuthService } from '@/hooks/useAuth';
 import { canUseFeature } from '@/utils/subscription-utils';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
@@ -13,21 +13,22 @@ import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useInboxConversations, InboxConversation } from './hooks/useInboxConversations';
-import ConversationList from './components/ConversationList';
+import ConversationList, { ConversationFilter } from './components/ConversationList';
 import InboxThreadPanel from './components/InboxThreadPanel';
 import PinnedMessagesPanel from './components/PinnedMessagesPanel';
 import NewChatModal, { NewChatMode } from './components/NewChatModal';
 import ClientPortalNewChatModal from '@/components/client-portal/NewChatModal';
+import './inbox.css';
 
 export type { InboxCategory, InboxConversation } from './hooks/useInboxConversations';
 
-type InboxTab = 'all' | 'projects' | 'clients';
+type InboxTab = 'all' | 'unread' | 'projects' | 'clients';
 
 const HomeInboxView: React.FC = () => {
   const { t } = useTranslation('home-inbox');
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const { token } = theme.useToken();
   const dispatch = useAppDispatch();
-  const { isDesktop } = useResponsive();
+  const { isDesktop, isMobile } = useResponsive();
   // Below desktop this is a master-detail view — the list and thread can't
   // both fit, so only one pane shows at a time (mirrors Slack/Gmail mobile).
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
@@ -40,8 +41,6 @@ const HomeInboxView: React.FC = () => {
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
   const [startChatClient, setStartChatClient] = useState<{ id: string; name: string } | null>(null);
-
-  const border = themeWiseColor('#e8e8e8', '#303030', themeMode);
 
   // The pinned panel renders as a persistent third column on desktop and a
   // full-screen Drawer on mobile — closing it on breakpoint changes prevents
@@ -96,6 +95,43 @@ const HomeInboxView: React.FC = () => {
     setSearchParams,
   ]);
 
+  // On phones an open chat covers the whole screen, above the app header and
+  // rail. It gets a history entry, so the system back button closes it.
+  const isPhoneChat = isMobile && mobileShowDetail;
+  const phoneChatRef = useRef<HTMLDivElement>(null);
+  const ownsHistoryEntry = isPhoneChat && !targetProjectId; // after the deep link is consumed
+  useEffect(() => {
+    if (!ownsHistoryEntry) return;
+    window.history.pushState({ ...window.history.state, inboxChat: true }, '');
+    const onPopState = () => setMobileShowDetail(false);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [ownsHistoryEntry]);
+
+  const closeMobileChat = () => {
+    if (window.history.state?.inboxChat) window.history.back();
+    else setMobileShowDetail(false);
+  };
+
+  // Fit the visible area, so the composer stays above the on-screen keyboard.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!isPhoneChat || !viewport) return;
+    const fit = () => {
+      const pane = phoneChatRef.current;
+      if (!pane || viewport.scale > 1.01) return; // pinch-zoomed: leave it
+      pane.style.height = `${viewport.height}px`;
+      pane.style.top = `${viewport.offsetTop}px`;
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, [isPhoneChat]);
+
   // Client chat is a Business-plan feature — keep it out of every list (not
   // just the "Clients" tab) so a gated user can't reach it via "All" either.
   const effectiveClientConversations = hasBusinessAccess ? clientConversations : [];
@@ -106,6 +142,7 @@ const HomeInboxView: React.FC = () => {
   const visibleConversations = useMemo(() => {
     if (activeTab === 'projects') return projectConversations;
     if (activeTab === 'clients') return effectiveClientConversations;
+    if (activeTab === 'unread') return effectiveAllConversations.filter(c => (c.unreadCount || 0) > 0);
     return effectiveAllConversations;
   }, [activeTab, effectiveAllConversations, projectConversations, effectiveClientConversations]);
 
@@ -163,174 +200,37 @@ const HomeInboxView: React.FC = () => {
     if (!isDesktop) setMobileShowDetail(true);
   };
 
-  const tabs: { key: InboxTab; label: string; badge: number }[] = [
+  const tabs: ConversationFilter<InboxTab>[] = [
+    { key: 'all', label: t('tabs.all', { defaultValue: 'All' }), badge: 0 },
     {
-      key: 'all',
-      label: t('tabs.all', { defaultValue: 'All' }),
+      key: 'unread',
+      label: t('tabs.unread', { defaultValue: 'Unread' }),
       badge: projectBadge + effectiveClientBadge,
     },
     { key: 'projects', label: t('tabs.projects', { defaultValue: 'Projects' }), badge: projectBadge },
-    { key: 'clients', label: t('tabs.clients', { defaultValue: 'Clients' }), badge: effectiveClientBadge },
+    {
+      key: 'clients',
+      label: t('tabs.clients', { defaultValue: 'Clients' }),
+      badge: effectiveClientBadge,
+      locked: !hasBusinessAccess,
+    },
   ];
 
-  const tabBtn = (tab: { key: InboxTab; label: string; badge: number }, isLast: boolean) => {
-    const isActive = activeTab === tab.key;
-    const isLocked = tab.key === 'clients' && !hasBusinessAccess;
-    const button = (
-      <button
-        key={tab.key}
-        onClick={() => {
-          setActiveTab(tab.key);
-          if (!isDesktop) setMobileShowDetail(false);
-        }}
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 5,
-          padding: '5px 12px',
-          border: 'none',
-          borderRight: isLast ? 'none' : `1px solid ${border}`,
-          cursor: 'pointer',
-          fontSize: 12,
-          fontWeight: 500,
-          background: isActive ? '#1677ff' : 'transparent',
-          color: isActive ? '#fff' : undefined,
-          transition: 'all .15s',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {tab.label}
-        {isLocked && <LockOutlined style={{ fontSize: 10 }} />}
-        {tab.badge > 0 && (
-          <span
-            style={{
-              background: isActive ? 'rgba(255,255,255,.25)' : '#1677ff',
-              color: '#fff',
-              borderRadius: 10,
-              fontSize: 10,
-              fontWeight: 700,
-              padding: '1px 6px',
-              lineHeight: '16px',
-            }}
-          >
-            {tab.badge}
-          </span>
-        )}
-      </button>
-    );
+  const inboxVars = {
+    '--inbox-bg': token.colorBgLayout,
+    '--inbox-panel': token.colorBgContainer,
+    '--inbox-header': token.colorFillQuaternary,
+    '--inbox-border': token.colorBorderSecondary,
+    '--inbox-hover': token.colorFillTertiary,
+    '--inbox-active': token.colorFillSecondary,
+    '--inbox-text': token.colorText,
+    '--inbox-text-secondary': token.colorTextSecondary,
+    '--inbox-accent': token.colorPrimary,
+    '--inbox-accent-bg': token.colorPrimaryBg,
+  } as React.CSSProperties;
 
-    return isLocked ? (
-      <Tooltip
-        key={tab.key}
-        title={t('clientsLockedTooltip', { defaultValue: 'Available on the Business plan' })}
-      >
-        {button}
-      </Tooltip>
-    ) : (
-      button
-    );
-  };
-
-  return (
-    <div
-      style={{
-        padding: 24,
-        height: '100%',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <div style={{ marginBottom: 20, flexShrink: 0 }}>
-        <Typography.Title level={3} style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
-          {t('title', { defaultValue: 'Inbox' })}
-        </Typography.Title>
-        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-          {t('subtitle', { defaultValue: 'All messages across teams & projects' })}
-        </Typography.Text>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: isDesktop ? 'row' : 'column',
-          flex: 1,
-          minHeight: 0,
-          border: `1px solid ${border}`,
-          borderRadius: 10,
-          overflow: 'hidden',
-        }}
-      >
-        {/* Sidebar — on mobile this pane and the chat panel below are mutually
-            exclusive (mobileShowDetail), since a 320px list + thread can't
-            both fit a phone width; only one shows at a time. */}
-        {(isDesktop || !mobileShowDetail) && (
-          <div
-            style={{
-              width: isDesktop ? 320 : '100%',
-              flexShrink: 0,
-              borderRight: isDesktop ? `1px solid ${border}` : 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              minHeight: 0,
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                flexShrink: 0,
-                margin: '8px 10px',
-                display: 'flex',
-                width: 'calc(100% - 20px)',
-                border: `1px solid ${border}`,
-                borderRadius: 7,
-                overflow: 'hidden',
-              }}
-            >
-              {tabs.map((tab, i) => tabBtn(tab, i === tabs.length - 1))}
-            </div>
-
-            {isClientsTabLocked ? (
-              <Flex
-                vertical
-                align="center"
-                justify="center"
-                gap={8}
-                style={{ flex: 1, padding: 24, textAlign: 'center' }}
-              >
-                <LockOutlined style={{ fontSize: 20, color: '#bfbfbf' }} />
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {t('clientChatLockedBody', {
-                    defaultValue:
-                      'Chat with your clients directly from the Inbox is available on the Business plan.',
-                  })}
-                </Typography.Text>
-              </Flex>
-            ) : (
-              <ConversationList
-                conversations={visibleConversations}
-                selectedId={selected?.id || null}
-                pinnedIds={pinnedIds}
-                loading={loading}
-                search={search}
-                showCategoryTag={activeTab === 'all'}
-                onSearchChange={setSearch}
-                onSelect={conversation => {
-                  selectConversation(conversation);
-                  if (!isDesktop) setMobileShowDetail(true);
-                }}
-                onTogglePin={togglePin}
-                onNewChat={() => setNewChatOpen(true)}
-              />
-            )}
-          </div>
-        )}
-
-        {/* Main chat panel */}
-        {(isDesktop || mobileShowDetail) && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+  const chatPane = (
+          <div className="wl-inbox__main">
             {isClientsTabLocked ? (
               <Flex
                 vertical
@@ -359,18 +259,76 @@ const HomeInboxView: React.FC = () => {
                 highlightCommentId={highlightCommentId}
                 pinnedPanelOpen={showPinnedPanel}
                 onTogglePinnedPanel={() => setPinnedPanelOpen(open => !open)}
-                onBack={!isDesktop ? () => setMobileShowDetail(false) : undefined}
+                onBack={!isDesktop ? closeMobileChat : undefined}
+              />
+            )}
+          </div>
+  );
+
+  return (
+    <div className="wl-inbox" style={inboxVars}>
+        {/* Sidebar — on mobile this pane and the chat panel below are mutually
+            exclusive (mobileShowDetail), since a 320px list + thread can't
+            both fit a phone width; only one shows at a time. */}
+        {(isDesktop || !mobileShowDetail) && (
+          <div className={`wl-inbox__sidebar${isDesktop ? '' : ' wl-inbox__sidebar--full'}`}>
+            {isClientsTabLocked ? (
+              <Flex
+                vertical
+                align="center"
+                justify="center"
+                gap={8}
+                style={{ flex: 1, padding: 24, textAlign: 'center' }}
+              >
+                <LockOutlined style={{ fontSize: 20, color: '#bfbfbf' }} />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {t('clientChatLockedBody', {
+                    defaultValue:
+                      'Chat with your clients directly from the Inbox is available on the Business plan.',
+                  })}
+                </Typography.Text>
+              </Flex>
+            ) : (
+              <ConversationList
+                conversations={visibleConversations}
+                selectedId={selected?.id || null}
+                pinnedIds={pinnedIds}
+                loading={loading}
+                search={search}
+                filters={tabs}
+                activeFilter={activeTab}
+                showCategoryTag={activeTab === 'all' || activeTab === 'unread'}
+                onFilterChange={tab => {
+                  setActiveTab(tab);
+                  if (!isDesktop) setMobileShowDetail(false);
+                }}
+                onSearchChange={setSearch}
+                onSelect={conversation => {
+                  selectConversation(conversation);
+                  if (!isDesktop) setMobileShowDetail(true);
+                }}
+                onTogglePin={togglePin}
+                onNewChat={() => setNewChatOpen(true)}
               />
             )}
           </div>
         )}
+
+        {/* Main chat panel */}
+        {isPhoneChat
+          ? createPortal(
+              <div ref={phoneChatRef} className="wl-inbox wl-inbox--phone-chat" style={inboxVars}>
+                {chatPane}
+              </div>,
+              document.body
+            )
+          : (isDesktop || mobileShowDetail) && chatPane}
 
         {/* Pinned messages — a persistent third column on desktop; on mobile
             (no room for a third pane) it becomes a full-screen overlay instead. */}
         {showPinnedPanel && selected && isDesktop && (
           <PinnedMessagesPanel projectId={selected.id} onClose={() => setPinnedPanelOpen(false)} />
         )}
-      </div>
 
       {!isDesktop && (
         <Drawer

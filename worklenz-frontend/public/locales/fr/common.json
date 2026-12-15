@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Aperçu de l'enregistrement",
   "login-success": "Connexion réussie !",
   "login-failed": "La connexion a échoué. Veuillez vérifier vos informations d'identification et réessayer.",
   "signup-success": "Inscription réussie ! Bienvenue à bord.",
@@ -187,5 +188,12 @@
   "voiceDenied": "L’accès au microphone a été bloqué. Autorisez le microphone pour ce site et réessayez.",
   "voiceNoDevice": "Aucun microphone n’a été trouvé.",
   "voiceFailed": "Impossible d’enregistrer le message vocal.",
-  "voiceMaxReached": "Durée maximale atteinte ({{minutes}} min). L’enregistrement a été arrêté."
+  "voiceMaxReached": "Durée maximale atteinte ({{minutes}} min). L’enregistrement a été arrêté.",
+  "voicePause": "Mettre l'enregistrement en pause",
+  "voiceResume": "Reprendre l'enregistrement",
+  "voiceSend": "Envoyer le message vocal",
+  "voicePlayerPlay": "Lire",
+  "voicePlayerPause": "Mettre en pause",
+  "voicePlayerSeek": "Position",
+  "voicePlayerSpeed": "Vitesse de lecture"
 }

@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Parapamje e regjistrimit",
   "login-success": "Hyrja u krye me sukses!",
   "login-failed": "Hyrja dështoi. Ju lutemi kontrolloni kredencialet dhe provoni përsëri.",
   "signup-success": "Regjistrimi u krye me sukses! Mirë se erdhët.",
@@ -187,5 +188,12 @@
   "voiceDenied": "Qasja në mikrofon u bllokua. Lejo mikrofonin për këtë faqe dhe provo sërish.",
   "voiceNoDevice": "Nuk u gjet asnjë mikrofon.",
   "voiceFailed": "Mesazhi zanor nuk u regjistrua.",
-  "voiceMaxReached": "U arrit gjatësia maksimale ({{minutes}} min). Regjistrimi u ndal."
+  "voiceMaxReached": "U arrit gjatësia maksimale ({{minutes}} min). Regjistrimi u ndal.",
+  "voicePause": "Ndalo përkohësisht regjistrimin",
+  "voiceResume": "Vazhdo regjistrimin",
+  "voiceSend": "Dërgo mesazhin zanor",
+  "voicePlayerPlay": "Luaj",
+  "voicePlayerPause": "Pauzë",
+  "voicePlayerSeek": "Pozicioni",
+  "voicePlayerSpeed": "Shpejtësia e luajtjes"
 }

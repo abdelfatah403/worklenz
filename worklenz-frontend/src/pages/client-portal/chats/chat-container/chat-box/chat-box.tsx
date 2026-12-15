@@ -475,7 +475,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
                   <div
                     style={{
                       display: 'flex',
-                      alignItems: 'flex-end',
+                      alignItems: 'flex-start',
                       gap: 8,
                       justifyContent: isMine ? 'flex-end' : 'flex-start',
                     }}

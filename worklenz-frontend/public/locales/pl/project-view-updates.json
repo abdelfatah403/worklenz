@@ -1,6 +1,11 @@
 {
+  "originalNotAvailable": "Oryginalna wiadomość jest niedostępna",
+  "voiceMessage": "Wiadomość głosowa",
+  "copySuccess": "Wiadomość skopiowana",
+  "copyError": "Nie udało się skopiować wiadomości",
   "title": "Aktualizacje projektu",
   "inputPlaceholder": "Wpisz tutaj swoją aktualizację... Użyj @, aby wspomnieć o członkach zespołu",
+  "typeMessage": "Napisz wiadomość",
   "addButton": "Wyślij",
   "cancelButton": "Anuluj",
   "deleteButton": "Usuń",
@@ -30,6 +35,9 @@
     "hundred": "100"
   },
   "actions": {
+    "copy": "Kopiuj tekst",
+    "react": "Dodaj reakcję",
+    "more": "Więcej działań",
     "edit": "Edytuj",
     "save": "Zapisz",
     "reply": "Odpowiedz",
@@ -59,5 +67,11 @@
   "editError": "Nie udało się edytować komentarza",
   "writeComment": "Napisz komentarz...",
   "pressCmdEnterToSubmit": "Naciśnij Ctrl+Enter (lub Cmd+Enter), aby przesłać",
-  "attachmentTooLarge": "Plik jest za duży. Maksymalny rozmiar to {{max}}."
+  "attachmentTooLarge": "Plik jest za duży. Maksymalny rozmiar to {{max}}.",
+  "emojiButton": "Emotikony",
+  "emojiGroups": {
+    "smileys": "Buźki",
+    "gestures": "Gesty",
+    "objects": "Obiekty"
+  }
 }

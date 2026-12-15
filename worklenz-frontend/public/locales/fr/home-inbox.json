@@ -4,7 +4,8 @@
   "tabs": {
     "all": "Tout",
     "projects": "Projets",
-    "clients": "Clientèle"
+    "clients": "Clientèle",
+    "unread": "Non lus"
   },
   "searchPlaceholder": "Rechercher des discussions",
   "searchProjects": "Rechercher des projets",
@@ -34,5 +35,9 @@
   "clientChatLockedBody": "Discuter avec vos clients directement depuis la boîte de réception est disponible sur le plan Business.",
   "upgradeNow": "Mettre à niveau maintenant",
   "today": "Aujourd'hui",
-  "edited": "(modifié)"
+  "edited": "(modifié)",
+  "chats": "Discussions",
+  "projectChat": "Discussion du projet",
+  "clientChat": "Discussion avec le client",
+  "back": "Retour"
 }

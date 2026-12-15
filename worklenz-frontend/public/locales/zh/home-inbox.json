@@ -4,7 +4,8 @@
   "tabs": {
     "all": "全部",
     "projects": "项目",
-    "clients": "客户"
+    "clients": "客户",
+    "unread": "未读"
   },
   "searchPlaceholder": "搜索聊天",
   "searchProjects": "搜索项目",
@@ -34,5 +35,9 @@
   "clientChatLockedBody": "直接在收件箱中与客户聊天仅在 Business 方案中可用。",
   "upgradeNow": "立即升级",
   "today": "今天",
-  "edited": "(已编辑)"
+  "edited": "(已编辑)",
+  "chats": "聊天",
+  "projectChat": "项目聊天",
+  "clientChat": "客户聊天",
+  "back": "返回"
 }

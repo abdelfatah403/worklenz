@@ -8,13 +8,9 @@ import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { escapeRegExp, getColor, slugify, sanitizeCommentContent, megabytesToBytes } from "../shared/utils";
 import { HTML_TAG_REGEXP } from "../shared/constants";
-import { IProjectCommentEmailNotification } from "../interfaces/comment-email-notification";
-import { sendProjectComment } from "../shared/email-notifications";
-import { getOrganizationLogoUrl } from "../shared/email-templates";
 import { NotificationsService } from "../services/notifications/notifications.service";
 import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
-import { getBaseUrl } from "../cron_jobs/helpers";
 import { syncProjectCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
 import { isValidUuid } from "../shared/validation-helpers";
 import {
@@ -52,17 +48,6 @@ const ALLOWED_ATTACHMENT_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/plain", "text/csv"
 ];
-
-interface IMailConfig {
-  message: string;
-  receiverEmail: string;
-  receiverName: string;
-  content: string;
-  projectId: string;
-  teamId: string;
-  teamName: string;
-  projectName: string;
-}
 
 interface IMention {
   id: string;
@@ -109,24 +94,6 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     });
     text = text.replace(/<br\s*\/?>/gi, " ").replace(HTML_TAG_REGEXP, "").replace(/\s+/g, " ").trim();
     return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
-  }
-
-  private static async sendMail(config: IMailConfig) {
-    const subject = config.message.replace(HTML_TAG_REGEXP, "");
-    const logoUrl = await getOrganizationLogoUrl(config.teamId);
-
-    const data: IProjectCommentEmailNotification = {
-      greeting: `Hi ${config.receiverName}`,
-      summary: subject,
-      team: config.teamName,
-      project_name: config.projectName,
-      comment: config.content,
-      settings_url: `${getBaseUrl()}/worklenz/settings/notifications`,
-      project_url: `${getBaseUrl()}/worklenz/projects/${config.projectId}`,
-      logo_url: logoUrl,
-    };
-
-    await sendProjectComment(config.receiverEmail, data);
   }
 
   @HandleExceptions()
@@ -257,14 +224,14 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     // Sanitize content to prevent XSS attacks
     let commentContent = sanitizeCommentContent(req.body.content || '');
-    let emailCommentContent = commentContent;
+    let previewContent = commentContent;
 
     // Process mentions after sanitization to ensure safe HTML
     if (mentions.length > 0) {
       commentContent = await this.replaceContent(commentContent, mentions);
       // Re-sanitize after mention processing to ensure no XSS was introduced
       commentContent = sanitizeCommentContent(commentContent);
-      emailCommentContent = this.restoreMentionPlaceholders(commentContent, mentions);
+      previewContent = this.restoreMentionPlaceholders(commentContent, mentions);
     }
 
     const replyToId: string | null = req.body.reply_to_id || null;
@@ -350,9 +317,10 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       created_at: data.comment.created_at,
       author_id: userId,
       author_name: req.user?.name,
-      preview: this.toPlainPreview(emailCommentContent)
+      preview: this.toPlainPreview(previewContent)
     };
 
+    // In-app notifications only: chat is too frequent for an email per message.
     for (const member of projectMembers || []) {
       if (member.id && member.id === req.user?.id) continue;
       NotificationsService.createNotification({
@@ -370,17 +338,6 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       if (member.id !== req.user?.id && member.socket_id) {
         IO.emit(SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, member.socket_id, newCommentPayload);
       }
-      if (member.email_notifications_enabled && !mentionedUserIds.has(member.id))
-        await this.sendMail({
-          message: commentMessage,
-          receiverEmail: member.email,
-          receiverName: member.name,
-          content: emailCommentContent,
-          projectId,
-          teamId: teamId as string,
-          teamName: data.comment.team_name,
-          projectName: data.comment.project_name
-        });
     }
 
     const mentionMessage = `<b>${req.user?.name}</b> has mentioned you in a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
@@ -388,7 +345,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     for (const mention of rdMentions) {
       if (mention) {
-        const member = await this.getUserDataByUserId(mention.id, projectId, teamId as string);
+        const member = await this.getUserDataByUserId(mention.id, projectId);
         if (!member) continue;
 
         NotificationsService.sendNotification({
@@ -406,39 +363,24 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
           project_color: member.project_color,
           team_id: req.user?.team_id as string
         });
-        if (member.email_notifications_enabled)
-          await this.sendMail({
-            message: mentionMessage,
-            receiverEmail: member.email,
-            receiverName: member.name,
-            content: emailCommentContent,
-            projectId,
-            teamId: teamId as string,
-            teamName: data.comment.team_name,
-            projectName: data.comment.project_name
-          });
       }
     }
 
     return res.status(200).send(new ServerResponse(true, data));
   }
 
-  private static async getUserDataByUserId(informedBy: string, projectId: string, team_id: string) {
+  private static async getUserDataByUserId(informedBy: string, projectId: string) {
     const q = `
               SELECT id,
                   name,
                   email,
                   socket_id,
-                  (SELECT email_notifications_enabled
-                  FROM notification_settings
-                  WHERE notification_settings.team_id = $3
-                    AND notification_settings.user_id = $1),
                   (SELECT color_code FROM projects WHERE id = $2) AS project_color
               FROM users
               WHERE id = $1
                 AND users.is_deleted IS NOT TRUE;
     `;
-    const result = await db.query(q, [informedBy, projectId, team_id]);
+    const result = await db.query(q, [informedBy, projectId]);
     const [data] = result.rows;
     return data;
   }
@@ -453,11 +395,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
                 (SELECT email
                 FROM team_member_info_view
                 WHERE team_member_info_view.team_member_id = tm.id) AS email,
-                (SELECT socket_id FROM users WHERE users.id = tm.user_id) AS socket_id,
-                (SELECT email_notifications_enabled
-                  FROM notification_settings
-                  WHERE team_id = tm.team_id
-                    AND notification_settings.user_id = tm.user_id) AS email_notifications_enabled
+                (SELECT socket_id FROM users WHERE users.id = tm.user_id) AS socket_id
             FROM project_members
                 INNER JOIN team_members tm ON project_members.team_member_id = tm.id
                 LEFT JOIN users u ON tm.user_id = u.id

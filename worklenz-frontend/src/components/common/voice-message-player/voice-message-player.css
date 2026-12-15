@@ -1,0 +1,180 @@
+/* Voice message player, WhatsApp layout. The avatar, play triangle and waveform
+   share one centre line; the clip length hangs below the waveform, level with
+   the bubble's own time. Without a sender (composer queue, client chat) it
+   collapses to a single row. Uses the chat thread's palette when inside one. */
+.voice-player {
+  --voice-player-accent: var(--chat-accent, #1677ff);
+  --voice-player-track: var(--chat-text-secondary, #8696a0);
+  --voice-player-surface: var(--chat-bubble-theirs, #fff);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 46px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chat-msg-bubble.mine .voice-player {
+  --voice-player-surface: var(--chat-bubble-mine, #d3e5ff);
+}
+
+.voice-player.chat-msg-media-audio {
+  width: 270px;
+  max-width: 100%;
+}
+
+.voice-player audio {
+  display: none;
+}
+
+.voice-player-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  height: 46px;
+}
+
+.voice-player-avatar {
+  position: relative;
+  display: flex;
+}
+
+/* Bare mic on the avatar's corner, outlined in the bubble colour */
+.voice-player-mic {
+  position: absolute;
+  right: -3px;
+  bottom: -1px;
+  display: flex;
+  color: var(--voice-player-accent);
+  font-size: 16px;
+  filter: drop-shadow(1px 0 0 var(--voice-player-surface))
+    drop-shadow(-1px 0 0 var(--voice-player-surface))
+    drop-shadow(0 1px 0 var(--voice-player-surface))
+    drop-shadow(0 -1px 0 var(--voice-player-surface));
+}
+
+.voice-player-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--voice-player-track);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.theme-dark .voice-player-toggle,
+.voice-player-toggle:hover {
+  color: var(--chat-text, inherit);
+}
+
+.voice-player-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.voice-player-wave {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.voice-player-wave:focus-visible {
+  box-shadow: 0 0 0 2px var(--voice-player-accent);
+}
+
+.voice-player-bar {
+  flex: 0 1 2px;
+  border-radius: 1px;
+  background: var(--voice-player-track);
+  opacity: 0.55;
+}
+
+.voice-player-bar--played {
+  background: var(--voice-player-accent);
+  opacity: 1;
+}
+
+.voice-player-knob {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--voice-player-accent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.voice-player-meta {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  color: var(--chat-text-secondary, #8696a0);
+  font-size: 11px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-player-speed {
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.1);
+  color: var(--chat-text, inherit);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.theme-dark .voice-player-speed {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* One row: play, waveform, length, speed */
+.voice-player--compact {
+  height: 32px;
+}
+
+.voice-player--compact .voice-player-body {
+  gap: 10px;
+}
+
+.voice-player--compact .voice-player-wave {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.voice-player--compact .voice-player-meta {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voice-player-speed--inline {
+  width: 32px;
+  height: 20px;
+  font-size: 11px;
+}

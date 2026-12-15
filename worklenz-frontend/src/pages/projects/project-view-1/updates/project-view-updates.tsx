@@ -1,9 +1,8 @@
 import {
   Button,
-  Card,
   Empty,
   Flex,
-  Popconfirm,
+  Modal,
   Space,
   Spin,
   theme,
@@ -14,21 +13,19 @@ import {
   Popover,
 } from '@/shared/antd-imports';
 import {
-  EditOutlined,
-  DeleteOutlined,
   RollbackOutlined,
-  CheckSquareOutlined,
-  PushpinOutlined,
   PushpinFilled,
   CloseOutlined,
   PaperClipOutlined,
   VideoCameraOutlined,
+  SendOutlined,
 } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useTranslation } from 'react-i18next';
+import { useMediaQuery } from 'react-responsive';
 
 import { useAppDispatch, useAppSelector } from '@/app/store';
 import { useSocket } from '@/socket/socketContext';
@@ -55,7 +52,6 @@ import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
 import { useAuthService } from '@/hooks/useAuth';
-import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import {
   ChatMediaAttachment,
   isAudioAttachment,
@@ -64,7 +60,11 @@ import {
 } from '@/components/common/chat-media-attachment/ChatMediaAttachment';
 import { VoiceRecorderButton } from '@/components/common/voice-recorder/VoiceRecorderButton';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
-import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
+import {
+  RichCommentEditor,
+  RichCommentChange,
+  MentionMemberOption,
+} from '@/components/common/rich-comment-editor';
 import { formatDateForSeparator, isDifferentDay } from '@/utils/chatDateFormat';
 import { fromNow } from '@/utils/dateUtils';
 import { toTwoPartName } from '@/utils/two-part-name';
@@ -75,6 +75,11 @@ import {
   uploadChatAttachment,
 } from '@/utils/chat-attachment-upload';
 import { themeWiseColor } from '@utils/themeWiseColor';
+import SingleAvatar from '@/components/common/single-avatar/single-avatar';
+import CustomMentionsInput from './CustomMentionsInput';
+import ChatEmojiPicker from '@/components/common/chat-emoji-picker/ChatEmojiPicker';
+import ChatMessageActions from '@/components/common/chat-message-actions/ChatMessageActions';
+import VoiceMessagePlayer from '@/components/common/voice-message-player/VoiceMessagePlayer';
 import '@/styles/chat-thread.css';
 import './project-view-updates.css';
 
@@ -156,6 +161,36 @@ interface ProjectViewUpdatesProps {
  * @param props - Optional projectId override and fullHeight layout flag
  * @returns The rendered project updates thread component
  */
+// Stable per-author colour, as WhatsApp assigns in group chats
+const authorColorIndex = (name = ''): number => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return hash % 8;
+};
+
+type PendingChatFile = {
+  id: string;
+  file: File;
+  name: string;
+  type: string;
+  size: number;
+  previewUrl?: string;
+};
+
+/** Wraps a picked or recorded file for the composer queue. */
+const toPendingFile = (file: File): PendingChatFile => ({
+  id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  file,
+  name: file.name,
+  type: file.type,
+  size: file.size,
+  // Images get a thumbnail and audio a player, both from a local object URL.
+  previewUrl:
+    isImageAttachment(file.type, file.name) || isAudioAttachment(file.type, file.name)
+      ? URL.createObjectURL(file)
+      : undefined,
+});
+
 const ProjectViewUpdates = ({
   projectId: projectIdProp,
   highlightCommentId,
@@ -167,14 +202,19 @@ const ProjectViewUpdates = ({
   const { socket } = useSocket();
   const { t, i18n } = useTranslation('project-view-updates');
   const { token } = useToken();
+  const [modal, modalHolder] = Modal.useModal();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const authService = useAuthService();
   const currentSession = useMemo(() => authService.getCurrentSession(), [authService]);
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
   const { trackAppSumoEvent } = useAppSumoTracking();
-  const isAppSumoUser = String(currentSession?.subscription_type || '').toLowerCase().includes('appsumo');
+  const isAppSumoUser = String(currentSession?.subscription_type || '')
+    .toLowerCase()
+    .includes('appsumo');
 
   const listRef = useRef<HTMLDivElement>(null);
+  // On-screen keyboards have no Shift+Enter: Return breaks the line, the button sends.
+  const isTouchScreen = useMediaQuery({ query: '(pointer: coarse)' });
 
   const { updatesList, loading } = useAppSelector(state => state.updatesReducer);
   const user = useAppSelector(state => state.userReducer);
@@ -195,9 +235,7 @@ const ProjectViewUpdates = ({
   const [replyTo, setReplyTo] = useState<IProjectUpdateCommentViewModel | null>(null);
   // Files stay as `File` handles (never read into memory as base64) and are
   // streamed straight to storage on send, so size is only capped at 6 GB.
-  const [pendingFiles, setPendingFiles] = useState<
-    { id: string; file: File; name: string; type: string; size: number; previewUrl?: string }[]
-  >([]);
+  const [pendingFiles, setPendingFiles] = useState<PendingChatFile[]>([]);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const pendingFilesRef = useRef(pendingFiles);
@@ -233,7 +271,7 @@ const ProjectViewUpdates = ({
       dispatch(getProjectComments(projectId));
       dispatch(getAllProjectMembers(projectId));
       // Opening the conversation clears its unread badge (Inbox + project tab)
-      projectCommentsApiService.markConversationRead(projectId).catch(() => { });
+      projectCommentsApiService.markConversationRead(projectId).catch(() => {});
     }
   }, [projectId, dispatch]);
 
@@ -248,7 +286,7 @@ const ProjectViewUpdates = ({
       }
       dispatch(getProjectComments(projectId));
       if (document.visibilityState === 'visible') {
-        projectCommentsApiService.markConversationRead(projectId).catch(() => { });
+        projectCommentsApiService.markConversationRead(projectId).catch(() => {});
       }
     };
 
@@ -302,29 +340,96 @@ const ProjectViewUpdates = ({
     };
   }, [socket, projectId, dispatch]);
 
+  // Follow the newest message: on first load, for own messages, and when already
+  // reading the end. Reactions, pins and edits leave the scroll position alone.
+  const lastMessageIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
+    const list = listRef.current;
+    const last = updatesList[updatesList.length - 1];
+    if (!list || !last || last.id === lastMessageIdRef.current) return;
+    const isFirstLoad = lastMessageIdRef.current === undefined;
+    lastMessageIdRef.current = last.id;
+    const distance = list.scrollHeight - list.scrollTop - list.clientHeight;
+    if (isFirstLoad || last.user_id === user.id || distance < 300) {
+      list.scrollTop = list.scrollHeight;
     }
-  }, [updatesList]);
+  }, [updatesList, user.id]);
+
+  // Keep the end in view when the list shrinks (keyboard, growing composer).
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    let atEnd = true;
+    const onScroll = () => {
+      atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    };
+    const observer = new ResizeObserver(() => {
+      if (atEnd) list.scrollTop = list.scrollHeight;
+    });
+    list.addEventListener('scroll', onScroll, { passive: true });
+    observer.observe(list);
+    return () => {
+      list.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, []);
+
+  /** Scrolls to a message and flashes it. False when it isn't in the list. */
+  const scrollToMessage = useCallback((commentId: string): boolean => {
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-comment-id="${CSS.escape(commentId)}"]`
+    );
+    if (!row) return false;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.classList.remove('chat-msg-row--highlight');
+    void row.offsetWidth; // restart the flash when the same message is hit twice
+    row.classList.add('chat-msg-row--highlight');
+    row.addEventListener('animationend', () => row.classList.remove('chat-msg-row--highlight'), {
+      once: true,
+    });
+    return true;
+  }, []);
+
+  const handleQuoteClick = (commentId?: string) => {
+    if (!commentId || !scrollToMessage(commentId)) {
+      message.info(
+        t('originalNotAvailable', { defaultValue: 'The original message is not available' })
+      );
+    }
+  };
 
   // Runs after the scroll-to-bottom effect above, once the target message is in the list.
   const highlightedCommentRef = useRef<string | null>(null);
   useEffect(() => {
     if (!highlightCommentId || highlightedCommentRef.current === highlightCommentId) return;
     if (!updatesList.some(item => item.id === highlightCommentId)) return;
-    highlightedCommentRef.current = highlightCommentId;
     const timer = window.setTimeout(() => {
-      const row = listRef.current?.querySelector<HTMLElement>(
-        `[data-comment-id="${CSS.escape(highlightCommentId)}"]`
-      );
-      if (!row) return;
-      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      row.classList.add('chat-msg-row--highlight');
-      window.setTimeout(() => row.classList.remove('chat-msg-row--highlight'), 2500);
+      highlightedCommentRef.current = highlightCommentId;
+      scrollToMessage(highlightCommentId);
     }, 100);
     return () => window.clearTimeout(timer);
-  }, [highlightCommentId, updatesList]);
+  }, [highlightCommentId, updatesList, scrollToMessage]);
+
+  /** Starts a reply and moves focus to the composer, ready to type. */
+  const startReply = (item: IProjectUpdateCommentViewModel) => {
+    setReplyTo(item);
+    window.setTimeout(() => {
+      listRef.current?.parentElement
+        ?.querySelector<HTMLElement>('.updates-input-container .custom-mentions-editable')
+        ?.focus();
+    }, 50);
+  };
+
+  /** What a quote shows for a message: its text, or what it carries instead. */
+  const quoteText = (item?: IProjectUpdateCommentViewModel | null) => {
+    if (!item) return '';
+    const text = toPlainText(item);
+    const attachment = item.attachments?.[0];
+    if (text || !attachment) return text;
+    return isAudioAttachment(attachment.type, attachment.name)
+      ? t('voiceMessage', { defaultValue: 'Voice message' })
+      : attachment.name || t('attachment', { defaultValue: 'Attachment' });
+  };
 
   const mentionMemberOptions: MentionMemberOption[] = useMemo(
     () =>
@@ -334,6 +439,24 @@ const ProjectViewUpdates = ({
           id: member.user_id!,
           name: member.name!,
           avatar_url: member.avatar_url,
+        })),
+    [projectMembers]
+  );
+
+  // Plain-text composer options: value is the name typed after "@"
+  const mentionsOptions = useMemo(
+    () =>
+      projectMembers
+        .filter(member => member.name && member.user_id)
+        .map(member => ({
+          value: member.name!,
+          key: member.user_id!,
+          label: (
+            <Space>
+              <SingleAvatar avatarUrl={member.avatar_url} name={member.name} size={24} />
+              <span>{member.name}</span>
+            </Space>
+          ),
         })),
     [projectMembers]
   );
@@ -380,21 +503,7 @@ const ProjectViewUpdates = ({
         return;
       }
 
-      setPendingFiles(prev => [
-        ...prev,
-        {
-          id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          file,
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          // Images get a thumbnail and audio a player, both from a local object URL.
-          previewUrl:
-            isImageAttachment(file.type, file.name) || isAudioAttachment(file.type, file.name)
-              ? URL.createObjectURL(file)
-              : undefined,
-        },
-      ]);
+      setPendingFiles(prev => [...prev, toPendingFile(file)]);
     });
   };
 
@@ -416,8 +525,10 @@ const ProjectViewUpdates = ({
 
   const isSubmittingRef = useRef(false);
 
-  const onFinish = async () => {
-    if (!projectId || (!commentValue?.trim() && pendingFiles.length === 0)) return;
+  const onFinish = async (filesOverride?: PendingChatFile[]) => {
+    // Called from onClick too, where the argument is a mouse event.
+    const files = Array.isArray(filesOverride) ? filesOverride : pendingFiles;
+    if (!projectId || (!commentValue?.trim() && files.length === 0)) return;
     if (isSubmittingRef.current) return; // ← prevents double fire
     isSubmittingRef.current = true;
 
@@ -432,19 +543,27 @@ const ProjectViewUpdates = ({
         size?: number;
       }[] = [];
 
-      if (pendingFiles.length > 0) {
+      if (files.length > 0) {
         setUploadingAttachment(true);
         try {
-          for (const file of pendingFiles) {
+          for (const file of files) {
             const uploadRes = await uploadChatAttachment({
               file: file.file,
               presign: async () => {
-                const res = await projectCommentsApiService.presignCommentAttachment(projectId, file);
+                const res = await projectCommentsApiService.presignCommentAttachment(
+                  projectId,
+                  file
+                );
                 if (!res.done || !res.body) throw new Error(res.message || 'presign failed');
                 return res.body;
               },
               confirm: key =>
-                projectCommentsApiService.confirmCommentAttachment(projectId, key, file.name, file.type),
+                projectCommentsApiService.confirmCommentAttachment(
+                  projectId,
+                  key,
+                  file.name,
+                  file.type
+                ),
               legacyUpload: async () =>
                 projectCommentsApiService.uploadCommentAttachment(
                   projectId,
@@ -503,11 +622,11 @@ const ProjectViewUpdates = ({
           reply_to_id: replyTo?.id,
           reply_to_preview: replyTo
             ? {
-              id: replyTo.id,
-              author_name: replyTo.created_by,
-              content_snippet: toPlainText(replyTo).slice(0, 150),
-              is_deleted: false,
-            }
+                id: replyTo.id,
+                author_name: replyTo.created_by,
+                content_snippet: toPlainText(replyTo).slice(0, 150),
+                is_deleted: false,
+              }
             : undefined,
         })
       ).unwrap();
@@ -515,8 +634,8 @@ const ProjectViewUpdates = ({
       setCommentValue('');
       setSelectedMembers([]);
       setReplyTo(null);
-      pendingFiles.forEach(file => file.previewUrl && URL.revokeObjectURL(file.previewUrl));
-      setPendingFiles([]);
+      files.forEach(file => file.previewUrl && URL.revokeObjectURL(file.previewUrl));
+      if (!filesOverride) setPendingFiles([]);
 
       setTimeout(() => {
         if (listRef.current) {
@@ -556,6 +675,32 @@ const ProjectViewUpdates = ({
     }
   };
 
+  const confirmDelete = (commentId: string) => {
+    modal.confirm({
+      title: t('deleteConfirmTitle', { defaultValue: 'Delete this update?' }),
+      content: t('deleteConfirmContent', {
+        defaultValue: 'Are you sure you want to delete this update? This action cannot be undone.',
+      }),
+      okText: t('deleteButton', { defaultValue: 'Delete' }),
+      okButtonProps: { danger: true },
+      cancelText: t('cancelButton', { defaultValue: 'Cancel' }),
+      onOk: () => handleDelete(commentId),
+    });
+  };
+
+  /** Copies what the bubble shows: mentions as names, line breaks kept. */
+  const handleCopy = async (commentId: string) => {
+    const content = listRef.current?.querySelector<HTMLElement>(
+      `[data-comment-id="${commentId}"] .chat-msg-content`
+    );
+    try {
+      await navigator.clipboard.writeText((content?.innerText || '').trim());
+      message.success(t('copySuccess', { defaultValue: 'Message copied' }));
+    } catch {
+      message.error(t('copyError', { defaultValue: 'Could not copy the message' }));
+    }
+  };
+
   const handleReaction = async (commentId: string, emoji: string) => {
     try {
       await projectCommentsApiService.addReaction(commentId, emoji);
@@ -590,7 +735,9 @@ const ProjectViewUpdates = ({
     // tasks.name is capped at 500 chars in the DB
     const name = plain.length > 500 ? `${plain.slice(0, 499)}…` : plain;
     if (!name) {
-      message.warning(t('convertToTaskEmpty', { defaultValue: 'Message has no text to use as a task name' }));
+      message.warning(
+        t('convertToTaskEmpty', { defaultValue: 'Message has no text to use as a task name' })
+      );
       return;
     }
 
@@ -722,21 +869,21 @@ const ProjectViewUpdates = ({
     return processedContent;
   };
 
-  const renderCommentContent = (htmlContent: string, mentions?: any[]) => {
+  // spacerWidth reserves room at the end of the last line for the absolutely
+  // positioned time, as WhatsApp does, so the text flows around it.
+  const renderCommentContent = (htmlContent: string, mentions?: any[], spacerWidth = 0) => {
     const processedContent = mentions ? processMentions(htmlContent, mentions) : htmlContent;
-    return <div dangerouslySetInnerHTML={{ __html: autoLinkUrls(processedContent) }} />;
+    let html = autoLinkUrls(processedContent);
+    if (spacerWidth > 0) {
+      const spacer = `<span class="chat-msg-meta-spacer" style="width:${spacerWidth}px"></span>`;
+      html = /<\/p>\s*$/i.test(html) ? html.replace(/<\/p>\s*$/i, `${spacer}</p>`) : html + spacer;
+    }
+    return <div className="chat-msg-content" dangerouslySetInnerHTML={{ __html: html }} />;
   };
 
   const renderTimeSeparator = (date: string) => (
     <div className="comment-time-separator">
-      <span
-        style={{
-          backgroundColor: token.colorBgContainer,
-          color: token.colorTextSecondary,
-        }}
-      >
-        {formatDateForSeparator(date, t, i18n.language)}
-      </span>
+      <span>{formatDateForSeparator(date, t, i18n.language)}</span>
     </div>
   );
 
@@ -757,26 +904,25 @@ const ProjectViewUpdates = ({
   const visibleUpdates = hasBusinessAccess
     ? updatesList
     : updatesList.filter(item => {
-      if (!item.created_at) return true;
-      return new Date(item.created_at).getTime() >= ninetyDaysAgo;
-    });
+        if (!item.created_at) return true;
+        return new Date(item.created_at).getTime() >= ninetyDaysAgo;
+      });
   const lockedUpdatesCount = hasBusinessAccess ? 0 : updatesList.length - visibleUpdates.length;
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
 
   return (
-    <Card
-      className={`project-view-updates theme-${themeMode}`}
-      styles={{ body: { padding: 0, height: '100%', display: 'flex', flexDirection: 'column' } }}
-      style={{ height: fullHeight ? '100%' : 'calc(100vh - 260px)' }}
+    <div
+      className={`project-view-updates chat-thread theme-${themeMode}`}
+      style={{
+        height: fullHeight ? '100%' : 'calc(100vh - 260px)',
+        border: fullHeight ? 'none' : `1px solid ${token.colorBorderSecondary}`,
+        borderRadius: fullHeight ? 0 : token.borderRadiusLG,
+      }}
     >
-      <div
-        className="updates-list-container"
-        ref={listRef}
-        style={{
-          backgroundColor: token.colorBgContainer,
-        }}
-      >
-        <div style={{ maxWidth: '900px', margin: '0 auto', width: '100%' }}>
+      {modalHolder}
+      <div className="updates-list-container" ref={listRef}>
+        <div style={{ width: '100%' }}>
           {loading && updatesList.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px' }}>
               <Spin size="large" />
@@ -803,7 +949,9 @@ const ProjectViewUpdates = ({
                       setIsHistoryPopoverOpen(open);
                       if (isAppSumoUser) {
                         trackAppSumoEvent(
-                          open ? AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN : AppSumoUpsellEvents.UPGRADE_PROMPT_DISMISSED,
+                          open
+                            ? AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN
+                            : AppSumoUpsellEvents.UPGRADE_PROMPT_DISMISSED,
                           { feature: 'project_updates_history' }
                         );
                       }
@@ -822,8 +970,12 @@ const ProjectViewUpdates = ({
                           onClick={() => {
                             setIsHistoryPopoverOpen(false);
                             if (isAppSumoUser) {
-                              trackAppSumoEvent(AppSumoUpsellEvents.LOCKED_HISTORY_VIEW_CLICKED, { feature: 'project_updates_history' });
-                              trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_NOW_CLICKED, { feature: 'project_updates_history' });
+                              trackAppSumoEvent(AppSumoUpsellEvents.LOCKED_HISTORY_VIEW_CLICKED, {
+                                feature: 'project_updates_history',
+                              });
+                              trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_NOW_CLICKED, {
+                                feature: 'project_updates_history',
+                              });
                             }
                             dispatch(toggleUpgradeModal());
                           }}
@@ -853,6 +1005,19 @@ const ProjectViewUpdates = ({
                       visibleUpdates[index - 1].created_at || ''
                     ));
 
+                const hasContent = Boolean((item.content || '').trim());
+                const hasText = toPlainText(item).length > 0;
+                const ownReactions = (item.reactions || [])
+                  .filter((reaction: any) =>
+                    reaction.users?.some((u: any) => u.user_id === user.id)
+                  )
+                  .map((reaction: any) => reaction.emoji);
+                const lastAttachment = item.attachments?.[item.attachments.length - 1];
+                const endsWithVoice =
+                  !!lastAttachment && isAudioAttachment(lastAttachment.type, lastAttachment.name);
+                // The voice player carries the sender's avatar itself.
+                const isVoiceOnly = endsWithVoice && !hasContent && !item.is_deleted;
+
                 return (
                   <div
                     key={item.id || index}
@@ -861,132 +1026,31 @@ const ProjectViewUpdates = ({
                   >
                     {showTimeSeparator && renderTimeSeparator(item.created_at || '')}
 
-                    {/* Own messages: the name sits above the row so it cannot widen the bubble column. */}
-                    {isUserComment && !isGrouped && authorLabel && (
-                      <div className="chat-msg-author mine" title={item.created_by}>
-                        {authorLabel}
-                        {item.job_title && <span className="chat-msg-author-title">{item.job_title}</span>}
-                      </div>
-                    )}
-
                     <div
                       style={{
                         display: 'flex',
-                        alignItems: 'flex-end',
-                        gap: 8,
+                        alignItems: 'flex-start',
                         justifyContent: isUserComment ? 'flex-end' : 'flex-start',
                       }}
                     >
                       {!isUserComment && (
-                        <div style={{ width: 28, flexShrink: 0 }}>
-                          {!isGrouped && (
-                            <SingleAvatar name={item.created_by} avatarUrl={item.avatar_url} size={28} />
+                        <div className="chat-msg-avatar">
+                          {!isGrouped && !isVoiceOnly && (
+                            <SingleAvatar
+                              name={item.created_by}
+                              avatarUrl={item.avatar_url}
+                              size={28}
+                            />
                           )}
                         </div>
                       )}
-
-                      <div className="chat-msg-wrapper" style={{ maxWidth: editingCommentId === item.id ? '85%' : '60%', width: editingCommentId === item.id ? '100%' : undefined }}>
-                        <div
-                          className="chat-msg-toolbar"
-                          style={{
-                            display:
-                              editingCommentId === item.id || item.is_deleted ? 'none' : 'flex',
-                          }}
-                        >
-                          <div className="chat-msg-actions">
-                            {REACTIONS.map(emoji => (
-                              <button
-                                key={emoji}
-                                className="quick-emoji"
-                                title={emoji}
-                                onClick={() => handleReaction(item.id!, emoji)}
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                            <div className="hover-divider" />
-                            <Tooltip title={t('actions.reply', { defaultValue: 'Reply' })}>
-                              <button
-                                className="hover-icon-btn"
-                                onClick={() => setReplyTo(item)}
-                              >
-                                <RollbackOutlined style={{ fontSize: 14 }} />
-                              </button>
-                            </Tooltip>
-                            <Tooltip
-                              title={t('actions.convertToTask', { defaultValue: 'Convert to task' })}
-                            >
-                              <button
-                                className="hover-icon-btn"
-                                onClick={() => handleConvertToTask(item)}
-                              >
-                                <CheckSquareOutlined style={{ fontSize: 14 }} />
-                              </button>
-                            </Tooltip>
-                            <Tooltip
-                              title={
-                                item.pinned_at
-                                  ? t('actions.unpin', { defaultValue: 'Unpin message' })
-                                  : t('actions.pin', { defaultValue: 'Pin message' })
-                              }
-                            >
-                              <button
-                                className="hover-icon-btn"
-                                onClick={() => handlePinToggle(item)}
-                              >
-                                {item.pinned_at ? (
-                                  <PushpinFilled style={{ fontSize: 14, color: '#1677ff' }} />
-                                ) : (
-                                  <PushpinOutlined style={{ fontSize: 14 }} />
-                                )}
-                              </button>
-                            </Tooltip>
-                            {isUserComment && (
-                              <>
-                                <div className="hover-divider" />
-                                <Tooltip title={t('actions.edit', { defaultValue: 'Edit' })}>
-                                  <Button
-                                    type="text"
-                                    size="small"
-                                    icon={<EditOutlined />}
-                                    className="hover-action-btn"
-                                    onClick={() =>
-                                      startEdit(item.id!, item.content || '', item.mentions)
-                                    }
-                                  />
-                                </Tooltip>
-                                <Popconfirm
-                                  title={t('deleteConfirmTitle', { defaultValue: 'Delete this update?' })}
-                                  description={t('deleteConfirmContent', {
-                                    defaultValue:
-                                      'Are you sure you want to delete this update? This action cannot be undone.',
-                                  })}
-                                  okText={t('yes', { defaultValue: 'Yes' })}
-                                  cancelText={t('no', { defaultValue: 'No' })}
-                                  onConfirm={() => handleDelete(item.id!)}
-                                >
-                                  <Tooltip title={t('deleteButton', { defaultValue: 'Delete' })}>
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      danger
-                                      icon={<DeleteOutlined />}
-                                      className="hover-action-btn"
-                                    />
-                                  </Tooltip>
-                                </Popconfirm>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        {!isGrouped && !isUserComment && (
-                          <div className="chat-msg-author" title={item.created_by}>
-                            {authorLabel}
-                            {item.job_title && <span className="chat-msg-author-title">{item.job_title}</span>}
-                          </div>
-                        )}
-
+                      <div
+                        className="chat-msg-wrapper"
+                        style={{
+                          maxWidth: editingCommentId === item.id ? '85%' : undefined,
+                          width: editingCommentId === item.id ? '100%' : undefined,
+                        }}
+                      >
                         {item.is_deleted ? (
                           <div
                             className={`chat-msg-bubble ${isUserComment ? 'mine' : 'theirs'} deleted`}
@@ -996,7 +1060,10 @@ const ProjectViewUpdates = ({
                             </span>
                           </div>
                         ) : editingCommentId === item.id ? (
-                          <div className="updates-edit-container" style={{ width: '100%', minWidth: 320, margin: '4px 0' }}>
+                          <div
+                            className="updates-edit-container"
+                            style={{ width: '100%', minWidth: 320, margin: '4px 0' }}
+                          >
                             <RichCommentEditor
                               value={editContent}
                               controlled
@@ -1015,12 +1082,22 @@ const ProjectViewUpdates = ({
                               mentionOptions={mentionMemberOptions}
                               themeMode={themeMode}
                               autoFocus
-                              placeholder={t('writeComment', { defaultValue: 'Write a comment...' })}
+                              placeholder={t('writeComment', {
+                                defaultValue: 'Write a comment...',
+                              })}
                               minHeight={80}
                               maxHeight={240}
                               maxLength={5000}
                             />
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'flex-end',
+                                gap: 8,
+                                marginTop: 8,
+                              }}
+                            >
                               <Typography.Text
                                 type="secondary"
                                 style={{ fontSize: 11, marginRight: 'auto' }}
@@ -1042,70 +1119,123 @@ const ProjectViewUpdates = ({
                             </div>
                           </div>
                         ) : (
-                          <div className={`chat-msg-bubble ${isUserComment ? 'mine' : 'theirs'}`}>
-                            {item.pinned_at && (
-                              <div className="chat-msg-pin-indicator">
-                                <PushpinFilled style={{ fontSize: 11 }} />
-                                <span>
-                                  {item.pinned_by_name
-                                    ? `${t('pinnedBy', { defaultValue: 'Pinned by' })} ${item.pinned_by_name}`
-                                    : t('pinned', { defaultValue: 'Pinned' })}
-                                </span>
-                              </div>
-                            )}
-                            {item.reply_to && (
-                              <div className="chat-msg-reply-quote">
-                                <span className="chat-msg-reply-author">
-                                  {item.reply_to.is_deleted
-                                    ? ''
-                                    : item.reply_to.author_name || ''}
-                                </span>
-                                <span className="chat-msg-reply-snippet">
-                                  {item.reply_to.is_deleted ? (
-                                    <em>{t('messageDeleted', { defaultValue: 'This message was deleted' })}</em>
-                                  ) : (
-                                    item.reply_to.content_snippet
+                          <ChatMessageActions
+                            isMine={isUserComment}
+                            reactions={REACTIONS}
+                            ownReactions={ownReactions}
+                            isPinned={Boolean(item.pinned_at)}
+                            onReact={emoji =>
+                              ownReactions.includes(emoji)
+                                ? handleRemoveReaction(item.id!, emoji)
+                                : handleReaction(item.id!, emoji)
+                            }
+                            onReply={() => startReply(item)}
+                            onPinToggle={() => handlePinToggle(item)}
+                            onCopy={hasText ? () => void handleCopy(item.id!) : undefined}
+                            onConvertToTask={hasText ? () => handleConvertToTask(item) : undefined}
+                            onEdit={
+                              isUserComment && hasText
+                                ? () => startEdit(item.id!, item.content || '', item.mentions)
+                                : undefined
+                            }
+                            onDelete={isUserComment ? () => confirmDelete(item.id!) : undefined}
+                          >
+                            <div
+                              className={`chat-msg-bubble ${isUserComment ? 'mine' : 'theirs'}${item.attachments?.length ? ' has-attachments' : ''}${endsWithVoice ? ' has-voice' : ''}`}
+                            >
+                              {!isGrouped && !isUserComment && (
+                                <div
+                                  className={`chat-msg-author chat-msg-author--${authorColorIndex(item.created_by)}`}
+                                  title={item.created_by}
+                                >
+                                  {authorLabel}
+                                  {item.job_title && (
+                                    <span className="chat-msg-author-title">{item.job_title}</span>
                                   )}
-                                </span>
-                              </div>
-                            )}
-                            {renderCommentContent(item.content || '', item.mentions)}
-                            {item.attachments?.map(attachment => (
-                              <ChatMediaAttachment
-                                key={attachment.id || attachment.url}
-                                url={attachment.url}
-                                name={attachment.name}
-                                type={attachment.type}
-                                fallbackLabel={t('attachment', { defaultValue: 'Attachment' })}
-                              />
-                            ))}
-                            {item.edited && (
-                              <Tooltip
-                                title={
-                                  item.last_edited_at
-                                    ? t('editedTooltip', {
-                                        defaultValue: 'Edited {{time}} by {{author}}',
-                                        time: fromNow(item.last_edited_at, i18n.language),
-                                        author:
-                                          item.last_edited_by_name ||
-                                          t('unknown', { defaultValue: 'Unknown' }),
-                                      })
-                                    : t('edited', { defaultValue: '(edited)' })
-                                }
-                              >
-                                <span
-                                  style={{
-                                    fontSize: 11,
-                                    marginLeft: 8,
-                                    fontStyle: 'italic',
-                                    opacity: 0.7,
+                                </div>
+                              )}
+                              {item.pinned_at && (
+                                <div className="chat-msg-pin-indicator">
+                                  <PushpinFilled style={{ fontSize: 11 }} />
+                                  <span>
+                                    {item.pinned_by_name
+                                      ? `${t('pinnedBy', { defaultValue: 'Pinned by' })} ${item.pinned_by_name}`
+                                      : t('pinned', { defaultValue: 'Pinned' })}
+                                  </span>
+                                </div>
+                              )}
+                              {item.reply_to && (
+                                <div
+                                  className="chat-msg-reply-quote"
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => handleQuoteClick(item.reply_to!.id)}
+                                  onKeyDown={event => {
+                                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                                    event.preventDefault();
+                                    handleQuoteClick(item.reply_to!.id);
                                   }}
                                 >
-                                  {t('edited', { defaultValue: '(edited)' })}
-                                </span>
-                              </Tooltip>
-                            )}
-                          </div>
+                                  <span className="chat-msg-reply-author">
+                                    {item.reply_to.is_deleted
+                                      ? ''
+                                      : item.reply_to.author_name || ''}
+                                  </span>
+                                  <span className="chat-msg-reply-snippet">
+                                    {item.reply_to.is_deleted ? (
+                                      <em>
+                                        {t('messageDeleted', {
+                                          defaultValue: 'This message was deleted',
+                                        })}
+                                      </em>
+                                    ) : (
+                                      item.reply_to.content_snippet ||
+                                      quoteText(updatesList.find(u => u.id === item.reply_to!.id))
+                                    )}
+                                  </span>
+                                </div>
+                              )}
+                              {hasContent &&
+                                renderCommentContent(
+                                  item.content || '',
+                                  item.mentions,
+                                  item.edited ? 112 : 58
+                                )}
+                              {item.attachments?.map(attachment => (
+                                <ChatMediaAttachment
+                                  key={attachment.id || attachment.url}
+                                  url={attachment.url}
+                                  name={attachment.name}
+                                  type={attachment.type}
+                                  fallbackLabel={t('attachment', { defaultValue: 'Attachment' })}
+                                  avatarUrl={item.avatar_url}
+                                  avatarName={item.created_by}
+                                />
+                              ))}
+                              <span className="chat-msg-meta">
+                                {item.edited && (
+                                  <Tooltip
+                                    title={
+                                      item.last_edited_at
+                                        ? t('editedTooltip', {
+                                            defaultValue: 'Edited {{time}} by {{author}}',
+                                            time: fromNow(item.last_edited_at, i18n.language),
+                                            author:
+                                              item.last_edited_by_name ||
+                                              t('unknown', { defaultValue: 'Unknown' }),
+                                          })
+                                        : t('edited', { defaultValue: '(edited)' })
+                                    }
+                                  >
+                                    <span className="chat-msg-edited">
+                                      {t('edited', { defaultValue: '(edited)' })}
+                                    </span>
+                                  </Tooltip>
+                                )}
+                                <span>{dayjs(item.created_at).format('LT')}</span>
+                              </span>
+                            </div>
+                          </ChatMessageActions>
                         )}
 
                         {item.reactions && item.reactions.length > 0 && (
@@ -1117,7 +1247,9 @@ const ProjectViewUpdates = ({
                               return (
                                 <Tooltip
                                   key={reaction.emoji}
-                                  title={reaction.users?.map((u: any) => u.user_name).join(', ') || ''}
+                                  title={
+                                    reaction.users?.map((u: any) => u.user_name).join(', ') || ''
+                                  }
                                 >
                                   <span
                                     onClick={() => {
@@ -1136,14 +1268,15 @@ const ProjectViewUpdates = ({
                             })}
                           </div>
                         )}
-
-                        <div className="chat-msg-time">{dayjs(item.created_at).format('HH:mm')}</div>
                       </div>
-
                       {isUserComment && (
-                        <div style={{ width: 28, flexShrink: 0 }}>
-                          {!isGrouped && (
-                            <SingleAvatar name={item.created_by} avatarUrl={item.avatar_url} size={28} />
+                        <div className="chat-msg-avatar">
+                          {!isGrouped && !isVoiceOnly && (
+                            <SingleAvatar
+                              name={item.created_by}
+                              avatarUrl={item.avatar_url}
+                              size={28}
+                            />
                           )}
                         </div>
                       )}
@@ -1156,21 +1289,11 @@ const ProjectViewUpdates = ({
         </div>
       </div>
 
-      <div
-        className="updates-input-container"
-        style={{
-          borderTop: `1px solid ${token.colorBorderSecondary}`,
-          backgroundColor: token.colorBgContainer,
-          position: 'relative',
-          zIndex: 10,
-          overflow: 'visible',
-        }}
-      >
+      <div className="updates-input-container">
         {replyTo && (
           <div
             className="chat-reply-bar"
             style={{
-              maxWidth: '900px',
               margin: '0 auto 6px',
               width: '100%',
               display: 'flex',
@@ -1195,10 +1318,13 @@ const ProjectViewUpdates = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {toPlainText(replyTo).slice(0, 150)}
+                {quoteText(replyTo).slice(0, 150)}
               </div>
             </div>
             <button
+              type="button"
+              aria-label={t('cancelButton', { defaultValue: 'Cancel' })}
+              className="chat-reply-close"
               onClick={() => setReplyTo(null)}
               style={{
                 border: 'none',
@@ -1218,7 +1344,6 @@ const ProjectViewUpdates = ({
             vertical
             gap={4}
             style={{
-              maxWidth: '900px',
               margin: '0 auto 8px',
               width: '100%',
             }}
@@ -1228,6 +1353,7 @@ const ProjectViewUpdates = ({
                 key={file.id}
                 align="center"
                 gap={8}
+                className="chat-pending-row"
                 style={{
                   padding: '6px 12px',
                   borderRadius: 8,
@@ -1238,15 +1364,15 @@ const ProjectViewUpdates = ({
                 {isImageAttachment(file.type, file.name) ? (
                   <img src={file.previewUrl} alt={file.name} className="chat-pending-thumb" />
                 ) : isAudioAttachment(file.type, file.name) ? (
-                  <audio
-                    src={file.previewUrl}
-                    controls
-                    preload="metadata"
-                    aria-label={file.name}
+                  <VoiceMessagePlayer
+                    src={file.previewUrl || ''}
+                    label={file.name}
                     className="chat-pending-audio"
                   />
                 ) : isVideoAttachment(file.type, file.name) ? (
-                  <VideoCameraOutlined style={{ color: token.colorPrimary, flexShrink: 0, fontSize: 16 }} />
+                  <VideoCameraOutlined
+                    style={{ color: token.colorPrimary, flexShrink: 0, fontSize: 16 }}
+                  />
                 ) : (
                   <PaperClipOutlined style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
                 )}
@@ -1286,7 +1412,6 @@ const ProjectViewUpdates = ({
           align={commentValue.trim() || pendingFiles.length > 0 ? 'flex-end' : 'center'}
           gap={10}
           style={{
-            maxWidth: '900px',
             margin: '0 auto',
             width: '100%',
           }}
@@ -1298,73 +1423,72 @@ const ProjectViewUpdates = ({
             style={{ display: 'none' }}
             onChange={handleFileSelect}
           />
-          <Tooltip title={t('attachFile', { defaultValue: 'Attach a file' })}>
-            <button
-              type="button"
-              className="chat-attach-btn"
-              onClick={() => fileInputRef.current?.click()}
+          <div className="chat-composer-pill" hidden={isRecording}>
+            <ChatEmojiPicker
+              onSelect={emoji => handleCommentChange(`${commentValue}${emoji}`)}
               disabled={submitting || uploadingAttachment}
-              aria-label={t('attachFile', { defaultValue: 'Attach a file' })}
-              style={{ flexShrink: 0 }}
-            >
-              <PaperClipOutlined style={{ fontSize: 18 }} />
-            </button>
-          </Tooltip>
-          <VoiceRecorderButton
-            onRecorded={file => addPendingFiles([file])}
-            disabled={submitting || uploadingAttachment}
-          />
-
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <RichCommentEditor
-              placeholder={t('inputPlaceholder', { defaultValue: 'Write an update...' })}
-              mentionOptions={mentionMemberOptions}
-              value={commentValue}
-              controlled
-              onChange={({ html, mentions }) => {
-                setCommentValue(html);
-                setSelectedMembers(
-                  mentions.map(m => {
-                    const pm = projectMembers.find(member => member.user_id === m.id);
-                    return {
-                      id: m.id,
-                      team_member_id: pm?.id || m.id,
-                      name: m.name,
-                      user_id: m.id,
-                    };
-                  })
-                );
-              }}
-              onSubmit={onFinish}
-              themeMode={themeMode}
-              minHeight={55}
-              maxHeight={160}
             />
+            <Tooltip title={t('attachFile', { defaultValue: 'Attach a file' })}>
+              <button
+                type="button"
+                className="chat-attach-btn"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={submitting || uploadingAttachment}
+                aria-label={t('attachFile', { defaultValue: 'Attach a file' })}
+                style={{ flexShrink: 0 }}
+              >
+                <PaperClipOutlined style={{ fontSize: 18 }} />
+              </button>
+            </Tooltip>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <CustomMentionsInput
+                placeholder={t('typeMessage', { defaultValue: 'Type a message' })}
+                options={mentionsOptions}
+                value={commentValue}
+                onSelect={memberSelectHandler}
+                onChange={handleCommentChange}
+                onKeyDown={handleKeyDown}
+                enterInsertsNewline={isTouchScreen}
+                themeMode={themeMode}
+                filterOption={(input, option) =>
+                  !input || option.value.toLowerCase().includes(input.toLowerCase())
+                }
+                style={{ minHeight: 42, maxHeight: 140, padding: '10px 14px', borderRadius: 21 }}
+              />
+            </div>
           </div>
 
-          <Button
-            type="primary"
-            shape="round"
-            onClick={onFinish}
-            loading={submitting || uploadingAttachment}
-            disabled={
-              submitting ||
-              uploadingAttachment ||
-              (!commentValue.trim() && pendingFiles.length === 0)
-            }
-            className="send-button"
-            style={{
-              height: 40,
-              paddingInline: 24,
-              flexShrink: 0,
-              fontWeight: 500,
-            }}
-          >
-            {t('addButton', { defaultValue: 'Send' })}
-          </Button>
+          {/* Also while sending: a clip sent from the recorder leaves no text or queued file. */}
+          {commentValue.trim() || pendingFiles.length > 0 || submitting || uploadingAttachment ? (
+            <Tooltip title={t('addButton', { defaultValue: 'Send' })}>
+              <Button
+                type="primary"
+                shape="circle"
+                size="large"
+                icon={<SendOutlined />}
+                aria-label={t('addButton', { defaultValue: 'Send' })}
+                onClick={() => void onFinish()}
+                loading={submitting || uploadingAttachment}
+                className="send-button"
+                style={{ flexShrink: 0 }}
+              />
+            </Tooltip>
+          ) : (
+            <div
+              className={`chat-composer-mic${isRecording ? ' chat-composer-mic--recording' : ''}`}
+            >
+              <VoiceRecorderButton
+                onRecorded={file => addPendingFiles([file])}
+                onSend={file => void onFinish([toPendingFile(file)])}
+                disabled={submitting || uploadingAttachment}
+                onRecordingChange={setIsRecording}
+                recordingClassName="chat-composer-recording"
+              />
+            </div>
+          )}
         </Flex>
       </div>
-    </Card >
+    </div>
   );
 };
 

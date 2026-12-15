@@ -1,6 +1,11 @@
 {
+  "originalNotAvailable": "原始消息不可用",
+  "voiceMessage": "语音消息",
+  "copySuccess": "消息已复制",
+  "copyError": "无法复制消息",
   "title": "项目更新",
   "inputPlaceholder": "在此输入您的更新... 使用 @ 提及团队成员",
+  "typeMessage": "输入消息",
   "addButton": "发送",
   "cancelButton": "取消",
   "deleteButton": "删除",
@@ -30,6 +35,9 @@
     "hundred": "100"
   },
   "actions": {
+    "copy": "复制文本",
+    "react": "添加表情回应",
+    "more": "更多操作",
     "edit": "编辑",
     "save": "保存",
     "reply": "回复",
@@ -59,5 +67,11 @@
   "editError": "无法编辑评论",
   "writeComment": "写评论...",
   "pressCmdEnterToSubmit": "按 Ctrl+Enter（或 Cmd+Enter）提交",
-  "attachmentTooLarge": "文件过大。最大大小为 {{max}}。"
+  "attachmentTooLarge": "文件过大。最大大小为 {{max}}。",
+  "emojiButton": "表情符号",
+  "emojiGroups": {
+    "smileys": "笑脸",
+    "gestures": "手势",
+    "objects": "物品"
+  }
 }

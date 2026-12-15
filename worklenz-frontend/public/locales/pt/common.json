@@ -1,4 +1,5 @@
 {
+  "voicePreview": "Pré-visualização da gravação",
   "login-success": "Login realizado com sucesso!",
   "login-failed": "Falha no login. Por favor, verifique suas credenciais e tente novamente.",
   "signup-success": "Cadastro realizado com sucesso! Bem-vindo a bordo.",
@@ -187,5 +188,12 @@
   "voiceDenied": "O acesso ao microfone foi bloqueado. Permita o microfone para este site e tente novamente.",
   "voiceNoDevice": "Nenhum microfone foi encontrado.",
   "voiceFailed": "Não foi possível gravar a mensagem de voz.",
-  "voiceMaxReached": "Duração máxima atingida ({{minutes}} min). A gravação foi interrompida."
+  "voiceMaxReached": "Duração máxima atingida ({{minutes}} min). A gravação foi interrompida.",
+  "voicePause": "Pausar gravação",
+  "voiceResume": "Retomar gravação",
+  "voiceSend": "Enviar mensagem de voz",
+  "voicePlayerPlay": "Reproduzir",
+  "voicePlayerPause": "Pausar",
+  "voicePlayerSeek": "Posição",
+  "voicePlayerSpeed": "Velocidade de reprodução"
 }
