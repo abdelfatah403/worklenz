@@ -2054,16 +2054,16 @@ export default class ProjectsController extends WorklenzControllerBase {
                             ${groupJoin.replace("projects.", "p2.")}
                             WHERE p2.team_id = $1
                               AND p2.id = ANY($${offsetParam + 1}::UUID[])
-                              AND ${groupField.replace("projects.", "p2.")} = ${groupField}
-                              ${categories.replace("projects.", "p2.")}
-                              ${statuses.replace("projects.", "p2.")}
-                              ${priorities.replace("projects.", "p2.")}
+                              AND ${groupField.replace(/projects\./g, "p2.")} = ${groupField}
+                              ${categories.replace(/projects\./g, "p2.")}
+                              ${statuses.replace(/projects\./g, "p2.")}
+                              ${priorities.replace(/projects\./g, "p2.")}
                               ${clientsInner}
-                              ${projectTypes.replace("projects.", "p2.")}
-                              ${isArchived.replace("projects.", "p2.")}
-                              ${isFavorites.replace("projects.", "p2.")}
-                              ${filterByMember.replace("projects.", "p2.")}
-                              ${searchQuery.replace("projects.", "p2.")}
+                              ${projectTypes.replace(/projects\./g, "p2.")}
+                              ${isArchived.replace(/projects\./g, "p2.")}
+                              ${isFavorites.replace(/projects\./g, "p2.")}
+                              ${filterByMember.replace(/projects\./g, "p2.")}
+                              ${searchQuery.replace(/projects\./g, "p2.")}
                             ORDER BY ${innerSortField} ${safeSortOrder}${innerSortField.includes("project_access_levels") ? " NULLS LAST" : ""}
                           ) project_data
                          ) AS projects
