@@ -106,6 +106,10 @@ export const useProjectSettingsSubmit = ({
           ? { restrict_tasks_to_assignee: Boolean(values.restrict_tasks_to_assignee) }
           : {}),
         health_id: values.health_id,
+        // Only sent for an existing project; the server ignores it without the settings permission.
+        ...(editMode && projectId && canEditSettings && values.project_type
+          ? { project_type: values.project_type }
+          : {}),
       };
 
       const action =

@@ -9,6 +9,8 @@
   "addCategory": "Shto kategori projektit",
   "newCategory": "Kategori e Re",
   "notes": "Shënime",
+  "projectType": "Lloji i projektit",
+  "projectTypeSettingsHint": "Vetëm e etiketon projektin dhe të lejon ta filtrosh listën e projekteve sipas llojit.",
   "startDate": "Data e Fillimit",
   "endDate": "Data e Përfundimit",
   "selectStartDate": "Zgjidh datën e fillimit",

@@ -9,6 +9,8 @@
   "addCategory": "向项目添加类别",
   "newCategory": "新类别",
   "notes": "备注",
+  "projectType": "项目类型",
+  "projectTypeSettingsHint": "仅用于标记项目，并可按类型筛选项目列表。",
   "startDate": "开始日期",
   "endDate": "结束日期",
   "selectStartDate": "选择开始日期",

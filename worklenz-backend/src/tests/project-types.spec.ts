@@ -1,4 +1,5 @@
 import {
+  getProjectTypeChangeError,
   isProjectType,
   normalizeProjectType,
   normalizeTemplateProjectType,
@@ -42,5 +43,15 @@ describe("project types", () => {
     expect(normalizeTemplateProjectType("software")).toBe("general");
     expect(normalizeTemplateProjectType("mall")).toBe("mall");
     expect(normalizeTemplateProjectType(undefined)).toBe("general");
+  });
+
+  it("lets general and real-estate projects switch among themselves, but never to or from software", () => {
+    expect(getProjectTypeChangeError("general", "villas")).toBeNull();
+    expect(getProjectTypeChangeError("mall", "lands")).toBeNull();
+    expect(getProjectTypeChangeError("apartments", "general")).toBeNull();
+    expect(getProjectTypeChangeError("software", "software")).toBeNull();
+    expect(getProjectTypeChangeError("general", "software")).toMatch(/software/);
+    expect(getProjectTypeChangeError("software", "general")).toMatch(/software/);
+    expect(getProjectTypeChangeError("software", "lands")).toMatch(/software/);
   });
 });

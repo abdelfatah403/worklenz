@@ -9,6 +9,8 @@
   "addCategory": "Ajouter une catégorie au projet",
   "newCategory": "Nouvelle catégorie",
   "notes": "Remarques",
+  "projectType": "Type de projet",
+  "projectTypeSettingsHint": "Sert uniquement à étiqueter le projet et à filtrer la liste des projets par type.",
   "startDate": "Date de début",
   "endDate": "Date de fin",
   "selectStartDate": "Sélectionnez la date de début",

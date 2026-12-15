@@ -10,6 +10,7 @@ import ProjectCategorySection from '../../project-drawer/project-category-sectio
 import ProjectPrioritySection from '../../project-drawer/project-priority-section/project-priority-section';
 import SettingsCard from '../components/settings-card';
 import DeliveryConfidenceSettingsSection from './delivery-confidence-settings-section';
+import { ProjectTypeField } from './ProjectTypeField';
 
 interface BasicDetailsCardProps {
   form: FormInstance;
@@ -36,6 +37,7 @@ const BasicDetailsCard = ({
   return (
     <SettingsCard title={t('basicDetailsCardTitle', { defaultValue: 'Basic Details' })}>
       <ProjectBasicInfo editMode={editMode} project={project} form={form} disabled={disabled} />
+      {editMode && projectId ? <ProjectTypeField disabled={disabled} /> : null}
       <ProjectStatusSection statuses={projectStatuses} form={form} t={t} disabled={disabled} />
       <ProjectHealthSection
         healths={projectHealths}

@@ -41,3 +41,15 @@ export const normalizeTemplateProjectType = (value: unknown): ProjectTypeKey => 
   const type = normalizeProjectType(value);
   return type === "software" ? "general" : type;
 };
+
+/**
+ * Why a project cannot change from `current` to `next`, or null when it can. Only the types that behave
+ * like General (general + the real-estate ones) can be switched among each other: software projects
+ * carry sprints / issues / backlog data, so a project cannot become software or stop being one.
+ */
+export const getProjectTypeChangeError = (current: unknown, next: ProjectTypeKey): string | null => {
+  const isSoftware = (value: unknown) => normalizeProjectType(value) === "software";
+  return isSoftware(current) !== isSoftware(next)
+    ? "A software project cannot be changed to another project type, and no other project can become a software project."
+    : null;
+};

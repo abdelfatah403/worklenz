@@ -25,7 +25,7 @@ import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import { buildProjectPhaseOwnersSql } from "../shared/phase-owner";
 import { isTeamLeadFromSession } from "../shared/team-permissions";
 import { stripProjectFinanceFields } from "../shared/strip-finance-fields";
-import { isProjectType, normalizeProjectType } from "../shared/project-types";
+import { getProjectTypeChangeError, isProjectType, normalizeProjectType } from "../shared/project-types";
 import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
 import { captureProjectSettings, logProjectSettingChanges } from "../services/project-settings-audit.service";
 import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
@@ -1158,6 +1158,31 @@ export default class ProjectsController extends WorklenzControllerBase {
       previousRestrictTasksToAssignee = Boolean(previousPrivacyResult.rows[0]?.restrict_tasks_to_assignee);
     }
 
+    // The type is not written by update_project(); validate it up front so a rejected change saves nothing.
+    // Same permission as the other project settings; without it the field is ignored.
+    let nextProjectType: string | null = null;
+    if (Object.prototype.hasOwnProperty.call(req.body, "project_type")) {
+      const requestedType = typeof req.body.project_type === "string"
+        ? req.body.project_type.trim().toLowerCase()
+        : "";
+      if (canUpdateProjectPrivacy && requestedType) {
+        if (!isProjectType(requestedType)) {
+          return res.status(200).send(new ServerResponse(false, null, "Unknown project type."));
+        }
+        const currentTypeResult = await db.query(
+          `SELECT project_type FROM projects WHERE id = $1::UUID AND team_id = $2::UUID LIMIT 1`,
+          [req.params.id, req.user?.team_id || null]
+        );
+        const currentType = currentTypeResult.rows[0]?.project_type;
+        if (currentType && currentType !== requestedType) {
+          const typeError = getProjectTypeChangeError(currentType, requestedType);
+          if (typeError) return res.status(200).send(new ServerResponse(false, null, typeError));
+          nextProjectType = requestedType;
+        }
+      }
+      delete req.body.project_type;
+    }
+
     const settingsBefore = await captureProjectSettings(req.user, req.params.id);
 
     // Only Owner/Admin (assignPm) may change the project manager.
@@ -1232,6 +1257,12 @@ export default class ProjectsController extends WorklenzControllerBase {
           end_date: typeof settingsBefore.end_date === "string" ? settingsBefore.end_date.slice(0, 10) : null,
         } : null;
         notifyProjectDateChanges(req.params.id, dates.owner_id, previousDates, dates);
+      }
+      if (nextProjectType) {
+        await db.query(
+          `UPDATE projects SET project_type = $1 WHERE id = $2 AND team_id = $3`,
+          [nextProjectType, req.params.id, req.user?.team_id || null]
+        );
       }
       if (Object.prototype.hasOwnProperty.call(req.body, 'phase_assignees_enabled')) {
         await db.query(
