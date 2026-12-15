@@ -7,7 +7,7 @@ import { notificationsApiService } from '@/api/notifications/notifications.api.s
 import { toArray } from '@/utils/to-array';
 
 type NotificationState = {
-  notificationType: 'Read' | 'Unread';
+  notificationType: 'All' | 'Read' | 'Unread';
   loading: boolean;
   loadingInvitations: boolean;
   notifications: IWorklenzNotification[];
@@ -46,6 +46,16 @@ export const fetchInvitations = createAsyncThunk('notification/fetchInvitations'
 export const fetchNotifications = createAsyncThunk(
   'notification/fetchNotifications',
   async (filter: string) => {
+    // The API lists one read state at a time; "All" merges both, newest first.
+    if (filter === 'All') {
+      const [unread, read] = await Promise.all([
+        notificationsApiService.getNotifications('Unread'),
+        notificationsApiService.getNotifications('Read'),
+      ]);
+      return [...(unread.body ?? []), ...(read.body ?? [])].sort(
+        (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      );
+    }
     const res = await notificationsApiService.getNotifications(filter);
     return res.body ?? [];
   }

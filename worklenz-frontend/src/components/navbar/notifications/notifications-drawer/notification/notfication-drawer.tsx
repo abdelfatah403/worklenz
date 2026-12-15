@@ -1,15 +1,22 @@
 import {
-  Checkbox,
+  Badge,
+  BellOutlined,
+  Button,
+  CheckOutlined,
+  CloseOutlined,
   Drawer,
   Empty,
-  Segmented,
-  Typography,
-  Spin,
-  Button,
   Flex,
+  SettingOutlined,
+  Skeleton,
+  Tabs,
+  Tooltip,
+  Typography,
   theme,
 } from '@/shared/antd-imports';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dayjs from 'dayjs';
+import useEmblaCarousel from 'embla-carousel-react';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import {
@@ -21,14 +28,18 @@ import {
 } from '@/features/navbar/notificationSlice';
 import { setTargetCommentId } from '@/features/task-drawer/task-drawer.slice';
 
-import { NOTIFICATION_OPTION_READ, NOTIFICATION_OPTION_UNREAD } from '@/shared/constants';
+import {
+  NOTIFICATION_OPTION_ALL,
+  NOTIFICATION_OPTION_READ,
+  NOTIFICATION_OPTION_UNREAD,
+} from '@/shared/constants';
 import { useTranslation } from 'react-i18next';
 import { SocketEvents } from '@/shared/socket-events';
 import { IWorklenzNotification } from '@/types/notifications/notifications.types';
 import { useSocket } from '@/socket/socketContext';
 import { ITeamInvitationViewModel } from '@/types/notifications/notifications.types';
 import logger from '@/utils/errorLogger';
-import NotificationItem from './notification-item';
+import NotificationItem, { NotificationKind, getNotificationKind } from './notification-item';
 import InvitationItem from './invitation-item';
 import { fetchReleaseById } from '@/features/whats-new/whatsNewSlice';
 import { notificationsApiService } from '@/api/notifications/notifications.api.service';
@@ -72,6 +83,20 @@ const resolveNotificationUrl = (notification: IWorklenzNotification): string | n
 
 const HTML_TAG_REGEXP = /<[^>]*>/g;
 
+type NotificationTypeFilter = 'all' | 'mention' | 'comment' | 'task' | 'project' | 'client';
+
+const KIND_TO_FILTER: Record<NotificationKind, NotificationTypeFilter | null> = {
+  mention: 'mention',
+  comment: 'comment',
+  task: 'task',
+  deadline: 'task',
+  project: 'project',
+  team: 'project',
+  client: 'client',
+  release: null,
+  other: null,
+};
+
 // Notification artwork lives in /public. The badge is the monochrome glyph Android
 // uses for the small status-bar icon (a full-colour icon renders as a white box).
 const NOTIFICATION_ICON = '/notification-icon.png';
@@ -79,9 +104,8 @@ const NOTIFICATION_BADGE = '/notification-badge.png';
 
 const NotificationDrawer = () => {
   const { token } = theme.useToken();
-  const { isDrawerOpen, notificationType, notifications, invitations } = useAppSelector(
-    state => state.notificationReducer
-  );
+  const { isDrawerOpen, notificationType, notifications, invitations, unreadNotificationsCount } =
+    useAppSelector(state => state.notificationReducer);
   const billingInfo = useAppSelector(state => state.adminCenterReducer.billingInfo);
   const dispatch = useAppDispatch();
   const { t } = useTranslation('navbar');
@@ -91,7 +115,6 @@ const NotificationDrawer = () => {
   const { socket, connected } = useSocket();
   const [notificationsSettings, setNotificationsSettings] = useState<INotificationSettings>({});
   const [showBrowserPush, setShowBrowserPush] = useState(false);
-  const [isMarkAllHovered, setIsMarkAllHovered] = useState(false);
   const [isAppSumoModalOpen, setIsAppSumoModalOpen] = useState(false);
 
   // The socket listeners are registered once, so they close over the first render.
@@ -105,17 +128,22 @@ const NotificationDrawer = () => {
   // Socket.IO and Web Push each deliver for the same event.
   const lastInAppAlertRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
 
-  const isDarkMode =
-    token.colorBgContainer === '#141414' ||
-    token.colorBgContainer.includes('dark') ||
-    document.documentElement.getAttribute('data-theme') === 'dark';
-
-  // Client Portal activity ("Client activity") is mixed into the same bell; Owners and Admins can narrow to it.
-  const [clientActivityOnly, setClientActivityOnly] = useState(false);
-  const visibleNotifications = clientActivityOnly
-    ? (notifications ?? []).filter(item => item.notification_type_key?.startsWith('CLIENT_PORTAL_'))
-    : notifications;
-  const notificationCount = visibleNotifications?.length || 0;
+  // Type chips narrow the list client-side; "Client activity" (Client Portal rows) is for Owners and Admins.
+  const [typeFilter, setTypeFilter] = useState<NotificationTypeFilter>('all');
+  // The chip row overflows at the drawer width; Embla gives it mouse drag on desktop as well as touch.
+  const [chipsViewportRef] = useEmblaCarousel({
+    align: 'start',
+    containScroll: 'trimSnaps',
+    dragFree: true,
+    skipSnaps: true,
+  });
+  const visibleNotifications = useMemo(
+    () =>
+      (notifications ?? []).filter(
+        item => typeFilter === 'all' || KIND_TO_FILTER[getNotificationKind(item)] === typeFilter
+      ),
+    [notifications, typeFilter]
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   const isPushEnabled = () => {
@@ -448,11 +476,6 @@ const NotificationDrawer = () => {
     return () => navigator.serviceWorker.removeEventListener('message', onServiceWorkerMessage);
   }, [dispatch, notificationType]);
 
-  // Determine hover color based on theme
-  const getMarkAllHoverColor = () => {
-    return isDarkMode ? '#69b1ff' : '#1677ff';
-  };
-
   const showAppSumoBanner =
     shouldShowAppSumoPromo(getUserSession(), billingInfo) && authService.isOwnerOrAdmin();
 
@@ -466,21 +489,120 @@ const NotificationDrawer = () => {
     setIsAppSumoModalOpen(true);
   };
 
+  const groupedNotifications = useMemo(() => {
+    const today = dayjs();
+    const yesterday = today.subtract(1, 'day');
+    const buckets: Record<'today' | 'yesterday' | 'earlier', IWorklenzNotification[]> = {
+      today: [],
+      yesterday: [],
+      earlier: [],
+    };
+    for (const item of visibleNotifications) {
+      const at = item.created_at ? dayjs(item.created_at) : null;
+      if (at?.isSame(today, 'day')) buckets.today.push(item);
+      else if (at?.isSame(yesterday, 'day')) buckets.yesterday.push(item);
+      else buckets.earlier.push(item);
+    }
+    return [
+      { key: 'today', label: t('notificationsDrawer.today', { defaultValue: 'Today' }), items: buckets.today },
+      { key: 'yesterday', label: t('notificationsDrawer.yesterday', { defaultValue: 'Yesterday' }), items: buckets.yesterday },
+      { key: 'earlier', label: t('notificationsDrawer.earlier', { defaultValue: 'Earlier' }), items: buckets.earlier },
+    ];
+  }, [visibleNotifications, t]);
+
+  const typeFilters: { key: NotificationTypeFilter; label: string }[] = [
+    { key: 'all', label: t('notificationsDrawer.filterAll', { defaultValue: 'All' }) },
+    { key: 'mention', label: t('notificationsDrawer.filterMentions', { defaultValue: 'Mentions' }) },
+    { key: 'comment', label: t('notificationsDrawer.filterComments', { defaultValue: 'Comments' }) },
+    { key: 'task', label: t('notificationsDrawer.filterTasks', { defaultValue: 'Tasks' }) },
+    { key: 'project', label: t('notificationsDrawer.filterProjects', { defaultValue: 'Projects' }) },
+    ...(authService.isOwnerOrAdmin()
+      ? [{ key: 'client' as const, label: t('notificationsDrawer.clientActivity', { defaultValue: 'Client activity' }) }]
+      : []),
+  ];
+
+  const isUnreadView = notificationType === NOTIFICATION_OPTION_UNREAD;
+  const isReadView = notificationType === NOTIFICATION_OPTION_READ;
+  const showInvitations = !isReadView && typeFilter === 'all' && (invitations?.length ?? 0) > 0;
+  const hasRows = showInvitations || groupedNotifications.some(group => group.items.length > 0);
+  const showSkeleton = isLoading && !hasRows;
+
+  const openNotificationSettings = () => {
+    dispatch(toggleDrawer());
+    navigate('/worklenz/settings/notifications');
+  };
+
+  const listVars = {
+    '--wl-notif-hover': token.colorFillTertiary,
+    '--wl-notif-unread-bg': token.colorPrimaryBg,
+    '--wl-notif-accent': token.colorPrimary,
+    '--wl-notif-chip-border': token.colorBorderSecondary,
+    '--wl-notif-chip-text': token.colorTextSecondary,
+  } as React.CSSProperties;
+
+  const settingsLabel = t('notificationsDrawer.settings', { defaultValue: 'Notification settings' });
+  const closeLabel = t('notificationsDrawer.close', { defaultValue: 'Close' });
+
+  const viewTabs = [
+    { key: NOTIFICATION_OPTION_ALL, label: t('notificationsDrawer.filterAll', { defaultValue: 'All' }) },
+    {
+      key: NOTIFICATION_OPTION_UNREAD,
+      label: (
+        <span className="wl-notif-tab-label">
+          {t('notificationsDrawer.unread', { defaultValue: 'Unread' })}
+          {unreadNotificationsCount > 0 && (
+            <span className="wl-notif-tab-count">{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</span>
+          )}
+        </span>
+      ),
+    },
+    { key: NOTIFICATION_OPTION_READ, label: t('notificationsDrawer.read', { defaultValue: 'Read' }) },
+  ];
+
   return (
     <>
     <Drawer
       title={
-        <Typography.Text style={{ fontWeight: 500, fontSize: 16 }}>
-          {notificationType === NOTIFICATION_OPTION_READ
-            ? t('notificationsDrawer.read', { defaultValue: 'Read' })
-            : t('notificationsDrawer.unread', { defaultValue: 'Unread' })}{' '}
-          ({notificationCount})
-        </Typography.Text>
+        <Flex align="center" gap={8}>
+          <Typography.Text strong style={{ fontSize: 16 }}>
+            {t('notificationsDrawer.title', { defaultValue: 'Notifications' })}
+          </Typography.Text>
+          {unreadNotificationsCount > 0 && <Badge count={unreadNotificationsCount} overflowCount={99} />}
+        </Flex>
       }
+      extra={
+        <Flex align="center" gap={4}>
+          {!isReadView && unreadNotificationsCount > 0 && (
+            <Button type="text" size="small" icon={<CheckOutlined />} onClick={handleMarkAllAsRead}>
+              {t('notificationsDrawer.markAllAsRead', { defaultValue: 'Mark all as read' })}
+            </Button>
+          )}
+          <Tooltip title={settingsLabel}>
+            <Button
+              type="text"
+              size="small"
+              icon={<SettingOutlined />}
+              aria-label={settingsLabel}
+              onClick={openNotificationSettings}
+            />
+          </Tooltip>
+          <Button
+            type="text"
+            size="small"
+            icon={<CloseOutlined />}
+            aria-label={closeLabel}
+            onClick={() => dispatch(toggleDrawer())}
+          />
+        </Flex>
+      }
+      closable={false}
       open={isDrawerOpen}
       onClose={() => dispatch(toggleDrawer())}
-      width={400}
-      styles={showAppSumoBanner ? { footer: { padding: 8 } } : undefined}
+      width={420}
+      styles={{
+        body: { padding: '12px 12px 16px' },
+        ...(showAppSumoBanner ? { footer: { padding: 8 } } : {}),
+      }}
       footer={
         showAppSumoBanner ? (
           <div
@@ -518,85 +640,107 @@ const NotificationDrawer = () => {
         ) : undefined
       }
     >
-      <Flex justify="space-between" align="center">
-        <Segmented<string>
-          options={[
-            { label: t('notificationsDrawer.unread', { defaultValue: 'Unread' }), value: NOTIFICATION_OPTION_UNREAD },
-            { label: t('notificationsDrawer.read', { defaultValue: 'Read' }), value: NOTIFICATION_OPTION_READ },
-          ]}
-          defaultValue={NOTIFICATION_OPTION_UNREAD}
-          onChange={(value: string) => {
-            dispatch(setNotificationType(value));
-          }}
-        />
+      <div className="wl-notif-root" style={listVars}>
+        <div className="wl-notif-toolbar">
+          <Tabs
+            className="wl-notif-tabs"
+            size="small"
+            activeKey={notificationType}
+            items={viewTabs}
+            onChange={key => dispatch(setNotificationType(key))}
+          />
+          <div className="wl-notif-chips" ref={chipsViewportRef}>
+            <div className="wl-notif-chips__track" role="group">
+              {typeFilters.map(filter => (
+                <button
+                  key={filter.key}
+                  type="button"
+                  className={`wl-notif-chip${typeFilter === filter.key ? ' wl-notif-chip--active' : ''}`}
+                  aria-pressed={typeFilter === filter.key}
+                  onClick={() => setTypeFilter(filter.key)}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
-        {notificationType === NOTIFICATION_OPTION_UNREAD && (
-          <Button
-            type="link"
-            onClick={handleMarkAllAsRead}
-            onMouseEnter={() => setIsMarkAllHovered(true)}
-            onMouseLeave={() => setIsMarkAllHovered(false)}
-            style={{
-              color: isMarkAllHovered ? getMarkAllHoverColor() : 'var(--ant-primary-color)',
-              transition: 'color 0.3s ease',
-            }}
-          >
-            {t('notificationsDrawer.markAsRead', { defaultValue: 'Mark all as read' })}
-          </Button>
+        {showSkeleton && (
+          <div className="wl-notif-group">
+            {[0, 1, 2, 3].map(index => (
+              <div key={index} className="wl-notif-skeleton">
+                <Skeleton.Avatar active size={36} />
+                <Skeleton active title={false} paragraph={{ rows: 2, width: ['90%', '55%'] }} />
+              </div>
+            ))}
+          </div>
         )}
-      </Flex>
 
-      {authService.isOwnerOrAdmin() && (
-        <Checkbox
-          checked={clientActivityOnly}
-          onChange={event => setClientActivityOnly(event.target.checked)}
-          style={{ marginTop: 12 }}
-        >
-          {t('notificationsDrawer.clientActivity', { defaultValue: 'Client activity' })}
-        </Checkbox>
-      )}
+        {showInvitations && (
+          <section className="wl-notif-group">
+            <div className="wl-notif-group__title" style={{ color: token.colorTextTertiary }}>
+              {t('notificationsDrawer.invitations', { defaultValue: 'Invitations' })}
+            </div>
+            <div className="wl-notif-list">
+              {invitations.map(invitation => (
+                <InvitationItem
+                  key={invitation.id}
+                  item={invitation}
+                  isUnreadNotifications={!isReadView}
+                  t={t}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-      {isLoading && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 40 }}>
-          <Spin />
-        </div>
-      )}
-      {invitations && invitations.length > 0 && notificationType === NOTIFICATION_OPTION_UNREAD ? (
-        <div className="notification-list mt-3">
-          {invitations.map(invitation => (
-            <InvitationItem
-              key={invitation.id}
-              item={invitation}
-              isUnreadNotifications={notificationType === NOTIFICATION_OPTION_UNREAD}
-              t={t}
-            />
-          ))}
-        </div>
-      ) : null}
-      {visibleNotifications && visibleNotifications.length > 0 ? (
-        <div className="notification-list mt-3">
-          {visibleNotifications.map(notification => (
-            <NotificationItem
-              key={notification.id}
-              notification={notification}
-              isUnreadNotifications={notificationType === NOTIFICATION_OPTION_UNREAD}
-              markNotificationAsRead={id => Promise.resolve(markNotificationAsRead(id))}
-              goToUrl={goToUrl}
-            />
-          ))}
-        </div>
-      ) : (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t('notificationsDrawer.noNotifications', { defaultValue: 'No notifications' })}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            marginBlockStart: 32,
-          }}
-        />
-      )}
+        {groupedNotifications.map(
+          group =>
+            group.items.length > 0 && (
+              <section key={group.key} className="wl-notif-group">
+                <div className="wl-notif-group__title" style={{ color: token.colorTextTertiary }}>
+                  {group.label}
+                </div>
+                <div className="wl-notif-list">
+                  {group.items.map(notification => (
+                    <NotificationItem
+                      key={notification.id}
+                      notification={notification}
+                      isUnreadNotifications={!isReadView}
+                      markNotificationAsRead={id => Promise.resolve(markNotificationAsRead(id))}
+                      goToUrl={goToUrl}
+                    />
+                  ))}
+                </div>
+              </section>
+            )
+        )}
+
+        {!showSkeleton && !hasRows && (
+          <Empty
+            image={<BellOutlined style={{ fontSize: 40, color: token.colorTextQuaternary }} />}
+            styles={{ image: { height: 'auto', marginBottom: 8 } }}
+            style={{ marginBlockStart: 48 }}
+            description={
+              <Flex vertical align="center" gap={2}>
+                <Typography.Text strong>
+                  {isUnreadView
+                    ? t('notificationsDrawer.allCaughtUp', { defaultValue: "You're all caught up" })
+                    : t('notificationsDrawer.noNotifications', { defaultValue: 'No notifications' })}
+                </Typography.Text>
+                {isUnreadView && (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t('notificationsDrawer.allCaughtUpHint', {
+                      defaultValue: 'New mentions, comments and task updates will show up here.',
+                    })}
+                  </Typography.Text>
+                )}
+              </Flex>
+            }
+          />
+        )}
+      </div>
     </Drawer>
 
     <AppSumoUpgradeModal

@@ -84,7 +84,7 @@ describe('NotificationItem team name', () => {
 
     expect(
       screen.getByText(
-        (_, element) => element?.classList.contains('mb-1') && element.textContent === 'Alice vous a assigné à Write the report'
+        (_, element) => element?.classList.contains('wl-notif-row__message') && element.textContent === 'Alice vous a assigné à Write the report'
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/has assigned you in/)).not.toBeInTheDocument();

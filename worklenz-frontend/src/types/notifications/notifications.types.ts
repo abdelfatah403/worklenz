@@ -18,6 +18,8 @@ export interface IWorklenzNotification {
   params?: Params;
   created_at?: string;
   release_id?: string;
+  /** Read state from the API; absent on live socket notifications. */
+  read?: boolean;
 }
 
 export interface ITeamInvitationViewModel extends ITeamInvites {

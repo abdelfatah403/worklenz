@@ -11,6 +11,8 @@ import { TFunction } from 'i18next';
 import { Trans } from 'react-i18next';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button, UserAddOutlined, theme } from '@/shared/antd-imports';
+import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 
 interface InvitationItemProps {
   item: ITeamInvitationViewModel;
@@ -23,6 +25,7 @@ const InvitationItem: React.FC<InvitationItemProps> = ({ item, isUnreadNotificat
   const [joining, setJoining] = useState(false);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
 
   const authService = createAuthService(navigate);
 
@@ -82,12 +85,18 @@ const InvitationItem: React.FC<InvitationItemProps> = ({ item, isUnreadNotificat
   };
 
   return (
-    <div
-      style={{ width: 'auto' }}
-      className="ant-notification-notice worklenz-notification rounded-4"
-    >
-      <div className="ant-notification-notice-content">
-        <div className="ant-notification-notice-description">
+    <div className="wl-notif-row wl-notif-row--unread wl-notif-invite">
+      <div className="wl-notif-row__avatar">
+        <SingleAvatar name={item.team_name} size={36} marginRight={0} />
+        <span
+          className="wl-notif-row__badge"
+          style={{ background: token.colorPrimary, borderColor: token.colorBgElevated }}
+        >
+          <UserAddOutlined />
+        </span>
+      </div>
+      <div className="wl-notif-row__body">
+        <div className="wl-notif-row__message" style={{ color: token.colorText }}>
           <Trans
             i18nKey="notificationsDrawer.invitationMessage"
             t={t}
@@ -97,33 +106,24 @@ const InvitationItem: React.FC<InvitationItemProps> = ({ item, isUnreadNotificat
           />
         </div>
         {isUnreadNotifications && (
-          <div
-            className="mt-2"
-            style={{ display: 'flex', gap: '8px', justifyContent: 'space-between' }}
-          >
-            <button
+          <div className="wl-notif-invite__actions">
+            <Button
+              size="small"
               onClick={() => acceptInvite(true)}
+              loading={accepting || !!item.accepting}
               disabled={inProgress()}
-              className="p-0"
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: inProgress() ? 'not-allowed' : 'pointer',
-              }}
             >
-              {item.accepting ? t('notificationsDrawer.loading', { defaultValue: 'Loading...' }) : <u>{t('notificationsDrawer.markAsRead', { defaultValue: 'Mark as read' })}</u>}
-            </button>
-            <button
+              {t('notificationsDrawer.accept', { defaultValue: 'Accept' })}
+            </Button>
+            <Button
+              size="small"
+              type="primary"
               onClick={() => acceptAndJoin()}
+              loading={joining || !!item.joining}
               disabled={inProgress()}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: inProgress() ? 'not-allowed' : 'pointer',
-              }}
             >
-              {item.joining ? t('notificationsDrawer.loading', { defaultValue: 'Loading...' }) : <u>{t('notificationsDrawer.readAndJoin', { defaultValue: 'Read & Join' })}</u>}
-            </button>
+              {t('notificationsDrawer.acceptAndJoin', { defaultValue: 'Accept & Join' })}
+            </Button>
           </div>
         )}
       </div>

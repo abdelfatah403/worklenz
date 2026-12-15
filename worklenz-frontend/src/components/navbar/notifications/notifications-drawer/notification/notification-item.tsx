@@ -1,15 +1,76 @@
-import { IWorklenzNotification } from '@/types/notifications/notifications.types';
-import { BankOutlined } from '@/shared/antd-imports';
-import { Button, Tag, Typography, theme } from '@/shared/antd-imports';
-import DOMPurify from 'dompurify';
 import React, { useState } from 'react';
+import DOMPurify from 'dompurify';
+import { useTranslation } from 'react-i18next';
+import {
+  BankOutlined,
+  BellOutlined,
+  Button,
+  CheckOutlined,
+  CheckSquareOutlined,
+  ClockCircleOutlined,
+  CommentOutlined,
+  FolderOutlined,
+  ProfileOutlined,
+  RocketOutlined,
+  TeamOutlined,
+  Tooltip,
+  theme,
+} from '@/shared/antd-imports';
+import { IWorklenzNotification } from '@/types/notifications/notifications.types';
 import { fromNow } from '@/utils/dateUtils';
 import { renderNotificationMessage } from '@/utils/notification-message-renderer';
 import { decodeHtmlEntities } from '@/utils/html-entities';
-import { useTranslation } from 'react-i18next';
+import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import './notification-item.css';
 
-const { Text } = Typography;
+export type NotificationKind =
+  'mention' | 'comment' | 'task' | 'deadline' | 'project' | 'team' | 'release' | 'client' | 'other';
+
+/** Classifies a notification for its badge icon and the drawer's type filter. */
+export const getNotificationKind = (notification: IWorklenzNotification): NotificationKind => {
+  if (notification.release_id) return 'release';
+  const type = notification.notification_type_key || '';
+  const key = (notification.message_key || '').replace(/^notifications\./, '');
+  if (type.includes('MENTION') || key.startsWith('mentionedIn')) return 'mention';
+  if (type.startsWith('CLIENT_PORTAL_')) return 'client';
+  if (type.includes('COMMENT') || key === 'commentAdded') return 'comment';
+  if (type.startsWith('TASK_DEADLINE') || key.startsWith('deadline')) return 'deadline';
+  if (type === 'PHASE_TASK_ASSIGNED' || key.startsWith('task')) return 'task';
+  if (type.startsWith('PROJECT_MEMBER') || key.endsWith('Project')) return 'project';
+  if (
+    type.startsWith('TEAM_MEMBER') ||
+    key.endsWith('Team') ||
+    key === 'teamOwnershipChanged' ||
+    key === 'orgSwapped'
+  ) {
+    return 'team';
+  }
+  return 'other';
+};
+
+const LEGACY_PREFIXES = /^(what's new|task assigned|deadline|due today)/i;
+
+/** The person who triggered the notification, for the avatar. Empty when it is a system notice. */
+const getActorName = (notification: IWorklenzNotification): string => {
+  const params = notification.message_params || {};
+  const fromParams = params.user || params.reporter;
+  if (typeof fromParams === 'string' && fromParams.trim()) return decodeHtmlEntities(fromParams);
+  const match = (notification.message || '').match(/^<(?:b|strong)>(.+?)<\/(?:b|strong)>/);
+  if (match && !LEGACY_PREFIXES.test(match[1])) return decodeHtmlEntities(match[1]);
+  return '';
+};
+
+const KIND_ICONS: Record<NotificationKind, React.ReactNode> = {
+  mention: '@',
+  comment: <CommentOutlined />,
+  task: <CheckSquareOutlined />,
+  deadline: <ClockCircleOutlined />,
+  project: <FolderOutlined />,
+  team: <TeamOutlined />,
+  release: <RocketOutlined />,
+  client: <ProfileOutlined />,
+  other: <BellOutlined />,
+};
 
 interface NotificationItemProps {
   notification: IWorklenzNotification;
@@ -28,20 +89,41 @@ const NotificationItem = ({
   const { t } = useTranslation('navbar');
   const { t: tNotifications } = useTranslation('notifications');
   const [loading, setLoading] = useState(false);
-  const isDarkMode =
-    token.colorBgContainer === '#141414' ||
-    token.colorBgContainer.includes('dark') ||
-    document.documentElement.getAttribute('data-theme') === 'dark';
+
+  const kind = getNotificationKind(notification);
+  const actorName = getActorName(notification);
+  const clickable = Boolean(notification.url || notification.release_id || notification.project_id);
+  // The "All" view mixes read states, so the row's own flag wins when the API sent one.
+  const unread =
+    (notification.read === undefined ? isUnreadNotifications : !notification.read) &&
+    Boolean(markNotificationAsRead);
+
+  const badgeColors: Record<NotificationKind, string> = {
+    mention: token.colorPrimary,
+    comment: token.colorInfo,
+    task: token.colorSuccess,
+    deadline: token.colorWarning,
+    project: token.colorTextTertiary,
+    team: token.colorTextTertiary,
+    release: token.colorPrimary,
+    client: token.colorInfo,
+    other: token.colorTextTertiary,
+  };
 
   const handleNotificationClick = async (e: React.MouseEvent) => {
     await goToUrl?.(e, notification);
     await markNotificationAsRead?.(notification.id);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!clickable || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    void handleNotificationClick(e as unknown as React.MouseEvent);
+  };
+
   const handleMarkAsRead = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!notification.id) return;
-
     setLoading(true);
     try {
       await markNotificationAsRead?.(notification.id);
@@ -50,89 +132,96 @@ const NotificationItem = ({
     }
   };
 
-  const createSafeHtml = (html: string) => {
-    return { __html: DOMPurify.sanitize(html) };
-  };
-
   const notificationMessage = renderNotificationMessage(notification, tNotifications);
 
   // What's New release notifications are app-wide, not team-scoped, even though
   // the row stores the user's current team_id.
   const showTeamName = Boolean(notification.team) && !notification.release_id;
-
-  const getTagBackground = (color?: string) => {
-    if (!color) return {};
-
-    // Create a more transparent version of the color for the background
-    // This is equivalent to the color + '4d' in the Angular template
-    const bgColor = `${color}4d`;
-
-    // For dark mode, we might need to adjust the text color for better contrast
-    if (isDarkMode) {
-      return {
-        backgroundColor: bgColor,
-        color: '#ffffff',
-        borderColor: 'transparent',
-      };
-    }
-
-    return {
-      backgroundColor: bgColor,
-      borderColor: 'transparent',
-    };
-  };
+  const markAsReadLabel = t('notificationsDrawer.markAsRead', { defaultValue: 'Mark as read' });
 
   return (
     <div
-      style={{
-        width: 'auto',
-        border: notification.color ? `2px solid ${notification.color}4d` : undefined,
-        cursor: notification.url || notification.release_id ? 'pointer' : 'default',
-      }}
+      className={[
+        'wl-notif-row',
+        unread ? 'wl-notif-row--unread' : '',
+        clickable ? 'wl-notif-row--clickable' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
       onClick={handleNotificationClick}
-      className="ant-notification-notice worklenz-notification rounded-4"
+      onKeyDown={handleKeyDown}
     >
-      <div className="ant-notification-notice-content">
-        <div className="ant-notification-notice-description">
-          {/* Team name */}
-          {showTeamName && (
-            <div className="mb-1">
-              <Text type="secondary">
-                <BankOutlined /> {decodeHtmlEntities(notification.team)}
-              </Text>
-            </div>
-          )}
+      <div className="wl-notif-row__avatar">
+        {actorName ? (
+          <SingleAvatar name={actorName} size={36} marginRight={0} />
+        ) : (
+          <span
+            className="wl-notif-row__avatar-fallback"
+            style={{ background: token.colorFillSecondary, color: token.colorTextSecondary }}
+          >
+            {KIND_ICONS[kind]}
+          </span>
+        )}
+        <span
+          className="wl-notif-row__badge"
+          style={{ background: badgeColors[kind], borderColor: token.colorBgElevated }}
+        >
+          {KIND_ICONS[kind]}
+        </span>
+      </div>
 
-          {/* Message with HTML content */}
-          <div className="mb-1" dangerouslySetInnerHTML={createSafeHtml(notificationMessage)} />
-
-          {/* Project tag */}
+      <div className="wl-notif-row__body">
+        <div
+          className="wl-notif-row__message"
+          style={{ color: token.colorText }}
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(notificationMessage) }}
+        />
+        <div className="wl-notif-row__meta" style={{ color: token.colorTextTertiary }}>
           {notification.project && (
-            <div>
-              <Tag style={getTagBackground(notification.color)}>{decodeHtmlEntities(notification.project)}</Tag>
-            </div>
+            <span className="wl-notif-row__project">
+              <span
+                className="wl-notif-row__project-dot"
+                style={{ background: notification.color || token.colorTextQuaternary }}
+              />
+              <span className="wl-notif-row__meta-text">
+                {decodeHtmlEntities(notification.project)}
+              </span>
+            </span>
           )}
-        </div>
-
-        {/* Footer with mark as read button and timestamp */}
-        <div className="d-flex align-items-baseline justify-content-between mt-1">
-          {isUnreadNotifications && markNotificationAsRead && (
-            <Button
-              loading={loading}
-              type="link"
-              size="small"
-              shape="round"
-              className="p-0"
-              onClick={e => handleMarkAsRead(e)}
-            >
-              <u>{t('notificationsDrawer.markAsRead', { defaultValue: 'Mark as read' })}</u>
-            </Button>
+          {showTeamName && (
+            <span className="wl-notif-row__team">
+              <BankOutlined />
+              <span className="wl-notif-row__meta-text">
+                {decodeHtmlEntities(notification.team)}
+              </span>
+            </span>
           )}
-          <Text type="secondary" className="small">
-            {notification.created_at ? fromNow(notification.created_at) : ''}
-          </Text>
+          {notification.created_at && (
+            <span className="wl-notif-row__time">{fromNow(notification.created_at)}</span>
+          )}
         </div>
       </div>
+
+      {unread && (
+        <>
+          <span className="wl-notif-row__action">
+            <Tooltip title={markAsReadLabel}>
+              <Button
+                type="text"
+                size="small"
+                shape="circle"
+                icon={<CheckOutlined />}
+                loading={loading}
+                aria-label={markAsReadLabel}
+                onClick={handleMarkAsRead}
+              />
+            </Tooltip>
+          </span>
+          <span className="wl-notif-row__dot" style={{ background: token.colorPrimary }} />
+        </>
+      )}
     </div>
   );
 };
