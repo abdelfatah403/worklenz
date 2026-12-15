@@ -230,6 +230,58 @@ export default class MeetingsController extends WorklenzControllerBase {
   }
 
   @HandleExceptions()
+  public static async muteAllParticipants(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse
+  ): Promise<IWorkLenzResponse> {
+    const userId = req.user?.id;
+    const teamId = req.user?.team_id;
+    const meetingId = req.params.id;
+    if (!userId || !teamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Unauthorized"));
+    }
+    if (!isValidUuid(meetingId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid meeting ID"));
+    }
+
+    try {
+      const result = await MeetingsService.muteAllParticipants(meetingId, userId);
+      return res.status(200).send(new ServerResponse(true, result));
+    } catch (error) {
+      return MeetingsController.handleServiceError(res, error);
+    }
+  }
+
+  @HandleExceptions()
+  public static async removeParticipant(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse
+  ): Promise<IWorkLenzResponse> {
+    const userId = req.user?.id;
+    const teamId = req.user?.team_id;
+    const meetingId = req.params.id;
+    const targetUserId = req.params.userId;
+    if (!userId || !teamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Unauthorized"));
+    }
+    if (!isValidUuid(meetingId) || !isValidUuid(targetUserId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid identifier"));
+    }
+
+    try {
+      const result = await MeetingsService.removeParticipant({
+        meetingId,
+        teamId,
+        adminUserId: userId,
+        targetUserId,
+      });
+      return res.status(200).send(new ServerResponse(true, result));
+    } catch (error) {
+      return MeetingsController.handleServiceError(res, error);
+    }
+  }
+
+  @HandleExceptions()
   public static async getMeetingToken(
     req: IWorkLenzRequest,
     res: IWorkLenzResponse

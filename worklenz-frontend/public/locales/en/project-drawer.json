@@ -105,7 +105,7 @@
   "phaseAssigneesSettings": "Phase Assignees",
   "phaseAssigneesSettingsDescription": "When enabled, each pipeline phase can have a dedicated assignee. Tasks can only be advanced by their phase assignee (admins can always override).",
   "phaseAssigneesEnabled": "Enable Phase Assignees",
-  "phaseAssigneesEnabledTooltip": "When enabled, each phase in the pipeline can have a default assignee who is automatically assigned and responsible for completing tasks in that phase.",
+  "phaseAssigneesEnabledTooltip": "When enabled, each phase in the pipeline can have an assignee who is responsible for completing tasks in that phase. They are not added to the phase's tasks automatically.",
   "saveToAssignPhases": "Save project settings to start assigning default members to phases.",
   "basicDetailsCardTitle": "Basic Details",
   "clientAndManagerCardTitle": "Client & Manager",

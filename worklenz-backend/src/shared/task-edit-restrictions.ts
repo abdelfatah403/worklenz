@@ -31,7 +31,7 @@ import { log_error } from "./utils";
  * C. Who may change the approval (getTaskApprovalRights): never a plain Member, never the task's own
  *    assignee unless Admin/Owner/Project Manager.
  *
- * D. When organizations.leads_assign_own_team_only is ON (optional, OFF by default), a Team Lead (workspace role) or a
+ * D. When organizations.leads_assign_own_team_only is ON (the default; an Owner/Admin can switch it off), a Team Lead (workspace role) or a
  *    Head (anyone an active member reports to) may only ASSIGN a task to themselves and to the people who
  *    report to them, directly or through other members (team_members.reports_to_member_id, the hierarchy
  *    of Settings > Team hierarchy and Home > My Team). It applies in every project, also where they are
@@ -187,7 +187,7 @@ const IS_ADMIN_OR_OWNER_ROLE_SQL = `(
 /**
  * The user's role facts on a project's team. Expects `p` (projects) in scope and `$1` = user id.
  * leads_assign_own_team_only is read through TO_JSONB so that this query, which every task edit depends
- * on, keeps working (rule D off) on a database where its migration has not run yet.
+ * on, keeps working (rule D on, the default) on a database where its migration has not run yet.
  * The workspace role is read from the member row itself, so a phase-only assignee or a person under
  * an access override keeps their real role (a Team Lead stays a Team Lead).
  */
@@ -195,7 +195,7 @@ const POLICY_COLUMNS_SQL = `
   COALESCE(o.members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_fields,
   COALESCE(o.require_approval_before_done, TRUE)    AS require_approval,
   COALESCE(o.parent_done_requires_subtasks_done, TRUE) AS require_subtasks_done,
-  COALESCE((TO_JSONB(o) ->> 'leads_assign_own_team_only')::BOOLEAN, FALSE) AS leads_assign_own_team_only,
+  COALESCE((TO_JSONB(o) ->> 'leads_assign_own_team_only')::BOOLEAN, TRUE) AS leads_assign_own_team_only,
   p.team_id                                         AS team_id,
   me.id                                             AS team_member_id,
   COALESCE(me.is_guest, FALSE)                      AS is_guest,
@@ -260,7 +260,7 @@ const toPolicy = (row: IPolicyRow | undefined): ITaskPolicy => {
   const isLeadOrManager =
     isManager || (!isGuest && !!row.team_member_id && (row.is_team_lead === true || row.has_reports === true));
   const membersCannotEditFields = row.members_cannot_edit_fields !== false;
-  const leadsAssignOwnTeamOnly = row.leads_assign_own_team_only === true;
+  const leadsAssignOwnTeamOnly = row.leads_assign_own_team_only !== false;
   const isLeadOrHead = !isGuest && !!row.team_member_id && (row.is_team_lead === true || row.has_reports === true);
   return {
     membersCannotEditFields,
@@ -682,8 +682,10 @@ const NO_APPROVAL_RIGHTS: ITaskApprovalRights = {
  *     above), and the assignee of the task's phase when they hold the Team Lead role;
  *   - Head approval: the lead above the Team Lead (level 2 and higher), or the direct lead when
  *     nobody is above them and their job title contains "Head";
+ *   - every Team Lead (workspace role) and Head (someone an active member reports to): the Team Lead
+ *     approval on ANY task, whether or not it is assigned to them or to someone of their team;
  *   - Project Managers, Admins and Owners: both.
- * Nobody approves a task they are assigned to, unless Admin / Owner / Project Manager.
+ * Other people in the chain do not approve a task they are assigned to. Guests never approve.
  */
 const APPROVAL_RIGHTS_SQL = `
   WITH RECURSIVE task_rows AS (
@@ -699,6 +701,12 @@ const APPROVAL_RIGHTS_SQL = `
            COALESCE(tm.is_guest, FALSE) AS is_guest,
            (${IS_ADMIN_OR_OWNER_ROLE_SQL} OR EXISTS (SELECT 1 FROM teams tw WHERE tw.id = tm.team_id AND tw.user_id = $1)) AS is_admin_or_owner,
            (LOWER(TRIM(r.name)) IN ('team lead', 'teamlead')) AS is_team_lead,
+           EXISTS (
+             SELECT 1 FROM team_members rep
+             WHERE rep.reports_to_member_id = tm.id
+               AND rep.team_id = tm.team_id
+               AND rep.active IS TRUE
+           ) AS has_reports,
            COALESCE((SELECT jt.name FROM job_titles jt WHERE jt.id = tm.job_title_id), '') ~* 'head' AS has_head_title
     FROM team_members tm
            JOIN roles r ON r.id = tm.role_id
@@ -741,6 +749,8 @@ const APPROVAL_RIGHTS_SQL = `
          (SELECT MAX(c.level) FROM chain c WHERE c.task_id = tr.id AND c.member_id = me.id) AS max_level,
          (me.reports_to_member_id IS NULL) AS is_top_of_chain,
          COALESCE(me.has_head_title, FALSE) AS has_head_title,
+         COALESCE(me.is_team_lead, FALSE) AS is_team_lead,
+         COALESCE(me.has_reports, FALSE) AS has_reports,
          (
            COALESCE(me.is_team_lead, FALSE)
            AND EXISTS (
@@ -769,6 +779,8 @@ interface IApprovalRightsRow {
   max_level: number | null;
   is_top_of_chain: boolean;
   has_head_title: boolean;
+  is_team_lead?: boolean;
+  has_reports?: boolean;
   is_phase_team_lead: boolean;
 }
 
@@ -783,8 +795,14 @@ const toApprovalRights = (row: IApprovalRightsRow): ITaskApprovalRights => {
   const isManager =
     row.is_admin_or_owner === true || (row.is_guest !== true && row.is_project_manager === true);
   if (isManager) return { ...base, canTeamLeadApprove: true, canHeadApprove: true };
-  // Nobody approves their own task, and a guest never approves.
-  if (row.is_guest === true || row.is_assignee === true) {
+  // A guest never approves.
+  if (row.is_guest === true) return { ...base, canTeamLeadApprove: false, canHeadApprove: false };
+
+  // A Team Lead or Head approves any task (assigned to them or not, in their chain or not); only the
+  // Head approval stays tied to the reporting chain below.
+  const isLeadOrHead = row.is_team_lead === true || row.has_reports === true;
+  // Anyone else does not approve a task they are assigned to.
+  if (row.is_assignee === true && !isLeadOrHead) {
     return { ...base, canTeamLeadApprove: false, canHeadApprove: false };
   }
 
@@ -793,11 +811,12 @@ const toApprovalRights = (row: IApprovalRightsRow): ITaskApprovalRights => {
   const inChain = minLevel !== null;
   const canHeadApprove =
     inChain &&
+    row.is_assignee !== true &&
     ((maxLevel !== null && maxLevel >= 2) ||
       (row.is_top_of_chain === true && row.has_head_title === true));
   return {
     ...base,
-    canTeamLeadApprove: inChain || row.is_phase_team_lead === true,
+    canTeamLeadApprove: isLeadOrHead || inChain || row.is_phase_team_lead === true,
     canHeadApprove,
   };
 };

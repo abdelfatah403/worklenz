@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LiveKitRoom, VideoConference } from '@livekit/components-react';
 import '@livekit/components-styles';
+import { AudioMutedOutlined } from '@ant-design/icons';
 import {
   Avatar,
   Badge,
@@ -28,14 +29,18 @@ import { useSocket } from '@/socket/socketContext';
 import {
   useDeleteMeetingMutation,
   useGetJoinRequestsQuery,
+  useMuteAllParticipantsMutation,
   useRespondToJoinRequestMutation,
 } from '@/api/meetings/meetings.api.service';
 import {
   IMeetingLifecycleSocketPayload,
+  IMeetingParticipantRemovedSocketPayload,
   IMeetingSummary,
   IMeetingTokenResponse,
 } from '@/types/meetings/meetings.types';
 import { AdminJoinRequestsDrawer } from './AdminJoinRequestsDrawer';
+import { MeetingParticipantsDrawer } from './MeetingParticipantsDrawer';
+import { ScreenShareFallbackButton } from './ScreenShareFallbackButton';
 import { useMeetingCountdown } from './meetingTimeUtils';
 
 interface ActiveMeetingRoomProps {
@@ -55,6 +60,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
   const countdown = useMeetingCountdown(tokenData.expiresAt || meeting.expires_at);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [participantsDrawerOpen, setParticipantsDrawerOpen] = useState(false);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const hasConnectedRef = React.useRef(false);
   const hasLeftRef = React.useRef(false);
@@ -73,6 +79,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
 
   const [respondToJoinRequest] = useRespondToJoinRequestMutation();
   const [deleteMeeting, { isLoading: isDeleting }] = useDeleteMeetingMutation();
+  const [muteAllParticipants, { isLoading: isMutingAll }] = useMuteAllParticipantsMutation();
 
   const allRequests = requestsRes?.body ?? [];
   const pendingRequests = allRequests.filter(req => req.status === 'pending');
@@ -105,9 +112,22 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
     socket.on('meetings:expired', handleRoomClosed);
     socket.on('meetings:deleted', handleRoomClosed);
 
+    const handleParticipantRemoved = (payload: IMeetingParticipantRemovedSocketPayload) => {
+      if (payload?.meetingId === meeting.id) {
+        message.warning(
+          t('removedByAdminToast', {
+            defaultValue: 'The room admin removed you from this meeting.',
+          })
+        );
+        triggerLeave();
+      }
+    };
+    socket.on('meetings:participant-removed', handleParticipantRemoved);
+
     return () => {
       socket.removeListener('meetings:expired', handleRoomClosed);
       socket.removeListener('meetings:deleted', handleRoomClosed);
+      socket.removeListener('meetings:participant-removed', handleParticipantRemoved);
     };
   }, [socket, meeting.id, triggerLeave, t]);
 
@@ -138,6 +158,17 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
       message.error(t('respondErrorToast', { defaultValue: 'Failed to update join request' }));
     } finally {
       setRespondingId(null);
+    }
+  };
+
+  const handleMuteAll = async () => {
+    try {
+      await muteAllParticipants(meeting.id).unwrap();
+      message.success(
+        t('muteAllSuccessToast', { defaultValue: 'Everyone else has been muted' })
+      );
+    } catch {
+      message.error(t('muteAllErrorToast', { defaultValue: 'Failed to mute participants' }));
     }
   };
 
@@ -224,6 +255,29 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
                   {t('joinRequestsButton', { defaultValue: 'Join Requests' })}
                 </Button>
               </Badge>
+
+              <Button
+                size="small"
+                icon={<TeamOutlined />}
+                onClick={() => setParticipantsDrawerOpen(true)}
+              >
+                {t('participantsButton', { defaultValue: 'Participants' })}
+              </Button>
+
+              <Popconfirm
+                title={t('muteAllConfirmTitle', { defaultValue: 'Mute everyone?' })}
+                description={t('muteAllConfirmBody', {
+                  defaultValue: 'Everyone else will be muted. They can unmute themselves.',
+                })}
+                okText={t('muteAllConfirmOk', { defaultValue: 'Mute All' })}
+                cancelText={t('cancelButton', { defaultValue: 'Cancel' })}
+                okButtonProps={{ loading: isMutingAll }}
+                onConfirm={handleMuteAll}
+              >
+                <Button size="small" icon={<AudioMutedOutlined />} loading={isMutingAll}>
+                  {t('muteAllButton', { defaultValue: 'Mute All' })}
+                </Button>
+              </Popconfirm>
 
               <Popconfirm
                 title={t('endRoomConfirmTitle', { defaultValue: 'End and delete this room?' })}
@@ -334,6 +388,14 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
           }}
         >
           <VideoConference />
+          <ScreenShareFallbackButton />
+          {tokenData.isAdmin && (
+            <MeetingParticipantsDrawer
+              open={participantsDrawerOpen}
+              meetingId={meeting.id}
+              onClose={() => setParticipantsDrawerOpen(false)}
+            />
+          )}
         </LiveKitRoom>
       </div>
 

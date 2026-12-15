@@ -8,6 +8,8 @@ import {
   IMeetingJoinRequestItem,
   IMeetingsListResponse,
   IMeetingTokenResponse,
+  IMuteAllParticipantsResponse,
+  IRemoveMeetingParticipantPayload,
   IRespondJoinRequestPayload,
   JoinRequestStatus,
 } from '@/types/meetings/meetings.types';
@@ -106,6 +108,24 @@ export const meetingsApi = createApi({
       invalidatesTags: ['Meetings', 'MeetingDetail', 'MeetingRequests'],
     }),
 
+    muteAllParticipants: builder.mutation<IServerResponse<IMuteAllParticipantsResponse>, string>({
+      query: meetingId => ({
+        url: `/${meetingId}/mute-all`,
+        method: 'POST',
+      }),
+    }),
+
+    removeMeetingParticipant: builder.mutation<
+      IServerResponse<{ removed: boolean }>,
+      IRemoveMeetingParticipantPayload
+    >({
+      query: ({ meetingId, userId }) => ({
+        url: `/${meetingId}/participants/${userId}/remove`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Meetings', 'MeetingDetail', 'MeetingRequests'],
+    }),
+
     getMeetingToken: builder.mutation<
       IServerResponse<IMeetingTokenResponse>,
       { meetingId: string; clientInstanceId: string }
@@ -128,6 +148,8 @@ export const {
   useCancelJoinRequestMutation,
   useGetJoinRequestsQuery,
   useRespondToJoinRequestMutation,
+  useMuteAllParticipantsMutation,
+  useRemoveMeetingParticipantMutation,
   useGetMeetingTokenMutation,
 } = meetingsApi;
 

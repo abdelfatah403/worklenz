@@ -12,7 +12,13 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error } from "../../shared/utils";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
-import { RESTRICTED_TASK_FIELDS, rejectAssigneesOutsideOwnTeamSocket, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
+import { IO } from "../../shared/io";
+import {
+  isApprovedState,
+  RESTRICTED_TASK_FIELDS,
+  rejectAssigneesOutsideOwnTeamSocket,
+  rejectRestrictedFieldChangeSocket,
+} from "../../shared/task-edit-restrictions";
 
 export interface ITaskAssignee {
   team_member_id?: string;
@@ -57,6 +63,35 @@ export async function runAssignOrRemove(data: any, isAssignment = false) {
     project_member_id?: string;
     team_member_id?: string;
   } || null;
+}
+
+/**
+ * A task assigned to a Team Lead or Head is approved by a database trigger (tasks_assignees). Tell the
+ * open boards so the Approval column updates without a reload.
+ */
+async function emitApprovalSetByAssignment(taskId: string, projectId: string, assigneeUserId: string) {
+  try {
+    const result = await db.query(
+      `SELECT t.approval_state, t.approved_by, u.name AS approved_by_name, t.approved_at
+       FROM tasks t
+       LEFT JOIN users u ON u.id = t.approved_by
+       WHERE t.id = $1`,
+      [taskId]
+    );
+    const row = result.rows[0];
+    if (!row || row.approved_by !== assigneeUserId || !isApprovedState(row.approval_state)) return;
+
+    IO.emitToProjectRoom(projectId, SocketEvents.TASK_APPROVAL_CHANGE, {
+      task_id: taskId,
+      project_id: projectId,
+      approval_state: row.approval_state,
+      approved_by: row.approved_by,
+      approved_by_name: row.approved_by_name || null,
+      approved_at: row.approved_at ? new Date(row.approved_at).toISOString() : null,
+    });
+  } catch (error) {
+    log_error(error);
+  }
 }
 
 export async function on_quick_assign_or_remove(_io: Server, socket: Socket, data?: string) {
@@ -114,6 +149,9 @@ export async function on_quick_assign_or_remove(_io: Server, socket: Socket, dat
     body.team_id = taskContext.team_id;
 
     const assignment = await runAssignOrRemove(body, isAssign);
+    if (isAssign && assignment?.user_id) {
+      await emitApprovalSetByAssignment(body.task_id, body.project_id, assignment.user_id);
+    }
 
     // Bump task updated_at so "Updated X ago" reflects the assignment change
     await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1;`, [body.task_id]);

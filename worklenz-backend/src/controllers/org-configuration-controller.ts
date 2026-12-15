@@ -26,7 +26,7 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
         COALESCE(members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_task_fields,
         COALESCE(require_approval_before_done, TRUE)    AS require_approval_before_done,
         COALESCE(parent_done_requires_subtasks_done, TRUE) AS parent_done_requires_subtasks_done,
-        COALESCE(leads_assign_own_team_only, FALSE)      AS leads_assign_own_team_only
+        COALESCE(leads_assign_own_team_only, TRUE)       AS leads_assign_own_team_only
       FROM organizations
       WHERE user_id = (
         SELECT user_id FROM teams WHERE id = $1 LIMIT 1
@@ -46,7 +46,7 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
         members_cannot_edit_task_fields: true,
         require_approval_before_done: true,
         parent_done_requires_subtasks_done: true,
-        leads_assign_own_team_only: false,
+        leads_assign_own_team_only: true,
       }));
     }
 
@@ -158,7 +158,7 @@ export default class OrgConfigurationController extends WorklenzControllerBase {
                 COALESCE(members_cannot_edit_task_fields, TRUE) AS members_cannot_edit_task_fields,
                 COALESCE(require_approval_before_done, TRUE) AS require_approval_before_done,
                 COALESCE(parent_done_requires_subtasks_done, TRUE) AS parent_done_requires_subtasks_done,
-                COALESCE(leads_assign_own_team_only, FALSE) AS leads_assign_own_team_only;
+                COALESCE(leads_assign_own_team_only, TRUE) AS leads_assign_own_team_only;
     `;
 
     const result = await db.query(q, values);

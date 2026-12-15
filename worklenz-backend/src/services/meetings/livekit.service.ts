@@ -1,4 +1,11 @@
-import { AccessToken, RoomServiceClient, VideoGrant } from "livekit-server-sdk";
+import {
+  AccessToken,
+  ParticipantInfo,
+  RoomServiceClient,
+  TrackSource,
+  TrackType,
+  VideoGrant,
+} from "livekit-server-sdk";
 import { log_error } from "../../shared/utils";
 
 export interface ILiveKitTokenParams {
@@ -137,6 +144,75 @@ export default class LiveKitService {
       }
       log_error(error);
     }
+  }
+
+  /**
+   * A participant identity is `userId` or `userId:clientInstanceId` (see generateRoomToken),
+   * so one user may have several live connections (e.g. phone + laptop).
+   */
+  private static identityBelongsToUser(identity: string, userId: string): boolean {
+    return identity === userId || identity.startsWith(`${userId}:`);
+  }
+
+  /**
+   * Mutes every published microphone track in the room except those owned by `exceptUserId`.
+   * Returns the number of tracks that were muted.
+   */
+  public static async muteAllParticipants(roomName: string, exceptUserId: string): Promise<number> {
+    const client = this.getRoomServiceClient();
+    if (!client) return 0;
+
+    let participants: ParticipantInfo[] = [];
+    try {
+      participants = await client.listParticipants(roomName);
+    } catch (error: unknown) {
+      if (this.isNotFoundError(error)) return 0;
+      log_error(error);
+      throw error;
+    }
+
+    const targets = participants
+      .filter(participant => !this.identityBelongsToUser(participant.identity, exceptUserId))
+      .flatMap(participant =>
+        participant.tracks
+          .filter(track => track.type === TrackType.AUDIO && track.source === TrackSource.MICROPHONE && !track.muted)
+          .map(track => ({ identity: participant.identity, trackSid: track.sid }))
+      );
+
+    const results = await Promise.allSettled(
+      targets.map(target =>
+        client.mutePublishedTrack(roomName, target.identity, target.trackSid, true)
+      )
+    );
+
+    results.forEach(result => {
+      if (result.status === "rejected") log_error(result.reason);
+    });
+
+    return results.filter(result => result.status === "fulfilled").length;
+  }
+
+  /** Disconnects every live connection that belongs to the given user. */
+  public static async removeParticipantsByUserId(roomName: string, userId: string): Promise<void> {
+    const client = this.getRoomServiceClient();
+    if (!client) return;
+
+    try {
+      const participants = await client.listParticipants(roomName);
+      await Promise.all(
+        participants
+          .filter(participant => this.identityBelongsToUser(participant.identity, userId))
+          .map(participant => client.removeParticipant(roomName, participant.identity))
+      );
+    } catch (error: unknown) {
+      if (this.isNotFoundError(error)) return;
+      log_error(error);
+    }
+  }
+
+  private static isNotFoundError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    return message.includes("not found") || message.includes("not_found") || message.includes("404");
   }
 
   public static async removeParticipant(roomName: string, identity: string): Promise<void> {

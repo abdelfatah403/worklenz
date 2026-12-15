@@ -72,6 +72,20 @@ export interface IMeetingJoinRequestSocketPayload {
   request: IMeetingJoinRequestItem;
 }
 
+export interface IMeetingParticipantRemovedSocketPayload {
+  meetingId: string;
+  meetingTitle: string;
+}
+
+export interface IMuteAllParticipantsResponse {
+  mutedCount: number;
+}
+
+export interface IRemoveMeetingParticipantPayload {
+  meetingId: string;
+  userId: string;
+}
+
 export interface IMeetingJoinResponseSocketPayload {
   meetingId: string;
   requestId: string;

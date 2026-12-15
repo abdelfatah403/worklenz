@@ -105,7 +105,7 @@
   "phaseAssigneesSettings": "Phasen-Beauftragte",
   "phaseAssigneesSettingsDescription": "Wenn aktiviert, kann jede Pipeline-Phase einen dedizierten Beauftragten haben. Aufgaben können nur vom Phasenbeauftragten vorangebracht werden (Admins können immer überschreiben).",
   "phaseAssigneesEnabled": "Phasen-Beauftragte aktivieren",
-  "phaseAssigneesEnabledTooltip": "Wenn aktiviert, kann jede Phase in der Pipeline einen Standard-Beauftragten haben, der automatisch zugewiesen wird und für die Erledigung der Aufgaben in dieser Phase verantwortlich ist.",
+  "phaseAssigneesEnabledTooltip": "Wenn aktiviert, kann jede Phase in der Pipeline einen Verantwortlichen haben, der für die Erledigung der Aufgaben in dieser Phase zuständig ist. Er wird nicht automatisch zu den Aufgaben der Phase hinzugefügt.",
   "saveToAssignPhases": "Speichern Sie die Projekteinstellungen, um mit der Zuweisung von Standardverantwortlichen zu Phasen zu beginnen.",
   "basicDetailsCardTitle": "Grunddetails",
   "clientAndManagerCardTitle": "Kunde & Manager",

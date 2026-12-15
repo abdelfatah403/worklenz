@@ -639,7 +639,6 @@ export default class TaskClipboardService {
     const attachmentKeys = await this.copyAttachmentRows(ctx, oldIds, newIds);
 
     const createdRootIds = newIds.filter((_, index) => rootSet.has(oldIds[index]));
-    await this.autoAssignPhaseAssignees(ctx, createdRootIds, null);
 
     return {
       target_project_id: target.id,
@@ -817,7 +816,6 @@ export default class TaskClipboardService {
     snapshot.task_grants = grants.rows as ITaskGrantSnapshot[];
 
     await this.logMove(ctx, allIds, source.name, target.name);
-    await this.autoAssignPhaseAssignees(ctx, ctx.rootIds, null);
     return snapshot;
   }
 
@@ -830,8 +828,6 @@ export default class TaskClipboardService {
     if (ctx.targetPhaseId) {
       // Same function as the bulk bar's "Change phase": cascades to subtasks when the project says so, and logs.
       await client.query("SELECT bulk_change_tasks_phase($1, $2)", [body({ phase_id: ctx.targetPhaseId }), user.id]);
-      const previous = new Map(snapshot.tasks.map((task) => [task.id, task.phase_id]));
-      await this.autoAssignPhaseAssignees(ctx, ctx.rootIds, previous);
     }
     if (ctx.targetStatusId) {
       const failed = await client.query("SELECT bulk_change_tasks_status($1, $2) AS failed", [body({ status_id: ctx.targetStatusId }), user.id]);
@@ -1010,47 +1006,6 @@ export default class TaskClipboardService {
       [ids, targetProjectId]
     );
     return Number(result.rows[0].count || 0);
-  }
-
-  /**
-   * Phase assignee auto-assign, as when a task is moved to a phase by hand: in a project with phase
-   * assignees, the assignees of the new phase (project members) are assigned, and those of the phase
-   * the task came from are removed.
-   */
-  private static async autoAssignPhaseAssignees(
-    ctx: IPasteContext,
-    taskIds: string[],
-    previousPhaseByTask: Map<string, string | null> | null
-  ): Promise<void> {
-    if (!ctx.targetPhaseId || !ctx.target.phase_assignees_enabled || !taskIds.length) return;
-    const { client, target, user } = ctx;
-
-    if (previousPhaseByTask) {
-      const pairs = taskIds
-        .map((id) => ({ id, phase: previousPhaseByTask.get(id) || null }))
-        .filter((pair) => pair.phase && pair.phase !== ctx.targetPhaseId);
-      if (pairs.length) {
-        await client.query(
-          `DELETE FROM tasks_assignees ta
-           USING UNNEST($1::UUID[], $2::UUID[]) AS prev(task_id, phase_id)
-           WHERE ta.task_id = prev.task_id
-             AND EXISTS (SELECT 1 FROM project_phase_assignees old WHERE old.phase_id = prev.phase_id AND old.team_member_id = ta.team_member_id)
-             AND NOT EXISTS (SELECT 1 FROM project_phase_assignees cur WHERE cur.phase_id = $3 AND cur.team_member_id = ta.team_member_id)`,
-          [pairs.map((pair) => pair.id), pairs.map((pair) => pair.phase), ctx.targetPhaseId]
-        );
-      }
-    }
-
-    await client.query(
-      `INSERT INTO tasks_assignees (task_id, team_member_id, project_member_id, assigned_by)
-       SELECT task.id, pm.team_member_id, pm.id, $4
-       FROM UNNEST($1::UUID[]) AS task(id)
-       CROSS JOIN project_phase_assignees ppa
-       INNER JOIN project_members pm ON pm.project_id = $3 AND pm.team_member_id = ppa.team_member_id
-       WHERE ppa.phase_id = $2
-       ON CONFLICT DO NOTHING`,
-      [taskIds, ctx.targetPhaseId, target.id, user.id]
-    );
   }
 
   /* ------------------------------------------------------------------ */

@@ -313,6 +313,25 @@ describe("access overrides", () => {
       expect(buildPhaseVisibilityFilter(visibility, "pp.id", "$2").clause).toContain("project_access_task_grants");
     });
 
+    it("a Team Lead assigned to phases sees only those phases, not the phases of their team's tasks", () => {
+      expect(phaseVisibilityFromRow(user, row({ assigned_phase_ids: [PHASE_B] }), null, ["report"])).toEqual({
+        restricted: true,
+        memberIds: [],
+        phaseIds: [PHASE_B],
+      });
+    });
+
+    it("a Team Lead assigned to no phase keeps the task-based rule", () => {
+      expect(phaseVisibilityFromRow(user, row({ assigned_phase_ids: [] }), null, ["report"])).toEqual({
+        restricted: true,
+        memberIds: [MEMBER_TM, "report"],
+      });
+    });
+
+    it("a Project Manager who is a Team Lead is not limited to the phases they are assigned to", () => {
+      expect(phaseVisibilityFromRow(user, row({ is_exempt: true, assigned_phase_ids: [PHASE_B] }), null, [])).toEqual({ restricted: false });
+    });
+
     it("none shows no phase", () => {
       expect(phaseVisibilityFromRow(user, row({ override_level: "none" }), null, [])).toEqual({
         restricted: true,

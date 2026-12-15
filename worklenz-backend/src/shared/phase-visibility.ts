@@ -1,7 +1,7 @@
 import db from "../config/db";
 import { IPassportSession } from "../interfaces/passport-session";
 import { getMyTeamMemberIds } from "./my-team-scope";
-import { resolvePhaseOnlyAccess } from "./phase-only-access";
+import { buildAssignedPhaseIdsSql, resolvePhaseOnlyAccess } from "./phase-only-access";
 import {
   ACCESS_OVERRIDE_LEVELS,
   buildEffectiveOverrideLevelSql,
@@ -18,6 +18,9 @@ import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
  * - "Has tasks" means a non-archived task in the phase that is assigned to the person (or, for a
  *   Team Lead, to anyone who reports to them, directly or indirectly), or whose subtask (at any depth) is.
  * - A phase the person is an assignee of (phase assignees enabled) is always shown.
+ * - A Team Lead who is an assignee of one or more phases sees ONLY those phases (not the other phases
+ *   in which they or their team happen to have tasks). A Team Lead assigned to no phase keeps the
+ *   task-based rule above.
  * - Owner and Admin always see every phase.
  * - The project's Project Manager (and guests, who have their own restrictions) are not limited,
  *   since a PM has to be able to manage every phase of the project.
@@ -121,6 +124,8 @@ export interface IPhaseVisibilityRow {
   is_exempt: boolean;
   /** Effective access override level (project-access-overrides.ts), null = automatic. */
   override_level?: string | null;
+  /** Phases of the project the member is an assignee of (empty when phase assignees are off). */
+  assigned_phase_ids?: string[] | null;
 }
 
 /**
@@ -145,7 +150,8 @@ export const buildPhaseVisibilityColumnsSql = (): string => `
                   AND pal.key IN ('PROJECT_MANAGER', 'GUEST')
               )
             ) AS is_exempt,
-            ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level`;
+            ${buildEffectiveOverrideLevelSql("p.id", "tm", "r")} AS override_level,
+            ARRAY(${buildAssignedPhaseIdsSql("p.id", "tm.id")}) AS assigned_phase_ids`;
 
 /** Whether resolvePhaseVisibility needs the Team Lead's reports for this row (pure). */
 export const phaseVisibilityNeedsReports = (row: IPhaseVisibilityRow | undefined): boolean =>
@@ -197,6 +203,9 @@ export const phaseVisibilityFromRow = (
   if (phaseOnlyPhaseIds) return { restricted: true, memberIds: [], phaseIds: phaseOnlyPhaseIds };
 
   if (role === TEAM_ROLE_NAMES.TEAM_LEAD && user.team_id) {
+    // A Team Lead assigned to phases sees exactly those phases.
+    const assignedPhaseIds = row.assigned_phase_ids ?? [];
+    if (assignedPhaseIds.length > 0) return { restricted: true, memberIds: [], phaseIds: assignedPhaseIds };
     return { restricted: true, memberIds: [row.team_member_id, ...teamLeadReports] };
   }
 

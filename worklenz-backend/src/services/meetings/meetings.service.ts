@@ -609,7 +609,7 @@ export default class MeetingsService {
     }
 
     if (nextStatus === "rejected") {
-      void LiveKitService.removeParticipant(meeting.livekit_room_name, updated.user_id);
+      void LiveKitService.removeParticipantsByUserId(meeting.livekit_room_name, updated.user_id);
     }
 
     IO.emitToRoom(`user:${updated.user_id}`, "meetings:join-response", {
@@ -624,6 +624,91 @@ export default class MeetingsService {
     });
 
     return updated;
+  }
+
+  private static async getRoomForAdminAction(
+    meetingId: string,
+    adminUserId: string
+  ): Promise<{ id: string; team_id: string; admin_user_id: string; title: string; livekit_room_name: string }> {
+    const roomResult = await db.query(
+      `SELECT id, team_id, admin_user_id, title, livekit_room_name, expires_at
+       FROM meeting_rooms
+       WHERE id = $1::UUID`,
+      [meetingId]
+    );
+
+    const meeting = roomResult.rows[0];
+    if (!meeting) {
+      throw new MeetingServiceError(404, "MEETING_NOT_FOUND", "Meeting room not found or has ended");
+    }
+
+    if (new Date(meeting.expires_at).getTime() <= Date.now()) {
+      await this.cleanupExpiredMeetings();
+      throw new MeetingServiceError(410, "MEETING_EXPIRED", "Meeting duration has ended and the room was removed");
+    }
+
+    if (meeting.admin_user_id !== adminUserId) {
+      throw new MeetingServiceError(403, "FORBIDDEN", "Only the room admin can manage participants");
+    }
+
+    if (!LiveKitService.isConfigured()) {
+      throw new MeetingServiceError(503, "LIVEKIT_NOT_CONFIGURED", "LiveKit credentials are not configured");
+    }
+
+    return meeting;
+  }
+
+  /** Mutes the microphone of everyone in the room except the admin. */
+  public static async muteAllParticipants(
+    meetingId: string,
+    adminUserId: string
+  ): Promise<{ mutedCount: number }> {
+    const meeting = await this.getRoomForAdminAction(meetingId, adminUserId);
+    const mutedCount = await LiveKitService.muteAllParticipants(
+      meeting.livekit_room_name,
+      adminUserId
+    );
+    return { mutedCount };
+  }
+
+  /**
+   * Removes a participant from the live room. Their join request is also marked as rejected
+   * so they cannot simply fetch a new token and walk back in; they have to ask the admin again.
+   */
+  public static async removeParticipant(input: {
+    meetingId: string;
+    teamId: string;
+    adminUserId: string;
+    targetUserId: string;
+  }): Promise<{ removed: boolean }> {
+    if (input.targetUserId === input.adminUserId) {
+      throw new MeetingServiceError(400, "CANNOT_REMOVE_SELF", "The room admin cannot remove themselves");
+    }
+
+    const meeting = await this.getRoomForAdminAction(input.meetingId, input.adminUserId);
+
+    await db.query(
+      `UPDATE meeting_join_requests
+       SET status = 'rejected',
+           responded_at = NOW(),
+           responded_by = $3::UUID
+       WHERE meeting_id = $1::UUID AND user_id = $2::UUID`,
+      [input.meetingId, input.targetUserId, input.adminUserId]
+    );
+
+    // Tell the removed user why they were disconnected before the connection is dropped.
+    IO.emitToRoom(`user:${input.targetUserId}`, "meetings:participant-removed", {
+      meetingId: input.meetingId,
+      meetingTitle: meeting.title,
+    });
+
+    await LiveKitService.removeParticipantsByUserId(meeting.livekit_room_name, input.targetUserId);
+
+    void this.emitToTeamMembers(input.teamId, "meetings:updated", {
+      meetingId: input.meetingId,
+    });
+
+    return { removed: true };
   }
 
   public static async getMeetingToken(

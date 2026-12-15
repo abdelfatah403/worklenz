@@ -1008,7 +1008,7 @@ integration("member field restrictions, subtasks gate and approval gate (real da
       expect(await rightsOf("member2", taskId)).toEqual({ teamLead: false, head: false }); // plain Member
       expect(await rightsOf("phaseOnly", taskId)).toEqual({ teamLead: false, head: false });
       expect(await rightsOf("guest", taskId)).toEqual({ teamLead: false, head: false });
-      expect(await rightsOf("otherLead", taskId)).toEqual({ teamLead: false, head: false }); // not their report
+      expect(await rightsOf("otherLead", taskId)).toEqual({ teamLead: true, head: false }); // any Team Lead may approve, not only the chain
       expect(await rightsOf("lead", taskId)).toEqual({ teamLead: true, head: false }); // direct Team Lead
       expect(await rightsOf("head", taskId)).toEqual({ teamLead: true, head: true }); // the lead above the Team Lead
       expect(await rightsOf("manager", taskId)).toEqual({ teamLead: true, head: true });
@@ -1020,8 +1020,8 @@ integration("member field restrictions, subtasks gate and approval gate (real da
       const taskId = await addTask("Lead's own task", { assignees: [world.people.lead] });
       // The Head is the direct lead of the Team Lead, has nobody above and the job title "Head of Interior".
       expect(await rightsOf("head", taskId)).toEqual({ teamLead: true, head: true });
-      // The assignee (a Team Lead) cannot approve their own task.
-      expect(await rightsOf("lead", taskId)).toEqual({ teamLead: false, head: false });
+      // A Team Lead may approve a task assigned to them (Team Lead approval only).
+      expect(await rightsOf("lead", taskId)).toEqual({ teamLead: true, head: false });
 
       // Without a Head title the top-of-chain lead only gives the Team Lead approval.
       const report = await addPerson("Rita Report", world.roles.Member, world.people.otherLead.teamMemberId);
@@ -1038,18 +1038,20 @@ integration("member field restrictions, subtasks gate and approval gate (real da
       expect(await rightsOf("phaseOnly", inBuild)).toEqual({ teamLead: false, head: false });
     });
 
-    it("an unassigned task is approved by managers only", async () => {
+    it("an unassigned task: any Team Lead or Head gives the Team Lead approval, managers give both", async () => {
       const taskId = await addTask("Unassigned");
-      expect(await rightsOf("lead", taskId)).toEqual({ teamLead: false, head: false });
-      expect(await rightsOf("head", taskId)).toEqual({ teamLead: false, head: false });
+      expect(await rightsOf("lead", taskId)).toEqual({ teamLead: true, head: false });
+      expect(await rightsOf("head", taskId)).toEqual({ teamLead: true, head: false });
+      expect(await rightsOf("member", taskId)).toEqual({ teamLead: false, head: false });
       expect(await rightsOf("manager", taskId)).toEqual({ teamLead: true, head: true });
     });
 
-    it("a Project Manager or Admin may approve a task they are assigned to; a lead may not", async () => {
+    it("a Project Manager, Admin or Team Lead may approve a task they are assigned to; a plain Member may not", async () => {
       const mine = await addTask("PM's own", { assignees: [world.people.manager] });
       expect(await rightsOf("manager", mine)).toEqual({ teamLead: true, head: true });
       const shared = await addTask("Lead and report", { assignees: [world.people.member, world.people.lead] });
-      expect(await rightsOf("lead", shared)).toEqual({ teamLead: false, head: false });
+      expect(await rightsOf("lead", shared)).toEqual({ teamLead: true, head: false });
+      expect(await rightsOf("member", shared)).toEqual({ teamLead: false, head: false });
       expect(await rightsOf("head", shared)).toEqual({ teamLead: true, head: true });
     });
 

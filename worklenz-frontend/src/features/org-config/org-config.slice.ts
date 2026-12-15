@@ -33,8 +33,8 @@ const applyTaskRuleSettings = (state: OrgConfigState, payload: Partial<IOrgConfi
   state.members_cannot_edit_task_fields = payload.members_cannot_edit_task_fields !== false;
   state.require_approval_before_done = payload.require_approval_before_done !== false;
   state.parent_done_requires_subtasks_done = payload.parent_done_requires_subtasks_done !== false;
-  // Optional rule: OFF unless the server says it is on.
-  state.leads_assign_own_team_only = payload.leads_assign_own_team_only === true;
+  // ON unless the server says an Owner/Admin switched it off.
+  state.leads_assign_own_team_only = payload.leads_assign_own_team_only !== false;
 };
 
 const initialState: OrgConfigState = {
@@ -45,7 +45,7 @@ const initialState: OrgConfigState = {
   members_cannot_edit_task_fields: true,
   require_approval_before_done: true,
   parent_done_requires_subtasks_done: true,
-  leads_assign_own_team_only: false,
+  leads_assign_own_team_only: true,
   isLoading: false,
   isInitialized: false,
   error: null,

@@ -477,14 +477,15 @@ integration("clipboard paste and undo (real database)", () => {
   });
 
   describe("phase rules", () => {
-    it("a copy landing in a guarded phase starts as To Do, and phase assignees are auto-assigned", async () => {
+    it("a copy landing in a guarded phase starts as To Do, and phase assignees are not auto-assigned", async () => {
       await q("INSERT INTO project_phase_assignees (phase_id, team_member_id) VALUES ($1, $2)", [w.phases.A2, w.sessions.MEM_A.team_member_id]);
       // the PM is not an assignee of A2: the done task t2 is pasted as To Do
       const guarded = await paste("PM", { task_ids: [w.tasks.t2], target_project_id: w.A, target_phase_id: w.phases.A2 });
       expect(guarded.status).toBe(200);
       expect(guarded.body.skipped.statuses_reset).toBe(1);
       expect((await taskRow(guarded.body.task_ids[0])).status_id).toBe(w.statuses.aTodo);
-      expect(await assigneesOf(guarded.body.task_ids[0])).toEqual([w.sessions.MEM_A.team_member_id]);
+      // a phase assignee is not added as an assignee of the tasks pasted into the phase
+      expect(await assigneesOf(guarded.body.task_ids[0])).toEqual([]);
       // an Admin is not limited by the guard
       const admin = await paste("ADMIN", { task_ids: [w.tasks.t2], target_project_id: w.A, target_phase_id: w.phases.A2 });
       expect(admin.body.skipped.statuses_reset).toBe(0);

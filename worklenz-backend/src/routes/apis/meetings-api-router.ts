@@ -18,6 +18,15 @@ meetingsApiRouter.post(
   safeControllerFunction(MeetingsController.respondToJoinRequest)
 );
 
+meetingsApiRouter.post(
+  "/:id/mute-all",
+  safeControllerFunction(MeetingsController.muteAllParticipants)
+);
+meetingsApiRouter.post(
+  "/:id/participants/:userId/remove",
+  safeControllerFunction(MeetingsController.removeParticipant)
+);
+
 meetingsApiRouter.post("/:id/token", safeControllerFunction(MeetingsController.getMeetingToken));
 
 export default meetingsApiRouter;

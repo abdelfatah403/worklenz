@@ -87,11 +87,11 @@ describe("Team Leads and Heads only assign tasks to their own team", () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
-  it("is OFF when the organization row does not carry the setting (optional rule)", async () => {
+  it("is ON when the organization row does not carry the setting (default)", async () => {
     mockPolicyAndTeam(policyRow({ leads_assign_own_team_only: undefined }));
-    expect((await getProjectTaskPolicy("user-1", "project-1")).isAssignmentLimitedToOwnTeam).toBe(false);
+    expect((await getProjectTaskPolicy("user-1", "project-1")).isAssignmentLimitedToOwnTeam).toBe(true);
     mockPolicyAndTeam(policyRow({ leads_assign_own_team_only: undefined }));
-    expect(await getAssigneesOutsideOwnTeamInProject("user-1", "project-1", [OUTSIDER])).toEqual([]);
+    expect(await getAssigneesOutsideOwnTeamInProject("user-1", "project-1", [OUTSIDER])).toEqual([OUTSIDER]);
   });
 
   it("fails closed when the team cannot be read", async () => {

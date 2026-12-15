@@ -247,6 +247,13 @@ describe("who may approve (C)", () => {
     expect(await rightsFor({ is_admin_or_owner: true, is_assignee: true })).toEqual({ teamLead: true, head: true });
   });
 
+  it("any Team Lead or Head gives the Team Lead approval: in the chain or not, assigned or not", async () => {
+    expect(await rightsFor({ is_team_lead: true })).toEqual({ teamLead: true, head: false });
+    expect(await rightsFor({ has_reports: true })).toEqual({ teamLead: true, head: false });
+    expect(await rightsFor({ is_team_lead: true, is_assignee: true })).toEqual({ teamLead: true, head: false });
+    expect(await rightsFor({ is_team_lead: true, is_guest: true })).toEqual({ teamLead: false, head: false });
+  });
+
   it("nobody else approves a task they are assigned to; guests never", async () => {
     expect(await rightsFor({ min_level: 2, max_level: 2, is_assignee: true })).toEqual({ teamLead: false, head: false });
     expect(await rightsFor({ min_level: 1, max_level: 1, is_guest: true })).toEqual({ teamLead: false, head: false });
