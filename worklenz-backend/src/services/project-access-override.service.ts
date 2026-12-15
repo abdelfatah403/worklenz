@@ -13,6 +13,7 @@ import { buildActiveMemberRowsSql, buildMemberSession, IMemberSessionRow, isUuid
 import { actorFromSessionUser, logAuditEvent } from "./audit-log.service";
 import { describeMemberProjectAccess, OverviewRole, toOverviewRole } from "./access-overview.service";
 import { IProjectAccessClassification } from "../shared/access-overview";
+import { buildTaskNearestPhaseIdSql } from "../shared/task-phase-lineage";
 
 /**
  * Admin Center > Access Overview > Edit: read and change the access override of one person on one
@@ -116,8 +117,7 @@ const TASK_OPTION_COLUMNS = `
 const TASK_OPTION_FROM = `
   FROM tasks t
          JOIN projects p ON p.id = t.project_id
-         LEFT JOIN task_phase tp ON tp.task_id = COALESCE(t.parent_task_id, t.id)
-         LEFT JOIN project_phases pp ON pp.id = tp.phase_id
+         LEFT JOIN project_phases pp ON pp.id = ${buildTaskNearestPhaseIdSql("t.id", "ov")}
          LEFT JOIN task_statuses ts ON ts.id = t.status_id
          LEFT JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id`;
 

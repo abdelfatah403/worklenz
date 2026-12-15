@@ -105,10 +105,11 @@ describe("SQL fragments", () => {
     expect(sql).toContain("p_pa.phase_assignees_enabled IS TRUE");
   });
 
-  it("matches a task by its own phase or by its parent task's phase", () => {
+  it("matches a task by its own phase or by the phase of any task above it (nested subtasks)", () => {
     const clause = buildTaskInPhasesClause("t.id", "$3");
     expect(clause).toContain("tp_ps.task_id = t.id");
-    expect(clause).toContain("tp_ps2.task_id = t_ps.parent_task_id");
+    expect(clause).toContain("WITH RECURSIVE tpl_line_ps");
+    expect(clause).toContain("tpl_p_ps.id = tpl_line_ps.parent_task_id");
     expect(clause).toContain("ANY($3::UUID[])");
   });
 

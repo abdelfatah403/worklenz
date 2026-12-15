@@ -35,6 +35,7 @@
  */
 
 import db from "../config/db";
+import { buildTaskLineagePhaseIdsSql } from "./task-phase-lineage";
 
 export const ACCESS_OVERRIDE_LEVELS = {
   WHOLE_PROJECT: "whole_project",
@@ -197,12 +198,10 @@ export const buildTaskInMemberAssignedPhasesSql = (
   teamMemberIdExpression: string
 ): string => `EXISTS (
     SELECT 1
-    FROM tasks t_map
-    JOIN task_phase tp_map ON tp_map.task_id = t_map.id OR tp_map.task_id = t_map.parent_task_id
+    FROM (${buildTaskLineagePhaseIdsSql(taskIdExpression, "map")}) tp_map
     JOIN project_phases pp_map ON pp_map.id = tp_map.phase_id
     JOIN projects p_map ON p_map.id = pp_map.project_id
-    WHERE t_map.id = ${taskIdExpression}
-      AND p_map.phase_assignees_enabled IS TRUE
+    WHERE p_map.phase_assignees_enabled IS TRUE
       AND (
         pp_map.default_assignee_id = ${teamMemberIdExpression}
         OR EXISTS (

@@ -6,6 +6,7 @@ import {
   buildGrantedPhaseIdsSql,
   toAccessOverrideLevel,
 } from "./project-access-overrides";
+import { buildTaskLineagePhaseIdsSql } from "./task-phase-lineage";
 
 /**
  * Phase-only project access.
@@ -175,10 +176,8 @@ export const buildTaskInPhasesClause = (
   )
   OR EXISTS (
     SELECT 1
-    FROM tasks t_ps
-    JOIN task_phase tp_ps2 ON tp_ps2.task_id = t_ps.parent_task_id
-    WHERE t_ps.id = ${taskIdExpression}
-      AND tp_ps2.phase_id = ANY(${phaseIdsParam}::UUID[])
+    FROM (${buildTaskLineagePhaseIdsSql(taskIdExpression, "ps")}) tp_ps2
+    WHERE tp_ps2.phase_id = ANY(${phaseIdsParam}::UUID[])
   )
 )`;
 
@@ -198,10 +197,8 @@ export const buildTaskInAssignedPhasesSql = (
   )
   OR EXISTS (
     SELECT 1
-    FROM tasks t_as
-    JOIN task_phase tp_as2 ON tp_as2.task_id = t_as.parent_task_id
-    WHERE t_as.id = ${taskIdExpression}
-      AND tp_as2.phase_id IN (${buildScopedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
+    FROM (${buildTaskLineagePhaseIdsSql(taskIdExpression, "as")}) tp_as2
+    WHERE tp_as2.phase_id IN (${buildScopedPhaseIdsSql(projectIdExpression, teamMemberIdExpression)})
   )
 )`;
 

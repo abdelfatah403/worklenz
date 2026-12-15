@@ -1,6 +1,7 @@
 import db from "../config/db";
 import { getProjectRoleContext, getProjectRolePermissionFlags } from "./project-role-permissions";
 import { log_error } from "./utils";
+import { buildTaskNearestPhaseIdSql } from "./task-phase-lineage";
 
 /**
  * Task creation by a phase-only assignee (phase-only-access.ts: not a project member, an assignee of
@@ -32,10 +33,7 @@ const isNonEmptyString = (value: unknown): value is string => typeof value === "
 /** Phase of a parent task in the project (its own, or its parent's for a nested subtask); null when none. */
 const getParentTaskPhaseId = async (parentTaskId: string, projectId: string): Promise<string | null> => {
   const result = await db.query(
-    `SELECT COALESCE(
-              (SELECT tp.phase_id FROM task_phase tp WHERE tp.task_id = t.id LIMIT 1),
-              (SELECT tp2.phase_id FROM task_phase tp2 WHERE tp2.task_id = t.parent_task_id LIMIT 1)
-            ) AS phase_id
+    `SELECT ${buildTaskNearestPhaseIdSql("t.id", "cr")} AS phase_id
      FROM tasks t
      WHERE t.id = $1::UUID AND t.project_id = $2::UUID`,
     [parentTaskId, projectId]

@@ -1,4 +1,5 @@
 import db from "../config/db";
+import { buildTaskNearestPhaseIdSql } from "./task-phase-lineage";
 
 /**
  * Phase owner.
@@ -37,15 +38,7 @@ export const buildPhaseOwnerIdSql = (phaseIdExpression: string): string => `(
  * its parent task's phase. Use inside `IN (...)`.
  */
 export const buildTaskPhaseIdsSql = (taskIdExpression: string): string => `
-  SELECT tp_ow.phase_id
-  FROM task_phase tp_ow
-  WHERE tp_ow.task_id = ${taskIdExpression}
-  UNION
-  SELECT tp_ow2.phase_id
-  FROM tasks t_ow
-         JOIN task_phase tp_ow2 ON tp_ow2.task_id = t_ow.parent_task_id
-  WHERE t_ow.id = ${taskIdExpression}
-    AND NOT EXISTS (SELECT 1 FROM task_phase tp_ow3 WHERE tp_ow3.task_id = t_ow.id)
+  SELECT ${buildTaskNearestPhaseIdSql(taskIdExpression, "ow")} AS phase_id
 `;
 
 /** The owner of a phase, or null when the phase has none. Always read from the database. */

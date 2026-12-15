@@ -257,10 +257,11 @@ describe("getPhaseOwner and SQL fragments", () => {
     expect(sql).toContain("'[]'::JSON");
   });
 
-  it("a task's phase is its own or, for a subtask without one, its parent's", () => {
+  it("a task's phase is its own or, for a subtask without one, the nearest phase above it", () => {
     const sql = buildTaskPhaseIdsSql("$1::UUID");
-    expect(sql).toContain("tp_ow.task_id = $1::UUID");
-    expect(sql).toContain("tp_ow2.task_id = t_ow.parent_task_id");
+    expect(sql).toContain("tpl_t_ow.id = $1::UUID");
+    expect(sql).toContain("tpl_p_ow.id = tpl_line_ow.parent_task_id");
+    expect(sql).toContain("ORDER BY tpl_line_ow.depth");
   });
 });
 
