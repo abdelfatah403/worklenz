@@ -111,11 +111,15 @@ export const highestApproval = (
   return null;
 };
 
-/** The states this user may move the approval to from its current state. */
+/**
+ * The states this user may move the approval to from its current state. Subtasks are approved too, by
+ * the same rights as parent tasks (resolved by the server per task); a subtask still does not need an
+ * approval to be done.
+ */
 export const allowedApprovalStates = (
   approval: Pick<ITaskApprovalView, 'can_team_lead_approve' | 'can_head_approve' | 'approval_state' | 'is_subtask'> | null | undefined
 ): TaskApprovalState[] => {
-  if (!approval || approval.is_subtask) return [];
+  if (!approval) return [];
   const canTeamLead = approval.can_team_lead_approve || approval.can_head_approve;
   if (!canTeamLead) return [];
   // A Head approval is only given, or taken away, by a Head.

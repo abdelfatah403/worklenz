@@ -121,7 +121,13 @@ describe('approval options', () => {
     ]);
   });
 
-  it('a subtask has no approval', () => {
-    expect(allowedApprovalStates(view({ can_head_approve: true, is_subtask: true }))).toEqual([]);
+  it('a subtask is approved with the same rights as a parent task', () => {
+    expect(allowedApprovalStates(view({ can_head_approve: true, is_subtask: true }))).toEqual([
+      'pending',
+      'team_lead_approved',
+      'head_approved',
+      'rejected',
+    ]);
+    expect(allowedApprovalStates(view({ can_head_approve: false, can_team_lead_approve: false, is_subtask: true }))).toEqual([]);
   });
 });
