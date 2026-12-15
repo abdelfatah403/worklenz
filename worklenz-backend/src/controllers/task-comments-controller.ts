@@ -250,6 +250,25 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     const senderUserId = req.user?.id as string;
 
+    // create_task_comment() already inserted the mention notifications without the comment id
+    // (its create_notification() has no such argument); stamp it so a click lands on this
+    // comment instead of falling back to the newest comment on the task.
+    const mentionedTeamMemberIds = (mentions || [])
+      .map((mention: { team_member_id?: string } | null) => mention?.team_member_id)
+      .filter(Boolean);
+    if (mentionedTeamMemberIds.length > 0) {
+      await db.query(
+        `UPDATE user_notifications
+         SET comment_id = $1
+         WHERE task_id = $2
+           AND notification_type_key = 'TASK_COMMENT_MENTION'
+           AND comment_id IS NULL
+           AND user_id IN (SELECT user_id FROM team_members WHERE id = ANY($3::UUID[]))
+           AND created_at >= NOW() - INTERVAL '1 minute'`,
+        [commentId, task_id, mentionedTeamMemberIds]
+      );
+    }
+
     for (const mention of mentions) {
       if (mention) {
         const member = await this.getUserDataByTeamMemberId(senderUserId, mention.team_member_id, response.project_id);

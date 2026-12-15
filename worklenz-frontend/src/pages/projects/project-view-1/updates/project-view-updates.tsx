@@ -143,6 +143,8 @@ interface ProjectViewUpdatesProps {
   // Overrides the route param - lets this feed be embedded outside the
   // project page (e.g. the Home > Inbox "Projects" tab).
   projectId?: string;
+  /** Scroll to this comment and flash it once the list has loaded (notification deep link). */
+  highlightCommentId?: string | null;
   // Fills the parent container instead of sizing against the viewport.
   fullHeight?: boolean;
 }
@@ -154,7 +156,11 @@ interface ProjectViewUpdatesProps {
  * @param props - Optional projectId override and fullHeight layout flag
  * @returns The rendered project updates thread component
  */
-const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectViewUpdatesProps = {}) => {
+const ProjectViewUpdates = ({
+  projectId: projectIdProp,
+  highlightCommentId,
+  fullHeight,
+}: ProjectViewUpdatesProps = {}) => {
   const { projectId: routeProjectId } = useParams<{ projectId: string }>();
   const projectId = projectIdProp || routeProjectId;
   const dispatch = useAppDispatch();
@@ -301,6 +307,24 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [updatesList]);
+
+  // Runs after the scroll-to-bottom effect above, once the target message is in the list.
+  const highlightedCommentRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlightCommentId || highlightedCommentRef.current === highlightCommentId) return;
+    if (!updatesList.some(item => item.id === highlightCommentId)) return;
+    highlightedCommentRef.current = highlightCommentId;
+    const timer = window.setTimeout(() => {
+      const row = listRef.current?.querySelector<HTMLElement>(
+        `[data-comment-id="${CSS.escape(highlightCommentId)}"]`
+      );
+      if (!row) return;
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.classList.add('chat-msg-row--highlight');
+      window.setTimeout(() => row.classList.remove('chat-msg-row--highlight'), 2500);
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [highlightCommentId, updatesList]);
 
   const mentionMemberOptions: MentionMemberOption[] = useMemo(
     () =>
@@ -832,6 +856,7 @@ const ProjectViewUpdates = ({ projectId: projectIdProp, fullHeight }: ProjectVie
                 return (
                   <div
                     key={item.id || index}
+                    data-comment-id={item.id}
                     className={`chat-msg-row ${isUserComment ? 'mine' : 'theirs'} ${isGrouped ? 'grouped' : ''}`}
                   >
                     {showTimeSeparator && renderTimeSeparator(item.created_at || '')}

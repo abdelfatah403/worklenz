@@ -323,6 +323,24 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     const commentMessage = `<b>${req.user?.name}</b> added a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
     const mentionedUserIds = new Set((mentions || []).map(mention => mention.id).filter(Boolean));
+    // Where a click on the notification lands: the Inbox conversation, scrolled to this message.
+    const inboxCommentUrl = `/worklenz/home/inbox?project=${projectId}&comment=${data.comment.id}`;
+
+    // create_project_comment() already inserted the mention notifications without a link
+    // (user_notifications.comment_id references task_comments, so the project comment id cannot
+    // go there); store the deep link in url so the click can reach the message.
+    if (mentionedUserIds.size > 0) {
+      await db.query(
+        `UPDATE user_notifications
+         SET url = $1
+         WHERE project_id = $2
+           AND notification_type_key = 'PROJECT_COMMENT_MENTION'
+           AND url IS NULL
+           AND user_id = ANY($3::UUID[])
+           AND created_at >= $4::TIMESTAMPTZ - INTERVAL '1 minute'`,
+        [inboxCommentUrl, projectId, [...mentionedUserIds], data.comment.created_at]
+      );
+    }
 
     // Enriched payload so the Inbox list can update previews/badges in place.
     // Object is truthy, so older `if (isNew)` consumers keep working.
@@ -346,7 +364,8 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
         messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
         notificationTypeKey: "PROJECT_COMMENT_ADDED",
         taskId: null,
-        projectId
+        projectId,
+        url: inboxCommentUrl
       });
       if (member.id !== req.user?.id && member.socket_id) {
         IO.emit(SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, member.socket_id, newCommentPayload);
@@ -382,6 +401,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
           notification_type_key: "PROJECT_COMMENT_MENTION",
           task_id: "",
           project_id: projectId,
+          url: inboxCommentUrl,
           project: data.comment.project_name,
           project_color: member.project_color,
           team_id: req.user?.team_id as string

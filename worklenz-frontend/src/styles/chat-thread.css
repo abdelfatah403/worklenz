@@ -86,6 +86,21 @@
   margin-top: -6px;
 }
 
+/* Message a notification deep link landed on: flash once, then fade back. */
+@keyframes chat-msg-row-highlight {
+  from {
+    background-color: rgba(22, 119, 255, 0.18);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.chat-msg-row--highlight {
+  animation: chat-msg-row-highlight 2.5s ease-out;
+  border-radius: 8px;
+}
+
 .chat-msg-wrapper {
   position: relative;
   z-index: 1;

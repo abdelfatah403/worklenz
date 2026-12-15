@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Button, Drawer, Flex, Tooltip, Typography } from '@/shared/antd-imports';
 import { LockOutlined } from '@ant-design/icons';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -68,6 +69,32 @@ const HomeInboxView: React.FC = () => {
     openProjectConversation,
     refetchClients,
   } = useInboxConversations();
+
+  // Deep link from a notification: /worklenz/home/inbox?project=<id>&comment=<id>
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [highlightCommentId, setHighlightCommentId] = useState<string | null>(null);
+  const targetProjectId = searchParams.get('project');
+  const targetCommentId = searchParams.get('comment');
+
+  useEffect(() => {
+    if (!targetProjectId || loading) return;
+    const conversation = projectConversations.find(c => c.id === targetProjectId);
+    if (conversation) {
+      selectConversation(conversation);
+      if (!isDesktop) setMobileShowDetail(true);
+    }
+    setHighlightCommentId(targetCommentId);
+    // Consume the params so a refresh or a later visit doesn't repeat the jump.
+    setSearchParams({}, { replace: true });
+  }, [
+    targetProjectId,
+    targetCommentId,
+    loading,
+    projectConversations,
+    selectConversation,
+    isDesktop,
+    setSearchParams,
+  ]);
 
   // Client chat is a Business-plan feature — keep it out of every list (not
   // just the "Clients" tab) so a gated user can't reach it via "All" either.
@@ -329,6 +356,7 @@ const HomeInboxView: React.FC = () => {
             ) : (
               <InboxThreadPanel
                 selected={selected}
+                highlightCommentId={highlightCommentId}
                 pinnedPanelOpen={showPinnedPanel}
                 onTogglePinnedPanel={() => setPinnedPanelOpen(open => !open)}
                 onBack={!isDesktop ? () => setMobileShowDetail(false) : undefined}

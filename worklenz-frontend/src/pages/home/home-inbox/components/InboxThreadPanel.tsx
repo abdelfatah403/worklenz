@@ -10,6 +10,8 @@ import { InboxConversation } from '../hooks/useInboxConversations';
 
 interface InboxThreadPanelProps {
   selected: InboxConversation | null;
+  /** Message to scroll to and flash once the thread has loaded (notification deep link). */
+  highlightCommentId?: string | null;
   pinnedPanelOpen: boolean;
   onTogglePinnedPanel: () => void;
   /** Mobile only — when provided, a back button returns to the conversation list. */
@@ -18,6 +20,7 @@ interface InboxThreadPanelProps {
 
 const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
   selected,
+  highlightCommentId,
   pinnedPanelOpen,
   onTogglePinnedPanel,
   onBack,
@@ -113,7 +116,12 @@ const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
         </Tooltip>
       </Flex>
       <div style={{ flex: 1, minHeight: 0 }}>
-        <ProjectViewUpdates key={selected.id} projectId={selected.id} fullHeight />
+        <ProjectViewUpdates
+          key={selected.id}
+          projectId={selected.id}
+          highlightCommentId={highlightCommentId}
+          fullHeight
+        />
       </div>
     </>
   );

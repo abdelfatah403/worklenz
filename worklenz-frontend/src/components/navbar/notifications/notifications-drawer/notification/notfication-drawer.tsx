@@ -54,6 +54,21 @@ import { AppSumoUpgradeModal } from '@/components/appsumo-popup/AppSumoUpgradeMo
 import { hasActivePushSubscription, syncPushSubscription } from '@/utils/push-notifications';
 import { initNotificationSound, playNotificationSound } from '@/utils/notification-sound';
 
+const PROJECT_CHAT_NOTIFICATION_TYPES = new Set(['PROJECT_COMMENT_MENTION', 'PROJECT_COMMENT_ADDED']);
+
+/**
+ * Notifications loaded from the API carry no `url` (only live socket ones and
+ * Client Portal deep links do), so derive the same target the backend sends live.
+ */
+const resolveNotificationUrl = (notification: IWorklenzNotification): string | null => {
+  if (notification.url) return notification.url;
+  if (!notification.project_id) return null;
+  if (PROJECT_CHAT_NOTIFICATION_TYPES.has(notification.notification_type_key || '')) {
+    return `/worklenz/home/inbox${toQueryString({ project: notification.project_id, comment: notification.comment_id })}`;
+  }
+  return `/worklenz/projects/${notification.project_id}`;
+};
+
 
 const HTML_TAG_REGEXP = /<[^>]*>/g;
 
@@ -293,7 +308,8 @@ const NotificationDrawer = () => {
       return;
     }
 
-    if (!notification.url) return;
+    const resolvedUrl = resolveNotificationUrl(notification);
+    if (!resolvedUrl) return;
 
     dispatch(toggleDrawer());
     setIsLoading(true);
@@ -322,10 +338,10 @@ const NotificationDrawer = () => {
       dispatch(setTargetCommentId(resolvedCommentId));
 
       // Build target URL (include comment param for URL sync)
-      let targetUrl = notification.url;
+      let targetUrl = resolvedUrl;
       if (notification.project && notification.task_id) {
         const qParams: Record<string, string | undefined> = {
-          task: notification.params?.task,
+          task: notification.params?.task || notification.task_id,
           tab: notification.params?.tab,
           comment: resolvedCommentId || undefined,
           from: notification.params?.from || 'notification',

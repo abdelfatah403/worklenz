@@ -12,6 +12,7 @@ export interface IWorklenzNotification {
   project?: string;
   color?: string;
   url?: string;
+  project_id?: string;
   task_id?: string;
   comment_id?: string;
   params?: Params;
