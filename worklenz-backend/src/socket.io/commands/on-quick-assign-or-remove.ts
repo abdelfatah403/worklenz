@@ -12,7 +12,7 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error } from "../../shared/utils";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
-import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
+import { RESTRICTED_TASK_FIELDS, rejectAssigneesOutsideOwnTeamSocket, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 export interface ITaskAssignee {
   team_member_id?: string;
@@ -68,6 +68,8 @@ export async function on_quick_assign_or_remove(_io: Server, socket: Socket, dat
 
     // Members cannot assign or unassign anyone, themselves included (task-edit-restrictions.ts).
     if (await rejectRestrictedFieldChangeSocket(socket, userId, body.task_id, RESTRICTED_TASK_FIELDS.ASSIGNEES)) return;
+    // A Team Lead / Head only assigns themselves and their own team (task-edit-restrictions.ts, D).
+    if (isAssign && await rejectAssigneesOutsideOwnTeamSocket(socket, userId, body.task_id, [body.team_member_id])) return;
 
     // Check restrict_task_creation before allowing assignment changes
     if (isAssign && await isTaskCreationRestrictedForTask(userId, body.task_id)) {

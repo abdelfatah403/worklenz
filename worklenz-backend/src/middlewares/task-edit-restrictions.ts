@@ -5,6 +5,8 @@ import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import {
   clearRestrictedCreationFields,
+  getAssigneesOutsideOwnTeamForTasks,
+  getAssigneesOutsideOwnTeamInProject,
   isMemberFieldEditRestricted,
   isMemberFieldEditRestrictedForTasks,
   isNewTaskBlockedByApproval,
@@ -12,8 +14,10 @@ import {
   rejectBlockedCompletion,
   RestrictedTaskField,
   RESTRICTED_TASK_FIELDS,
+  sendAssigneeOutsideTeamResponse,
   sendRestrictionResponse,
   TASK_RESTRICTION_CODES,
+  toAssigneeIds,
 } from "../shared/task-edit-restrictions";
 
 /**
@@ -45,6 +49,23 @@ export const denyRestrictedTaskField = (field: RestrictedTaskField, resolveTaskI
     if (denied) return denied;
     return next();
   };
+
+/**
+ * D: refuse the request when a Team Lead / Head assigns these tasks to someone outside their own team.
+ * Runs after denyRestrictedTaskField(ASSIGNEES).
+ */
+export const denyAssigneesOutsideOwnTeam = (
+  resolveTaskIds: TaskIdsResolver,
+  resolveMemberIds: (req: IWorkLenzRequest) => string[]
+) =>
+  async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
+    const outside = await getAssigneesOutsideOwnTeamForTasks(req.user?.id, resolveTaskIds(req), resolveMemberIds(req));
+    if (outside.length) return sendAssigneeOutsideTeamResponse(res, req.user?.id, outside);
+    return next();
+  };
+
+/** Members of a bulk assign body (`members` is an array of `{ id }`). */
+export const bulkMemberIds = (req: IWorkLenzRequest): string[] => toAssigneeIds(req.body?.members);
 
 /** B + B2: refuse the request when it would complete a task with open subtasks or without approval. */
 export const denyBlockedCompletion = (resolveTaskIds: TaskIdsResolver, resolveStatusId: ValueResolver) =>
@@ -79,6 +100,12 @@ export const guardTaskCreation = (projectField = "project_id", statusField = "st
     const body = (req.body || {}) as Record<string, unknown>;
     const projectId = (body[projectField] ?? req.params?.[projectField]) as string | undefined;
     await clearRestrictedCreationFields(req.user?.id, projectId, body);
+    // D: a Team Lead / Head only creates tasks for themselves and their own team.
+    const outside = await getAssigneesOutsideOwnTeamInProject(req.user?.id, projectId, [
+      ...toAssigneeIds(body.assignees),
+      ...toAssigneeIds(body.assignee_id),
+    ]);
+    if (outside.length) return sendAssigneeOutsideTeamResponse(res, req.user?.id, outside);
     const statusId = body[statusField] as string | undefined;
     const parentTaskId = (body.parent_task_id ?? body.parentTaskId) as string | undefined;
     if (await isNewTaskBlockedByApproval(projectId, statusId, parentTaskId)) {
@@ -130,7 +157,24 @@ export const guardTaskUpdate = async (req: IWorkLenzRequest, res: IWorkLenzRespo
   const blocked = await rejectBlockedCompletion(res, userId, [taskId], body.status_id as string | undefined);
   if (blocked) return blocked;
 
-  if (!(await isMemberFieldEditRestrictedForTasks(userId, [taskId]))) return next();
+  if (!(await isMemberFieldEditRestrictedForTasks(userId, [taskId]))) {
+    // D: a Team Lead / Head may only ADD people of their own team; those already on the task stay.
+    const requested = toAssigneeIds(body.assignees);
+    if (requested.length) {
+      const currentAssignees = await db.query(
+        `SELECT ta.team_member_id::TEXT AS id FROM tasks_assignees ta WHERE ta.task_id = $1::UUID`,
+        [taskId]
+      );
+      const already = new Set((currentAssignees.rows as Array<{ id: string }>).map(row => row.id));
+      const outside = await getAssigneesOutsideOwnTeamForTasks(
+        userId,
+        [taskId],
+        requested.filter(id => !already.has(id))
+      );
+      if (outside.length) return sendAssigneeOutsideTeamResponse(res, userId, outside);
+    }
+    return next();
+  }
 
   const result = await db.query(
     `SELECT t.start_date,

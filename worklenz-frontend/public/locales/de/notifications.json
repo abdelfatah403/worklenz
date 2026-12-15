@@ -24,5 +24,6 @@
   "taskApprovalRequired": "Freigabe durch Teamleiter oder Bereichsleiter erforderlich",
   "taskSubtasksOpen": "Schließen Sie zuerst alle Unteraufgaben ab ({{open}} von {{total}} noch offen)",
   "taskApprovalForbidden": "Sie können die Freigabe dieser Aufgabe nicht ändern",
-  "taskCreateOutsidePhases": "Sie können Aufgaben nur in den Phasen erstellen, denen Sie zugewiesen sind"
+  "taskCreateOutsidePhases": "Sie können Aufgaben nur in den Phasen erstellen, denen Sie zugewiesen sind",
+  "taskAssigneeOutsideTeam": "Sie können Aufgaben nur Mitgliedern Ihres eigenen Teams zuweisen"
 }

@@ -12,7 +12,7 @@ import db from "../../config/db";
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestricted} from "../../shared/task-creation-restriction";
-import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
+import { RESTRICTED_TASK_FIELDS, rejectAssigneesOutsideOwnTeamSocket, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 interface TaskAssigneesChangeData {
   task_id: string;
@@ -46,6 +46,12 @@ export async function on_task_assignees_change(
 
     // Members cannot change dates, assignees, labels, phase or priority (task-edit-restrictions.ts).
     if (await rejectRestrictedFieldChangeSocket(socket, userId, body.task_id, RESTRICTED_TASK_FIELDS.ASSIGNEES)) return;
+    // A Team Lead / Head only adds themselves and their own team; people already on the task stay (D).
+    if (Array.isArray(body.team_member_id)) {
+      const alreadyAssigned = (await getAssignees(body.task_id)).map(assignee => assignee.team_member_id || "");
+      const added = body.team_member_id.filter(id => !alreadyAssigned.includes(id));
+      if (await rejectAssigneesOutsideOwnTeamSocket(socket, userId, body.task_id, added)) return;
+    }
     if (userId && body.project_id) {
       const restricted = await isTaskCreationRestricted(userId, body.project_id);
       if (restricted) {

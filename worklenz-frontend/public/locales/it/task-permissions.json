@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "Un'attività con sottoattività può essere segnata come completata solo quando ogni sottoattività è completata. Le sottoattività archiviate vengono ignorate.",
     "requireApprovalBeforeDone": "Richiedi l'approvazione prima del completamento",
     "requireApprovalBeforeDoneDescription": "Un'attività può essere segnata come completata solo dopo l'approvazione di un team leader o di un responsabile di area. I membri non possono modificare l'approvazione.",
+    "leadsAssignOwnTeamOnly": "Team Lead e Head assegnano attività solo al proprio team",
+    "leadsAssignOwnTeamOnlyDescription": "Facoltativo, disattivato per impostazione predefinita. Un Team Lead o Head può assegnare un'attività solo a sé stesso e alle persone che riportano a lui (Impostazioni > Gerarchia del team). Admin e proprietari possono assegnarla a chiunque.",
     "note": "Le modifiche hanno effetto immediato per tutta l'organizzazione. Automazioni e integrazioni non sono interessate."
   }
 }

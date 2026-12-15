@@ -21,6 +21,8 @@ export const TASK_RESTRICTION_CODES = {
   APPROVAL_FORBIDDEN: 'APPROVAL_FORBIDDEN',
   /** A phase-only assignee tried to create a task outside the phases they are assigned to. */
   PHASE_CREATE_FORBIDDEN: 'PHASE_CREATE_FORBIDDEN',
+  /** A Team Lead / Head tried to assign a task to someone who does not report to them. */
+  ASSIGNEE_OUTSIDE_TEAM: 'ASSIGNEE_OUTSIDE_TEAM',
 } as const;
 
 export type TaskRestrictionCode =
@@ -37,6 +39,10 @@ export interface ITaskFieldPermissionFlags {
   can_approve_all_tasks: boolean;
   /** Team Lead / Head / manager: may hold approval rights on some tasks. */
   may_approve_tasks: boolean;
+  /** Team Leads and Heads only assign tasks to their own team. */
+  leads_assign_own_team_only?: boolean;
+  /** The only members the current user may assign (themselves and their team); null when not limited. */
+  assignable_team_member_ids?: string[] | null;
 }
 
 /** GET /tasks/:id/approval */

@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "Uma tarefa com subtarefas só pode ser marcada como concluída quando todas as subtarefas estiverem concluídas. Subtarefas arquivadas são ignoradas.",
     "requireApprovalBeforeDone": "Exigir aprovação antes de concluir",
     "requireApprovalBeforeDoneDescription": "Uma tarefa só pode ser marcada como concluída depois de aprovada por um líder de equipe ou chefe de área. Membros não podem alterar a aprovação.",
+    "leadsAssignOwnTeamOnly": "Líderes de equipe e Heads só atribuem tarefas à própria equipe",
+    "leadsAssignOwnTeamOnlyDescription": "Opcional, desativado por padrão. Um líder de equipe ou Head só pode atribuir uma tarefa a si mesmo e às pessoas que se reportam a ele (Configurações > Hierarquia da equipe). Administradores e proprietários podem atribuir a qualquer pessoa.",
     "note": "As alterações entram em vigor imediatamente para toda a organização. Automações e integrações não são afetadas."
   }
 }

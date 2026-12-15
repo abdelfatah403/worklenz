@@ -32,6 +32,8 @@
     "parentDoneRequiresSubtasksDoneDescription": "Una tarea con subtareas solo se puede marcar como completada cuando todas sus subtareas lo están. Las subtareas archivadas no cuentan.",
     "requireApprovalBeforeDone": "Exigir aprobación antes de completar",
     "requireApprovalBeforeDoneDescription": "Una tarea solo se puede marcar como completada después de que un líder de equipo o un jefe de área la apruebe. Los miembros no pueden cambiar la aprobación.",
+    "leadsAssignOwnTeamOnly": "Los líderes de equipo y Heads solo asignan tareas a su propio equipo",
+    "leadsAssignOwnTeamOnlyDescription": "Opcional, desactivado por defecto. Un líder de equipo o Head solo puede asignar una tarea a sí mismo y a las personas que le reportan (Configuración > Jerarquía del equipo). Los administradores y propietarios pueden asignar a cualquiera.",
     "note": "Los cambios se aplican de inmediato a toda la organización. Las automatizaciones e integraciones no se ven afectadas."
   }
 }

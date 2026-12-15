@@ -1,3 +1,4 @@
+import useAssignableMemberFilter from '@/hooks/useAssignableMemberFilter';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector, useStore } from 'react-redux';
@@ -187,11 +188,14 @@ const AssigneeSelector: React.FC<AssigneeSelectorProps> = ({
     setOptimisticAssignees(null);
   }, [taskAssigneeIdsKey]);
 
+  // A limited Team Lead / Head only sees their own team (and whoever is already on the task).
+  const isAssignableMember = useAssignableMemberFilter();
   const filteredMembers = useMemo(() => {
-    return teamMembers?.data?.filter(member =>
-      member.name?.toLowerCase().includes(searchQuery.toLowerCase())
+    return teamMembers?.data?.filter(
+      member =>
+        isAssignableMember(member) && member.name?.toLowerCase().includes(searchQuery.toLowerCase())
     );
-  }, [teamMembers, searchQuery]);
+  }, [teamMembers, searchQuery, isAssignableMember]);
 
   /**
    * Calculate dropdown position and determine if it should open upward
