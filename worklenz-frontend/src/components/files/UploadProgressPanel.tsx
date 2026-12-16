@@ -201,7 +201,7 @@ export const UploadProgressPanel = memo(() => {
       style={{
         position: 'fixed',
         right: 16,
-        bottom: 16,
+        bottom: 'calc(16px + var(--mobile-nav-height, 0px))',
         zIndex: 1050,
         width: `min(${PANEL_WIDTH}px, calc(100vw - 32px))`,
         background: token.colorBgElevated,

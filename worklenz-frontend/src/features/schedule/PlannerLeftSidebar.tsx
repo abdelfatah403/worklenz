@@ -21,6 +21,8 @@ import { toggleTheme } from '@/features/theme/themeSlice';
 import { useNavigate } from 'react-router-dom';
 import MobileAppModal from '@/components/mobile-app/MobileAppModal';
 import NavRail from '@/components/nav-rail/NavRail';
+import RailBottomNav from '@/components/mobile-nav/RailBottomNav';
+import { useResponsive } from '@/hooks/useResponsive';
 import { useNavPreferences } from '@/features/navigation/useNavPreferences';
 import {
   NAV_RAIL_BG_DARK,
@@ -120,6 +122,7 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [mobileModalOpen, setMobileModalOpen] = useState(false);
+  const { isMobile } = useResponsive();
 
   const { resolved, pin, unpin, isPinned, reorder, toggleCollapsed } = useNavPreferences('planner');
 
@@ -130,6 +133,18 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
     },
     [t]
   );
+
+  if (isMobile) {
+    return (
+      <RailBottomNav
+        surfaceKey="planner"
+        resolved={resolved}
+        activeKey={activeView}
+        onSelect={key => onViewChange(key as PlannerView)}
+        renderLabel={renderLabel}
+      />
+    );
+  }
 
   return (
     <div

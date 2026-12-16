@@ -11,6 +11,7 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { useResponsive } from '@/hooks/useResponsive';
+import { useHideMobileNav } from '@/components/mobile-nav/mobileNavVisibility';
 import {
   useInboxConversations,
   InboxCategory,
@@ -130,6 +131,7 @@ const HomeInboxView: React.FC = () => {
   // On phones an open chat covers the whole screen, above the app header and
   // rail. It gets a history entry, so the system back button closes it.
   const isPhoneChat = isMobile && mobileShowDetail;
+  useHideMobileNav(isPhoneChat);
   const phoneChatRef = useRef<HTMLDivElement>(null);
   const ownsHistoryEntry = isPhoneChat && !targetId; // after the deep link is consumed
   useEffect(() => {

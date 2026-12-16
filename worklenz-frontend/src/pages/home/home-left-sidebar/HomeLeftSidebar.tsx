@@ -20,6 +20,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import MobileAppModal from '@/components/mobile-app/MobileAppModal';
 import NavRail from '@/components/nav-rail/NavRail';
+import RailBottomNav from '@/components/mobile-nav/RailBottomNav';
+import { useResponsive } from '@/hooks/useResponsive';
 import { useNavPreferences } from '@/features/navigation/useNavPreferences';
 import {
   NAV_RAIL_BG_DARK,
@@ -113,6 +115,7 @@ const HomeLeftSidebar: React.FC<HomeLeftSidebarProps> = ({ activeView, onViewCha
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [mobileModalOpen, setMobileModalOpen] = useState(false);
+  const { isMobile } = useResponsive();
 
   const { resolved, pin, unpin, isPinned, reorder, toggleCollapsed } = useNavPreferences('home');
 
@@ -123,6 +126,18 @@ const HomeLeftSidebar: React.FC<HomeLeftSidebarProps> = ({ activeView, onViewCha
     },
     [t]
   );
+
+  if (isMobile) {
+    return (
+      <RailBottomNav
+        surfaceKey="home"
+        resolved={resolved}
+        activeKey={activeView}
+        onSelect={key => onViewChange(key as HomeView)}
+        renderLabel={renderLabel}
+      />
+    );
+  }
 
   const iconColor    = isDark ? 'rgba(255,255,255,.45)' : 'rgba(0,0,0,.45)';
   const borderColor  = isDark ? 'rgba(255,255,255,.07)'  : 'rgba(0,0,0,.08)';

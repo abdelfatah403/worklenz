@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -11,6 +11,13 @@ import {
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { reportingsItems, type ReportingMenuItems } from '@/lib/reporting/reporting-constants';
 import { ReportingModePaddle } from '@/components/reporting/ReportingModePaddle';
+import MobileBottomNav from '@/components/mobile-nav/MobileBottomNav';
+import type { MobileNavItem } from '@/components/mobile-nav/mobile-nav.types';
+import {
+  CLASSIC_REPORTS_ICONS,
+  CLASSIC_REPORTS_RANK,
+} from '@/components/mobile-nav/mobile-nav-config';
+import { useResponsive } from '@/hooks/useResponsive';
 import '@/components/reporting/analytics/analytics-sidebar.css';
 
 const CLASSIC_BASE_PATH = '/worklenz/reporting';
@@ -101,6 +108,8 @@ const ReportingSider = () => {
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const isDark = themeMode === 'dark';
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isMobile } = useResponsive();
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
 
   useEffect(() => {
@@ -140,6 +149,34 @@ const ReportingSider = () => {
     const after = location.pathname.split(`${CLASSIC_BASE_PATH}/`)[1] ?? '';
     return after.split('/')[0];
   }, [location.pathname]);
+
+  if (isMobile) {
+    // Every item's endpoint is its key.
+    const toMobileItem = (item: ReportingMenuItems, group?: string): MobileNavItem => {
+      const Icon = CLASSIC_REPORTS_ICONS[item.key];
+      return {
+        key: item.endpoint,
+        label: t(item.name, { defaultValue: item.defaultValue }),
+        icon: Icon ? <Icon /> : item.icon,
+        group,
+      };
+    };
+    return (
+      <MobileBottomNav
+        items={[
+          ...topItems.map(item => toMobileItem(item)),
+          ...groups.flatMap(group => {
+            const groupLabel = t(group.labelKey, { defaultValue: group.defaultLabel });
+            return group.items.map(item => toMobileItem(item, groupLabel));
+          }),
+        ]}
+        rank={CLASSIC_REPORTS_RANK}
+        activeKey={activeKey}
+        onSelect={endpoint => navigate(`${CLASSIC_BASE_PATH}/${endpoint}`)}
+        sheetExtra={<ReportingModePaddle mode="classic" className="mobile-nav-sheet__extra" />}
+      />
+    );
+  }
 
   const collapseLabel = collapsed
     ? t('expandSidebar', { defaultValue: 'Expand sidebar' })

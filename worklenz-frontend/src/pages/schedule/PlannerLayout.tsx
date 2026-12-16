@@ -20,6 +20,7 @@ import {
   NAV_RAIL_DIVIDER_DARK,
   NAV_RAIL_DIVIDER_LIGHT,
 } from '@/components/nav-rail/nav-rail-constants';
+import '@/components/nav-rail/section-shell.css';
 import { useAuthService } from '@/hooks/useAuth';
 import { canUseFeature } from '@/utils/subscription-utils';
 import FeatureUpgradePreview from '@/components/upgrade/FeatureUpgradePreview';
@@ -141,21 +142,18 @@ const PlannerLayout: React.FC = () => {
   );
 
   return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 52px)', overflow: 'hidden', background: railPanelBg }}>
+    <div
+      className="section-shell"
+      style={{ background: railPanelBg, '--shell-line': railDividerColor } as React.CSSProperties}
+    >
       <PlannerLeftSidebar activeView={activeView} onViewChange={handleViewChange} />
 
       <div
+        className="section-shell__content"
         style={{
-          flex: 1,
-          minWidth: 0,
           overflow: 'hidden',
-          paddingLeft: 24,
-          paddingRight: 24,
-          paddingBottom: 24,
+          padding: '0 var(--shell-pad) var(--shell-pad)',
           background: contentBg,
-          borderTopLeftRadius: 12,
-          borderTop: `1px solid ${railDividerColor}`,
-          borderLeft: `1px solid ${railDividerColor}`,
         }}
       >
         {hasViewAccess ? (

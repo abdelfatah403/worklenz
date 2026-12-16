@@ -1,0 +1,10 @@
+{
+  "navLabel": "Section navigation",
+  "more": "More",
+  "close": "Close",
+  "soon": "Soon",
+  "short": {
+    "inbox": "Inbox",
+    "timeEntries": "Time"
+  }
+}

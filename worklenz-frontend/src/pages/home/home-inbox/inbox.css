@@ -1203,4 +1203,5 @@
   right: 0;
   z-index: 999;
   height: 100dvh;
+  padding-bottom: var(--safe-bottom);
 }

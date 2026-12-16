@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -27,6 +27,14 @@ import {
 } from '@/features/reporting/analytics-custom-reports';
 import { analyticsTemplatesApiService } from '@/api/reporting/analytics-templates.api.service';
 import { ReportingModePaddle } from '@/components/reporting/ReportingModePaddle';
+import MobileBottomNav from '@/components/mobile-nav/MobileBottomNav';
+import type { MobileNavItem } from '@/components/mobile-nav/mobile-nav.types';
+import {
+  ANALYTICS_REPORTS_ICONS,
+  ANALYTICS_REPORTS_RANK,
+  CustomReportIcon,
+} from '@/components/mobile-nav/mobile-nav-config';
+import { useResponsive } from '@/hooks/useResponsive';
 import './analytics-sidebar.css';
 
 const COLLAPSED_STORAGE_KEY = 'worklenz.analyticsSidebar.collapsed';
@@ -174,6 +182,8 @@ export const AnalyticsSidebar: React.FC = () => {
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const isDark = themeMode === 'dark';
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isMobile } = useResponsive();
   const { customReports, refreshCustomReports, storageKey } = useAnalyticsCustomReports();
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
 
@@ -225,6 +235,48 @@ export const AnalyticsSidebar: React.FC = () => {
     if (rest.startsWith('custom/')) return `custom-${rest.slice('custom/'.length).split('/')[0]}`;
     return rest.split('/')[0];
   }, [location.pathname]);
+
+  if (isMobile) {
+    const isLocked = (item: AnalyticsNavItem) =>
+      Boolean(item.requiredFeature && !canUseFeature(session, item.requiredFeature));
+    const toMobileItem = (item: AnalyticsNavItem, group?: string): MobileNavItem => {
+      const Icon = ANALYTICS_REPORTS_ICONS[item.key] ?? CustomReportIcon;
+      const locked = isLocked(item);
+      const comingSoon = item.enabled === false && !locked;
+      return {
+        key: item.key,
+        label: item.key.startsWith('custom-')
+          ? item.defaultLabel
+          : t(item.labelKey, { defaultValue: item.defaultLabel }),
+        icon: <Icon />,
+        group,
+        locked,
+        disabled: comingSoon,
+        tag: comingSoon ? t('comingSoonBadge', { defaultValue: 'Coming soon' }) : undefined,
+      };
+    };
+    const reports = [ANALYTICS_NAV.allReports, ...groups.flatMap(group => group.items)];
+    return (
+      <MobileBottomNav
+        items={[
+          toMobileItem(ANALYTICS_NAV.allReports),
+          ...groups.flatMap(group => {
+            const groupLabel = t(group.labelKey, { defaultValue: group.defaultLabel });
+            return group.items.map(item => toMobileItem(item, groupLabel));
+          }),
+        ]}
+        rank={ANALYTICS_REPORTS_RANK}
+        activeKey={activeKey}
+        onSelect={key => {
+          const report = reports.find(item => item.key === key);
+          if (!report) return;
+          if (isLocked(report)) openUpgrade();
+          else navigate(analyticsPath(report.path));
+        }}
+        sheetExtra={<ReportingModePaddle mode="custom" className="mobile-nav-sheet__extra" />}
+      />
+    );
+  }
 
   const collapseLabel = collapsed
     ? t('expandSidebar', { defaultValue: 'Expand sidebar' })

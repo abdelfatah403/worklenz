@@ -1,0 +1,37 @@
+/* The frame every section with its own sidebar shares: the sidebar beside a scrolling content
+   pane, filling the screen below the 52px header. On phones the sidebar is a bar along the bottom
+   (components/mobile-nav), so the pane takes the full width and stops above the bar. */
+.section-shell {
+  --shell-pad: 24px;
+
+  display: flex;
+  height: calc(100vh - 52px);
+  overflow: hidden;
+}
+
+/* The rounded top-left corner and its border read as one line bending around the sidebar */
+.section-shell__content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  border-top: 1px solid var(--shell-line);
+  border-left: 1px solid var(--shell-line);
+  border-top-left-radius: 12px;
+}
+
+/* Same width as useResponsive's isMobile, which decides between the sidebar and the bar */
+@media (max-width: 576px) {
+  .section-shell {
+    --shell-pad: 16px;
+
+    box-sizing: border-box;
+    height: calc(100vh - 52px);
+    height: calc(100dvh - 52px);
+    padding-bottom: var(--mobile-nav-height, 0px);
+  }
+
+  .section-shell__content {
+    border-left: 0;
+    border-top-left-radius: 0;
+  }
+}

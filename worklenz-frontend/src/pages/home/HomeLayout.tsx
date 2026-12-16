@@ -18,6 +18,7 @@ import {
   NAV_RAIL_DIVIDER_DARK,
   NAV_RAIL_DIVIDER_LIGHT,
 } from '@/components/nav-rail/nav-rail-constants';
+import '@/components/nav-rail/section-shell.css';
 
 import { fetchProjectStatuses } from '@/features/projects/lookups/projectStatuses/projectStatusesSlice';
 import { fetchProjectCategories } from '@/features/projects/lookups/projectCategories/projectCategoriesSlice';
@@ -98,25 +99,18 @@ const HomeLayout = memo(() => {
 
   return (
     <>
-      <div style={{ display: 'flex', height: 'calc(100vh - 52px)', overflow: 'hidden', background: railPanelBg }}>
-        {/* Left sidebar */}
+      <div
+        className="section-shell"
+        style={{ background: railPanelBg, '--shell-line': RAIL_DIVIDER_COLOR } as React.CSSProperties}
+      >
+        {/* Left sidebar — a bottom bar on phones */}
         <HomeLeftSidebar activeView={activeView} onViewChange={handleViewChange} />
 
         {/* Main content — the rounded top-left corner + matching border is the
             other half of the curve started by the sidebar's border-right;
             together they read as one continuous line bending around the
             corner, instead of two straight lines crossing at a hard angle. */}
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: 'auto',
-            background: token.colorBgContainer,
-            borderTopLeftRadius: 12,
-            borderTop: `1px solid ${RAIL_DIVIDER_COLOR}`,
-            borderLeft: `1px solid ${RAIL_DIVIDER_COLOR}`,
-          }}
-        >
+        <div className="section-shell__content" style={{ background: token.colorBgContainer }}>
           <Outlet />
         </div>
       </div>

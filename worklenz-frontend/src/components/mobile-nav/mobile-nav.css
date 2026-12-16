@@ -1,0 +1,245 @@
+/* Phone bottom bar. It sits below the header (999), an open phone chat (999) and the 1000+ layers
+   Ant uses for drawers, menus and dialogs, so all of those cover it. */
+.mobile-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 998;
+  display: flex;
+  height: calc(56px + var(--safe-bottom));
+  padding: 0 4px var(--safe-bottom);
+  background: var(--mobile-nav-bg);
+  border-top: 1px solid var(--mobile-nav-line);
+}
+
+/* Grows from the width of its label, so a longer word takes room from the shorter ones */
+.mobile-nav__item {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 48px;
+  padding: 0 3px;
+  color: var(--mobile-nav-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Same edge marker as the desktop rail, turned to the top edge */
+.mobile-nav__item::before {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 32px;
+  height: 3px;
+  margin-left: -16px;
+  background: var(--mobile-nav-active);
+  border-radius: 0 0 3px 3px;
+  transform: scaleX(0);
+  transition: transform 0.18s ease;
+  content: "";
+}
+
+.mobile-nav__item.is-active {
+  color: var(--mobile-nav-active);
+}
+
+.mobile-nav__item.is-active::before {
+  transform: scaleX(1);
+}
+
+.mobile-nav__item:active .mobile-nav__icon {
+  transform: scale(0.92);
+}
+
+.mobile-nav__item:focus-visible,
+.mobile-nav-sheet__row:focus-visible,
+.mobile-nav-sheet__close:focus-visible {
+  outline: 2px solid var(--mobile-nav-active);
+  outline-offset: -2px;
+}
+
+.mobile-nav__icon {
+  position: relative;
+  display: flex;
+  font-size: 22px;
+  transition: transform 0.12s ease;
+}
+
+.mobile-nav__icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+
+.mobile-nav__item.is-active .mobile-nav__icon svg {
+  stroke-width: 2.2;
+}
+
+.mobile-nav__label {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mobile-nav__item.is-active .mobile-nav__label {
+  font-weight: 600;
+}
+
+.mobile-nav__badge {
+  min-width: 18px;
+  padding: 0 5px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  background: var(--mobile-nav-badge);
+  border-radius: 9px;
+}
+
+.mobile-nav__icon .mobile-nav__badge {
+  position: absolute;
+  top: -6px;
+  left: 13px;
+  box-shadow: 0 0 0 2px var(--mobile-nav-bg);
+}
+
+.mobile-nav__dot {
+  position: absolute;
+  top: -1px;
+  right: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--mobile-nav-badge);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--mobile-nav-bg);
+}
+
+/* ── More sheet ── */
+.mobile-nav-sheet .ant-drawer-content {
+  border-radius: 16px 16px 0 0;
+}
+
+.mobile-nav-sheet .ant-drawer-content-wrapper {
+  max-height: 80vh;
+}
+
+.mobile-nav-sheet .ant-drawer-body > div {
+  padding: 4px 8px 12px;
+}
+
+.mobile-nav-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 4px 12px;
+}
+
+.mobile-nav-sheet__header h2 {
+  margin: 0;
+  color: var(--mobile-nav-text);
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.mobile-nav-sheet__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--mobile-nav-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.mobile-nav-sheet__extra.mobile-nav-sheet__extra {
+  padding: 0 12px 8px !important;
+}
+
+.mobile-nav-sheet__group {
+  margin: 12px 12px 4px;
+  color: var(--mobile-nav-muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.mobile-nav-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  color: var(--mobile-nav-text);
+  font-size: 15px;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-nav-sheet__row:active:not(:disabled) {
+  background: var(--mobile-nav-press);
+}
+
+.mobile-nav-sheet__row.is-active {
+  color: var(--mobile-nav-active);
+  font-weight: 600;
+}
+
+.mobile-nav-sheet__row:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.mobile-nav-sheet__row svg {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: var(--mobile-nav-muted);
+  stroke-width: 1.8;
+}
+
+.mobile-nav-sheet__row.is-active svg {
+  color: inherit;
+}
+
+.mobile-nav-sheet__row .mobile-nav-sheet__crown {
+  width: 18px;
+  height: 18px;
+  color: #faad14;
+}
+
+.mobile-nav-sheet__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.mobile-nav-sheet__tag {
+  flex-shrink: 0;
+  color: var(--mobile-nav-muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav__item::before,
+  .mobile-nav__icon {
+    transition: none;
+  }
+}

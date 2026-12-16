@@ -18,6 +18,7 @@ import {
   NAV_RAIL_EXPANDED_WIDTH,
 } from '@/components/nav-rail/nav-rail-constants';
 import '@/components/nav-rail/nav-rail.css';
+import '@/components/nav-rail/section-shell.css';
 import FeatureUpgradePreview from '@/components/upgrade/FeatureUpgradePreview';
 import { useClientPortalFeaturePreviews } from '@/components/upgrade/clientPortalFeaturePreviews';
 import GlobalUpgradeModal from '@/components/upgrade/GlobalUpgradeModal';
@@ -66,25 +67,18 @@ const ClientPortalLayout = () => {
     return <Navigate to="/auth/signin" replace />;
   }
 
-  // The Sider below is hidden entirely on mobile (ClientPortalSidebar renders
-  // its own Drawer there instead), so this width only ever matters on
-  // tablet/desktop.
+  // On phones ClientPortalSidebar is a bottom bar, so this width only ever
+  // matters on tablet/desktop.
   const sidebarWidth = sidebarCollapsed ? NAV_RAIL_COLLAPSED_WIDTH : NAV_RAIL_EXPANDED_WIDTH;
-  const contentPadding = 24;
   const railBg = themeMode === 'dark' ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT;
   const railDividerColor = themeMode === 'dark' ? NAV_RAIL_DIVIDER_DARK : NAV_RAIL_DIVIDER_LIGHT;
 
   return (
     <div
-      style={{
-        display: 'flex',
-        height: 'calc(100vh - 52px)',
-        overflow: 'hidden',
-        background: railBg,
-      }}
+      className="section-shell"
+      style={{ background: railBg, '--shell-line': railDividerColor } as React.CSSProperties}
     >
-      {/* Sidebar - a floating button + Drawer on mobile (rendered by
-          ClientPortalSidebar itself), fixed-width rail otherwise */}
+      {/* Sidebar - a bottom bar on phones, fixed-width rail otherwise */}
       {isMobile ? (
         <ClientPortalSidebar />
       ) : (
@@ -105,24 +99,12 @@ const ClientPortalLayout = () => {
 
       {/* Main Content */}
       <div
-        className="nav-rail-width-transition"
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflow: 'auto',
-          background: themeWiseColor(NAV_RAIL_BG_LIGHT, '#1f1f1f', themeMode),
-          ...(isMobile
-            ? {}
-            : {
-                borderTopLeftRadius: 12,
-                borderTop: `1px solid ${railDividerColor}`,
-                borderLeft: `1px solid ${railDividerColor}`,
-              }),
-        }}
+        className="section-shell__content nav-rail-width-transition"
+        style={{ background: themeWiseColor(NAV_RAIL_BG_LIGHT, '#1f1f1f', themeMode) }}
       >
         <div
           style={{
-            padding: contentPadding,
+            padding: 'var(--shell-pad)',
             maxWidth: '100%',
             overflowX: 'hidden',
             height: '100%',

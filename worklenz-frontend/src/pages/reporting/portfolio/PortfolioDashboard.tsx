@@ -143,8 +143,8 @@ export const PortfolioDashboard = () => {
   ];
 
   return (
-    // Fills the reporting layout (viewport - top bar - content padding) so only the table scrolls.
-    <Flex vertical gap={16} style={{ height: 'calc(100vh - 52px - 48px)', overflow: 'hidden' }}>
+    // Fills the reporting layout's content pane so only the table scrolls.
+    <Flex vertical gap={16} style={{ height: '100%', overflow: 'hidden' }}>
       <CustomPageHeader
         title={t('title', { defaultValue: 'Project Portfolio' })}
         style={{ padding: 0 }}

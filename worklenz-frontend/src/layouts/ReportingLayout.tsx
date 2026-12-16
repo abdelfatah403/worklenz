@@ -8,6 +8,7 @@ import { reportingApiService } from '@/api/reporting/reporting.api.service';
 import { setCurrentOrganization } from '@/features/reporting/reporting.slice';
 import { fetchOrganizationDetails } from '@/features/admin-center/admin-center.slice';
 import GlobalUpgradeModal from '@/components/upgrade/GlobalUpgradeModal';
+import '@/components/nav-rail/section-shell.css';
 import logger from '@/utils/errorLogger';
 
 /**
@@ -41,26 +42,14 @@ const ReportingLayout = () => {
   return (
     <ConfigProvider wave={{ disabled: true }}>
       <div
-        style={{
-          display: 'flex',
-          height: 'calc(100vh - 52px)',
-          overflow: 'hidden',
-          background: shellBg,
-        }}
+        className="section-shell"
+        style={{ background: shellBg, '--shell-line': borderColor } as React.CSSProperties}
       >
         <ReportingSider />
 
         <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: 'auto',
-            padding: 24,
-            background: contentBg,
-            borderTopLeftRadius: 12,
-            borderTop: `1px solid ${borderColor}`,
-            borderLeft: `1px solid ${borderColor}`,
-          }}
+          className="section-shell__content"
+          style={{ padding: 'var(--shell-pad)', background: contentBg }}
         >
           <Outlet />
         </div>

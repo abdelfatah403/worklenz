@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { theme } from '@/shared/antd-imports';
 
 import NavRail from '@/components/nav-rail/NavRail';
+import RailBottomNav from '@/components/mobile-nav/RailBottomNav';
 import { useAppSelector } from '../hooks/useAppSelector';
+import { useResponsive } from '../hooks/useResponsive';
 import { useNavPreferences } from '@/features/navigation/useNavPreferences';
 import {
   NAV_RAIL_BG_DARK,
@@ -17,9 +19,10 @@ import {
 import type { NavItem, SurfaceKey } from '@/features/navigation/nav-registry.types';
 import { releaseDocsEditors } from '@/pages/projects/project-view-1/docs/docs-editor-release';
 import '@/components/nav-rail/nav-rail.css';
+import '@/components/nav-rail/section-shell.css';
 
 interface SimpleRailLayoutProps {
-  surfaceKey: SurfaceKey;
+  surfaceKey: Exclude<SurfaceKey, 'reporting'>;
   // When provided, renders this instead of the routed <Outlet /> in the
   // content pane — used to show a gated/preview state (e.g. business-plan
   // upgrade preview) while keeping the rail navigation itself visible.
@@ -36,6 +39,7 @@ const SimpleRailLayout: React.FC<SimpleRailLayoutProps> = memo(({ surfaceKey, co
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const isDark = themeMode === 'dark';
   const { token } = theme.useToken();
+  const { isMobile } = useResponsive();
   const location = useLocation();
   const navigate = useNavigate();
   const { surface, resolved, pin, unpin, isPinned, reorder, toggleCollapsed } =
@@ -90,43 +94,48 @@ const SimpleRailLayout: React.FC<SimpleRailLayoutProps> = memo(({ surfaceKey, co
   );
 
   return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 52px)', overflow: 'hidden', background: railBg }}>
-      <div
-        className="nav-rail-width-transition"
-        style={{
-          width: sidebarWidth,
-          minWidth: sidebarWidth,
-          flexShrink: 0,
-          background: railBg,
-          height: '100%',
-          overflow: 'auto',
-        }}
-      >
-        <NavRail
+    <div
+      className="section-shell"
+      style={{ background: railBg, '--shell-line': railDividerColor } as React.CSSProperties}
+    >
+      {isMobile ? (
+        <RailBottomNav
+          surfaceKey={surfaceKey}
           resolved={resolved}
           activeKey={activeKey}
-          isDark={isDark}
           onSelect={handleSelect}
-          isPinned={isPinned}
-          onPin={pin}
-          onUnpin={unpin}
-          onReorder={reorder}
-          onToggleCollapse={toggleCollapsed}
           renderLabel={renderLabel}
         />
-      </div>
+      ) : (
+        <div
+          className="nav-rail-width-transition"
+          style={{
+            width: sidebarWidth,
+            minWidth: sidebarWidth,
+            flexShrink: 0,
+            background: railBg,
+            height: '100%',
+            overflow: 'auto',
+          }}
+        >
+          <NavRail
+            resolved={resolved}
+            activeKey={activeKey}
+            isDark={isDark}
+            onSelect={handleSelect}
+            isPinned={isPinned}
+            onPin={pin}
+            onUnpin={unpin}
+            onReorder={reorder}
+            onToggleCollapse={toggleCollapsed}
+            renderLabel={renderLabel}
+          />
+        </div>
+      )}
 
       <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflow: 'auto',
-          padding: 24,
-          background: token.colorBgContainer,
-          borderTopLeftRadius: 12,
-          borderTop: `1px solid ${railDividerColor}`,
-          borderLeft: `1px solid ${railDividerColor}`,
-        }}
+        className="section-shell__content"
+        style={{ padding: 'var(--shell-pad)', background: token.colorBgContainer }}
       >
         {contentOverride ?? <Outlet />}
       </div>

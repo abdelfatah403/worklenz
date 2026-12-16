@@ -74,8 +74,10 @@ const AppShellLayout = memo(() => {
   );
   const railPanelBg = themeMode === 'dark' ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT;
 
+  // dvh, as 100vh counts the space behind a phone browser's toolbars and leaves an empty strip
+  // below the page to scroll into.
   return (
-    <Layout className="min-h-screen">
+    <Layout className="min-h-screen supports-[height:100dvh]:min-h-dvh">
       <ImportProgressNotifier />
       <TaskExportProgressNotifier />
       <AppSumoPopup
