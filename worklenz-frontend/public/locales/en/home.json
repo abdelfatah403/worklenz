@@ -591,5 +591,21 @@
     "nudged": "Reminder sent to {{name}}",
     "nudgeFailed": "Couldn't send the reminder. Please try again.",
     "reminded": "Reminded"
+  },
+  "addTask": {
+    "namePlaceholder": "Task name",
+    "searchProjects": "Search projects",
+    "chooseProject": "Choose a project",
+    "nextMonday": "Next Monday",
+    "inAWeek": "In a week",
+    "assign": "Assign",
+    "me": "Me",
+    "searchPeople": "Search people or invite by email",
+    "created": "Task created",
+    "createMore": "Create more",
+    "useUnassigned": "Assign an unassigned task",
+    "useNew": "Create a new task instead",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   }
 }

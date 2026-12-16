@@ -599,5 +599,21 @@
     "nudged": "Lembrete enviado a {{name}}",
     "nudgeFailed": "Não foi possível enviar o lembrete. Tente novamente.",
     "reminded": "Lembrado"
+  },
+  "addTask": {
+    "namePlaceholder": "Nome da tarefa",
+    "searchProjects": "Pesquisar projetos",
+    "chooseProject": "Escolha um projeto",
+    "nextMonday": "Próxima segunda-feira",
+    "inAWeek": "Daqui a uma semana",
+    "assign": "Atribuir",
+    "me": "Eu",
+    "searchPeople": "Pesquise pessoas ou convide por e-mail",
+    "created": "Tarefa criada",
+    "createMore": "Criar mais",
+    "useUnassigned": "Atribuir uma tarefa sem responsável",
+    "useNew": "Criar antes uma nova tarefa",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Próximo mês"
   }
 }

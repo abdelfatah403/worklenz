@@ -599,5 +599,21 @@
     "nudged": "Rappel envoyé à {{name}}",
     "nudgeFailed": "Le rappel n'a pas pu être envoyé. Veuillez réessayer.",
     "reminded": "Relancé"
+  },
+  "addTask": {
+    "namePlaceholder": "Nom de la tâche",
+    "searchProjects": "Rechercher des projets",
+    "chooseProject": "Choisir un projet",
+    "nextMonday": "Lundi prochain",
+    "inAWeek": "Dans une semaine",
+    "assign": "Assigner",
+    "me": "Moi",
+    "searchPeople": "Rechercher des personnes ou inviter par e-mail",
+    "created": "Tâche créée",
+    "createMore": "En créer d’autres",
+    "useUnassigned": "Assigner une tâche non assignée",
+    "useNew": "Créer plutôt une nouvelle tâche",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant"
   }
 }

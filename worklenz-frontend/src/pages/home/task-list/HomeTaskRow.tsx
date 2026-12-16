@@ -12,6 +12,7 @@ import { formatShortDate, formatWeekdayDate } from '../home-widgets/homeDates';
 import { HomeTimerButton } from '../home-widgets/HomeTimerButton';
 import { StatusRing } from '../home-widgets/StatusRing';
 import { HomeTaskPeople } from './HomeTaskPeople';
+import { PriorityBars } from './PriorityBars';
 
 interface HomeTaskRowProps {
   task: IMyTask;
@@ -124,26 +125,3 @@ export const HomeTaskRow: React.FC<HomeTaskRowProps> = React.memo(({ task, isDar
 
 HomeTaskRow.displayName = 'HomeTaskRow';
 
-const BARS = [
-  { x: 0, y: 8, height: 6 },
-  { x: 5.5, y: 4.5, height: 9.5 },
-  { x: 11, y: 1, height: 13 },
-];
-
-/** Signal bars: one for low (0), two for medium (1), all three from high (2) up. */
-const PriorityBars: React.FC<{ level: number }> = ({ level }) => (
-  <svg width="15" height="14" viewBox="0 0 15 14" aria-hidden focusable="false">
-    {BARS.map(({ x, y, height }, index) => (
-      <rect
-        key={x}
-        x={x}
-        y={y}
-        width="3.6"
-        height={height}
-        rx="1.2"
-        fill="currentColor"
-        opacity={index <= level ? 1 : 0.25}
-      />
-    ))}
-  </svg>
-);

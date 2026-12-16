@@ -146,6 +146,8 @@ export default class HomePageController extends WorklenzControllerBase {
                         INNER JOIN team_lead_managed_members tlmm ON tlmm.managed_member_id = ta.team_member_id
                         WHERE tlmm.manager_id = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1 AND active = TRUE LIMIT 1))`;
 
+    const createdUnassigned = `(t.reporter_id = $2 AND NOT EXISTS(SELECT 1 FROM tasks_assignees WHERE task_id = t.id))`;
+
     switch (groupBy) {
       // tasks_assignees has no team_id column — team scoping for this branch
       // comes from the caller's own `p.team_id = $1` predicate instead.
@@ -155,15 +157,17 @@ export default class HomePageController extends WorklenzControllerBase {
                     FROM tasks_assignees
                     WHERE assigned_by = $2)`;
 
-      // "All" = tasks assigned to me OR tasks I assigned to someone else
-      // (plus project tasks & managed team tasks for Team Leads).
+      // "All" = tasks assigned to me OR tasks I assigned to someone else OR tasks I created that
+      // nobody has yet (plus project tasks & managed team tasks for Team Leads). Without the last
+      // part, a task added without people would show up nowhere but the Unassigned tab.
       case this.GROUP_BY_ALL:
         if (isTeamLead) {
           return `AND (${teamLeadExpandedPredicate}
                   OR t.id IN (
                         SELECT task_id
                         FROM tasks_assignees
-                        WHERE assigned_by = $2))`;
+                        WHERE assigned_by = $2)
+                  OR ${createdUnassigned})`;
         }
         return `AND (t.id IN (
                         SELECT task_id
@@ -172,7 +176,8 @@ export default class HomePageController extends WorklenzControllerBase {
                   OR t.id IN (
                         SELECT task_id
                         FROM tasks_assignees
-                        WHERE assigned_by = $2))`;
+                        WHERE assigned_by = $2)
+                  OR ${createdUnassigned})`;
 
       case this.GROUP_BY_ASSIGNED_TO_ME:
       default:

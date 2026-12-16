@@ -1,0 +1,33 @@
+# Backend with live reload, for working on it locally.
+#
+# The backend container runs from the build stage of its image and reads worklenz-backend/src
+# from this folder: a saved .ts file is compiled and the server restarts by itself in a few
+# seconds. No image rebuild is needed until package.json changes.
+#
+#   Start:       docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --no-deps backend
+#   Watch logs:  docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f backend
+#   Run tests:   docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend npx jest home- --coverage=false
+#   Back to the normal build:  docker compose up -d --force-recreate backend
+#
+# The frontend has its own fast server: `npm run dev:docker` in worklenz-frontend (http://localhost:5173).
+
+services:
+  backend:
+    image: worklenz-backend:dev
+    build:
+      context: ./worklenz-backend
+      target: builder
+    working_dir: /usr/src/app
+    volumes:
+      - ./worklenz-backend/src:/usr/src/app/src
+    environment:
+      # Changes made on Windows don't reach the container as file events, so the compiler polls.
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: DynamicPriorityPolling
+    command:
+      - sh
+      - -c
+      - >
+        npx tsc --build tsconfig.json --watch --preserveWatchOutput &
+        npx cpx2 "src/{public,views}/**" build --watch &
+        npx nodemon --watch build --ext js,json,pug --delay 1500ms build/bin/www.js

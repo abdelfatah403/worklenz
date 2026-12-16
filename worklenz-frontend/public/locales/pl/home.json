@@ -607,5 +607,21 @@
     "nudged": "Wysłano przypomnienie: {{name}}",
     "nudgeFailed": "Nie udało się wysłać przypomnienia. Spróbuj ponownie.",
     "reminded": "Przypomniano"
+  },
+  "addTask": {
+    "namePlaceholder": "Nazwa zadania",
+    "searchProjects": "Szukaj projektów",
+    "chooseProject": "Wybierz projekt",
+    "nextMonday": "Następny poniedziałek",
+    "inAWeek": "Za tydzień",
+    "assign": "Przypisz",
+    "me": "Ja",
+    "searchPeople": "Szukaj osób lub zaproś e-mailem",
+    "created": "Utworzono zadanie",
+    "createMore": "Utwórz kolejne",
+    "useUnassigned": "Przypisz nieprzypisane zadanie",
+    "useNew": "Zamiast tego utwórz nowe zadanie",
+    "previousMonth": "Poprzedni miesiąc",
+    "nextMonth": "Następny miesiąc"
   }
 }

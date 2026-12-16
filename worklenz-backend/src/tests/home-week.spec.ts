@@ -92,6 +92,16 @@ describe("My Tasks overview", () => {
   });
 });
 
+describe("My Tasks: All", () => {
+  it("includes the tasks the caller added without people, which are in no other tab but Unassigned", async () => {
+    mockedQuery.mockReset();
+    mockedQuery.mockResolvedValue(createQueryResult([{ today: "2026-12-16", counts: {}, due: [] }]));
+    await HomePageController.getMyTasksOverview(createMockRequest({ user, query: { view: "all", time_zone: "UTC" } }), mockResponse());
+    const days = (mockedQuery.mock.calls[0][0] as string).split("JSON_AGG(due)")[1];
+    expect(days).toMatch(/t\.reporter_id = \$2 AND NOT EXISTS\(SELECT 1 FROM tasks_assignees WHERE task_id = t\.id\)/);
+  });
+});
+
 describe("Home next up", () => {
   it("only looks at the caller's own open tasks and answers null when there are none", async () => {
     mockedQuery.mockReset();

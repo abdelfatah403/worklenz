@@ -599,5 +599,21 @@
     "nudged": "Recordatorio enviado a {{name}}",
     "nudgeFailed": "No se pudo enviar el recordatorio. Inténtalo de nuevo.",
     "reminded": "Recordado"
+  },
+  "addTask": {
+    "namePlaceholder": "Nombre de la tarea",
+    "searchProjects": "Buscar proyectos",
+    "chooseProject": "Elige un proyecto",
+    "nextMonday": "El próximo lunes",
+    "inAWeek": "En una semana",
+    "assign": "Asignar",
+    "me": "Yo",
+    "searchPeople": "Busca personas o invita por correo",
+    "created": "Tarea creada",
+    "createMore": "Crear más",
+    "useUnassigned": "Asignar una tarea sin asignar",
+    "useNew": "Crear una tarea nueva",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   }
 }

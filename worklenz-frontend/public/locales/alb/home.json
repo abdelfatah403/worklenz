@@ -591,5 +591,21 @@
     "nudged": "Kujtesa iu dërgua {{name}}",
     "nudgeFailed": "Kujtesa nuk u dërgua. Provoni përsëri.",
     "reminded": "U kujtua"
+  },
+  "addTask": {
+    "namePlaceholder": "Emri i detyrës",
+    "searchProjects": "Kërko projekte",
+    "chooseProject": "Zgjidh një projekt",
+    "nextMonday": "Të hënën tjetër",
+    "inAWeek": "Pas një jave",
+    "assign": "Cakto",
+    "me": "Unë",
+    "searchPeople": "Kërko njerëz ose fto me email",
+    "created": "Detyra u krijua",
+    "createMore": "Krijo të tjera",
+    "useUnassigned": "Cakto një detyrë pa caktim",
+    "useNew": "Krijo një detyrë të re",
+    "previousMonth": "Muaji i kaluar",
+    "nextMonth": "Muaji tjetër"
   }
 }

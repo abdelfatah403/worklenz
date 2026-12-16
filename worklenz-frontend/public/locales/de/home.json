@@ -591,5 +591,21 @@
     "nudged": "Erinnerung an {{name}} gesendet",
     "nudgeFailed": "Die Erinnerung konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
     "reminded": "Erinnert"
+  },
+  "addTask": {
+    "namePlaceholder": "Name der Aufgabe",
+    "searchProjects": "Projekte suchen",
+    "chooseProject": "Projekt wählen",
+    "nextMonday": "Nächster Montag",
+    "inAWeek": "In einer Woche",
+    "assign": "Zuweisen",
+    "me": "Ich",
+    "searchPeople": "Personen suchen oder per E-Mail einladen",
+    "created": "Aufgabe erstellt",
+    "createMore": "Weitere erstellen",
+    "useUnassigned": "Eine nicht zugewiesene Aufgabe zuweisen",
+    "useNew": "Stattdessen eine neue Aufgabe erstellen",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat"
   }
 }

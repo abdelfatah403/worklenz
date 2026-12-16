@@ -591,5 +591,21 @@
     "nudged": "Promemoria inviato a {{name}}",
     "nudgeFailed": "Impossibile inviare il promemoria. Riprova.",
     "reminded": "Sollecitato"
+  },
+  "addTask": {
+    "namePlaceholder": "Nome attività",
+    "searchProjects": "Cerca progetti",
+    "chooseProject": "Scegli un progetto",
+    "nextMonday": "Lunedì prossimo",
+    "inAWeek": "Tra una settimana",
+    "assign": "Assegna",
+    "me": "Io",
+    "searchPeople": "Cerca persone o invita via email",
+    "created": "Attività creata",
+    "createMore": "Creane altre",
+    "useUnassigned": "Assegna un’attività non assegnata",
+    "useNew": "Crea invece una nuova attività",
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo"
   }
 }

@@ -591,5 +591,21 @@
     "nudged": "已向 {{name}} 发送提醒",
     "nudgeFailed": "无法发送提醒，请重试。",
     "reminded": "已提醒"
+  },
+  "addTask": {
+    "namePlaceholder": "任务名称",
+    "searchProjects": "搜索项目",
+    "chooseProject": "选择项目",
+    "nextMonday": "下周一",
+    "inAWeek": "一周后",
+    "assign": "分配",
+    "me": "我",
+    "searchPeople": "搜索成员或通过邮箱邀请",
+    "created": "任务已创建",
+    "createMore": "继续创建",
+    "useUnassigned": "分配一个未分配的任务",
+    "useNew": "改为创建新任务",
+    "previousMonth": "上个月",
+    "nextMonth": "下个月"
   }
 }
