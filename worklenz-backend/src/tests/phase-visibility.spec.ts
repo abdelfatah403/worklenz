@@ -192,15 +192,17 @@ describe("buildPhaseHasMemberTasksClause — phase assignees", () => {
   });
 });
 
-describe("resolvePhaseVisibility — project assignee with restrict_tasks_to_assignee ON", () => {
-  it("the exempt column covers a project member not added only by a task assignment, when the setting is ON", () => {
+describe("resolvePhaseVisibility — role-based, no project setting", () => {
+  it("the exempt column no longer depends on the restrict setting or on how the member joined", () => {
     const sql = buildPhaseVisibilityColumnsSql();
-    expect(sql).toContain("p.restrict_tasks_to_assignee");
-    expect(sql).toContain("added_via_task_assignment IS FALSE");
+    expect(sql).not.toContain("p.restrict_tasks_to_assignee");
+    expect(sql).not.toContain("added_via_task_assignment");
+    expect(sql).toContain("'PROJECT_MANAGER', 'GUEST'");
   });
 
-  it.each(["Member", "Team Lead"])("a %s who is exempt (project assignee) sees every phase", async (role) => {
-    mockedQuery.mockResolvedValueOnce(membership(role, true));
-    expect(await resolvePhaseVisibility(session(), "project-1")).toEqual({ restricted: false });
+  it.each(["Member", "Team Lead"])("a %s who is not exempt only sees the phases of their tasks", async (role) => {
+    mockedQuery.mockResolvedValueOnce(membership(role, false)).mockResolvedValue({ rows: [] });
+    const visibility = await resolvePhaseVisibility(session(), "project-1");
+    expect(visibility.restricted).toBe(true);
   });
 });

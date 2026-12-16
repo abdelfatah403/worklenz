@@ -27,10 +27,17 @@ export const hasFinanceEditPermission = (
   return currentRole === ROLE_NAMES.OWNER || currentRole === ROLE_NAMES.ADMIN;
 };
 
+/**
+ * Whether the Finance tab can be opened (read-only). Every non-guest project member may view it;
+ * only `permissions.finance` (Owner/Admin, or a Project Manager with finance access) may change it.
+ */
 export const hasFinanceViewPermission = (
   currentSession: ILocalSession | null,
   currentProject?: IProjectViewModel | null
 ): boolean => {
+  if (currentProject?.permissions && typeof currentProject.permissions.financeView === 'boolean') {
+    return currentProject.permissions.financeView || Boolean(currentProject.permissions.finance);
+  }
   return hasFinanceEditPermission(currentSession, currentProject);
 };
 

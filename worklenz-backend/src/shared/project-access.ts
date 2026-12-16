@@ -42,6 +42,7 @@ const DENIED_PERMISSIONS: IProjectPermissions = {
   tasks: false,
   saveAsTemplate: false,
   finance: false,
+  financeView: false,
   archive: false,
   delete: false,
   move: false,
@@ -71,6 +72,7 @@ const orPermissions = (
   tasks: a.tasks || b.tasks,
   saveAsTemplate: a.saveAsTemplate || b.saveAsTemplate,
   finance: a.finance || b.finance,
+  financeView: a.financeView || b.financeView,
   archive: a.archive || b.archive,
   delete: a.delete || b.delete,
   move: a.move || b.move,
@@ -97,6 +99,7 @@ const adminPermissions = (): IProjectPermissions => ({
   tasks: true,
   saveAsTemplate: true,
   finance: true,
+  financeView: true,
   archive: true,
   delete: true,
   move: true,
@@ -128,6 +131,7 @@ const projectManagerPermissions = (
   tasks: true,
   saveAsTemplate: true,
   finance: financeAccess,
+  financeView: true,
   archive: false,
   delete: false,
   move: false,
@@ -157,6 +161,7 @@ const teamLeadPermissions = (): IProjectPermissions => ({
   tasks: true,
   saveAsTemplate: false,
   finance: false,
+  financeView: true,
   archive: true,
   delete: false,
   move: false,
@@ -170,15 +175,16 @@ const teamLeadPermissions = (): IProjectPermissions => ({
 });
 
 /**
- * Plain project Member — keep today's Member baseline (no settings elevation).
- * No Insights: that tab is for Owner/Admin, the project's assigned Team Lead and its Project Manager
- * (a Member promoted to PROJECT_MANAGER gets it back through the PM preset in buildProjectAccess).
+ * Plain project Member (anyone added to the project, including by a task or phase assignment): no
+ * settings elevation, but every project tab can be viewed, Insights and Finance (read-only) included.
+ * Managing finance still needs the Project Manager preset (`finance`), not just `financeView`.
  */
 const memberPermissions = (): IProjectPermissions => ({
   ...DENIED_PERMISSIONS,
   customColumns: true,
   tasks: true,
-  insights: false,
+  financeView: true,
+  insights: true,
   files: true,
   updates: true,
   docs: true,
@@ -224,6 +230,7 @@ const andPermissions = (
   tasks: a.tasks && b.tasks,
   saveAsTemplate: a.saveAsTemplate && b.saveAsTemplate,
   finance: a.finance && b.finance,
+  financeView: a.financeView && b.financeView,
   archive: a.archive && b.archive,
   delete: a.delete && b.delete,
   move: a.move && b.move,

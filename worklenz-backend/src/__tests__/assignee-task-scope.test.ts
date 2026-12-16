@@ -118,7 +118,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: false,
             is_guest: true,
@@ -138,7 +137,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: true,
             is_guest: false,
@@ -163,7 +161,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: false,
             is_guest: false,
@@ -185,30 +182,27 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       });
     });
 
-    it("a project member (assigned to the project itself) sees the whole project even as Member", async () => {
+    it("a project member (however they joined the project) is scoped to their tasks as a Member", async () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: false,
             is_guest: false,
             is_project_manager: false,
-            is_project_assignee: true,
             is_phase_only: false,
             assigned_phase_ids: [],
           },
         ])
       );
       const scope = await resolveAssigneeTaskScope(USER_ID, PROJECT_ID, session({ role_name: "Member" }));
-      expect(scope.applyFilter).toBe(false);
+      expect(scope.applyFilter).toBe(true);
     });
 
     it("Project Manager bypasses via DB even as Member session", async () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: false,
             is_guest: false,
@@ -230,7 +224,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: true,
             is_guest: false,
@@ -249,7 +242,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: false,
             is_guest: true,
@@ -269,7 +261,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: false,
             team_member_id: TEAM_MEMBER_ID,
             is_privileged_role: false,
             is_guest: false,
@@ -283,7 +274,8 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         PROJECT_ID,
         session({ role_name: "Member" })
       );
-      expect(scope.applyFilter).toBe(false);
+      // No project setting any more: a Member is always scoped to their tasks.
+      expect(scope.applyFilter).toBe(true);
     });
   });
 
@@ -323,11 +315,11 @@ describe("TVR-19 assignee-scope permission matrix", () => {
 
     it("Calendar / search multi-project clause includes Guest + privileged role + assignee visibility", () => {
       const clause = buildMultiProjectAssigneeScopeClause("t.id", 2, false);
-      expect(clause).toContain("restrict_tasks_to_assignee");
+      expect(clause).not.toContain("restrict_tasks_to_assignee");
       expect(clause).toContain("'Owner', 'Admin')");
       expect(clause).not.toContain("'Team Lead'");
-      // Assigned to the project itself (not added only through a task) sees the whole project.
-      expect(clause).toContain("added_via_task_assignment IS FALSE");
+      // How the person joined the project makes no difference.
+      expect(clause).not.toContain("added_via_task_assignment");
       expect(clause).not.toContain("reports_to_member_id");
       expect(clause).toContain("is_guest = TRUE");
       expect(clause).toContain("'GUEST'");
@@ -357,7 +349,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       mockedDb.query.mockResolvedValueOnce(
         mockQueryResult([
           {
-            restrict_on: true,
             team_member_id: TEAM_MEMBER_ID,
             is_guest: false,
             is_privileged_role: false,
@@ -410,7 +401,8 @@ describe("TVR-19 assignee-scope permission matrix", () => {
       expect(await canUserEditTask(USER_ID, TASK_ID, member)).toBe(true);
 
       const visible = buildAssigneeVisibleTasksClause("t.id", 1);
-      expect(visible).toContain("tasks_assignees WHERE team_member_id");
+      expect(visible).toContain("tasks_assignees");
+      expect(visible).toContain("team_member_id = $1::UUID");
     });
 
     it("readonly SQL expression only flags the parent of a granted subtask", () => {
@@ -430,7 +422,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         .mockResolvedValueOnce(
           mockQueryResult([
             {
-              restrict_on: true,
               is_guest: false,
               is_privileged_role: false,
               is_project_manager: false,
@@ -453,7 +444,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         .mockResolvedValueOnce(
           mockQueryResult([
             {
-              restrict_on: true,
               is_guest: false,
               is_privileged_role: false,
               is_project_manager: false,
@@ -476,7 +466,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
         .mockResolvedValueOnce(
           mockQueryResult([
             {
-              restrict_on: true,
               is_guest: false,
               is_privileged_role: false,
               is_project_manager: false,
@@ -508,7 +497,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
     it("Guest sees and edits any task of their project without an access override", async () => {
       const row = {
         id: TASK_ID,
-        restrict_on: true,
         team_member_id: TEAM_MEMBER_ID,
         override_level: null,
         is_phase_only: false,
@@ -531,7 +519,6 @@ describe("TVR-19 assignee-scope permission matrix", () => {
     it("Team Lead (project member) sees and edits any task even when not assigned", async () => {
       const row = {
         id: TASK_ID,
-        restrict_on: true,
         team_member_id: TEAM_MEMBER_ID,
         is_phase_only: false,
         in_assigned_phase: false,
@@ -565,22 +552,19 @@ describe("TVR-19 assignee-scope permission matrix", () => {
   });
 });
 
-describe("restrict_tasks_to_assignee — project assignee sees the whole project, task-only assignee sees the task", () => {
+describe("role-based task scope (no project setting): Team Lead and Member see their tasks and their phases' tasks", () => {
   const lead = session({ role_name: "Team Lead" });
   const scopeRow = (overrides: Partial<IAssigneeScopeRow> = {}): IAssigneeScopeRow => ({
-    restrict_on: true,
     team_member_id: TEAM_MEMBER_ID,
     is_privileged_role: false,
     is_guest: false,
     is_project_manager: false,
-    is_project_assignee: false,
     is_phase_only: false,
     assigned_phase_ids: [],
     override_level: null,
     ...overrides,
   });
   const taskRow = (overrides: Partial<ITaskAccessRow> = {}): ITaskAccessRow => ({
-    restrict_on: true,
     team_member_id: TEAM_MEMBER_ID,
     override_level: null,
     is_phase_only: false,
@@ -588,44 +572,29 @@ describe("restrict_tasks_to_assignee — project assignee sees the whole project
     is_guest: false,
     is_privileged_role: false,
     is_project_manager: false,
-    is_project_assignee: false,
     is_directly_assigned: false,
     is_task_granted: false,
     is_parent_of_visible_subtask: false,
     ...overrides,
   });
 
-  it("assigned to the project itself (Member, Team Lead or Head): no filter at all, in every grouping", () => {
+  it("a Member and a Team Lead are scoped however they joined the project: own tasks plus their phases' tasks", () => {
     for (const user of [session(), lead]) {
-      expect(assigneeScopeFromRow(scopeRow({ is_project_assignee: true }), user)).toEqual({
-        applyFilter: false,
+      expect(assigneeScopeFromRow(scopeRow(), user)).toEqual({
+        applyFilter: true,
         teamMemberId: TEAM_MEMBER_ID,
+        includeAssignedPhases: true,
       });
     }
-    const row = taskRow({ is_project_assignee: true });
-    expect(taskViewFromRow(row, false)).toBe("visible");
-    expect(taskEditFromRow(row, false)).toBe(true);
-    expect(taskReadonlyFromRow(row, false)).toBe(false);
-  });
-
-  it("added to the project only by a task assignment: own tasks plus their phases' tasks, no team scope", () => {
-    expect(assigneeScopeFromRow(scopeRow(), lead)).toEqual({
-      applyFilter: true,
-      teamMemberId: TEAM_MEMBER_ID,
-      includeAssignedPhases: true,
-    });
     expect(taskViewFromRow(taskRow(), false)).toBe("hidden");
     expect(taskViewFromRow(taskRow({ is_directly_assigned: true }), false)).toBe("visible");
+    expect(taskViewFromRow(taskRow({ in_assigned_phase: true }), false)).toBe("visible");
   });
 
-  it("setting OFF → unchanged: a Team Lead (or Member) sees every task", () => {
-    expect(assigneeScopeFromRow(scopeRow({ restrict_on: false }), lead).applyFilter).toBe(false);
-    expect(assigneeScopeFromRow(scopeRow({ restrict_on: false }), session()).applyFilter).toBe(false);
-    expect(taskViewFromRow(taskRow({ restrict_on: false }), false)).toBe("visible");
-  });
-
-  it("the project's Project Manager is unaffected", () => {
+  it("the project's Project Manager, Owner/Admin and guests are unaffected", () => {
     expect(assigneeScopeFromRow(scopeRow({ is_project_manager: true }), lead).applyFilter).toBe(false);
+    expect(assigneeScopeFromRow(scopeRow({ is_privileged_role: true }), lead).applyFilter).toBe(false);
+    expect(assigneeScopeFromRow(scopeRow({ is_guest: true }), session()).applyFilter).toBe(false);
     expect(taskViewFromRow(taskRow({ is_project_manager: true }), false)).toBe("visible");
   });
 
@@ -634,19 +603,16 @@ describe("restrict_tasks_to_assignee — project assignee sees the whole project
     expect(taskViewFromRow(taskRow({ override_level: "whole_project" }), false)).toBe("visible");
   });
 
-  it("'tasks' and 'phases' overrides keep restricting a project assignee", () => {
-    expect(assigneeScopeFromRow(scopeRow({ override_level: "tasks", is_project_assignee: true }), lead)).toEqual({
+  it("'tasks' and 'phases' overrides keep restricting", () => {
+    expect(assigneeScopeFromRow(scopeRow({ override_level: "tasks" }), lead)).toEqual({
       applyFilter: true,
       teamMemberId: TEAM_MEMBER_ID,
     });
-    expect(taskViewFromRow(taskRow({ override_level: "tasks", is_project_assignee: true }), false)).toBe("hidden");
+    expect(taskViewFromRow(taskRow({ override_level: "tasks" }), false)).toBe("hidden");
     expect(
-      assigneeScopeFromRow(
-        scopeRow({ override_level: "phases", is_phase_only: true, is_project_assignee: true, assigned_phase_ids: ["ph"] }),
-        lead
-      )
+      assigneeScopeFromRow(scopeRow({ override_level: "phases", is_phase_only: true, assigned_phase_ids: ["ph"] }), lead)
     ).toEqual({ applyFilter: true, teamMemberId: TEAM_MEMBER_ID, phaseIds: ["ph"] });
-    expect(taskViewFromRow(taskRow({ override_level: "none", is_project_assignee: true }), false)).toBe("denied");
+    expect(taskViewFromRow(taskRow({ override_level: "none" }), false)).toBe("denied");
   });
 
   it("Owner/Admin are exempt in the DB columns, a Team Lead role is not", () => {
@@ -656,17 +622,24 @@ describe("restrict_tasks_to_assignee — project assignee sees the whole project
     expect(buildTaskAccessColumnsSql("$1")).not.toContain("'Team Lead'");
   });
 
-  it("the columns read the project assignment from project_members.added_via_task_assignment", () => {
-    expect(buildAssigneeScopeColumnsSql("$1", "r_scope")).toContain("AS is_project_assignee");
-    expect(buildTaskAccessColumnsSql("$1")).toContain("AS is_project_assignee");
-    expect(buildTaskAccessColumnsSql("$1")).toContain("added_via_task_assignment IS FALSE");
+  it("the columns do not read the restrict setting or how the person joined the project", () => {
+    for (const sql of [buildAssigneeScopeColumnsSql("$1", "r_scope"), buildTaskAccessColumnsSql("$1")]) {
+      expect(sql).not.toContain("restrict_tasks_to_assignee");
+      expect(sql).not.toContain("added_via_task_assignment");
+    }
     expect(buildTaskAccessColumnsSql("$1")).not.toContain("scope_chain");
+  });
+
+  it("a Team Lead's visible tasks include the tasks of the people who report to them", () => {
+    const sql = buildMemberVisibleTasksSql("t.id", "$3::UUID");
+    expect(sql).toContain("team_lead_managed_members");
+    expect(sql).toContain("tlmm.manager_id = $3::UUID");
+    expect(buildTaskAccessColumnsSql("$1")).toContain("team_lead_managed_members");
   });
 });
 
-describe("restrict_tasks_to_assignee — phase assignees see their phases' tasks", () => {
+describe("phase assignees and owners see all tasks of their phases' tasks", () => {
   const taskRow = (overrides: Partial<ITaskAccessRow> = {}): ITaskAccessRow => ({
-    restrict_on: true,
     team_member_id: TEAM_MEMBER_ID,
     override_level: null,
     is_phase_only: false,
@@ -690,13 +663,16 @@ describe("restrict_tasks_to_assignee — phase assignees see their phases' tasks
     expect(clause).toContain("ppa_map.team_member_id = $3::UUID");
     expect(clause).toContain("pp_map.default_assignee_id = $3::UUID");
     // Own phase or (for a subtask) the parent's phase, gated like phase-only access.
-    expect(clause).toContain("tp_map.task_id = t_map.id OR tp_map.task_id = t_map.parent_task_id");
+    // Phases of the task or of any task above it (subtasks at any depth stay in their phase).
+    expect(clause).toContain("tpl_line_map");
+    expect(clause).toContain("task_phase tpl_tp_map");
     expect(clause).toContain("p_map.phase_assignees_enabled IS TRUE");
   });
 
   it("the parent check of the subtask-only rows uses the same predicate, so tasks of their phases stay nested", () => {
     const parentVisible = buildAssigneeVisibleTasksClause("t.parent_task_id", 3, true);
-    expect(parentVisible).toContain("WHERE t_map.id = t.parent_task_id");
+    expect(parentVisible).toContain("t.parent_task_id");
+    expect(parentVisible).toContain("tpl_line_map");
   });
 
   it("a 'tasks' override (no includeAssignedPhases) does not get the phase widening", () => {
@@ -724,7 +700,6 @@ describe("restrict_tasks_to_assignee — phase assignees see their phases' tasks
 
   it("Member and Team Lead get the same scope shape (phase widening applies to both)", () => {
     const row: IAssigneeScopeRow = {
-      restrict_on: true,
       team_member_id: TEAM_MEMBER_ID,
       is_privileged_role: false,
       is_guest: false,

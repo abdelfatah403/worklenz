@@ -1042,8 +1042,8 @@ export default class ProjectsController extends WorklenzControllerBase {
         data.can_create_projects_from_templates =
           access.canCreateProjectsFromTemplates;
 
-        // Phase 4: omit financial fields when the caller has no finance access.
-        if (!access.permissions.finance) {
+        // Phase 4: omit financial fields when the caller cannot even view finance.
+        if (!access.permissions.financeView) {
           const stripped = stripProjectFinanceFields(
             data as Record<string, unknown>,
             false

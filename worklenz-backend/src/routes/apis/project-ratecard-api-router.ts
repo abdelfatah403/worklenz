@@ -13,6 +13,8 @@ projectRatecardApiRouter.use(requireFeature("finance_module"));
 
 const requireBodyProjectFinance = requireProjectPermission("finance", { sources: ["body.project_id"] });
 const requirePathProjectFinance = requireProjectPermission("finance", { sources: ["params.project_id"] });
+// Reading rate cards: every non-guest project member. Changing them needs `finance`.
+const requirePathProjectFinanceView = requireProjectPermission("financeView", { sources: ["params.project_id"] });
 
 projectRatecardApiRouter.post("/", requireBodyProjectFinance, safeControllerFunction(ProjectRateCardController.createMany));
 projectRatecardApiRouter.post(
@@ -22,13 +24,13 @@ projectRatecardApiRouter.post(
 );
 projectRatecardApiRouter.get(
   "/project/:project_id",
-  requirePathProjectFinance,
+  requirePathProjectFinanceView,
   safeControllerFunction(ProjectRateCardController.getByProjectId)
 );
 projectRatecardApiRouter.get(
   "/:id",
   idParamValidator,
-  requireFinanceFromRelatedEntity("rate_card_role"),
+  requireFinanceFromRelatedEntity("rate_card_role", "financeView"),
   safeControllerFunction(ProjectRateCardController.getById)
 );
 projectRatecardApiRouter.put(

@@ -287,13 +287,15 @@ describe("assignee task scope — phase-only", () => {
   it("sends socket task payloads only to phase-only viewers whose phase holds the task", async () => {
     mockedQuery.mockResolvedValueOnce(
       createQueryResult([
-        { user_id: "u-in", restrict_on: false, is_phase_only: true, in_assigned_phase: true },
-        { user_id: "u-out", restrict_on: false, is_phase_only: true, in_assigned_phase: false },
-        { user_id: "u-member", restrict_on: false, is_phase_only: false, in_assigned_phase: false },
+        { user_id: "u-in", is_phase_only: true, in_assigned_phase: true },
+        { user_id: "u-out", is_phase_only: true, in_assigned_phase: false },
+        // A Member who is not phase-only is scoped to their tasks and phases like everyone else.
+        { user_id: "u-member", is_phase_only: false, in_assigned_phase: false },
+        { user_id: "u-pm", is_phase_only: false, in_assigned_phase: false, is_project_manager: true },
       ])
     );
-    const viewers = await getUsersWhoCanViewTask(["u-in", "u-out", "u-member"], TASK_ID);
-    expect([...viewers].sort()).toEqual(["u-in", "u-member"]);
+    const viewers = await getUsersWhoCanViewTask(["u-in", "u-out", "u-member", "u-pm"], TASK_ID);
+    expect([...viewers].sort()).toEqual(["u-in", "u-pm"]);
   });
 });
 
@@ -462,13 +464,24 @@ describe("TaskPhasesController.updateDefaultAssignee", () => {
       .filter(([sql]: [string]) => sql.includes("INSERT INTO project_phase_assignees"))
       .map(([, params]: [string, string[]]) => params[1]);
 
-  it("accepts an active, non-guest team member who is not a project member, without adding them to the project", async () => {
+  it("accepts an active, non-guest team member who is not a project member and adds them to the project", async () => {
     mockedQuery
       .mockResolvedValueOnce(createQueryResult([{ id: PHASE_ID, team_id: TEAM_ID }]))
       .mockResolvedValueOnce(
         createQueryResult([{ team_member_id: TEAM_MEMBER_ID, is_eligible: true, is_current: false }])
       );
     const client = mockTransaction();
+    client.query.mockImplementation((sql: string) =>
+      Promise.resolve(
+        createQueryResult(
+          sql.includes("UPDATE project_phases")
+            ? [{ id: PHASE_ID, color_code: "#fbc84c", default_assignee_ids: [] }]
+            : sql.includes("create_project_member")
+              ? [{ res: { id: "pm-row-1" } }]
+              : []
+        )
+      )
+    );
     const res = makeResponse();
 
     await TaskPhasesController.updateDefaultAssignee(
@@ -478,12 +491,19 @@ describe("TaskPhasesController.updateDefaultAssignee", () => {
 
     expect(res.statusCode).toBe(200);
     expect(insertedIds(client)).toEqual([TEAM_MEMBER_ID]);
-    const allSql = [
-      ...mockedQuery.mock.calls.map(([sql]) => String(sql)),
-      ...client.query.mock.calls.map(([sql]: [string]) => sql),
-    ];
-    expect(allSql.some(sql => sql.includes("FROM project_members pm"))).toBe(false);
-    expect(allSql.some(sql => sql.includes("INSERT INTO project_members"))).toBe(false);
+    // Not a project member yet: becomes one (a MEMBER flagged like a task-assignment member).
+    const created = client.query.mock.calls.filter(([sql]: [string]) => sql.includes("create_project_member"));
+    expect(created).toHaveLength(1);
+    expect(JSON.parse(created[0][1][0])).toEqual({
+      team_member_id: TEAM_MEMBER_ID,
+      team_id: TEAM_ID,
+      project_id: PROJECT_ID,
+      user_id: USER_ID,
+      access_level: "MEMBER",
+    });
+    expect(
+      client.query.mock.calls.some(([sql]: [string]) => sql.includes("SET added_via_task_assignment = TRUE"))
+    ).toBe(true);
     // Validated against the project's team, not its members
     expect(mockedQuery.mock.calls[1][0]).toContain("tm.team_id = $1");
     expect(mockedQuery.mock.calls[1][1]).toEqual([TEAM_ID, [TEAM_MEMBER_ID], PHASE_ID]);

@@ -16,7 +16,7 @@ export const ACCESS_LEVELS = {
   WHOLE_PROJECT: "whole_project",
   /** Only some phases (phase-only access). */
   PHASES: "phases",
-  /** Only some tasks (restrict_tasks_to_assignee: their assigned tasks; or a 'tasks' access override). */
+  /** Only some tasks: their assigned tasks (a Team Lead also their team's) and those of their phases; or a 'tasks' access override. */
   TASKS: "tasks",
 } as const;
 
@@ -30,8 +30,8 @@ export const PROJECT_ACCESS_KINDS = {
   MEMBER_WHOLE_PROJECT: "member_whole_project",
   MEMBER_ASSIGNED_TASKS: "member_assigned_tasks",
   /**
-   * Retired: a Team Lead added only through a task now gets MEMBER_ASSIGNED_TASKS, and a Team Lead
-   * assigned to the project sees the whole project. Kept so stored / client values still type-check.
+   * Retired: every Team Lead (however they joined the project) now gets MEMBER_ASSIGNED_TASKS: their
+   * tasks and their team's. Kept so stored / client values still type-check.
    */
   TEAM_LEAD_TEAM_TASKS: "team_lead_team_tasks",
   PHASE_ONLY: "phase_only",
@@ -85,7 +85,7 @@ export const classifyProjectAccess = (
   const tabs: IProjectTabsAccess = {
     settings: access.permissions.settings,
     members: access.permissions.members.add,
-    finance: access.permissions.finance,
+    finance: access.permissions.finance || access.permissions.financeView,
     insights: access.permissions.insights,
     files: access.permissions.files,
   };

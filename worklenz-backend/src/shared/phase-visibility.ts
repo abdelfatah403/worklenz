@@ -6,30 +6,24 @@ import {
   ACCESS_OVERRIDE_LEVELS,
   buildEffectiveOverrideLevelSql,
   buildGrantedTaskIdsSql,
-  buildIsProjectAssigneeSql,
   toAccessOverrideLevel,
 } from "./project-access-overrides";
 import { normalizeTeamRoleName, TEAM_ROLE_NAMES } from "./team-permissions";
 
 /**
- * Phase visibility: a Member only sees the phases (sprints) in which they have tasks, and a Team
- * Lead only the phases in which they or their team have tasks.
+ * Phase visibility (role-based, always on): a Member only sees the phases in which they have tasks or
+ * that they are an assignee / owner of, and a Team Lead the phases in which they or their team have
+ * tasks or that they are an assignee / owner of.
  *
- * - "Has tasks" means a non-archived task in the phase that is assigned to the person (or, for a
- *   Team Lead, to anyone who reports to them, directly or indirectly), or whose subtask (at any depth) is.
- * - A phase the person is an assignee of (phase assignees enabled) is always shown.
- * - A Team Lead who is an assignee of one or more phases sees ONLY those phases (not the other phases
- *   in which they or their team happen to have tasks). A Team Lead assigned to no phase keeps the
- *   task-based rule above.
+ * - "Has tasks" means a non-archived task in the phase that is assigned to the person (or, for a Team
+ *   Lead, to anyone who reports to them, directly or indirectly), or whose subtask (at any depth) is.
+ * - A phase the person is an assignee or owner of (phase assignees enabled) is always shown, with all
+ *   its tasks (assignee-task-scope.ts).
  * - Owner and Admin always see every phase.
  * - The project's Project Manager (and guests, who have their own restrictions) are not limited,
  *   since a PM has to be able to manage every phase of the project.
- * - With `restrict_tasks_to_assignee` ON, anyone assigned to the project itself (a project member not
- *   added only by a task assignment, Team Leads included) sees every phase, as they see every task.
- *
- * Outside the project assignee rule above this is separate from the `restrict_tasks_to_assignee`
- * project setting, which limits tasks, not phases, and applies for Members/Team Leads regardless of
- * that setting.
+ * - How the person joined the project (Members tab, or by being assigned to a task or phase) makes no
+ *   difference.
  *
  * Phase-only access (phase-only-access.ts): someone who is not a project member but is assigned to
  * phases of the project sees exactly those phases (whether or not they have tasks in them).
@@ -137,10 +131,6 @@ export const buildPhaseVisibilityColumnsSql = (): string => `
             r.name AS role_name,
             (
               COALESCE(tm.is_guest, FALSE) = TRUE
-              OR (
-                COALESCE(p.restrict_tasks_to_assignee, FALSE) = TRUE
-                AND ${buildIsProjectAssigneeSql("p.id", "tm.id")}
-              )
               OR EXISTS (
                 SELECT 1
                 FROM project_members pm
@@ -203,9 +193,8 @@ export const phaseVisibilityFromRow = (
   if (phaseOnlyPhaseIds) return { restricted: true, memberIds: [], phaseIds: phaseOnlyPhaseIds };
 
   if (role === TEAM_ROLE_NAMES.TEAM_LEAD && user.team_id) {
-    // A Team Lead assigned to phases sees exactly those phases.
-    const assignedPhaseIds = row.assigned_phase_ids ?? [];
-    if (assignedPhaseIds.length > 0) return { restricted: true, memberIds: [], phaseIds: assignedPhaseIds };
+    // The phases they or their team have tasks in, plus the phases they are an assignee / owner of
+    // (buildPhaseHasMemberTasksClause counts the requester's own phase assignments).
     return { restricted: true, memberIds: [row.team_member_id, ...teamLeadReports] };
   }
 
