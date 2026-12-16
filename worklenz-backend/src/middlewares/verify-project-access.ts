@@ -102,6 +102,11 @@ export default function verifyProjectAccess(
 
       const projectTeamId = projectTeamResult.rows[0].team_id;
 
+      // MCP tokens are bound to a single workspace and must never cross teams or auto-switch team.
+      if (req.mcpAuth && projectTeamId !== req.mcpAuth.teamId) {
+        return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this project"));
+      }
+
       if (!(await checkProjectRolePermission(userId, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
         return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this project"));
       }
