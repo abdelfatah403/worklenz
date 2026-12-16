@@ -11,15 +11,9 @@ import {
   HomeTabsConfig,
   resolveHomeTabs,
 } from '@/pages/home/home-layout/homeTabs';
-import {
-  DEFAULT_HOME_CONTINUE_TABS,
-  HomeContinueTabsConfig,
-  resolveHomeContinueTabs,
-} from '@/pages/home/home-layout/homeContinueTabs';
 
 // Personal Home-page preferences: widget layout, which priority tabs are shown and in what order,
-// which toggle items the Continue widget shows, plus the last-used selections (period, assigned
-// toggle, active tab, sort). Always the current user's own — never shared.
+// plus the last-used selections (period, assigned toggle, active tab, sort). Always the current user's own — never shared.
 //
 // The server (GET/PUT /home/preferences) holds the real copy; localStorage is a first-paint cache
 // (see homePreferencesStorage.ts). The sync between them lives in useHomePreferencesSync.
@@ -61,7 +55,6 @@ export interface HomePreferences {
   version: number;
   layout: HomeLayout;
   tabs: HomeTabsConfig;
-  continueTabs: HomeContinueTabsConfig;
   selections: HomeSelections;
 }
 
@@ -81,7 +74,6 @@ export const DEFAULT_HOME_PREFERENCES: HomePreferences = {
   version: HOME_PREFERENCES_VERSION,
   layout: DEFAULT_HOME_LAYOUT,
   tabs: DEFAULT_HOME_TABS,
-  continueTabs: DEFAULT_HOME_CONTINUE_TABS,
   selections: DEFAULT_HOME_SELECTIONS,
 };
 
@@ -93,7 +85,6 @@ export const sanitizeHomePreferences = (raw: unknown): HomePreferences => {
   const doc = (raw && typeof raw === 'object' ? raw : {}) as {
     layout?: unknown;
     tabs?: unknown;
-    continueTabs?: unknown;
     selections?: Partial<Record<keyof HomeSelections, unknown>>;
   };
   const sel = doc.selections ?? {};
@@ -103,7 +94,6 @@ export const sanitizeHomePreferences = (raw: unknown): HomePreferences => {
     version: HOME_PREFERENCES_VERSION,
     layout: resolveHomeLayout(doc.layout),
     tabs: resolveHomeTabs(doc.tabs),
-    continueTabs: resolveHomeContinueTabs(doc.continueTabs),
     selections: {
       period: sel.period === 'today' ? 'today' : 'week',
       assignedGroup: sel.assignedGroup === 1 ? 1 : 0,
@@ -133,7 +123,6 @@ export interface HomeCustomization {
 export interface HomePreferencesState {
   layout: HomeLayout;
   tabs: HomeTabsConfig;
-  continueTabs: HomeContinueTabsConfig;
   selections: HomeSelections;
   preview: HomeCustomization | null;
   /** False until the stored preferences have been loaded, so the page never flashes the defaults. */
@@ -143,7 +132,6 @@ export interface HomePreferencesState {
 const initialState: HomePreferencesState = {
   layout: DEFAULT_HOME_LAYOUT,
   tabs: DEFAULT_HOME_TABS,
-  continueTabs: DEFAULT_HOME_CONTINUE_TABS,
   selections: DEFAULT_HOME_SELECTIONS,
   preview: null,
   isHydrated: false,
@@ -156,7 +144,6 @@ const homePreferencesSlice = createSlice({
     hydrateHomePreferences: (state, action: PayloadAction<HomePreferences>) => {
       state.layout = action.payload.layout;
       state.tabs = action.payload.tabs;
-      state.continueTabs = action.payload.continueTabs;
       state.selections = action.payload.selections;
       state.isHydrated = true;
     },
@@ -165,9 +152,6 @@ const homePreferencesSlice = createSlice({
     },
     setHomeTabs: (state, action: PayloadAction<HomeTabsConfig>) => {
       state.tabs = action.payload;
-    },
-    setHomeContinueTabs: (state, action: PayloadAction<HomeContinueTabsConfig>) => {
-      state.continueTabs = action.payload;
     },
     setHomePreview: (state, action: PayloadAction<HomeCustomization>) => {
       state.preview = action.payload;
@@ -193,7 +177,6 @@ export const {
   hydrateHomePreferences,
   setHomeLayout,
   setHomeTabs,
-  setHomeContinueTabs,
   setHomeSelections,
   setHomePreview,
   clearHomePreview,

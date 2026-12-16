@@ -16,11 +16,6 @@ import './home-widgets.css';
 type MenuItems = NonNullable<MenuProps['items']>;
 
 interface HomeWidgetMenuButtonProps {
-  /**
-   * For a widget with no header to hold the button: it floats in the top-right corner and only
-   * shows while the widget is hovered or focused.
-   */
-  isFloating?: boolean;
   /** Entries of the widget's own, listed first and set apart from the ones every widget has. */
   extraItems?: MenuProps['items'];
   /** Keys of `extraItems` that leave the menu open when picked, for a run of toggles. */
@@ -50,11 +45,7 @@ const onKeepOpenClick = (items: MenuItems, keys: ReadonlySet<string>, mark: () =
  * The "..." button of a widget (three dots, stacked): the widget's own entries if it has any, then
  * send it to the other column, then remove it.
  */
-export const HomeWidgetMenuButton: React.FC<HomeWidgetMenuButtonProps> = ({
-  isFloating = false,
-  extraItems,
-  keepOpenKeys,
-}) => {
+export const HomeWidgetMenuButton: React.FC<HomeWidgetMenuButtonProps> = ({ extraItems, keepOpenKeys }) => {
   const widget = useHomeWidget();
   const { t } = useTranslation('home');
   const { token } = theme.useToken();
@@ -122,15 +113,8 @@ export const HomeWidgetMenuButton: React.FC<HomeWidgetMenuButtonProps> = ({
         size="small"
         icon={<MoreOutlined />}
         aria-label={t('widgets.menu.options', { defaultValue: '{{name}} options', name: widget.title })}
-        className={isFloating ? 'home-widget__menu--floating' : undefined}
-        style={{
-          flexShrink: 0,
-          color: token.colorTextSecondary,
-          ...(isFloating && {
-            background: token.colorBgElevated,
-            border: `1px solid ${token.colorBorderSecondary}`,
-          }),
-        }}
+        className="home-widget__menu"
+        style={{ flexShrink: 0, color: token.colorTextSecondary }}
       />
     </Dropdown>
   );

@@ -22,3 +22,12 @@
   border-radius: 8px;
   overflow: hidden;
 }
+
+/* The status name in its own colour, mixed with the text colour so pale ones stay readable. */
+.home-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--status-color, currentColor) 70%, var(--home-text, currentColor));
+}

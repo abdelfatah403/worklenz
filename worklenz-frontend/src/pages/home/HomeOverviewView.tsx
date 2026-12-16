@@ -1,37 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
-import Flex from 'antd/es/flex';
 import GreetingWithTime from './GreetingWithTime';
 import TasksList from '@/pages/home/task-list/TasksList';
 import HomeStatCards from './home-stat-cards/HomeStatCards';
-import HomeProgressDonut from './home-progress-donut/HomeProgressDonut';
-import HomeContinueCard from './home-continue-card/HomeContinueCard';
-import HomeTeamMembersWidget from './home-team-members-widget/HomeTeamMembersWidget';
-import HomeAssignedByMeWidget from './home-assigned-by-me-widget/HomeAssignedByMeWidget';
-import HomeMentionsWidget from './home-mentions-widget/HomeMentionsWidget';
+import HomeNeedsYouWidget from './home-needs-you/HomeNeedsYouWidget';
+import HomeNextUpWidget from './home-next-up/HomeNextUpWidget';
+import HomeProjectsWidget from './home-projects/HomeProjectsWidget';
+import HomeTeamTodayWidget from './home-team-today/HomeTeamTodayWidget';
+import HomeTimeWidget from './home-time/HomeTimeWidget';
 import HomeTodoWidget from './home-todo-widget/HomeTodoWidget';
+import HomeWaitingWidget from './home-waiting/HomeWaitingWidget';
+import HomeWeekWidget from './home-week/HomeWeekWidget';
 import { AddWidgetButton } from './home-widgets/AddWidgetButton';
-import { HomeGreetingFrame } from './home-widgets/HomeGreetingFrame';
+import { HomeHeaderSection } from './home-widgets/HomeHeaderSection';
 import { HomeWidgetBoard } from './home-widgets/HomeWidgetBoard';
 import { HomeWidgetDnd } from './home-widgets/HomeWidgetDnd';
+import { useHomePeriodMenuItems } from './home-widgets/useHomePeriodMenuItems';
 import { useHomePreferencesSync } from './home-layout/useHomePreferencesSync';
 import {
   addSection,
   HOME_GREETING_ID,
-  isGreetingVisible,
+  HOME_STATS_ID,
+  isHeaderVisible,
+  isHomeHeaderId,
   removeSection,
+  type HomeHeaderId,
   type HomeLayout,
   type HomeSectionId,
   type HomeWidgetId,
 } from './home-layout/homeLayout';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useTimerInitialization } from '@/hooks/useTimerInitialization';
 import {
   selectHomeLayout,
   setHomeLayout,
   type HomePeriod,
 } from '@/features/home-page/homePreferences.slice';
 import { useMediaQuery } from 'react-responsive';
-import { useTranslation } from 'react-i18next';
+import './home-overview.css';
 
 export type { HomePeriod };
 
@@ -47,10 +53,14 @@ const HomeOverviewView: React.FC = () => {
   // The saved layout, or the live preview of one while a draft is being previewed.
   const layout = useAppSelector(selectHomeLayout);
   const [justAddedId, setJustAddedId] = useState<HomeWidgetId | null>(null);
-  const { t } = useTranslation('home');
+  const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const periodMenuItems = useHomePeriodMenuItems();
+
+  // Seeds redux with any timer already running elsewhere, same as project view — without this the
+  // timer buttons would show "not started" until a socket event arrives.
+  useTimerInitialization();
 
   const period = selections.period;
-  const prioritiesTitle = period === 'today' ? t('greeting.todaysPriorities', { defaultValue: "Today's Priorities" }) : t('greeting.weeksPriorities', { defaultValue: "This Week's Priorities" });
 
   // Moving, adding and removing widgets on the page are saved straight away, like the period choice.
   const handleLayoutChange = useCallback((next: HomeLayout) => dispatch(setHomeLayout(next)), [dispatch]);
@@ -58,14 +68,14 @@ const HomeOverviewView: React.FC = () => {
   const handleAddSection = useCallback(
     (id: HomeSectionId) => {
       handleLayoutChange(addSection(layout, id));
-      // The greeting banner has no box to highlight; it simply appears at the top.
-      if (id !== HOME_GREETING_ID) setJustAddedId(id);
+      // The header sections have no box to highlight; they simply appear at the top.
+      if (!isHomeHeaderId(id)) setJustAddedId(id);
     },
     [handleLayoutChange, layout]
   );
 
-  const handleRemoveGreeting = useCallback(
-    () => handleLayoutChange(removeSection(layout, HOME_GREETING_ID)),
+  const handleRemoveHeader = useCallback(
+    (id: HomeHeaderId) => handleLayoutChange(removeSection(layout, id)),
     [handleLayoutChange, layout]
   );
 
@@ -77,38 +87,29 @@ const HomeOverviewView: React.FC = () => {
 
   const renderWidgetContent = (id: HomeWidgetId) => {
     switch (id) {
-      case 'stat-cards':
-        return <HomeStatCards period={period} />;
+      case 'week':
+        return <HomeWeekWidget />;
+      case 'next-up':
+        return <HomeNextUpWidget />;
       case 'priorities':
-        return <TasksList cardTitle={prioritiesTitle} />;
-      case 'progress-donut':
-        return <HomeProgressDonut period={period} />;
-      case 'continue':
-        return <HomeContinueCard />;
-      case 'team-members':
-        return <HomeTeamMembersWidget />;
-      case 'assigned-by-me':
-        return <HomeAssignedByMeWidget />;
-      case 'mentions':
-        return <HomeMentionsWidget />;
+        return <TasksList />;
+      case 'projects':
+        return <HomeProjectsWidget />;
+      case 'needs-you':
+        return <HomeNeedsYouWidget />;
+      case 'time':
+        return <HomeTimeWidget />;
       case 'todo':
         return <HomeTodoWidget />;
+      case 'team-today':
+        return <HomeTeamTodayWidget />;
+      case 'waiting':
+        return <HomeWaitingWidget />;
     }
   };
 
   return (
-    <div
-      style={{
-        padding: '24px',
-        flex: 1,
-        minWidth: 0,
-        overflow: 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
+    <div className={`home-page${themeMode === 'dark' ? ' home-page--dark' : ''}`}>
       {/* One drag context for the whole page, so a widget can be dragged out of the "Add widget"
           menu in the toolbar onto the board below it. It renders no element of its own. */}
       <HomeWidgetDnd
@@ -117,18 +118,21 @@ const HomeOverviewView: React.FC = () => {
         onLayoutChange={handleLayoutChange}
         onWidgetAdded={setJustAddedId}
       >
-        {isGreetingVisible(layout) && (
-          <div style={{ marginBottom: 10 }}>
-            <HomeGreetingFrame onRemove={handleRemoveGreeting}>
+        <header className="home-header">
+          {isHeaderVisible(layout, HOME_GREETING_ID) && (
+            <HomeHeaderSection id={HOME_GREETING_ID} onRemove={handleRemoveHeader}>
               <GreetingWithTime />
-            </HomeGreetingFrame>
+            </HomeHeaderSection>
+          )}
+          {isHeaderVisible(layout, HOME_STATS_ID) && (
+            <HomeHeaderSection id={HOME_STATS_ID} onRemove={handleRemoveHeader} menuItems={periodMenuItems}>
+              <HomeStatCards period={period} />
+            </HomeHeaderSection>
+          )}
+          <div className="home-header__add">
+            <AddWidgetButton layout={layout} onAdd={handleAddSection} isDragEnabled={isDesktop} />
           </div>
-        )}
-
-        <Flex justify="flex-end" style={{ marginBottom: 14 }}>
-          {/* The period is chosen from the "..." menu of the widgets that show one. */}
-          <AddWidgetButton layout={layout} onAdd={handleAddSection} isDragEnabled={isDesktop} />
-        </Flex>
+        </header>
 
         {/* Nothing below renders until the saved layout and pins are loaded (a synchronous read
             today), so the page never flashes the default layout or fires a request with the

@@ -6,13 +6,6 @@ import { isWidgetSurfaceTarget, WIDGET_ID_ATTRIBUTE } from './widgetInteraction'
 import type { HomeColumn, HomeWidgetId } from '../home-layout/homeLayout';
 import './home-widgets.css';
 
-/**
- * A widget that stretches to fill its column never gets shorter than this, however crowded the
- * column or short the screen: tall enough for its header, its tabs and a couple of rows. Below it
- * the page scrolls instead.
- */
-const FILL_MIN_HEIGHT = 240;
-
 export interface HomeWidgetShellProps {
   id: HomeWidgetId;
   title: string;
@@ -21,8 +14,6 @@ export interface HomeWidgetShellProps {
   actions: HomeWidgetActions;
   /** Whether the widget can be grabbed. Off on small screens, where the menu moves widgets instead. */
   isDragEnabled: boolean;
-  /** Stretches to fill the height left in its column. */
-  isFilling: boolean;
   /** Draws the landing line above or below this widget while another is dragged over it. */
   dropIndicator: 'before' | 'after' | null;
   isJustAdded: boolean;
@@ -40,7 +31,6 @@ export const HomeWidgetShell: React.FC<HomeWidgetShellProps> = ({
   column,
   actions,
   isDragEnabled,
-  isFilling,
   dropIndicator,
   isJustAdded,
   children,
@@ -75,7 +65,6 @@ export const HomeWidgetShell: React.FC<HomeWidgetShellProps> = ({
 
   const className = [
     'home-widget',
-    isFilling ? 'home-widget--fill' : '',
     isDragEnabled && isOverSurface && !isDragging ? 'is-surface' : '',
     isDragging ? 'is-dragging' : '',
     isJustAdded ? 'is-just-added' : '',
@@ -94,16 +83,11 @@ export const HomeWidgetShell: React.FC<HomeWidgetShellProps> = ({
         onMouseLeave={isDragEnabled ? () => setIsOverSurface(false) : undefined}
         style={
           {
-            // A fill widget takes whatever height its column has left (see `.home-widget--fill`). The
-            // basis is `0px`, not `0%`: a percentage of the column's auto height falls back to the
-            // content, which would stop the card from fitting the page and scrolling inside itself.
-            flex: isFilling ? '1 1 0px' : '0 0 auto',
-            minHeight: isFilling ? FILL_MIN_HEIGHT : undefined,
+            flex: '0 0 auto',
             minWidth: 0,
             '--home-widget-accent': token.colorPrimary,
             '--home-widget-accent-soft': token.colorPrimaryBorder,
             '--home-widget-grip': token.colorTextTertiary,
-            '--home-widget-row-hover': token.colorFillTertiary,
           } as React.CSSProperties
         }
       >

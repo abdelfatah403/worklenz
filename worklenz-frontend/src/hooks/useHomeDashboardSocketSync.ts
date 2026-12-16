@@ -6,7 +6,7 @@ import { SocketEvents } from '@/shared/socket-events';
 import homePageApi from '@/api/home-page/home-page.api.service';
 import { userActivityApiService } from '@/api/home-page/user-activity.api.service';
 
-type HomePageTag = 'myTasks' | 'taskCounts' | 'calendarTasks' | 'personalTasks';
+type HomePageTag = 'myTasks' | 'taskCounts' | 'calendarTasks' | 'personalTasks' | 'homeNextUp' | 'homeTime';
 type UserActivityTag = 'UserRecentTasks' | 'UserTimeLoggedTasks';
 
 // Home's dashboard (stat cards, My Tasks table, Calendar) is backed by RTK
@@ -18,8 +18,7 @@ type UserActivityTag = 'UserRecentTasks' | 'UserTimeLoggedTasks';
 // affected tags whenever one of these task-mutation events comes back over
 // the shared socket, so Home stays fresh without needing a reload.
 //
-// activityTags cover the "Continue where you left off" Activity/Time Logged
-// tabs and the stat cards' Focus Time split, which live in a separate
+// activityTags cover the activity and time logged lists, which live in a separate
 // userActivityApi cache (task_activity_logs / task_work_log backed) — those
 // never had any invalidation wired up at all, home route or not.
 const EVENT_TAGS: Array<{
@@ -38,10 +37,12 @@ const EVENT_TAGS: Array<{
   { event: SocketEvents.PERSONAL_TASK_CREATED, homeTags: ['personalTasks'] },
   { event: SocketEvents.PERSONAL_TASK_UPDATED, homeTags: ['personalTasks'] },
   // Manual work-log create/update/delete (task drawer's time log tab) — broadcast to all clients.
-  { event: SocketEvents.TASK_TIME_LOG_UPDATED, activityTags: ['UserTimeLoggedTasks'] },
+  { event: SocketEvents.TASK_TIME_LOG_UPDATED, homeTags: ['homeNextUp', 'homeTime'], activityTags: ['UserTimeLoggedTasks'] },
   // Timer stop persists a task_work_log row too; only echoed back to the
   // timer owner's own socket, which is exactly the user this data is scoped to.
-  { event: SocketEvents.TASK_TIMER_STOP, activityTags: ['UserTimeLoggedTasks'] },
+  { event: SocketEvents.TASK_TIMER_STOP, homeTags: ['homeNextUp', 'homeTime'], activityTags: ['UserTimeLoggedTasks'] },
+  // "Next up" shows the task being worked on, so it follows the timer.
+  { event: SocketEvents.TASK_TIMER_START, homeTags: ['homeNextUp'] },
 ];
 
 export const useHomeDashboardSocketSync = (): void => {

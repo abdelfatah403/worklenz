@@ -19,6 +19,9 @@ interface PillToggleProps<T extends string> {
   /** Accessible name for the radiogroup (e.g. "View mode"). Optional — omit
    * when a visible label already precedes the control. */
   ariaLabel?: string;
+  /** `soft`: no frame, the selected pill tinted instead of filled. */
+  variant?: 'solid' | 'soft';
+  className?: string;
 }
 
 // Mirrors HomeContinueCard's tab bar styling exactly so every toggle on the
@@ -34,8 +37,11 @@ function PillToggle<T extends string>({
   style,
   equalWidth,
   ariaLabel,
+  variant = 'solid',
+  className,
 }: PillToggleProps<T>) {
   const { token } = theme.useToken();
+  const isSoft = variant === 'soft';
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx: number | null = null;
@@ -70,12 +76,13 @@ function PillToggle<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
+      className={className}
       style={{
         display: 'inline-flex',
         flexShrink: 0,
-        border: `1px solid ${token.colorBorderSecondary}`,
-        borderRadius: 7,
-        overflow: 'hidden',
+        ...(isSoft
+          ? { gap: 2 }
+          : { border: `1px solid ${token.colorBorderSecondary}`, borderRadius: 7, overflow: 'hidden' }),
         ...style,
       }}
     >
@@ -101,6 +108,15 @@ function PillToggle<T extends string>({
               background: selected ? token.colorPrimary : 'transparent',
               color: selected ? token.colorTextLightSolid : token.colorText,
               transition: 'all .15s',
+              ...(isSoft && {
+                padding: '4px 11px',
+                fontSize: 14,
+                fontWeight: selected ? 600 : 400,
+                borderRight: 'none',
+                borderRadius: 8,
+                background: selected ? token.controlItemBgActive : 'transparent',
+                color: selected ? 'var(--home-accent)' : token.colorTextSecondary,
+              }),
               whiteSpace: 'nowrap',
             }}
           >

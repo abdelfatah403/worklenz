@@ -1,34 +1,20 @@
-import {
-  Badge,
-  Button,
-  Card,
-  ExpandAltOutlined,
-  Flex,
-  message,
-  PushpinFilled,
-  PushpinOutlined,
-  Table,
-  TableProps,
-  Tooltip,
-  Typography,
-  theme,
-  PlusOutlined,
-} from '@/shared/antd-imports';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useDebouncedMediaQuery } from '@/hooks/useDebouncedMediaQuery';
+import { Button, Dropdown, message, PlusOutlined } from '@/shared/antd-imports';
 
 import ListView from './ListView';
 import HomeAddTaskModal from './HomeAddTaskModal';
-import PillToggle from '../PillToggle';
+import { HomeTaskFilter } from './HomeTaskFilter';
+import { HomeTaskRow } from './HomeTaskRow';
+import { groupHomeTasks, type HomeTaskGroupId } from './groupHomeTasks';
 import { TaskTableSettingsMenu } from './TaskTableSettings';
+import { HomeWidgetCard, WidgetLoading } from '../home-widgets/HomeWidgetCard';
 import { WIDGET_DATA_ATTRIBUTE } from '../home-widgets/widgetInteraction';
 import { MAX_ROWS, useRowsViewport } from '../home-widgets/useRowsViewport';
-import { WorklenzLogoLoader } from '@/components/worklenz-loader/worklenz-loader';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
-import EmptyListPlaceholder from '@components/EmptyListPlaceholder';
 import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
 import { selectHomeSort, type HomeSortField } from '@/features/home-page/homePreferences.slice';
 import { IMyTask } from '@/types/home/my-tasks.types';
@@ -45,42 +31,24 @@ import homePageApi, {
   usePinHomeTaskMutation,
   useUnpinHomeTaskMutation,
 } from '@/api/home-page/home-page.api.service';
-import './tasks-list.css';
-import HomeTasksStatusDropdown from '@/components/home-tasks/statusDropdown/HomeTasksStatusDropdown';
-import HomeTasksDatePicker from '@/components/home-tasks/taskDatePicker/home-tasks-date-picker';
-import TaskTimeTracking from '@/components/task-list-v2/TaskTimeTracking';
-import { useTimerInitialization } from '@/hooks/useTimerInitialization';
 import { fetchLabels } from '@/features/taskAttributes/taskLabelSlice';
 import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
 import { setProjectId } from '@/features/project/project.slice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 
-/** However few tasks there are, the table area keeps room for this many rows. */
-const MIN_ROWS = 5;
-const FALLBACK_ROW_HEIGHT = 45;
-const FALLBACK_HEADER_HEIGHT = 29;
-/** Room kept for the loading and empty states, which have no rows to size the area by. */
-const MIN_BODY_HEIGHT = 280;
+const FALLBACK_ROW_HEIGHT = 42;
 const MY_TASKS_PATH = '/worklenz/home/my-tasks';
-
-interface TasksListProps {
-  cardTitle?: string;
-}
 
 type SortField = HomeSortField | null;
 
-const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
+/** The user's tasks, most pressing first, under headings for when they are due. */
+const TasksList: React.FC = React.memo(() => {
   const dispatch = useAppDispatch();
-  const { token } = theme.useToken();
   const navigate = useNavigate();
 
-  // Seeds redux with any timer already running elsewhere, same as project view —
-  // without this the timer button below would show "not started" until a socket event arrives.
-  useTimerInitialization();
-
-  const [selectedProjectIds, setSelectedProjectIds] = useState<React.Key[]>([]);
-  const [selectedPriorityIds, setSelectedPriorityIds] = useState<React.Key[]>([]);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [selectedPriorityIds, setSelectedPriorityIds] = useState<string[]>([]);
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const themeMode = useAppSelector(state => state.themeReducer.mode);
 
@@ -99,8 +67,8 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
     index: 1,
     size: MAX_ROWS,
     pinFirst: true,
-    projectIds: selectedProjectIds.length ? (selectedProjectIds as string[]) : undefined,
-    priorityIds: selectedPriorityIds.length ? (selectedPriorityIds as string[]) : undefined,
+    projectIds: selectedProjectIds.length ? selectedProjectIds : undefined,
+    priorityIds: selectedPriorityIds.length ? selectedPriorityIds : undefined,
     sortField: sortField || undefined,
     sortOrder,
   }), [homeTasksConfig, selectedProjectIds, selectedPriorityIds, sortField, sortOrder]);
@@ -116,9 +84,8 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
     refetchOnFocus: false,
   });
 
-  const { t, ready } = useTranslation('home');
+  const { t } = useTranslation('home');
   const { priorities } = useAppSelector(state => state.priorityReducer);
-  const isMobile = useDebouncedMediaQuery({ query: '(max-width: 768px)' });
 
   // Filter dropdown options — scoped to the current group_by (not just
   // whatever's on the current page/tab), same endpoint HomeMyTasksView uses.
@@ -127,14 +94,14 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
   const projectFilterOptions = useMemo(
     () =>
       (filterOptionsData?.body?.projects || []).map(p => ({
-        text: decodeHtmlEntities(p.project_name),
+        label: decodeHtmlEntities(p.project_name),
         value: p.project_id,
       })),
     [filterOptionsData?.body?.projects]
   );
 
   const priorityFilterOptions = useMemo(
-    () => priorities.map(p => ({ text: p.name, value: p.id || '' })),
+    () => priorities.map(p => ({ label: p.name, value: p.id || '' })),
     [priorities]
   );
 
@@ -220,346 +187,152 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
     [dispatch, pinTask, unpinTask, refetch, t]
   );
 
-  const columns: TableProps<IMyTask>['columns'] = useMemo(
-    () => [
-      {
-        key: 'name',
-        title: t('tasks.name', { defaultValue: 'Task Name' }),
-        width: isMobile ? '30%' : '32%',
-        render: (_, record) => (
-          <div
-            className="task-name-cell"
-            onClick={() => handleSelectTask(record)}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            {/* The pin sits before the name. It always takes up its space so rows don't shift, but
-                stays invisible until the name cell is hovered or the button is focused; a pinned
-                row keeps its filled pin visible as the persistent indicator. */}
-            <div
-              className={
-                record.is_pinned === true ? 'row-pin-button row-pin-button--active' : 'row-pin-button'
-              }
-              style={{ display: 'flex', alignItems: 'center', flexShrink: 0, marginRight: 4 }}
-            >
-              <Tooltip
-                title={
-                  record.is_pinned === true
-                    ? t('tasks.unpinTask', { defaultValue: 'Unpin task' })
-                    : t('tasks.pinTask', { defaultValue: 'Pin task' })
-                }
-                placement="top"
-              >
-                <Button
-                  type="text"
-                  size="small"
-                  aria-pressed={record.is_pinned === true}
-                  aria-label={
-                    record.is_pinned === true
-                      ? t('tasks.unpinTask', { defaultValue: 'Unpin task' })
-                      : t('tasks.pinTask', { defaultValue: 'Pin task' })
-                  }
-                  icon={
-                    record.is_pinned === true ? (
-                      <PushpinFilled style={{ fontSize: 14, color: token.colorPrimary }} />
-                    ) : (
-                      <PushpinOutlined style={{ fontSize: 14, color: token.colorTextSecondary }} />
-                    )
-                  }
-                  onClick={event => {
-                    // The cell itself opens the task drawer — pinning must not.
-                    event.stopPropagation();
-                    handleTogglePin(record);
-                  }}
-                />
-              </Tooltip>
-            </div>
-            {/* Cut off with CSS: antd's own `ellipsis` measures each one again as the window resizes. */}
-            <Typography.Text className="truncate" style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-              {decodeHtmlEntities(record.name)}
-            </Typography.Text>
-            <div className="row-action-button">
-              {/* No custom `color`/`styles` override — antd's default Tooltip
-                  background already contrasts correctly in both themes. The
-                  previous `color={token.colorBgElevated}` resolved to white
-                  in light mode (same as the page), so the tooltip had no
-                  visible separation there; it only looked right in dark
-                  mode because a global `.dark .ant-tooltip-inner` CSS rule
-                  elsewhere in the app happened to override it back to a
-                  proper dark background. */}
-              <Tooltip title={t('myTasksView.openTask', { defaultValue: 'Open task' })} placement="right">
-                <ExpandAltOutlined
-                  style={{ fontSize: 18, color: token.colorTextSecondary }}
-                />
-              </Tooltip>
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'project',
-        title: t('tasks.project', { defaultValue: 'Project' }),
-        width: isMobile ? '20%' : '18%',
-        filters: projectFilterOptions,
-        filteredValue: selectedProjectIds,
-        render: (_, record) => (
-          <Typography.Paragraph
-            className="truncate"
-            onClick={() => record.project_id && navigate(`/worklenz/projects/${record.project_id}?tab=tasks-list&pinned_tab=tasks-list`)}
-            style={{ margin: 0, paddingInlineEnd: 6, cursor: 'pointer' }}
-          >
-            <Badge color={record.project_color || 'blue'} style={{ marginInlineEnd: 4 }} />
-            {decodeHtmlEntities(record.project_name)}
-          </Typography.Paragraph>
-        ),
-      },
-      {
-        key: 'status',
-        title: t('tasks.status', { defaultValue: 'Status' }),
-        width: '10%',
-        ellipsis: true,
-        render: (_, record) => (
-          <div style={{ minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
-            <HomeTasksStatusDropdown task={record} teamId={record.team_id || ''} />
-          </div>
-        ),
-      },
-      {
-        key: 'dueDate',
-        title: t('tasks.dueDate', { defaultValue: 'Deadline' }),
-        width: '14%',
-        dataIndex: 'end_date',
-        render: (_, record) => <HomeTasksDatePicker record={record} />,
-      },
-      {
-        key: 'priority',
-        title: t('tasks.priority', { defaultValue: 'Priority' }),
-        width: '12%',
-        filters: priorityFilterOptions,
-        filteredValue: selectedPriorityIds,
-        render: (_, record) => {
-          if (!record.priority_name) return <span style={{ color: 'var(--ant-color-text-quaternary)' }}>—</span>;
-          return (
-            <span
-              style={{
-                display: 'inline-block',
-                padding: '2px 10px',
-                borderRadius: 4,
-                fontSize: 12,
-                fontWeight: 400,
-                background: (themeMode === 'dark' ? record.priority_color_dark : record.priority_color) ?? record.priority_color ?? 'transparent',
-                color: '#fff',
-              }}
-            >
-              {record.priority_name}
-            </span>
-          );
-        },
-      },
-      {
-        key: 'timeTracking',
-        title: t('tasks.time', { defaultValue: 'Time' }),
-        width: '12%',
-        render: (_, record) => (
-          <TaskTimeTracking taskId={record.id || ''} isDarkMode={themeMode === 'dark'} />
-        ),
-      },
-    ],
-    [t, handleSelectTask, handleTogglePin, isMobile, themeMode, projectFilterOptions, priorityFilterOptions, selectedProjectIds, selectedPriorityIds]
-  );
-
-  // Stable, so the menu that holds it doesn't rebuild its items on every render of this table.
+  // Stable, so the menu that holds it doesn't rebuild its items on every render of this list.
   const handleOpenCreateTask = useCallback(() => setAddTaskOpen(true), []);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const viewportLimits = useRowsViewport(scrollerRef, tasks.length, {
-    rowSelector: 'tbody > tr.ant-table-row',
-    headerSelector: 'thead',
-    minRows: MIN_ROWS,
+    rowSelector: '.home-task',
+    minRows: 1,
     fallbackRowHeight: FALLBACK_ROW_HEIGHT,
-    fallbackHeaderHeight: FALLBACK_HEADER_HEIGHT,
   });
 
-  const handleTaskModeChange = (value: number) => {
+  // Headings follow the deadline, so a list sorted by anything else goes without them.
+  const groups = useMemo(
+    () => (sortField === null || sortField === 'end_date' ? groupHomeTasks(tasks, !isPinnedTab) : null),
+    [tasks, sortField, isPinnedTab]
+  );
+  const groupLabels: Record<HomeTaskGroupId, string> = {
+    pinned: t('tasks.pinned', { defaultValue: 'Pinned' }),
+    overdue: t('tasks.overdue', { defaultValue: 'Overdue' }),
+    today: t('tasks.today', { defaultValue: 'Today' }),
+    tomorrow: t('tasks.tomorrow', { defaultValue: 'Tomorrow' }),
+    later: t('tasks.later', { defaultValue: 'Later' }),
+    none: t('tasks.noDueDate', { defaultValue: 'No deadline' }),
+  };
+
+  const groupByLabels = [
+    t('tasks.assignedToMe', { defaultValue: 'Assigned to me' }),
+    t('tasks.assignedByMe', { defaultValue: 'Assigned by me' }),
+  ];
+  const groupBy = homeTasksConfig.tasks_group_by === 1 ? 1 : 0;
+
+  const handleGroupByChange = (value: number) =>
     dispatch(setHomeTasksConfig({ ...homeTasksConfig, tasks_group_by: value }));
+
+  const renderRows = (rows: IMyTask[]) => (
+    <div role="list">
+      {rows.map(task => (
+        <HomeTaskRow
+          key={task.id}
+          task={task}
+          isDarkMode={themeMode === 'dark'}
+          onOpen={handleSelectTask}
+          onTogglePin={handleTogglePin}
+        />
+      ))}
+    </div>
+  );
+
+  const renderBody = () => {
+    if (!data?.body || isLoading) return <WidgetLoading />;
+
+    // While a new tab is loading, the last tab's rows stay rather than flashing the empty state.
+    if (totalCount === 0 && !homeTasksFetching) {
+      return (
+        <div className="home-tasks__empty">
+          <p>
+            {isPinnedTab
+              ? t('tasks.noPinnedTasks', {
+                  defaultValue: 'No pinned tasks yet. Hover over any task and click the pin icon to keep it here.',
+                })
+              : t('tasks.noTasks', { defaultValue: 'No tasks to show.' })}
+          </p>
+          {!isPinnedTab && (
+            <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={handleOpenCreateTask}>
+              {t('tasks.addTaskButton', { defaultValue: 'Add Task' })}
+            </Button>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div {...{ [WIDGET_DATA_ATTRIBUTE]: '' }}>
+        {/* About ten rows tall at most, then it scrolls (up to MAX_ROWS rows). */}
+        <div ref={scrollerRef} className="home-tasks__rows" style={{ maxHeight: viewportLimits?.max }}>
+          <div>
+            {/* A single heading would only repeat the tab. */}
+            {groups && groups.length > 1
+              ? groups.map(group => (
+                  <section key={group.id} aria-label={groupLabels[group.id]}>
+                    <h3>{groupLabels[group.id]}</h3>
+                    {renderRows(group.tasks)}
+                  </section>
+                ))
+              : renderRows(tasks)}
+          </div>
+        </div>
+        {/* Past the rows shown, the rest of the list is on the My Tasks page. */}
+        <Button type="link" className="home-tasks__all" onClick={() => navigate(MY_TASKS_PATH)}>
+          {t('tasks.viewAll', { defaultValue: 'View all ({{total}})', total: totalCount })}
+        </Button>
+      </div>
+    );
   };
 
   return (
-    <Card
-      className="task-list-card"
-      style={
-        {
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: 10,
-          border: `1px solid ${token.colorBorderSecondary}`,
-          // Real, theme-aware background for the sticky table header (see
-          // tasks-list.css) — `--ant-color-bg-container` isn't actually
-          // defined anywhere in this app (antd's CSS-variable mode isn't
-          // enabled), so that reference always silently resolved to nothing.
-          '--sticky-header-bg': token.colorBgContainer,
-        } as React.CSSProperties
+    <HomeWidgetCard
+      className="home-tasks"
+      title={t('tasks.priorities', { defaultValue: 'Priorities' })}
+      subtitle={
+        <ListView
+          refetch={refetch}
+          hasCounts={selectedProjectIds.length === 0 && selectedPriorityIds.length === 0}
+          groupByLabels={groupByLabels}
+          groupBy={groupBy}
+          onGroupByChange={handleGroupByChange}
+        />
       }
-      styles={{
-        body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '20px' },
-      }}
-    >
-      {/* Header — matches HomeProgressDonut's plain title styling */}
-      <div
-        className="task-list-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexShrink: 0,
-          position: 'relative',
-        }}
-      >
-        <div className="task-list-title" style={{ fontSize: 14, fontWeight: 600 }}>
-          {cardTitle || t('tasks.tasks', { defaultValue: 'Tasks' })}
-        </div>
-        <Flex gap={8} align="center" className="task-list-mobile-controls">
-          <PillToggle<'to' | 'by'>
-            value={homeTasksConfig.tasks_group_by === 1 ? 'by' : 'to'}
-            onChange={v => handleTaskModeChange(v === 'by' ? 1 : 0)}
-             options={[
-               { value: 'to', label: ready ? t('tasks.assignedToMe', { defaultValue: 'Assigned to me' }) : 'Assigned to me' },
-               { value: 'by', label: ready ? t('tasks.assignedByMe', { defaultValue: 'Assigned by me' }) : 'Assigned by me' },
-             ]}
-          />
-          {/* Sits after the toggle on a wide card; pinned to the card's corner on a narrow one (see tasks-list.css). */}
-          <span className="task-list-menu">
-            <TaskTableSettingsMenu onCreateTask={handleOpenCreateTask} />
-          </span>
-        </Flex>
-      </div>
-
-      <div
-        style={{
-          flex: 1,
-          minHeight: !data?.body || isLoading ? MIN_BODY_HEIGHT : 0,
-          display: 'flex',
-          flexDirection: 'column',
-          position: 'relative',
-        }}
-      >
-        {!data?.body || isLoading ? (
-          // Absolutely positioned so it always covers the full height of this
-          // panel (fixed to the card's bottom edge) instead of a flex:1 box
-          // that has to compete with the tabs below it for space in a
-          // scrolling flex column — that combination let the loader collapse
-          // to its min-height instead of filling down to the bottom.
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+      extra={
+        <>
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              selectedKeys: [String(groupBy)],
+              items: groupByLabels.map((label, key) => ({ key: String(key), label })),
+              onClick: ({ key }) => handleGroupByChange(Number(key)),
             }}
           >
-            <WorklenzLogoLoader />
-          </div>
-        ) : (
-          <>
-            {/* Tabs stay fixed above the scroll area — only the table body below scrolls */}
-            <div {...{ [WIDGET_DATA_ATTRIBUTE]: '' }} style={{ flexShrink: 0, marginBottom: 12 }}>
-              <ListView refetch={refetch} />
-            </div>
-
-            {/* task list table — render with different filters and views */}
-            {totalCount === 0 && !homeTasksFetching ? (
-              // Guard with !homeTasksFetching to avoid flashing the empty state
-              // while the new tab response is still in-flight
-              <div style={{ minHeight: MIN_BODY_HEIGHT - 60, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <EmptyListPlaceholder
-                imageSrc="https://s3.us-west-2.amazonaws.com/worklenz.com/assets/empty-box.webp"
-                text={
-                  isPinnedTab
-                    ? t('tasks.noPinnedTasks', {
-                        defaultValue:
-                          'No pinned tasks yet. Hover over any task and click the pin icon to keep it here.',
-                      })
-                    : t('tasks.noTasks', { defaultValue: 'No tasks found' })
-                }
-                action={
-                  isPinnedTab ? undefined : (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setAddTaskOpen(true)}>
-                      {t('tasks.addTaskButton', { defaultValue: 'Add Task' })}
-                    </Button>
-                  )
-                }
-              />
-              </div>
-            ) : (
-              <>
-                {/* Only this panel scrolls — header row stays stuck to its top via plain
-                    CSS `position: sticky` on the header cells (see tasks-list.css); antd's
-                    own `sticky` prop kept losing track of this custom scroll container. */}
-                <div
-                  ref={scrollerRef}
-                  {...{ [WIDGET_DATA_ATTRIBUTE]: '' }}
-                  style={{
-                    // Ten rows tall at most, then it scrolls (up to MAX_ROWS rows); never shorter
-                    // than MIN_ROWS, so the card doesn't collapse around a short list. It does not
-                    // stretch to its column, so adding a widget beside or below it changes nothing.
-                    maxHeight: viewportLimits?.max,
-                    minHeight: viewportLimits?.min,
-                    overflowY: 'auto',
-                    position: 'relative',
-                  }}
-                >
-                  {/* dataSource is never blanked on `homeTasksFetching` — that flag is also
-                      true for background revalidations (e.g. a status change echoed back
-                      over the socket), and clearing rows + covering the table for those
-                      read as a full table reload for what's really a single-cell update.
-                      antd's rowKey-based reconciliation already updates just the changed
-                      cell in place once fresh data lands. */}
-                  <Table
-                    dataSource={tasks}
-                    rowKey={record => record.id || ''}
-                    columns={columns as TableProps<IMyTask>['columns']}
-                    size="middle"
-                    rowClassName={() => 'custom-row-height'}
-                    pagination={false}
-                    tableLayout="fixed"
-                    onChange={(_pagination, filters) => {
-                      setSelectedProjectIds((filters.project as React.Key[]) || []);
-                      setSelectedPriorityIds((filters.priority as React.Key[]) || []);
-                    }}
-                  />
-                </div>
-
-                {/* Past the rows shown, the rest of the list is on the My Tasks page. */}
-                <div
-                  {...{ [WIDGET_DATA_ATTRIBUTE]: '' }}
-                  style={{ flexShrink: 0, marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}
-                >
-                  <Button type="link" size="small" onClick={() => navigate(MY_TASKS_PATH)}>
-                    {t('tasks.viewAll', { defaultValue: 'View all ({{total}})', total: totalCount })}
-                  </Button>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </div>
-
+            <button type="button" className="home-tasks__select home-tasks__group-select">
+              {groupByLabels[groupBy]}
+              <ChevronDown size={16} aria-hidden />
+            </button>
+          </Dropdown>
+          <HomeTaskFilter
+            projects={projectFilterOptions}
+            priorities={priorityFilterOptions}
+            selectedProjectIds={selectedProjectIds}
+            selectedPriorityIds={selectedPriorityIds}
+            onProjectsChange={setSelectedProjectIds}
+            onPrioritiesChange={setSelectedPriorityIds}
+          />
+        </>
+      }
+      menu={<TaskTableSettingsMenu onCreateTask={handleOpenCreateTask} />}
+    >
+      {renderBody()}
       <HomeAddTaskModal
         open={addTaskOpen}
         defaultDate={null}
         onClose={() => setAddTaskOpen(false)}
         onTaskCreated={() => refetch()}
       />
-    </Card>
+    </HomeWidgetCard>
   );
 });
+
+TasksList.displayName = 'TasksList';
 
 export default TasksList;

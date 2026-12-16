@@ -3,19 +3,22 @@
 // around inside it.
 
 export type HomeWidgetId =
-  | 'stat-cards'
+  | 'week'
+  | 'next-up'
   | 'priorities'
-  | 'progress-donut'
-  | 'continue'
-  | 'team-members'
-  | 'assigned-by-me'
-  | 'mentions'
-  | 'todo';
+  | 'projects'
+  | 'needs-you'
+  | 'time'
+  | 'todo'
+  | 'team-today'
+  | 'waiting';
 export type HomeColumn = 'main' | 'side';
 
-/** The greeting banner is not a widget: it can be shown or hidden but never moved. */
+/** The greeting and the numbers beside it are not widgets: they can be shown or hidden but never moved. */
 export const HOME_GREETING_ID = 'greeting';
-export type HomeSectionId = HomeWidgetId | typeof HOME_GREETING_ID;
+export const HOME_STATS_ID = 'stat-cards';
+export type HomeHeaderId = typeof HOME_GREETING_ID | typeof HOME_STATS_ID;
+export type HomeSectionId = HomeWidgetId | HomeHeaderId;
 
 export interface HomeLayout {
   /**
@@ -34,11 +37,9 @@ export interface HomeWidgetDefinition {
   descriptionKey: string;
   descriptionDefault: string;
   defaultColumn: HomeColumn;
-  /** Columns the widget can sit in. The side column is a fixed 320px, too narrow for a table or a stat-card row. */
+  /** Columns the widget can sit in. The side column has a fixed width, too narrow for a table or a week. */
   allowedColumns: readonly HomeColumn[];
   canHide: boolean;
-  /** Stretches to fill the height left in its column (desktop only). */
-  fillsHeight: boolean;
   /**
    * Not on the page until the user adds it from "Add widget", and taken off it again (rather than
    * just hidden) when removed. Core widgets are always on the page and can only be hidden.
@@ -46,19 +47,40 @@ export interface HomeWidgetDefinition {
   isOptional: boolean;
 }
 
+export type HomeHeaderDefinition = Pick<
+  HomeWidgetDefinition,
+  'titleKey' | 'titleDefault' | 'descriptionKey' | 'descriptionDefault'
+> & { id: HomeHeaderId };
+
+export const HOME_HEADER_SECTIONS: readonly HomeHeaderDefinition[] = [
+  {
+    id: HOME_GREETING_ID,
+    titleKey: 'customize.widgets.greeting',
+    titleDefault: 'Greeting',
+    descriptionKey: 'widgets.descriptions.greeting',
+    descriptionDefault: 'A hello and what needs your attention.',
+  },
+  {
+    id: HOME_STATS_ID,
+    titleKey: 'customize.widgets.statCards',
+    titleDefault: 'Summary numbers',
+    descriptionKey: 'widgets.descriptions.statCards',
+    descriptionDefault: 'What is due, what is overdue and what you completed.',
+  },
+];
+
 export const HOME_COLUMNS: readonly HomeColumn[] = ['main', 'side'];
 
 export const HOME_WIDGETS: readonly HomeWidgetDefinition[] = [
   {
-    id: 'stat-cards',
-    titleKey: 'customize.widgets.statCards',
-    titleDefault: 'Summary cards',
-    descriptionKey: 'widgets.descriptions.statCards',
-    descriptionDefault: "Today's tasks, what is overdue, what you completed and your focus time.",
+    id: 'week',
+    titleKey: 'customize.widgets.week',
+    titleDefault: 'Your week',
+    descriptionKey: 'widgets.descriptions.week',
+    descriptionDefault: 'What is due and what you finished, day by day.',
     defaultColumn: 'main',
     allowedColumns: ['main'],
     canHide: true,
-    fillsHeight: false,
     isOptional: false,
   },
   {
@@ -70,19 +92,50 @@ export const HOME_WIDGETS: readonly HomeWidgetDefinition[] = [
     defaultColumn: 'main',
     allowedColumns: ['main'],
     canHide: true,
-    fillsHeight: false,
     isOptional: false,
   },
   {
-    id: 'progress-donut',
-    titleKey: 'customize.widgets.progressDonut',
-    titleDefault: 'My progress',
-    descriptionKey: 'widgets.descriptions.progressDonut',
-    descriptionDefault: 'How much of your assigned work is done, in progress or still to do.',
+    id: 'next-up',
+    titleKey: 'customize.widgets.nextUp',
+    titleDefault: 'Next up',
+    descriptionKey: 'widgets.descriptions.nextUp',
+    descriptionDefault: 'Your most urgent task, with its timer one click away.',
     defaultColumn: 'side',
     allowedColumns: ['main', 'side'],
     canHide: true,
-    fillsHeight: false,
+    isOptional: false,
+  },
+  {
+    id: 'projects',
+    titleKey: 'customize.widgets.projects',
+    titleDefault: 'Projects',
+    descriptionKey: 'widgets.descriptions.projects',
+    descriptionDefault: 'How far each project is, what is next and what is late.',
+    defaultColumn: 'main',
+    allowedColumns: ['main', 'side'],
+    canHide: true,
+    isOptional: false,
+  },
+  {
+    id: 'needs-you',
+    titleKey: 'customize.widgets.needsYou',
+    titleDefault: 'Needs you',
+    descriptionKey: 'widgets.descriptions.needsYou',
+    descriptionDefault: 'Unread comments and messages, with a reply box right there.',
+    defaultColumn: 'side',
+    allowedColumns: ['main', 'side'],
+    canHide: true,
+    isOptional: false,
+  },
+  {
+    id: 'time',
+    titleKey: 'customize.widgets.time',
+    titleDefault: 'Time this week',
+    descriptionKey: 'widgets.descriptions.time',
+    descriptionDefault: 'The hours you logged each day, next to your planned hours.',
+    defaultColumn: 'side',
+    allowedColumns: ['main', 'side'],
+    canHide: true,
     isOptional: false,
   },
   {
@@ -94,55 +147,28 @@ export const HOME_WIDGETS: readonly HomeWidgetDefinition[] = [
     defaultColumn: 'side',
     allowedColumns: ['main', 'side'],
     canHide: true,
-    fillsHeight: false,
     isOptional: false,
   },
   {
-    id: 'team-members',
-    titleKey: 'customize.widgets.teamMembers',
-    titleDefault: 'Team members',
-    descriptionKey: 'widgets.descriptions.teamMembers',
-    descriptionDefault: 'See who is on your team and open the full team page.',
+    id: 'team-today',
+    titleKey: 'customize.widgets.teamToday',
+    titleDefault: 'Team today',
+    descriptionKey: 'widgets.descriptions.teamToday',
+    descriptionDefault: 'Who is working on what, who is behind and who is off today.',
     defaultColumn: 'side',
     allowedColumns: ['main', 'side'],
     canHide: true,
-    fillsHeight: false,
     isOptional: true,
   },
   {
-    id: 'assigned-by-me',
-    titleKey: 'customize.widgets.assignedByMe',
-    titleDefault: 'Tasks assigned by me',
-    descriptionKey: 'widgets.descriptions.assignedByMe',
-    descriptionDefault: "Tasks you've handed to teammates, so you can follow up on them.",
+    id: 'waiting',
+    titleKey: 'customize.widgets.waiting',
+    titleDefault: 'Waiting on others',
+    descriptionKey: 'widgets.descriptions.waiting',
+    descriptionDefault: 'Tasks you handed over or that hold you up, with a button to send a reminder.',
     defaultColumn: 'side',
     allowedColumns: ['main', 'side'],
     canHide: true,
-    fillsHeight: false,
-    isOptional: true,
-  },
-  {
-    id: 'mentions',
-    titleKey: 'customize.widgets.mentions',
-    titleDefault: 'Comments mentioning me',
-    descriptionKey: 'widgets.descriptions.mentions',
-    descriptionDefault: 'Recent task comments where a teammate @mentioned you.',
-    defaultColumn: 'side',
-    allowedColumns: ['main', 'side'],
-    canHide: true,
-    fillsHeight: false,
-    isOptional: true,
-  },
-  {
-    id: 'continue',
-    titleKey: 'customize.widgets.continue',
-    titleDefault: 'Continue where you left off',
-    descriptionKey: 'widgets.descriptions.continue',
-    descriptionDefault: 'Jump back into recent projects, tasks, activity and logged time.',
-    defaultColumn: 'side',
-    allowedColumns: ['main', 'side'],
-    canHide: true,
-    fillsHeight: true,
     isOptional: true,
   },
 ];
@@ -158,11 +184,13 @@ export const getHomeWidget = (id: HomeWidgetId): HomeWidgetDefinition => {
 export const isHomeWidgetId = (value: unknown): value is HomeWidgetId =>
   typeof value === 'string' && WIDGETS_BY_ID.has(value as HomeWidgetId);
 
-const isHomeSectionId = (value: unknown): value is HomeSectionId =>
-  value === HOME_GREETING_ID || isHomeWidgetId(value);
+export const isHomeHeaderId = (value: unknown): value is HomeHeaderId =>
+  value === HOME_GREETING_ID || value === HOME_STATS_ID;
 
-const canHideSection = (id: HomeSectionId): boolean =>
-  id === HOME_GREETING_ID || getHomeWidget(id).canHide;
+const isHomeSectionId = (value: unknown): value is HomeSectionId =>
+  isHomeHeaderId(value) || isHomeWidgetId(value);
+
+const canHideSection = (id: HomeSectionId): boolean => isHomeHeaderId(id) || getHomeWidget(id).canHide;
 
 const CORE_WIDGETS = HOME_WIDGETS.filter(w => !w.isOptional);
 
@@ -183,8 +211,9 @@ const cloneLayout = (layout: HomeLayout): HomeLayout => ({
  * Merges a saved layout (untrusted: parsed from storage) with the registry.
  * - unknown ids and duplicates are dropped
  * - a widget in a column it isn't allowed in goes back to its default column
- * - a core widget added to the registry since the layout was saved is appended to its default
- *   column; an optional widget is left off the page, because only the user can add it
+ * - a core widget added to the registry since the layout was saved takes its place from there: below
+ *   the widget it follows on the default page. An optional widget is left off, because only the user
+ *   can add it
  * - widgets that can't be hidden are forced visible
  */
 export const resolveHomeLayout = (saved: unknown): HomeLayout => {
@@ -206,14 +235,19 @@ export const resolveHomeLayout = (saved: unknown): HomeLayout => {
   }
 
   for (const widget of CORE_WIDGETS) {
-    if (!placed.has(widget.id)) resolved.columns[widget.defaultColumn].push(widget.id);
+    if (placed.has(widget.id)) continue;
+    const ids = resolved.columns[widget.defaultColumn];
+    const defaults = DEFAULT_HOME_LAYOUT.columns[widget.defaultColumn];
+    const before = defaults.slice(0, defaults.indexOf(widget.id)).reverse();
+    const previous = before.find(id => ids.includes(id));
+    ids.splice(previous ? ids.indexOf(previous) + 1 : 0, 0, widget.id);
   }
 
   const hidden = Array.isArray(raw.hidden) ? (raw.hidden as unknown[]) : [];
   resolved.hidden = Array.from(new Set(hidden.filter(isHomeSectionId)))
     .filter(canHideSection)
     // A hidden optional widget that is no longer on the page is just a stale entry.
-    .filter(id => id === HOME_GREETING_ID || placed.has(id) || !getHomeWidget(id).isOptional);
+    .filter(id => isHomeHeaderId(id) || placed.has(id) || !getHomeWidget(id).isOptional);
 
   return resolved;
 };
@@ -221,11 +255,25 @@ export const resolveHomeLayout = (saved: unknown): HomeLayout => {
 export const getVisibleWidgetIds = (layout: HomeLayout, column: HomeColumn): HomeWidgetId[] =>
   layout.columns[column].filter(id => !layout.hidden.includes(id));
 
+/**
+ * The one column of a small screen. What to do now comes first, wherever it sits on a wide screen,
+ * and what teammates are asking comes before the projects.
+ */
+export const getSingleColumnIds = (layout: HomeLayout): HomeWidgetId[] => {
+  const ids = [...getVisibleWidgetIds(layout, 'main'), ...getVisibleWidgetIds(layout, 'side')];
+  const putBefore = (id: HomeWidgetId, index: number) => {
+    const from = ids.indexOf(id);
+    if (from > index && index !== -1) ids.splice(index, 0, ...ids.splice(from, 1));
+  };
+  putBefore('needs-you', ids.indexOf('projects'));
+  putBefore('next-up', 0);
+  return ids;
+};
+
 export const findWidgetColumn = (layout: HomeLayout, id: HomeWidgetId): HomeColumn =>
   layout.columns.main.includes(id) ? 'main' : 'side';
 
-export const isGreetingVisible = (layout: HomeLayout): boolean =>
-  !layout.hidden.includes(HOME_GREETING_ID);
+export const isHeaderVisible = (layout: HomeLayout, id: HomeHeaderId): boolean => !layout.hidden.includes(id);
 
 export const setSectionHidden = (layout: HomeLayout, id: HomeSectionId, hidden: boolean): HomeLayout => {
   if (!canHideSection(id)) return layout;
@@ -295,17 +343,14 @@ export const getAddableWidgets = (layout: HomeLayout): HomeWidgetDefinition[] =>
 
 /**
  * Puts a widget on the page. A hidden widget simply comes back where it was; one that was never
- * placed (or was removed) goes into its default column just above the first widget that stretches
- * to fill the column's height, so it shows up without squeezing that widget out of the way.
+ * placed (or was removed) goes to the end of its default column.
  */
 export const addWidget = (layout: HomeLayout, id: HomeWidgetId): HomeLayout => {
   if (isWidgetOnPage(layout, id)) return layout;
   if (layout.hidden.includes(id)) return setSectionHidden(layout, id, false);
 
   const next = cloneLayout(layout);
-  const ids = next.columns[getHomeWidget(id).defaultColumn];
-  const firstFiller = ids.findIndex(other => getHomeWidget(other).fillsHeight);
-  ids.splice(firstFiller === -1 ? ids.length : firstFiller, 0, id);
+  next.columns[getHomeWidget(id).defaultColumn].push(id);
   return next;
 };
 
@@ -326,15 +371,15 @@ export const removeWidget = (layout: HomeLayout, id: HomeWidgetId): HomeLayout =
 };
 
 /**
- * `addWidget` for anything the "Add widget" menu offers: a widget, or the greeting banner, which is
+ * `addWidget` for anything the "Add widget" menu offers: a widget, or a header section, which is
  * only ever shown or hidden.
  */
 export const addSection = (layout: HomeLayout, id: HomeSectionId): HomeLayout =>
-  id === HOME_GREETING_ID ? setSectionHidden(layout, id, false) : addWidget(layout, id);
+  isHomeHeaderId(id) ? setSectionHidden(layout, id, false) : addWidget(layout, id);
 
-/** `removeWidget` for a widget or the greeting banner. */
+/** `removeWidget` for a widget or a header section. */
 export const removeSection = (layout: HomeLayout, id: HomeSectionId): HomeLayout =>
-  id === HOME_GREETING_ID ? setSectionHidden(layout, id, true) : removeWidget(layout, id);
+  isHomeHeaderId(id) ? setSectionHidden(layout, id, true) : removeWidget(layout, id);
 
 /** The column a widget can be sent to with the "move" button, or null if it can only live in one. */
 export const getOtherAllowedColumn = (layout: HomeLayout, id: HomeWidgetId): HomeColumn | null => {

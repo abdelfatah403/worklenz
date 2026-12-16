@@ -18,12 +18,22 @@ interface WidgetRule {
 }
 
 const WIDGETS: Record<string, WidgetRule> = {
+  // Sits beside the greeting, so it is only ever in `hidden`. Documents saved before that also list
+  // it in the main column, which the client drops (HOME_HEADER_IDS in homeLayout.ts).
   "stat-cards": { allowedColumns: ["main"], canHide: true },
+  week: { allowedColumns: ["main"], canHide: true },
   priorities: { allowedColumns: ["main"], canHide: true },
-  "progress-donut": { allowedColumns: ["main", "side"], canHide: true },
+  "next-up": { allowedColumns: ["main", "side"], canHide: true },
+  projects: { allowedColumns: ["main", "side"], canHide: true },
+  "needs-you": { allowedColumns: ["main", "side"], canHide: true },
+  time: { allowedColumns: ["main", "side"], canHide: true },
   todo: { allowedColumns: ["main", "side"], canHide: true },
   // Optional widgets: a document without them is valid (they are only present once the user adds
   // them from "Add widget"), so none of them appear in DEFAULT_HOME_PREFERENCES below.
+  "team-today": { allowedColumns: ["main", "side"], canHide: true },
+  waiting: { allowedColumns: ["main", "side"], canHide: true },
+  // No longer offered. Still valid, because saved documents list them; the client drops them.
+  "progress-donut": { allowedColumns: ["main", "side"], canHide: true },
   continue: { allowedColumns: ["main", "side"], canHide: true },
   "team-members": { allowedColumns: ["main", "side"], canHide: true },
   "assigned-by-me": { allowedColumns: ["main", "side"], canHide: true },
@@ -33,7 +43,7 @@ const WIDGETS: Record<string, WidgetRule> = {
 const GREETING_ID = "greeting";
 
 const TAB_IDS = ["All", "Today", "Overdue", "Upcoming", "NoDueDate", "Pinned"] as const;
-/** The toggle items of the "Continue where you left off" widget (home-continue-card). */
+/** The toggle items of the "Continue where you left off" widget, which is no longer offered. */
 const CONTINUE_TAB_IDS = ["projects", "tasks", "activity", "time"] as const;
 const PERIODS = ["today", "week"] as const;
 const SORT_FIELDS = ["name", "project_name", "end_date", "priority", "status"] as const;
@@ -43,7 +53,7 @@ export interface HomePreferencesDocument {
   version: number;
   layout: { columns: Record<Column, string[]>; hidden: string[] };
   tabs: { order: string[]; hidden: string[] };
-  /** Which of the Continue widget's toggle items are hidden. Absent in documents saved before it existed. */
+  /** Left over from the Continue widget: kept so documents saved while it existed stay valid. */
   continueTabs: { hidden: string[] };
   selections: {
     period: (typeof PERIODS)[number];
@@ -57,7 +67,7 @@ export interface HomePreferencesDocument {
 export const DEFAULT_HOME_PREFERENCES: HomePreferencesDocument = {
   version: HOME_PREFERENCES_VERSION,
   layout: {
-    columns: { main: ["stat-cards", "priorities"], side: ["progress-donut", "todo"] },
+    columns: { main: ["week", "priorities", "projects"], side: ["next-up", "needs-you", "time", "todo"] },
     hidden: [],
   },
   tabs: { order: [...TAB_IDS], hidden: [] },

@@ -112,7 +112,10 @@
     "pinLimitReached": "Puedes fijar hasta {{limit}} tareas. Desfija una para fijar otra.",
     "noPinnedTasks": "Aún no hay tareas fijadas. Pasa el cursor sobre cualquier tarea y haz clic en el icono de chincheta para mantenerla aquí.",
     "pinFailed": "No se pudo actualizar la chincheta. Inténtalo de nuevo.",
-    "viewAll": "Ver todo ({{total}})"
+    "viewAll": "Ver todo ({{total}})",
+    "priorities": "Prioridades",
+    "later": "Más tarde",
+    "filter": "Filtrar"
   },
   "homeCalendar": {
     "todayButton": "Hoy",
@@ -304,18 +307,6 @@
     "emptySubtitle": "Crea tu primer registro de cliente usando el formulario a la izquierda.",
     "createClientButton": "Crear cliente"
   },
-  "continueCard": {
-    "noRecentProjects": "No hay proyectos recientes",
-    "noRecentProjectsSubtitle": "Los proyectos que visites aparecerán aquí para acceso rápido.",
-    "browseProjects": "Explorar proyectos",
-    "noActiveTasks": "No hay tareas activas",
-    "noActiveTasksSubtitle": "Las tareas asignadas a ti aparecerán aquí.",
-    "noRecentActivity": "No hay actividad reciente",
-    "noRecentActivitySubtitle": "Las tareas en las que trabajes aparecerán aquí a medida que avances.",
-    "noTimeLogged": "Aún no hay tiempo registrado",
-    "noTimeLoggedSubtitle": "El tiempo que registres en tareas aparecerá aquí.",
-    "viewTimeEntries": "Ver registros de tiempo"
-  },
   "myTeam": {
     "emptyTitle": "¡Construyamos tu equipo!",
     "emptySubtitle": "Invita a compañeros de equipo para colaborar en proyectos y tareas juntos.",
@@ -352,51 +343,34 @@
     "exportEmployeesError": "Error al exportar empleados"
   },
   "greeting": {
-    "attentionToday": "Aquí tienes lo que necesita tu atención hoy.",
     "today": "Hoy",
     "thisWeek": "Esta semana",
-    "todaysPriorities": "Prioridades de hoy",
-    "weeksPriorities": "Prioridades de esta semana"
+    "goodMorning": "Buenos días",
+    "goodAfternoon": "Buenas tardes",
+    "goodEvening": "Buenas noches",
+    "dueToday_one": "{{count}} tarea vence hoy.",
+    "dueToday_many": "{{count}} de tareas vencen hoy.",
+    "dueToday_other": "{{count}} tareas vencen hoy.",
+    "dueTodayAndTomorrow_one": "{{count}} tarea vence hoy y {{tomorrow}} mañana.",
+    "dueTodayAndTomorrow_many": "{{count}} de tareas vencen hoy y {{tomorrow}} mañana.",
+    "dueTodayAndTomorrow_other": "{{count}} tareas vencen hoy y {{tomorrow}} mañana.",
+    "dueTomorrow": "Hoy no vence nada; mañana, {{count}}.",
+    "nothingDue": "No vence nada hoy ni mañana.",
+    "overdue": "{{count}} con retraso.",
+    "nothingLate": "Nada va con retraso."
   },
   "overview": {
     "today": "Hoy",
     "thisWeek": "Esta semana"
   },
   "statCards": {
-    "tasksToday": "Tareas de hoy",
-    "tasksThisWeek": "Tareas de esta semana",
-    "overdue": "Vencidas",
-    "completedToday": "Completadas hoy",
-    "completedThisWeek": "Completadas esta semana",
-    "todaysFocusTime": "Tiempo de enfoque de hoy",
-    "weeksFocusTime": "Tiempo de enfoque de la semana",
-    "billable": "Facturable",
-    "nonBillable": "No facturable",
     "tasksTooltip": "Tareas abiertas asignadas a ti (o reportadas por ti, según el interruptor de arriba) con fecha límite {{periodWord}}, basadas en tu día del calendario local. Las tareas ya marcadas como Hecho se excluyen.",
     "overdueTooltip": "Tareas abiertas asignadas a ti cuya fecha límite ha pasado. No se ve afectado por el interruptor Hoy/Esta semana, ya que una tarea está vencida o no lo está.",
     "completedTooltip": "Tareas que moviste a un estado Hecho {{periodWord}}, basadas en cuándo se completó la tarea, no en su fecha límite. Una tarea vencida la semana pasada pero terminada hoy todavía cuenta aquí.",
-    "focusTimeTooltip": "Tiempo total registrado {{periodWord}} en tus tareas, dividido en facturable y no facturable según la bandera de facturable de cada tarea."
-  },
-  "progressDonut": {
-    "myProgressToday": "Mi progreso de hoy",
-    "myProgressThisWeek": "Mi progreso de esta semana",
-    "titleTooltip": "Cada tarea asignada a ti (o reportada por ti, según el interruptor de la tarjeta de Prioridades) con fecha límite {{periodWord}}, abierta o ya Hecha, basada en tu día del calendario local.",
-    "done": "Hecho",
-    "doing": "En curso",
-    "toDo": "Por hacer",
-    "doneShort": "hecho",
-    "tasks": "tareas",
-    "assignedToday": "Asignado para hoy",
-    "assignedThisWeek": "Asignado esta semana",
-    "nothingDue": "Nada vence, disfruta la calma"
-  },
-  "continueCardTabs": {
-    "projects": "Proyectos",
-    "tasks": "Tareas",
-    "activity": "Actividad",
-    "timeLogged": "Tiempo registrado",
-    "title": "Continúa donde lo dejaste",
-    "showTabs": "Mostrar pestañas"
+    "dueToday": "vencen hoy",
+    "dueThisWeek": "vencen esta semana",
+    "overdueShort": "con retraso",
+    "completedShort": "completadas"
   },
   "focusTime": {
     "title": "Enfoque y Tiempo",
@@ -436,15 +410,17 @@
     "cancel": "Cancelar",
     "save": "Guardar",
     "widgets": {
-      "statCards": "Tarjetas de resumen",
+      "statCards": "Cifras de resumen",
       "priorities": "Prioridades de tareas",
-      "progressDonut": "Mi progreso",
-      "continue": "Continúa donde lo dejaste",
-      "greeting": "Banner de bienvenida",
-      "teamMembers": "Miembros del equipo",
-      "assignedByMe": "Tareas asignadas por mí",
-      "mentions": "Comentarios que me mencionan",
-      "todo": "Mi lista de tareas"
+      "greeting": "Saludo",
+      "todo": "Mi lista de tareas",
+      "week": "Tu semana",
+      "nextUp": "A continuación",
+      "projects": "Proyectos",
+      "needsYou": "Te necesitan",
+      "time": "Tiempo esta semana",
+      "teamToday": "El equipo hoy",
+      "waiting": "A la espera de otros"
     },
     "tabs": {
       "layout": "Diseño",
@@ -488,15 +464,17 @@
       "empty": "Todos los widgets ya están en tu página de inicio."
     },
     "descriptions": {
-      "greeting": "Un saludo con la fecha de hoy y lo que necesita tu atención.",
-      "statCards": "Tareas de hoy, vencidas, completadas y tu tiempo de enfoque.",
+      "greeting": "Un saludo y lo que necesita tu atención.",
+      "statCards": "Lo que vence, lo que va con retraso y lo que completaste.",
       "priorities": "Tus tareas de hoy o de esta semana, listas para trabajar.",
-      "progressDonut": "Cuánto de tu trabajo asignado está terminado, en curso o pendiente.",
-      "continue": "Vuelve a tus proyectos, tareas, actividad y tiempo registrado recientes.",
-      "teamMembers": "Mira quién está en tu equipo y abre la página completa del equipo.",
-      "assignedByMe": "Tareas que has asignado a tus compañeros, para que puedas darles seguimiento.",
-      "mentions": "Comentarios recientes en tareas donde un compañero te @mencionó.",
-      "todo": "Anota tareas personales y márcalas como hechas."
+      "todo": "Anota tareas personales y márcalas como hechas.",
+      "week": "Lo que vence y lo que terminaste, día a día.",
+      "nextUp": "Tu tarea más urgente, con el temporizador a un clic.",
+      "projects": "Cómo va cada proyecto, qué sigue y qué va con retraso.",
+      "needsYou": "Comentarios y mensajes sin leer, para responder ahí mismo.",
+      "time": "Las horas que registraste cada día, junto a las previstas.",
+      "teamToday": "Quién trabaja en qué, quién va con retraso y quién está ausente hoy.",
+      "waiting": "Tareas que delegaste o que te frenan, con un botón para enviar un recordatorio."
     },
     "drag": {
       "pickedUp": "{{name}} seleccionado.",
@@ -514,33 +492,94 @@
       "button": "Agregar widgets"
     }
   },
-  "teamMembers": {
-    "empty": "Aún no hay miembros en el equipo.",
-    "viewTeam": "Ver equipo"
-  },
-  "assignedByMe": {
-    "empty": "No has asignado ninguna tarea abierta.",
-    "assignNewTask": "Asignar nueva tarea",
-    "viewAll": "Ver todas las tareas asignadas ({{total}})"
-  },
-  "mentions": {
-    "empty": "Nadie te ha mencionado en un comentario todavía.",
-    "reply": "Responder",
-    "replyPlaceholder": "Escribe una respuesta…",
-    "replyHint": "Se publica como comentario en «{{task}}».",
-    "replySent": "Respuesta agregada a «{{task}}».",
-    "replyFailed": "No se pudo publicar tu respuesta. Inténtalo de nuevo.",
-    "replyLabel": "Responder a {{name}}"
-  },
   "todoWidget": {
-    "addPlaceholder": "Agrega una tarea y pulsa Enter",
     "addLabel": "Nueva tarea pendiente",
     "empty": "Estás al día.",
     "viewAll": "Abrir mi lista de tareas",
     "viewAllMore": "Ver todas ({{remaining}} más)",
     "addFailed": "No se pudo agregar esa tarea. Inténtalo de nuevo.",
-    "completeFailed": "No se pudo actualizar esa tarea. Inténtalo de nuevo."
+    "completeFailed": "No se pudo actualizar esa tarea. Inténtalo de nuevo.",
+    "progress": "{{done}} de {{total}}",
+    "add": "Añadir una tarea"
   },
   "projectsAtRisk": "Proyectos en riesgo",
-  "flagged": "marcado"
+  "flagged": "marcado",
+  "week": {
+    "title": "Tu semana",
+    "previous": "Semana anterior",
+    "next": "Semana siguiente",
+    "free": "Libre",
+    "more": "+{{number}} más",
+    "taskCount_one": "{{count}} tarea",
+    "taskCount_many": "{{count}} de tareas",
+    "taskCount_other": "{{count}} tareas"
+  },
+  "nextUp": {
+    "title": "A continuación",
+    "dueToday": "Vence hoy",
+    "dueTomorrow": "Vence mañana",
+    "dueOn": "Vence el {{date}}",
+    "start": "Iniciar temporizador",
+    "startShort": "Iniciar",
+    "stop": "Detener temporizador",
+    "logged": "registrado hasta ahora",
+    "empty": "Estás al día",
+    "emptyHint": "Aquí aparecerán las tareas que te asignen."
+  },
+  "needsYou": {
+    "title": "Te necesitan",
+    "empty": "No hay comentarios ni mensajes sin leer.",
+    "mention": "te mencionó en {{place}}",
+    "comment": "comentó en {{place}}",
+    "message": "escribió en {{place}}",
+    "directMessage": "te envió un mensaje",
+    "attachment": "Envió un archivo adjunto",
+    "replyTo": "Responder a {{name}}",
+    "markRead": "Marcar como leído",
+    "send": "Enviar",
+    "replySent": "Respuesta enviada",
+    "replyFailed": "No se pudo enviar tu respuesta. Inténtalo de nuevo."
+  },
+  "projectsWidget": {
+    "title": "Proyectos",
+    "all": "Todos los proyectos",
+    "empty": "No tienes proyectos en curso.",
+    "progress": "{{done}} de {{total}}",
+    "noTasks": "Sin tareas",
+    "next": "Siguiente:",
+    "late": "{{number}} con retraso",
+    "done": "Terminado",
+    "onTrack": "En plazo"
+  },
+  "timeWidget": {
+    "title": "Tiempo esta semana",
+    "log": "Registrar tiempo",
+    "planned": "de {{time}} previstas"
+  },
+  "teamToday": {
+    "title": "El equipo hoy",
+    "viewTeam": "Mi equipo",
+    "empty": "Nadie más trabaja contigo en un proyecto todavía.",
+    "back": "Vuelve: {{day}}",
+    "due_one": "{{count}} tarea vence hoy",
+    "due_many": "{{count}} de tareas vencen hoy",
+    "due_other": "{{count}} tareas vencen hoy",
+    "nothingDue": "Nada vence hoy",
+    "timeOff": "Ausente"
+  },
+  "waiting": {
+    "title": "A la espera de otros",
+    "viewAll": "Ver todo",
+    "empty": "No estás esperando a nadie.",
+    "due": "vence: {{day}}",
+    "daysLate_one": "{{count}} día de retraso",
+    "daysLate_many": "{{count}} de días de retraso",
+    "daysLate_other": "{{count}} días de retraso",
+    "blocks": "bloquea tu tarea {{task}}",
+    "nudge": "Recordar",
+    "nudgeAbout": "Recordar {{task}} a {{name}}",
+    "nudged": "Recordatorio enviado a {{name}}",
+    "nudgeFailed": "No se pudo enviar el recordatorio. Inténtalo de nuevo.",
+    "reminded": "Recordado"
+  }
 }

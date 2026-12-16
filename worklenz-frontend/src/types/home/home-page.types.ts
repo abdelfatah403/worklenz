@@ -88,3 +88,95 @@ export interface IHomeCalendarTask {
   is_completed: boolean;
   assignees: IHomeCalendarTaskAssignee[];
 }
+
+interface IHomeTaskSummary {
+  id: string;
+  name: string;
+  project_id: string;
+  project_name: string | null;
+  project_color: string | null;
+  /** The calendar day (YYYY-MM-DD) in the user's time zone. */
+  day: string | null;
+}
+
+/** A task on the week board: open ones sit on their deadline, finished ones on the day they were finished. */
+export interface IHomeWeekTask extends IHomeTaskSummary {
+  day: string;
+  is_done: boolean;
+}
+
+export interface IHomeWeek {
+  start: string;
+  end: string;
+  tasks: IHomeWeekTask[];
+}
+
+export interface IHomeNextUp extends IHomeTaskSummary {
+  logged_seconds: number;
+}
+
+export interface IHomeProjectProgress {
+  id: string;
+  name: string;
+  color: string | null;
+  total: number;
+  done: number;
+  doing: number;
+  late: number;
+  /** The open task due next, today at the earliest. */
+  next_task_name: string | null;
+  next_task_day: string | null;
+}
+
+/** Time the user logged on one project in one day. */
+export interface IHomeTimeLog {
+  day: string;
+  project_id: string;
+  project_name: string;
+  project_color: string | null;
+  seconds: number;
+}
+
+export interface IHomeTimeWeek {
+  start: string;
+  end: string;
+  /** What the team plans to work in a week; 0 when it isn't set. */
+  planned_seconds: number;
+  logs: IHomeTimeLog[];
+}
+
+export interface IHomeTeammate {
+  team_member_id: string;
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  due_today: number;
+  /** null unless the user may see this person's work (owners, admins and their team lead). */
+  late: number | null;
+  timer: { task_id: string; task_name: string; project_id: string; started_at: string } | null;
+  /** The last day of their time off, when today is in it. */
+  off_until: string | null;
+}
+
+/** A task someone else has to finish for the user. */
+export interface IHomeWaitingTask extends IHomeTaskSummary {
+  people: { team_member_id: string; user_id: string | null; name: string; avatar_url: string | null }[];
+  /** The user's own task that can't go on until this one is done. */
+  blocks_task_name: string | null;
+  is_nudged: boolean;
+}
+
+/** An unread task comment; one per task, the newest. */
+export interface IHomeUnreadComment {
+  id: string;
+  task_id: string;
+  task_name: string;
+  project_id: string;
+  is_mention: boolean;
+  unread_count: number;
+  author_team_member_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  excerpt: string;
+  created_at: string;
+}

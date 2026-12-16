@@ -47,32 +47,9 @@ describe('reconcileHomePreferences', () => {
   });
 });
 
-describe('the Continue widget toggles in the preferences', () => {
-  const withHidden = (hidden: unknown) => sanitizeHomePreferences({ ...DEFAULT_HOME_PREFERENCES, continueTabs: { hidden } });
-
-  it('shows every toggle unless the user hid some', () => {
-    expect(DEFAULT_HOME_PREFERENCES.continueTabs).toEqual({ hidden: [] });
-    expect(sanitizeHomePreferences({}).continueTabs).toEqual({ hidden: [] });
-    // A document saved before the toggles could be hidden has no such field.
-    expect(sanitizeHomePreferences({ version: 1, layout: DEFAULT_HOME_PREFERENCES.layout }).continueTabs).toEqual({ hidden: [] });
-  });
-
-  it('keeps known toggles and drops unknown or repeated ones', () => {
-    expect(withHidden(['activity', 'nope', 'activity', 7]).continueTabs).toEqual({ hidden: ['activity'] });
-    expect(withHidden('activity').continueTabs).toEqual({ hidden: [] });
-  });
-
-  it('never leaves every toggle hidden', () => {
-    expect(withHidden(['projects', 'tasks', 'activity', 'time']).continueTabs.hidden).toHaveLength(3);
-  });
-
-  it('counts as a customisation: adopted from the server, uploaded when the server has none', () => {
-    const hidden = withHidden(['time']);
-    const adopt = reconcileHomePreferences(DEFAULT_HOME_PREFERENCES, hidden, '2026-10-03T00:00:00Z');
-    expect(adopt.action === 'adopt-server' && adopt.preferences.continueTabs).toEqual({ hidden: ['time'] });
-    expect(reconcileHomePreferences(hidden, DEFAULT_HOME_PREFERENCES, null)).toEqual({ action: 'push-local' });
-    expect(serializeHomePreferences(hidden)).not.toBe(serializeHomePreferences(DEFAULT_HOME_PREFERENCES));
-  });
+it('ignores what the server still keeps for the removed Continue widget', () => {
+  const server = { ...DEFAULT_HOME_PREFERENCES, continueTabs: { hidden: ['time'] } };
+  expect(reconcileHomePreferences(DEFAULT_HOME_PREFERENCES, server, '2026-10-03T00:00:00Z')).toEqual({ action: 'none' });
 });
 
 describe('serializeHomePreferences', () => {

@@ -31,8 +31,8 @@ import {
   getHomeWidget,
   getOtherAllowedColumn,
   HOME_COLUMNS,
-  HOME_GREETING_ID,
-  isGreetingVisible,
+  HOME_HEADER_SECTIONS,
+  isHeaderVisible,
   isHomeWidgetId,
   moveWidgetToIndex,
   setSectionHidden,
@@ -86,8 +86,6 @@ export const CustomizeLayoutPanel: React.FC<CustomizeLayoutPanelProps> = ({ layo
     onChange(moveWidgetToIndex(layout, active.id, column, layout.columns[column].indexOf(over.id)));
   };
 
-  const greetingTitle = t('customize.widgets.greeting', { defaultValue: 'Greeting banner' });
-
   return (
     <Flex vertical gap={16}>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
@@ -99,12 +97,17 @@ export const CustomizeLayoutPanel: React.FC<CustomizeLayoutPanelProps> = ({ layo
 
       <section aria-label={t('customize.topSection', { defaultValue: 'Top of page' })}>
         <SectionHeading>{t('customize.topSection', { defaultValue: 'Top of page' })}</SectionHeading>
-        <StaticCustomizeRow
-          title={greetingTitle}
-          isVisible={isGreetingVisible(layout)}
-          canHide
-          onVisibleChange={visible => onChange(setSectionHidden(layout, HOME_GREETING_ID, !visible))}
-        />
+        <Flex vertical gap={8}>
+          {HOME_HEADER_SECTIONS.map(section => (
+            <StaticCustomizeRow
+              key={section.id}
+              title={t(section.titleKey, { defaultValue: section.titleDefault })}
+              isVisible={isHeaderVisible(layout, section.id)}
+              canHide
+              onVisibleChange={visible => onChange(setSectionHidden(layout, section.id, !visible))}
+            />
+          ))}
+        </Flex>
       </section>
 
       <DndContext

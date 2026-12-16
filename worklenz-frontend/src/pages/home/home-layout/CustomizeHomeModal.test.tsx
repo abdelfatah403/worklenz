@@ -55,8 +55,8 @@ const openTab = (user: ReturnType<typeof userEvent.setup>, name: string) =>
 describe('CustomizeHomeModal – layout', () => {
   it('lists the greeting banner and every section with its on/off switch', () => {
     renderModal();
-    expect(screen.getByRole('switch', { name: 'Show Greeting banner' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Show Summary cards' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Show Greeting' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Show Summary numbers' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Show Task priorities' })).toBeChecked();
   });
 
@@ -69,7 +69,7 @@ describe('CustomizeHomeModal – layout', () => {
     const user = userEvent.setup();
     const { saved } = renderModal();
 
-    await user.click(screen.getByRole('switch', { name: 'Show Greeting banner' }));
+    await user.click(screen.getByRole('switch', { name: 'Show Greeting' }));
     expect(saved().layout.hidden).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -78,17 +78,17 @@ describe('CustomizeHomeModal – layout', () => {
 
   it('gives the greeting banner no move controls', () => {
     renderModal();
-    expect(screen.queryByRole('button', { name: /Move Greeting banner/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Reorder Greeting banner/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Move Greeting/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reorder Greeting/ })).toBeNull();
   });
 
   it('reorders a section with the move buttons', async () => {
     const user = userEvent.setup();
     const { saved } = renderModal();
 
-    await user.click(screen.getByRole('button', { name: 'Move My progress down' }));
+    await user.click(screen.getByRole('button', { name: 'Move Needs you down' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(saved().layout.columns.side).toEqual(['todo', 'progress-donut']);
+    expect(saved().layout.columns.side).toEqual(['next-up', 'time', 'needs-you', 'todo']);
   });
 
   it('moves a section to the main area', async () => {
@@ -100,7 +100,7 @@ describe('CustomizeHomeModal – layout', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(saved().layout.columns.main[0]).toBe('todo');
-    expect(saved().layout.columns.side).toEqual(['progress-donut']);
+    expect(saved().layout.columns.side).toEqual(['next-up', 'needs-you', 'time']);
   });
 
   it('discards changes on Cancel', async () => {
@@ -110,7 +110,7 @@ describe('CustomizeHomeModal – layout', () => {
       closed = true;
     });
 
-    await user.click(screen.getByRole('switch', { name: 'Show My progress' }));
+    await user.click(screen.getByRole('switch', { name: 'Show Needs you' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(closed).toBe(true);
     expect(saved().layout.hidden).toEqual([]);
@@ -177,8 +177,8 @@ describe('CustomizeHomeModal – live preview and rollback', () => {
     const user = userEvent.setup();
     const { saved } = renderModal();
 
-    await user.click(screen.getByRole('switch', { name: 'Show My progress' }));
-    expect(saved().preview?.layout.hidden).toEqual(['progress-donut']);
+    await user.click(screen.getByRole('switch', { name: 'Show Needs you' }));
+    expect(saved().preview?.layout.hidden).toEqual(['needs-you']);
     expect(saved().layout.hidden).toEqual([]);
   });
 
@@ -186,7 +186,7 @@ describe('CustomizeHomeModal – live preview and rollback', () => {
     const user = userEvent.setup();
     const { saved, nav } = renderModal();
 
-    await user.click(screen.getByRole('switch', { name: 'Show My progress' }));
+    await user.click(screen.getByRole('switch', { name: 'Show Needs you' }));
     await openTab(user, 'Left sidebar');
     await user.click(screen.getByRole('button', { name: 'Move Calendar up' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -214,11 +214,11 @@ describe('CustomizeHomeModal – live preview and rollback', () => {
     const user = userEvent.setup();
     const { saved } = renderModal();
 
-    await user.click(screen.getByRole('switch', { name: 'Show My progress' }));
+    await user.click(screen.getByRole('switch', { name: 'Show Needs you' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(saved().preview).toBeNull();
-    expect(saved().layout.hidden).toEqual(['progress-donut']);
+    expect(saved().layout.hidden).toEqual(['needs-you']);
   });
 });
 
@@ -363,7 +363,7 @@ describe('CustomizeHomeModal – left sidebar', () => {
     const user = userEvent.setup();
     const { nav } = renderModal();
 
-    await user.click(screen.getByRole('switch', { name: 'Show My progress' }));
+    await user.click(screen.getByRole('switch', { name: 'Show Needs you' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(nav().order).toEqual({});
   });

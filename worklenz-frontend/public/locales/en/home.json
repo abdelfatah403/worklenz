@@ -112,7 +112,10 @@
     "pinLimitReached": "You can pin up to {{limit}} tasks. Unpin one to pin another.",
     "noPinnedTasks": "No pinned tasks yet. Hover over any task and click the pin icon to keep it here.",
     "pinFailed": "Couldn't update the pin. Please try again.",
-    "viewAll": "View all ({{total}})"
+    "viewAll": "View all ({{total}})",
+    "priorities": "Priorities",
+    "later": "Later",
+    "filter": "Filter"
   },
   "homeCalendar": {
     "todayButton": "Today",
@@ -304,18 +307,6 @@
     "emptySubtitle": "Create your first client record using the form on the left.",
     "createClientButton": "Create Client"
   },
-  "continueCard": {
-    "noRecentProjects": "No recent projects",
-    "noRecentProjectsSubtitle": "Projects you visit will show up here for quick access.",
-    "browseProjects": "Browse Projects",
-    "noActiveTasks": "No active tasks",
-    "noActiveTasksSubtitle": "Tasks assigned to you will show up here.",
-    "noRecentActivity": "No recent activity",
-    "noRecentActivitySubtitle": "Tasks you work on will show up here as you go.",
-    "noTimeLogged": "No time logged yet",
-    "noTimeLoggedSubtitle": "Time you track against tasks will show up here.",
-    "viewTimeEntries": "View Time Entries"
-  },
   "myTeam": {
     "emptyTitle": "Let's build your team!",
     "emptySubtitle": "Invite teammates to collaborate on projects and tasks together.",
@@ -352,51 +343,32 @@
     "exportEmployeesError": "Failed to export employees"
   },
   "greeting": {
-    "attentionToday": "Here's what needs your attention today.",
     "today": "Today",
     "thisWeek": "This Week",
-    "todaysPriorities": "Today's Priorities",
-    "weeksPriorities": "This Week's Priorities"
+    "goodMorning": "Good morning",
+    "goodAfternoon": "Good afternoon",
+    "goodEvening": "Good evening",
+    "dueToday_one": "{{count}} task due today.",
+    "dueToday_other": "{{count}} tasks due today.",
+    "dueTodayAndTomorrow_one": "{{count}} task due today, {{tomorrow}} tomorrow.",
+    "dueTodayAndTomorrow_other": "{{count}} tasks due today, {{tomorrow}} tomorrow.",
+    "dueTomorrow": "Nothing due today, {{count}} due tomorrow.",
+    "nothingDue": "Nothing due today or tomorrow.",
+    "overdue": "{{count}} overdue.",
+    "nothingLate": "Nothing is late."
   },
   "overview": {
     "today": "Today",
     "thisWeek": "This Week"
   },
   "statCards": {
-    "tasksToday": "Tasks today",
-    "tasksThisWeek": "Tasks this week",
-    "overdue": "Overdue",
-    "completedToday": "Completed today",
-    "completedThisWeek": "Completed this week",
-    "todaysFocusTime": "Today's Focus Time",
-    "weeksFocusTime": "Week's Focus Time",
-    "billable": "Billable",
-    "nonBillable": "Non-billable",
     "tasksTooltip": "Open tasks assigned to you (or reported by you, depending on the toggle above) with a deadline {{periodWord}}, based on your local calendar day. Tasks already marked Done are excluded.",
     "overdueTooltip": "Open tasks assigned to you whose deadline has passed. Not affected by the Today/This Week toggle, since a task is either overdue or it isn't.",
     "completedTooltip": "Tasks you moved to a Done status {{periodWord}}, based on when the task was completed, not its deadline. A task due last week but finished today still counts here.",
-    "focusTimeTooltip": "Total time logged {{periodWord}} across your tasks, split into billable and non-billable based on each task's billable flag."
-  },
-  "progressDonut": {
-    "myProgressToday": "My Progress Today",
-    "myProgressThisWeek": "My Progress This Week",
-    "titleTooltip": "Every task assigned to you (or reported by you, depending on the Priorities card's toggle) with a deadline {{periodWord}}, open or already Done, based on your local calendar day.",
-    "done": "Done",
-    "doing": "Doing",
-    "toDo": "To Do",
-    "doneShort": "done",
-    "tasks": "tasks",
-    "assignedToday": "Assigned for today",
-    "assignedThisWeek": "Assigned this week",
-    "nothingDue": "Nothing due, enjoy the calm"
-  },
-  "continueCardTabs": {
-    "projects": "Projects",
-    "tasks": "Tasks",
-    "activity": "Activity",
-    "timeLogged": "Time Logged",
-    "title": "Continue where you left off",
-    "showTabs": "Show tabs"
+    "dueToday": "due today",
+    "dueThisWeek": "due this week",
+    "overdueShort": "overdue",
+    "completedShort": "completed"
   },
   "focusTime": {
     "title": "Focus & Time",
@@ -436,15 +408,17 @@
     "cancel": "Cancel",
     "save": "Save",
     "widgets": {
-      "statCards": "Summary cards",
+      "statCards": "Summary numbers",
       "priorities": "Task priorities",
-      "progressDonut": "My progress",
-      "continue": "Continue where you left off",
-      "greeting": "Greeting banner",
-      "teamMembers": "Team members",
-      "assignedByMe": "Tasks assigned by me",
-      "mentions": "Comments mentioning me",
-      "todo": "My todo list"
+      "greeting": "Greeting",
+      "todo": "My todo list",
+      "week": "Your week",
+      "nextUp": "Next up",
+      "projects": "Projects",
+      "needsYou": "Needs you",
+      "time": "Time this week",
+      "teamToday": "Team today",
+      "waiting": "Waiting on others"
     },
     "tabs": {
       "layout": "Layout",
@@ -488,15 +462,17 @@
       "empty": "Every widget is already on your Home page."
     },
     "descriptions": {
-      "greeting": "A hello with today's date and what needs your attention.",
-      "statCards": "Today's tasks, what is overdue, what you completed and your focus time.",
+      "greeting": "A hello and what needs your attention.",
+      "statCards": "What is due, what is overdue and what you completed.",
       "priorities": "Your tasks for today or this week, ready to work through.",
-      "progressDonut": "How much of your assigned work is done, in progress or still to do.",
-      "continue": "Jump back into recent projects, tasks, activity and logged time.",
-      "teamMembers": "See who is on your team and open the full team page.",
-      "assignedByMe": "Tasks you've handed to teammates, so you can follow up on them.",
-      "mentions": "Recent task comments where a teammate @mentioned you.",
-      "todo": "Jot down personal to-dos and tick them off as you go."
+      "todo": "Jot down personal to-dos and tick them off as you go.",
+      "week": "What is due and what you finished, day by day.",
+      "nextUp": "Your most urgent task, with its timer one click away.",
+      "projects": "How far each project is, what is next and what is late.",
+      "needsYou": "Unread comments and messages, with a reply box right there.",
+      "time": "The hours you logged each day, next to your planned hours.",
+      "teamToday": "Who is working on what, who is behind and who is off today.",
+      "waiting": "Tasks you handed over or that hold you up, with a button to send a reminder."
     },
     "drag": {
       "pickedUp": "Picked up {{name}}.",
@@ -514,33 +490,91 @@
       "button": "Add widgets"
     }
   },
-  "teamMembers": {
-    "empty": "No team members yet.",
-    "viewTeam": "View team"
-  },
-  "assignedByMe": {
-    "empty": "You haven't assigned any open tasks.",
-    "assignNewTask": "Assign new task",
-    "viewAll": "View all assigned tasks ({{total}})"
-  },
-  "mentions": {
-    "empty": "No one has mentioned you in a comment yet.",
-    "reply": "Reply",
-    "replyPlaceholder": "Write a reply…",
-    "replyHint": "Posted as a comment on “{{task}}”.",
-    "replySent": "Reply added to “{{task}}”.",
-    "replyFailed": "Couldn't post your reply. Please try again.",
-    "replyLabel": "Reply to {{name}}"
-  },
   "todoWidget": {
-    "addPlaceholder": "Add a to-do and press Enter",
     "addLabel": "New to-do",
     "empty": "You're all caught up.",
     "viewAll": "Open my todo list",
     "viewAllMore": "View all ({{remaining}} more)",
     "addFailed": "Couldn't add that to-do. Please try again.",
-    "completeFailed": "Couldn't update that to-do. Please try again."
+    "completeFailed": "Couldn't update that to-do. Please try again.",
+    "progress": "{{done}} of {{total}}",
+    "add": "Add a to-do"
   },
   "projectsAtRisk": "Projects at Risk",
-  "flagged": "flagged"
+  "flagged": "flagged",
+  "week": {
+    "title": "Your week",
+    "previous": "Previous week",
+    "next": "Next week",
+    "free": "Free",
+    "more": "+{{number}} more",
+    "taskCount_one": "{{count}} task",
+    "taskCount_other": "{{count}} tasks"
+  },
+  "nextUp": {
+    "title": "Next up",
+    "dueToday": "Due today",
+    "dueTomorrow": "Due tomorrow",
+    "dueOn": "Due {{date}}",
+    "start": "Start timer",
+    "startShort": "Start",
+    "stop": "Stop timer",
+    "logged": "logged so far",
+    "empty": "You're all caught up",
+    "emptyHint": "Tasks assigned to you will show up here."
+  },
+  "needsYou": {
+    "title": "Needs you",
+    "empty": "No unread comments or messages.",
+    "mention": "mentioned you in {{place}}",
+    "comment": "commented on {{place}}",
+    "message": "wrote in {{place}}",
+    "directMessage": "sent you a message",
+    "attachment": "Sent an attachment",
+    "replyTo": "Reply to {{name}}",
+    "markRead": "Mark as read",
+    "send": "Send",
+    "replySent": "Reply sent",
+    "replyFailed": "Couldn't send your reply. Please try again."
+  },
+  "projectsWidget": {
+    "title": "Projects",
+    "all": "All projects",
+    "empty": "You have no running projects.",
+    "progress": "{{done}} of {{total}}",
+    "noTasks": "No tasks",
+    "next": "Next:",
+    "late": "{{number}} late",
+    "done": "Done",
+    "onTrack": "On track"
+  },
+  "timeWidget": {
+    "title": "Time this week",
+    "log": "Log time",
+    "planned": "of {{time}} planned"
+  },
+  "teamToday": {
+    "title": "Team today",
+    "viewTeam": "My team",
+    "empty": "No one else works with you on a project yet.",
+    "back": "Back {{day}}",
+    "due_one": "{{count}} task due today",
+    "due_other": "{{count}} tasks due today",
+    "nothingDue": "Nothing due today",
+    "timeOff": "Time off"
+  },
+  "waiting": {
+    "title": "Waiting on others",
+    "viewAll": "View all",
+    "empty": "You are not waiting for anyone.",
+    "due": "due {{day}}",
+    "daysLate_one": "{{count}} day late",
+    "daysLate_other": "{{count}} days late",
+    "blocks": "blocks your {{task}}",
+    "nudge": "Nudge",
+    "nudgeAbout": "Remind {{name}} about {{task}}",
+    "nudged": "Reminder sent to {{name}}",
+    "nudgeFailed": "Couldn't send the reminder. Please try again.",
+    "reminded": "Reminded"
+  }
 }

@@ -19,9 +19,11 @@ dayjs.extend(calendar);
 
 type HomeTasksDatePickerProps = {
   record: IProjectTask;
+  /** Leaves a deadline that is still ahead in the plain text colour, so only today and overdue stand out. */
+  isQuiet?: boolean;
 };
 
-const HomeTasksDatePicker = ({ record }: HomeTasksDatePickerProps) => {
+const HomeTasksDatePicker = ({ record, isQuiet = false }: HomeTasksDatePickerProps) => {
   const { socket } = useSocket();
   const { t } = useTranslation('home');
   const { rejectPastDate } = usePastTaskDateGuard();
@@ -77,11 +79,11 @@ const HomeTasksDatePicker = ({ record }: HomeTasksDatePickerProps) => {
   const dueDateStatus = useMemo(() => getDueDateStatus(selectedDate), [selectedDate]);
   // Same Deadline colours as the task list, drawer and board (accent / today / overdue / done).
   const isDone = !!record.status_category?.is_done || !!record.completed_at;
-  const dueDateColor = useMemo(
-    () =>
-      selectedDate ? deadlineColors.tones[getDeadlineState(selectedDate, isDone)].color : undefined,
-    [selectedDate, isDone, deadlineColors]
-  );
+  const dueDateColor = useMemo(() => {
+    if (!selectedDate) return undefined;
+    const state = getDeadlineState(selectedDate, isDone);
+    return isQuiet && state === 'normal' ? undefined : deadlineColors.tones[state].color;
+  }, [selectedDate, isDone, isQuiet, deadlineColors]);
   const ariaLabel = useMemo(() => getDueDateAriaLabel(dueDateStatus), [dueDateStatus]);
 
   // Apply color directly to input element after render

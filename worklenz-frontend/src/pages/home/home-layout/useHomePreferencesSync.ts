@@ -70,7 +70,7 @@ export const useHomePreferencesSync = (): boolean => {
     hydratedUserKeyRef.current = null;
   }
 
-  const { layout, tabs, continueTabs, selections, isHydrated } = useAppSelector(state => state.homePreferencesReducer);
+  const { layout, tabs, selections, isHydrated } = useAppSelector(state => state.homePreferencesReducer);
   // The tabs on screen, which include the Customize dialog's live preview.
   const visibleTabsConfig = useAppSelector(selectHomeTabs);
   const homeTasksConfig = useAppSelector(state => state.homePageReducer.homeTasksConfig);
@@ -78,8 +78,8 @@ export const useHomePreferencesSync = (): boolean => {
   const configRef = useRef(homeTasksConfig);
   configRef.current = homeTasksConfig;
   // The saved (never previewed) preferences as of the latest render.
-  const savedRef = useRef<HomePreferences>({ version: HOME_PREFERENCES_VERSION, layout, tabs, continueTabs, selections });
-  savedRef.current = { version: HOME_PREFERENCES_VERSION, layout, tabs, continueTabs, selections };
+  const savedRef = useRef<HomePreferences>({ version: HOME_PREFERENCES_VERSION, layout, tabs, selections });
+  savedRef.current = { version: HOME_PREFERENCES_VERSION, layout, tabs, selections };
 
   /** Puts the table on the tab and assigned group a set of preferences says it should open on. */
   const seedTasksConfig = useCallback(
@@ -167,8 +167,8 @@ export const useHomePreferencesSync = (): boolean => {
   // Cache every change locally...
   useEffect(() => {
     if (!isHydrated || hydratedUserKeyRef.current !== userKey) return;
-    saveHomePreferences(userKey, { version: HOME_PREFERENCES_VERSION, layout, tabs, continueTabs, selections });
-  }, [userKey, isHydrated, layout, tabs, continueTabs, selections]);
+    saveHomePreferences(userKey, { version: HOME_PREFERENCES_VERSION, layout, tabs, selections });
+  }, [userKey, isHydrated, layout, tabs, selections]);
 
   // ...and send it to the server after a pause.
   const flushPending = useCallback(() => {
@@ -188,7 +188,7 @@ export const useHomePreferencesSync = (): boolean => {
     pendingRef.current = current;
     const timer = setTimeout(flushPending, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [userKey, isHydrated, isServerSynced, layout, tabs, continueTabs, selections, flushPending]);
+  }, [userKey, isHydrated, isServerSynced, layout, tabs, selections, flushPending]);
 
   // Leaving the page within the pause must not lose the last change.
   useEffect(() => flushPending, [flushPending]);

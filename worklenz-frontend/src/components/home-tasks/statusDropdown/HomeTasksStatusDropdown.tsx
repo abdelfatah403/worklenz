@@ -15,9 +15,11 @@ import { toSolidTagColor } from '@/utils/colorUtils';
 interface HomeTasksStatusDropdownProps {
   task: IProjectTask;
   teamId: string;
+  /** `text`: the status name alone, in its colour, instead of a filled tag. */
+  variant?: 'tag' | 'text';
 }
 
-const HomeTasksStatusDropdown = ({ task, teamId }: HomeTasksStatusDropdownProps) => {
+const HomeTasksStatusDropdown = ({ task, teamId, variant = 'tag' }: HomeTasksStatusDropdownProps) => {
   const { t } = useTranslation('task-list-table');
   const { socket, connected } = useSocket();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
@@ -133,9 +135,14 @@ const HomeTasksStatusDropdown = ({ task, teamId }: HomeTasksStatusDropdownProps)
   const hasMenu = (menuItems?.length ?? 0) > 0;
 
   // Same TruncatedColoredTag pill as Home > Log Time Status column
-  const statusTag = (
-    <TruncatedColoredTag label={statusLabel} color={statusColor} />
-  );
+  const statusTag =
+    variant === 'text' ? (
+      <span className="home-status-text" style={{ '--status-color': statusColor } as React.CSSProperties}>
+        {statusLabel}
+      </span>
+    ) : (
+      <TruncatedColoredTag label={statusLabel} color={statusColor} />
+    );
 
   if (!hasMenu) return statusTag;
 

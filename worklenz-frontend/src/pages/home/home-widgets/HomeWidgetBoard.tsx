@@ -10,6 +10,7 @@ import { WIDGET_COLUMN_ATTRIBUTE } from './widgetInteraction';
 import {
   getHomeWidget,
   getOtherAllowedColumn,
+  getSingleColumnIds,
   getVisibleWidgetIds,
   moveWidgetToIndex,
   removeWidget,
@@ -20,7 +21,9 @@ import {
 } from '../home-layout/homeLayout';
 import './home-widgets.css';
 
-const SIDE_COLUMN_WIDTH = 320;
+const SIDE_COLUMN_WIDTH = 344;
+const GAP = 18;
+const MOBILE_GAP = 14;
 
 export interface HomeWidgetBoardProps {
   layout: HomeLayout;
@@ -88,7 +91,6 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
       column={column}
       actions={buildActions(id)}
       isDragEnabled={isDesktop}
-      isFilling={isDesktop && getHomeWidget(id).fillsHeight}
       dropIndicator={dropTarget?.targetId === id ? dropTarget.position : null}
       isJustAdded={justAddedId === id}
     >
@@ -109,8 +111,8 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
 
   if (!isDesktop) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {[...visible.main, ...visible.side].map(id => renderShell(id, null))}
+      <div className="home-board" style={{ display: 'flex', flexDirection: 'column', gap: MOBILE_GAP }}>
+        {getSingleColumnIds(layout).map(id => renderShell(id, null))}
         {emptyState}
       </div>
     );
@@ -125,7 +127,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
       ref={setBoardNode}
       className={`home-board${dragging ? ' is-dragging' : ''}`}
       // Columns don't stretch to each other: a tall side column must not make the table taller too.
-      style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}
+      style={{ display: 'flex', gap: GAP, alignItems: 'flex-start' }}
     >
       <BoardColumn column="main" style={{ flex: 1, minWidth: 0, minHeight: fillHeight }}>
         {visible.main.map(id => renderShell(id, 'main'))}
@@ -155,7 +157,7 @@ interface BoardColumnProps {
 const BoardColumn: React.FC<BoardColumnProps> = ({ column, style, children }) => (
   <div
     {...{ [WIDGET_COLUMN_ATTRIBUTE]: column }}
-    style={{ display: 'flex', flexDirection: 'column', gap: 12, ...style }}
+    style={{ display: 'flex', flexDirection: 'column', gap: GAP, ...style }}
   >
     {children}
   </div>

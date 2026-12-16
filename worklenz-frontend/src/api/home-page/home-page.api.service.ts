@@ -4,7 +4,18 @@ import type { HomePreferences } from '@/features/home-page/homePreferences.slice
 import { API_BASE_URL } from '@/shared/constants';
 import { IServerResponse } from '@/types/common.types';
 import { toQueryString } from '@/utils/toQueryString';
-import { IHomeTasksModel, IHomeTasksConfig, IHomeCalendarTask, IHomeTaskFilterOptions } from '@/types/home/home-page.types';
+import {
+  IHomeTasksModel,
+  IHomeTasksConfig,
+  IHomeCalendarTask,
+  IHomeTaskFilterOptions,
+  IHomeNextUp,
+  IHomeProjectProgress,
+  IHomeTeammate,
+  IHomeTimeWeek,
+  IHomeWaitingTask,
+  IHomeWeek,
+} from '@/types/home/home-page.types';
 import { IMyTask } from '@/types/home/my-tasks.types';
 import { IProject } from '@/types/project/project.types';
 import { IClient } from '@/types/client.types';
@@ -19,24 +30,6 @@ export interface IHomePinResult {
   task_id: string;
   is_pinned: boolean;
   pinned_at?: string;
-}
-
-/** One row of GET /home/mentions: a task comment that @mentions the current user. */
-export interface IHomeMention {
-  /** The comment's id. */
-  id: string;
-  task_id: string;
-  task_name: string;
-  project_id: string;
-  project_name: string;
-  project_color: string | null;
-  /** The commenter's team-member id, so a reply can @mention them. */
-  author_team_member_id: string | null;
-  author_name: string;
-  author_avatar_url: string | null;
-  /** The comment as one line of plain text, with each @mention filled in. */
-  excerpt: string;
-  created_at: string;
 }
 
 /** GET/PUT /home/preferences. `updated_at` is null when the user has never saved. */
@@ -77,7 +70,9 @@ const api = createApi({
     'calendarTasks',
     'clientsLookup',
     'homeTaskList',
-    'homeMentions',
+    'homeNextUp',
+    'homeTime',
+    'homeWaiting',
   ],
   endpoints: builder => ({
     getPersonalTasks: builder.query<IServerResponse<IMyTask[]>, { filter?: string; year?: string } | void>({
@@ -124,7 +119,12 @@ const api = createApi({
     getTaskStats: builder.query<
       IServerResponse<{
         today: number;
+        tomorrow: number;
         week: number;
+        upcoming: number;
+        no_due_date: number;
+        /** Every open task, with or without a deadline. */
+        open: number;
         overdue: number;
         completed_today: number;
         completed_week: number;
@@ -135,16 +135,13 @@ const api = createApi({
         `${rootUrl}/task-stats${toQueryString({ group_by, time_zone })}`,
       providesTags: ['myTasks'],
     }),
-    getMyProgress: builder.query<
-      IServerResponse<{
-        today: { total: number; todo: number; doing: number; done: number };
-        week: { total: number; todo: number; doing: number; done: number };
-      }>,
-      { group_by: number; time_zone: string }
-    >({
-      query: ({ group_by, time_zone }) =>
-        `${rootUrl}/my-progress${toQueryString({ group_by, time_zone })}`,
-      providesTags: ['myTasks'],
+    getHomeWeek: builder.query<IServerResponse<IHomeWeek>, { offset: number; time_zone: string }>({
+      query: params => `${rootUrl}/week${toQueryString(params)}`,
+      providesTags: ['myTasks', 'calendarTasks'],
+    }),
+    getHomeNextUp: builder.query<IServerResponse<IHomeNextUp | null>, { time_zone: string }>({
+      query: params => `${rootUrl}/next-up${toQueryString(params)}`,
+      providesTags: ['myTasks', 'homeNextUp'],
     }),
     getMyTasks: builder.query<IServerResponse<IHomeTasksModel>, IHomeTasksConfig>({
       query: config => {
@@ -175,7 +172,7 @@ const api = createApi({
         return url;
       },
       // 'homeTaskList' is separate from 'myTasks' so pinning refetches this list without also
-      // refetching the stat cards and progress donut.
+      // refetching every other widget about tasks.
       providesTags: ['myTasks', 'homeTaskList'],
       // With varying page/filter args each combination is its own cache
       // entry. refetchOnMountOrArgChange (set by both consumers) still
@@ -231,10 +228,25 @@ const api = createApi({
       query: () => `${rootUrl}/team-projects`,
       providesTags: ['teamProjects'],
     }),
-    getHomeMentions: builder.query<IServerResponse<IHomeMention[]>, { limit?: number } | void>({
-      query: params => `${rootUrl}/mentions${toQueryString({ limit: params?.limit })}`,
-      providesTags: ['homeMentions'],
-      keepUnusedDataFor: 60,
+    getHomeProjectProgress: builder.query<IServerResponse<IHomeProjectProgress[]>, { time_zone: string }>({
+      query: params => `${rootUrl}/project-progress${toQueryString(params)}`,
+      providesTags: ['myTasks'],
+    }),
+    getHomeTimeWeek: builder.query<IServerResponse<IHomeTimeWeek>, { time_zone: string }>({
+      query: params => `${rootUrl}/time-week${toQueryString(params)}`,
+      providesTags: ['homeTime'],
+    }),
+    getHomeTeamToday: builder.query<IServerResponse<IHomeTeammate[]>, { time_zone: string }>({
+      query: params => `${rootUrl}/team-today${toQueryString(params)}`,
+      providesTags: ['myTasks'],
+    }),
+    getHomeWaiting: builder.query<IServerResponse<IHomeWaitingTask[]>, { time_zone: string }>({
+      query: params => `${rootUrl}/waiting${toQueryString(params)}`,
+      providesTags: ['myTasks', 'homeWaiting'],
+    }),
+    nudgeHomeTask: builder.mutation<IServerResponse<null>, string>({
+      query: taskId => ({ url: `${rootUrl}/waiting/${taskId}/nudge`, method: 'POST' }),
+      invalidatesTags: (_result, error) => (error ? [] : ['homeWaiting']),
     }),
     getClientsLookup: builder.query<IServerResponse<IClient[]>, void>({
       query: () => `/clients/lookup`,
@@ -302,13 +314,18 @@ export const {
   useGetMyTasksQuery,
   useGetUnassignedTasksQuery,
   useGetTaskFilterOptionsQuery,
-  useGetMyProgressQuery,
   useGetTaskStatsQuery,
+  useGetHomeWeekQuery,
+  useGetHomeNextUpQuery,
   useGetPersonalTasksQuery,
   useGetProjectsQuery,
   useLazyGetProjectsQuery,
   useGetProjectsByTeamQuery,
-  useGetHomeMentionsQuery,
+  useGetHomeProjectProgressQuery,
+  useGetHomeTimeWeekQuery,
+  useGetHomeTeamTodayQuery,
+  useGetHomeWaitingQuery,
+  useNudgeHomeTaskMutation,
   useGetClientsLookupQuery,
   useMarkPersonalTaskAsDoneMutation,
   useGetTaskCountsByMonthQuery,

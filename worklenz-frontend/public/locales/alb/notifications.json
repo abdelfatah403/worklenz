@@ -1,5 +1,6 @@
 {
   "taskAssigned": "<strong>{{reporter}}</strong> ju ka caktuar në <strong>{{task}}</strong>",
+  "taskNudge": "<strong>{{user}}</strong> po pret që ju të përfundoni <strong>{{task}}</strong>",
   "taskRemoved": "<strong>{{reporter}}</strong> ju ka hequr nga <strong>{{task}}</strong>",
   "taskAdded": "<strong>{{user}}</strong> shtoi \"<strong>{{task}}</strong>\" te \"<strong>{{project}}</strong>\"",
   "taskRemovedFromProject": "<strong>{{user}}</strong> hoqi \"<strong>{{task}}</strong>\" nga \"<strong>{{project}}</strong>\"",

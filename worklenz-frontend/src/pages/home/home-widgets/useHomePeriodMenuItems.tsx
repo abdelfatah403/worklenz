@@ -7,7 +7,7 @@ import { setHomeSelections, type HomePeriod } from '@/features/home-page/homePre
 
 /**
  * The "Today" / "This week" entries of a widget's "..." menu, for the widgets that show a period
- * (the stat cards, My progress and the Priorities table). The choice is the page's one period, so
+ * (the stat cards and the Priorities table). The choice is the page's one period, so
  * the three always agree; it is saved straight away like moving or removing a widget.
  */
 export const useHomePeriodMenuItems = (): NonNullable<MenuProps['items']> => {

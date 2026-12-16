@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { Button, Popover, theme, PlusOutlined } from '@/shared/antd-imports';
+import { Button, Popover, theme, Tooltip, PlusOutlined } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import {
   getAddableWidgets,
-  HOME_GREETING_ID,
-  isGreetingVisible,
+  HOME_HEADER_SECTIONS,
+  isHeaderVisible,
+  isHomeHeaderId,
   type HomeLayout,
   type HomeSectionId,
 } from '../home-layout/homeLayout';
 import { GripIcon } from './HomeWidgetShell';
 import { useHomeWidgetDnd } from './HomeWidgetDnd';
-import { HOME_GREETING_ICON, HOME_WIDGET_ICONS } from './widgetIcons';
+import { HOME_HEADER_ICONS, HOME_WIDGET_ICONS } from './widgetIcons';
 import { toMenuDragId, WIDGET_DRAG_SOURCE_ATTRIBUTE } from './widgetInteraction';
 
 interface AddWidgetButtonProps {
@@ -19,7 +20,7 @@ interface AddWidgetButtonProps {
   onAdd: (id: HomeSectionId) => void;
   /** Whether a row can be dragged onto the page. Off on small screens, where the page is one column. */
   isDragEnabled?: boolean;
-  /** `toolbar`: the button above the widgets. `empty-state`: the one on the empty page, labelled "Add widgets". */
+  /** `toolbar`: the icon button beside the greeting. `empty-state`: the one on the empty page, labelled "Add widgets". */
   variant?: 'toolbar' | 'empty-state';
 }
 
@@ -59,19 +60,13 @@ export const AddWidgetButton: React.FC<AddWidgetButtonProps> = ({
 
   const options = useMemo<AddOption[]>(
     () => [
-      // The banner sits at the top of the page, so it heads the list.
-      ...(isGreetingVisible(layout)
-        ? []
-        : [
-            {
-              id: HOME_GREETING_ID,
-              title: t('customize.widgets.greeting', { defaultValue: 'Greeting banner' }),
-              description: t('widgets.descriptions.greeting', {
-                defaultValue: "A hello with today's date and what needs your attention.",
-              }),
-              icon: HOME_GREETING_ICON,
-            } satisfies AddOption,
-          ]),
+      // These sit at the top of the page, so they head the list.
+      ...HOME_HEADER_SECTIONS.filter(section => !isHeaderVisible(layout, section.id)).map(section => ({
+        id: section.id,
+        title: t(section.titleKey, { defaultValue: section.titleDefault }),
+        description: t(section.descriptionKey, { defaultValue: section.descriptionDefault }),
+        icon: HOME_HEADER_ICONS[section.id],
+      })),
       ...getAddableWidgets(layout).map(widget => ({
         id: widget.id,
         title: t(widget.titleKey, { defaultValue: widget.titleDefault }),
@@ -102,8 +97,8 @@ export const AddWidgetButton: React.FC<AddWidgetButtonProps> = ({
     focusTrigger();
   };
 
-  // The greeting banner is placed at the top of the page, never dragged.
-  const hasDraggableOption = isDragEnabled && options.some(option => option.id !== HOME_GREETING_ID);
+  // The header sections have their place at the top of the page, so they are never dragged.
+  const hasDraggableOption = isDragEnabled && options.some(option => !isHomeHeaderId(option.id));
 
   const panel = (
     <div
@@ -128,7 +123,7 @@ export const AddWidgetButton: React.FC<AddWidgetButtonProps> = ({
               <AddWidgetRow
                 key={option.id}
                 option={option}
-                isDraggable={isDragEnabled && option.id !== HOME_GREETING_ID}
+                isDraggable={isDragEnabled && !isHomeHeaderId(option.id)}
                 onAdd={handleAdd}
               />
             ))}
@@ -158,12 +153,17 @@ export const AddWidgetButton: React.FC<AddWidgetButtonProps> = ({
         body: { padding: 8 },
       }}
     >
-      {/* The same size as the one on the empty page: antd's default button. The icon is decorative:
-          hidden from assistive tech so it doesn't read as "plus Add widget". */}
+      {/* The icon is decorative: hidden from assistive tech so it doesn't read as "plus Add widget". */}
       {variant === 'toolbar' ? (
-        <Button ref={triggerRef} icon={<PlusOutlined aria-hidden />} aria-expanded={isOpen}>
-          {t('widgets.add.button', { defaultValue: 'Add widget' })}
-        </Button>
+        <Tooltip title={isOpen ? undefined : t('widgets.add.button', { defaultValue: 'Add widget' })}>
+          <Button
+            ref={triggerRef}
+            type="text"
+            icon={<PlusOutlined aria-hidden />}
+            aria-expanded={isOpen}
+            aria-label={t('widgets.add.button', { defaultValue: 'Add widget' })}
+          />
+        </Tooltip>
       ) : (
         <Button ref={triggerRef} icon={<PlusOutlined aria-hidden />} aria-expanded={isOpen}>
           {t('widgets.empty.button', { defaultValue: 'Add widgets' })}

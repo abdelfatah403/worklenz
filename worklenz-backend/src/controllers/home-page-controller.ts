@@ -19,7 +19,6 @@ import {
   PINNED_SELECT_COLUMNS,
 } from "../shared/home-task-query-builder";
 import { buildPinLimitReachedBody, isPinLimitReached } from "../shared/home-pins";
-import { toMentionExcerpt, IMentionedName } from "../shared/home-mentions";
 import { isValidUuid } from "../shared/validation-helpers";
 import {
   buildMultiProjectAssigneeScopeClause,
@@ -43,8 +42,8 @@ export default class HomePageController extends WorklenzControllerBase {
   // these are DISTINCT scans over the caller's full task set with no natural
   // bound otherwise.
   private static readonly FILTER_OPTIONS_LIMIT = 500;
-  private static readonly MENTIONS_DEFAULT_LIMIT = 10;
-  private static readonly MENTIONS_MAX_LIMIT = 50;
+  private static readonly WEEK_TASKS_LIMIT = 300;
+  private static readonly MAX_WEEK_OFFSET = 520;
 
   // Positional param convention shared by getTasks/getUnassignedTasks and
   // everything they call: $1 team, $2 user, $3 time_zone, filters/pagination
@@ -468,79 +467,11 @@ export default class HomePageController extends WorklenzControllerBase {
     }
   }
 
-  @HandleExceptions()
-  public static async getMyProgress(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const teamId = req.user?.team_id;
-    const userId = req.user?.id;
-    const timeZone = (req.query.time_zone as string) || "UTC";
-
-    const currentGroup = this.isValidGroup(req.query.group_by as string) ? req.query.group_by : this.GROUP_BY_ASSIGNED_TO_ME;
-    const groupByClosure = this.getTasksByGroupClosure(currentGroup as string, req.user);
-
-    // Same status-category method the reporting module uses for its project
-    // task-progress stats (is_todo/is_doing/is_completed SQL functions), but
-    // — unlike the previous version of this endpoint — date bucketing is
-    // done in JS below, the same way getTaskStats does it. tasks.end_date is
-    // TIMESTAMPTZ; comparing it server-side via `t.end_date::DATE = $n::DATE`
-    // truncates using the DATABASE session's timezone, not the caller's, so
-    // it could bucket a task into the wrong day (and disagree with the stat
-    // cards) for any user not in that timezone.
-    const q = `
-      SELECT t.end_date,
-             is_todo(t.status_id, t.project_id) AS is_todo,
-             is_doing(t.status_id, t.project_id) AS is_doing,
-             is_completed(t.status_id, t.project_id) AS is_completed
-      FROM tasks t
-             JOIN projects p ON t.project_id = p.id
-      WHERE t.archived IS FALSE
-        AND p.team_id = $1
-        AND NOT EXISTS(SELECT project_id
-                       FROM archived_projects
-                       WHERE project_id = p.id
-                         AND user_id = $2)
-        ${groupByClosure}`;
-
-    const result = await db.query(q, [teamId, userId]);
-
-    const nowInTz = momentTime.tz(timeZone);
-    const today = nowInTz.format("YYYY-MM-DD");
-    const weekStart = nowInTz.clone().startOf("week").format("YYYY-MM-DD");
-    const weekEnd = nowInTz.clone().endOf("week").format("YYYY-MM-DD");
-
-    const todayBucket = { total: 0, todo: 0, doing: 0, done: 0 };
-    const weekBucket = { total: 0, todo: 0, doing: 0, done: 0 };
-
-    for (const task of result.rows) {
-      if (!task.end_date) continue;
-      const taskDate = momentTime.tz(task.end_date, timeZone).format("YYYY-MM-DD");
-      const isToday = taskDate === today;
-      const isThisWeek = taskDate >= weekStart && taskDate <= weekEnd;
-      if (!isToday && !isThisWeek) continue;
-
-      const bucket = task.is_todo ? "todo" : task.is_doing ? "doing" : task.is_completed ? "done" : null;
-
-      if (isToday) {
-        todayBucket.total++;
-        if (bucket) todayBucket[bucket as "todo" | "doing" | "done"]++;
-      }
-      if (isThisWeek) {
-        weekBucket.total++;
-        if (bucket) weekBucket[bucket as "todo" | "doing" | "done"]++;
-      }
-    }
-
-    const data = { today: todayBucket, week: weekBucket };
-    res.set("Cache-Control", "no-store");
-
-    return res.status(200).send(new ServerResponse(true, data));
-  }
-
   // Lightweight companion to getTasksResult for callers (getTaskStats) that
   // only need to date-bucket in JS, not render a task list — skips
   // getTaskJoins()/getTaskSelectColumns() entirely so a team's full open-task
   // set isn't paid for (assignees, project_statuses aggregation, parent task
-  // name, etc.) just to look at end_date. Mirrors getMyProgress's minimal
-  // query shape immediately below.
+  // name, etc.) just to look at end_date.
   private static async getOpenTaskDatesResult(groupByClosure: string, params: unknown[]): Promise<{ end_date?: string }[]> {
     const q = `
       SELECT t.end_date
@@ -597,11 +528,14 @@ export default class HomePageController extends WorklenzControllerBase {
       this.getCompletedTasksResult(groupByClosure, params),
     ]);
 
-    const formatToday = momentTime(today).format("YYYY-MM-DD");
+    const formatToday = momentTime.tz(today, timeZone).format("YYYY-MM-DD");
+    const formatTomorrow = momentTime.tz(today, timeZone).add(1, "day").format("YYYY-MM-DD");
     const startOfWeek = momentTime.tz(today, timeZone).startOf("week").format("YYYY-MM-DD");
     const endOfWeek = momentTime.tz(today, timeZone).endOf("week").format("YYYY-MM-DD");
 
     let todayCount = 0;
+    let tomorrowCount = 0;
+    let upcomingCount = 0;
     let weekCount = 0;
     let overdueCount = 0;
 
@@ -609,6 +543,8 @@ export default class HomePageController extends WorklenzControllerBase {
       if (!task.end_date) continue;
       const taskEndDate = momentTime.tz(task.end_date, timeZone).format("YYYY-MM-DD");
       if (momentTime(taskEndDate).isSame(formatToday)) todayCount++;
+      if (taskEndDate === formatTomorrow) tomorrowCount++;
+      if (taskEndDate > formatToday) upcomingCount++;
       if (momentTime(taskEndDate).isSameOrAfter(startOfWeek) && momentTime(taskEndDate).isSameOrBefore(endOfWeek)) weekCount++;
       if (momentTime(taskEndDate).isBefore(formatToday)) overdueCount++;
     }
@@ -625,6 +561,10 @@ export default class HomePageController extends WorklenzControllerBase {
 
     const data = {
       today: todayCount,
+      tomorrow: tomorrowCount,
+      upcoming: upcomingCount,
+      no_due_date: openTasks.filter(task => !task.end_date).length,
+      open: openTasks.length,
       week: weekCount,
       overdue: overdueCount,
       completed_today: completedToday,
@@ -633,6 +573,89 @@ export default class HomePageController extends WorklenzControllerBase {
     res.set("Cache-Control", "no-store");
 
     return res.status(200).send(new ServerResponse(true, data));
+  }
+
+  // One week of the caller's tasks for the Home week board: open ones on the day they are due,
+  // finished ones on the day they were finished. `offset` counts weeks from the current one. The
+  // week's first day is decided here, the same way as the stats, so the two always agree.
+  @HandleExceptions()
+  public static async getWeek(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    const userId = req.user?.id;
+    const timeZone = (req.query.time_zone as string) || "UTC";
+    const requested = Math.trunc(Number(req.query.offset)) || 0;
+    const offset = Math.max(-this.MAX_WEEK_OFFSET, Math.min(requested, this.MAX_WEEK_OFFSET));
+
+    const week = momentTime.tz(timeZone).startOf("week").add(offset, "weeks");
+    const start = week.format("YYYY-MM-DD");
+    const end = week.clone().endOf("week").format("YYYY-MM-DD");
+
+    const q = `
+      SELECT *
+      FROM (SELECT t.id,
+                   t.name,
+                   t.project_id,
+                   p.name AS project_name,
+                   p.color_code AS project_color,
+                   is_completed(t.status_id, t.project_id) AS is_done,
+                   TO_CHAR((CASE
+                              WHEN is_completed(t.status_id, t.project_id) THEN t.completed_at
+                              ELSE t.end_date
+                            END) AT TIME ZONE $3, 'YYYY-MM-DD') AS day,
+                   tp.value AS priority_value
+            FROM tasks t
+                   JOIN projects p ON t.project_id = p.id
+                   LEFT JOIN task_priorities tp ON tp.id = t.priority_id
+            WHERE t.archived IS FALSE
+              AND p.team_id = $1
+              AND (t.end_date IS NOT NULL OR t.completed_at IS NOT NULL)
+              AND NOT EXISTS(SELECT project_id
+                             FROM archived_projects
+                             WHERE project_id = p.id
+                               AND user_id = $2)
+              ${this.getTasksByGroupClosure(this.GROUP_BY_ASSIGNED_TO_ME, req.user)}
+              ${this.getAssigneeScopeClauseForUser(req.user)}) task
+      WHERE day BETWEEN $4 AND $5
+      ORDER BY day, is_done DESC, priority_value DESC NULLS LAST, id
+      LIMIT ${this.WEEK_TASKS_LIMIT}`;
+
+    const result = await db.query(q, [teamId, userId, timeZone, start, end]);
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(new ServerResponse(true, { start, end, tasks: result.rows }));
+  }
+
+  // The one task to work on now: the one the caller's timer is running on, otherwise the open task
+  // with the closest deadline (overdue first), the more important one when two are due together.
+  @HandleExceptions()
+  public static async getNextUp(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const timeZone = (req.query.time_zone as string) || "UTC";
+
+    const q = `
+      SELECT t.id,
+             t.name,
+             t.project_id,
+             p.name AS project_name,
+             p.color_code AS project_color,
+             TO_CHAR(t.end_date AT TIME ZONE $3, 'YYYY-MM-DD') AS day,
+             (SELECT COALESCE(SUM(time_spent), 0)::INT
+              FROM task_work_log
+              WHERE task_id = t.id
+                AND user_id = $2) AS logged_seconds
+      FROM tasks t
+             JOIN projects p ON t.project_id = p.id
+             LEFT JOIN task_priorities tp ON tp.id = t.priority_id
+      WHERE ${this.VISIBLE_TASK_BASE_WHERE}
+        ${this.getTasksByGroupClosure(this.GROUP_BY_ASSIGNED_TO_ME, req.user)}
+        ${this.getAssigneeScopeClauseForUser(req.user)}
+      ORDER BY EXISTS(SELECT 1 FROM task_timers WHERE task_id = t.id AND user_id = $2) DESC,
+               (t.end_date AT TIME ZONE $3)::DATE ASC NULLS LAST,
+               tp.value DESC NULLS LAST,
+               t.id
+      LIMIT 1`;
+
+    const result = await db.query(q, [req.user?.team_id, req.user?.id, timeZone]);
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(new ServerResponse(true, result.rows[0] ?? null));
   }
 
   private static async getCountsResult(
@@ -1223,70 +1246,6 @@ export default class HomePageController extends WorklenzControllerBase {
     `;
     const result = await db.query(q, queryParams);
     return res.status(200).send(new ServerResponse(true, result.rows));
-  }
-
-  /**
-   * Recent task comments that @mention the requester, newest first. Backs the "Comments mentioning
-   * me" widget on the Home overview. Only projects the requester can open and has not archived are
-   * included, so a mention never leaks a comment from a project they can't see.
-   */
-  @HandleExceptions()
-  public static async getMentions(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const teamId = req.user?.team_id;
-    const userId = req.user?.id;
-    const limit = Math.max(1, Math.min(this.MENTIONS_MAX_LIMIT, +(req.query.limit as string) || this.MENTIONS_DEFAULT_LIMIT));
-
-    const q = `SELECT tc.id,
-                      tc.task_id,
-                      t.name AS task_name,
-                      t.project_id,
-                      p.name AS project_name,
-                      p.color_code AS project_color,
-                      tc.team_member_id AS author_team_member_id,
-                      author.name AS author_name,
-                      author.avatar_url AS author_avatar_url,
-                      (SELECT text_content
-                       FROM task_comment_contents
-                       WHERE comment_id = tc.id
-                       ORDER BY index
-                       LIMIT 1) AS content,
-                      (SELECT COALESCE(JSON_AGG(JSON_BUILD_OBJECT('index', m.mentioned_index, 'name', tmiv.name)
-                                                ORDER BY m.mentioned_index), '[]'::JSON)
-                       FROM task_comment_mentions m
-                                JOIN team_member_info_view tmiv ON tmiv.team_member_id = m.informed_by
-                       WHERE m.comment_id = tc.id) AS mentions,
-                      tc.created_at
-               FROM task_comments tc
-                        JOIN tasks t ON t.id = tc.task_id
-                        JOIN projects p ON p.id = t.project_id
-                        JOIN users author ON author.id = tc.user_id
-               WHERE tc.is_deleted IS NOT TRUE
-                 AND t.archived IS FALSE
-                 AND p.team_id = $1
-                 AND EXISTS(SELECT 1
-                            FROM task_comment_mentions m
-                            WHERE m.comment_id = tc.id
-                              AND m.informed_by = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1))
-                 AND NOT EXISTS(SELECT 1
-                                FROM archived_projects
-                                WHERE project_id = p.id
-                                  AND user_id = $2)
-                 AND ($4 OR is_member_of_project(p.id, $2, $1))
-               ORDER BY tc.created_at DESC
-               LIMIT $3`;
-
-    // Owners and admins can open every project of the team (as everywhere else in the app), and a
-    // teammate can @mention anyone on the team in any project, so only a regular member's mentions
-    // are limited to the projects they belong to.
-    const canSeeAllProjects = Boolean(req.user?.owner || req.user?.is_admin);
-    const result = await db.query(q, [teamId, userId, limit, canSeeAllProjects]);
-
-    const mentions = result.rows.map(({ content, mentions: mentionedNames, ...row }) => ({
-      ...row,
-      excerpt: toMentionExcerpt(content, mentionedNames as IMentionedName[]),
-    }));
-
-    return res.status(200).send(new ServerResponse(true, mentions));
   }
 
   @HandleExceptions()

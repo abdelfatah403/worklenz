@@ -141,7 +141,17 @@ describe("validateHomePreferences - layout", () => {
   });
 
   describe("optional widgets added from Add widget", () => {
-    const OPTIONAL_WIDGETS = ["team-members", "assigned-by-me", "mentions", "todo"];
+    const OPTIONAL_WIDGETS = [
+      "team-today",
+      "waiting",
+      "todo",
+      // No longer offered, but still listed in saved documents.
+      "progress-donut",
+      "continue",
+      "team-members",
+      "assigned-by-me",
+      "mentions",
+    ];
     // The default layout already places "todo" in the side column, so start from a
     // document that has none of the optional widgets placed.
     const withoutOptional = () => {

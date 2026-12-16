@@ -102,11 +102,11 @@ describe('isWidgetDragSourceTarget', () => {
 describe('drag ids', () => {
   it('reads a widget on the page by its own id', () => {
     expect(parseDragId('todo')).toEqual({ widgetId: 'todo', source: 'board' });
-    expect(parseDragId('progress-donut')).toEqual({ widgetId: 'progress-donut', source: 'board' });
+    expect(parseDragId('needs-you')).toEqual({ widgetId: 'needs-you', source: 'board' });
   });
 
   it('reads a menu row by its prefixed id', () => {
-    expect(parseDragId(toMenuDragId('mentions'))).toEqual({ widgetId: 'mentions', source: 'menu' });
+    expect(parseDragId(toMenuDragId('waiting'))).toEqual({ widgetId: 'waiting', source: 'menu' });
   });
 
   it('tells the same widget apart depending on where it was picked up', () => {
@@ -125,13 +125,13 @@ describe('drag ids', () => {
 
 describe('resolveDropTarget', () => {
   const rect = (top: number, bottom: number, left: number, right: number) => ({ top, bottom, left, right });
-  // main: x 0-600, stat-cards 0-100, priorities 112-612. side: x 616-936, progress 0-200, todo 212-300.
+  // main: x 0-600, week 0-100, priorities 112-612. side: x 616-936, progress 0-200, todo 212-300.
   const columns: MeasuredColumn[] = [
     {
       column: 'main',
       rect: rect(0, 612, 0, 600),
       widgets: [
-        { id: 'stat-cards', rect: rect(0, 100, 0, 600) },
+        { id: 'week', rect: rect(0, 100, 0, 600) },
         { id: 'priorities', rect: rect(112, 612, 0, 600) },
       ],
     },
@@ -139,7 +139,7 @@ describe('resolveDropTarget', () => {
       column: 'side',
       rect: rect(0, 612, 616, 936),
       widgets: [
-        { id: 'progress-donut', rect: rect(0, 200, 616, 936) },
+        { id: 'needs-you', rect: rect(0, 200, 616, 936) },
         { id: 'todo', rect: rect(212, 300, 616, 936) },
       ],
     },
@@ -147,31 +147,31 @@ describe('resolveDropTarget', () => {
   const BOTH = ['main', 'side'] as const;
 
   it('lands before a widget when the pointer is in its upper half, after it in the lower half', () => {
-    expect(resolveDropTarget({ x: 700, y: 20 }, columns, 'continue', BOTH)).toEqual({
+    expect(resolveDropTarget({ x: 700, y: 20 }, columns, 'team-today', BOTH)).toEqual({
       column: 'side',
-      targetId: 'progress-donut',
+      targetId: 'needs-you',
       position: 'before',
     });
-    expect(resolveDropTarget({ x: 700, y: 180 }, columns, 'continue', BOTH)).toEqual({
+    expect(resolveDropTarget({ x: 700, y: 180 }, columns, 'team-today', BOTH)).toEqual({
       column: 'side',
-      targetId: 'progress-donut',
+      targetId: 'needs-you',
       position: 'after',
     });
   });
 
   it('picks the nearest widget when the pointer is in the gap between two', () => {
-    expect(resolveDropTarget({ x: 700, y: 204 }, columns, 'continue', BOTH)).toMatchObject({
-      targetId: 'progress-donut',
+    expect(resolveDropTarget({ x: 700, y: 204 }, columns, 'team-today', BOTH)).toMatchObject({
+      targetId: 'needs-you',
       position: 'after',
     });
-    expect(resolveDropTarget({ x: 700, y: 209 }, columns, 'continue', BOTH)).toMatchObject({
+    expect(resolveDropTarget({ x: 700, y: 209 }, columns, 'team-today', BOTH)).toMatchObject({
       targetId: 'todo',
       position: 'before',
     });
   });
 
   it('lands after the last widget when the pointer is below the column', () => {
-    expect(resolveDropTarget({ x: 700, y: 900 }, columns, 'continue', BOTH)).toEqual({
+    expect(resolveDropTarget({ x: 700, y: 900 }, columns, 'team-today', BOTH)).toEqual({
       column: 'side',
       targetId: 'todo',
       position: 'after',
@@ -179,9 +179,9 @@ describe('resolveDropTarget', () => {
   });
 
   it('lands before the first widget when the pointer is above the column', () => {
-    expect(resolveDropTarget({ x: 100, y: -40 }, columns, 'continue', BOTH)).toEqual({
+    expect(resolveDropTarget({ x: 100, y: -40 }, columns, 'team-today', BOTH)).toEqual({
       column: 'main',
-      targetId: 'stat-cards',
+      targetId: 'week',
       position: 'before',
     });
   });
@@ -189,12 +189,12 @@ describe('resolveDropTarget', () => {
   it('never targets the widget being dragged', () => {
     // Pointer is over the dragged widget itself: the nearest other widget is used instead.
     const result = resolveDropTarget({ x: 700, y: 250 }, columns, 'todo', BOTH);
-    expect(result).toMatchObject({ column: 'side', targetId: 'progress-donut', position: 'after' });
+    expect(result).toMatchObject({ column: 'side', targetId: 'needs-you', position: 'after' });
   });
 
   it('lands at the end of a column with nothing else in it', () => {
     const emptySide: MeasuredColumn[] = [columns[0], { column: 'side', rect: rect(0, 612, 616, 936), widgets: [] }];
-    expect(resolveDropTarget({ x: 700, y: 50 }, emptySide, 'continue', BOTH)).toEqual({
+    expect(resolveDropTarget({ x: 700, y: 50 }, emptySide, 'team-today', BOTH)).toEqual({
       column: 'side',
       targetId: null,
       position: 'after',
@@ -204,10 +204,10 @@ describe('resolveDropTarget', () => {
   });
 
   it('snaps to the nearest column across the gap between columns, but not from far away', () => {
-    expect(resolveDropTarget({ x: 608, y: 50 }, columns, 'continue', BOTH)?.column).toBe('main');
-    expect(resolveDropTarget({ x: 612, y: 50 }, columns, 'continue', BOTH)?.column).toBe('side');
-    expect(resolveDropTarget({ x: 1200, y: 50 }, columns, 'continue', BOTH)).toBeNull();
-    expect(resolveDropTarget({ x: -80, y: 50 }, columns, 'continue', BOTH)).toBeNull();
+    expect(resolveDropTarget({ x: 608, y: 50 }, columns, 'team-today', BOTH)?.column).toBe('main');
+    expect(resolveDropTarget({ x: 612, y: 50 }, columns, 'team-today', BOTH)?.column).toBe('side');
+    expect(resolveDropTarget({ x: 1200, y: 50 }, columns, 'team-today', BOTH)).toBeNull();
+    expect(resolveDropTarget({ x: -80, y: 50 }, columns, 'team-today', BOTH)).toBeNull();
   });
 
   it('returns nothing for a column the widget may not sit in', () => {

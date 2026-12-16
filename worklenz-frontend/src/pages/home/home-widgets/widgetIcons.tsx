@@ -1,28 +1,34 @@
 import React from 'react';
 import {
   BarChartOutlined,
+  BellOutlined,
+  CalendarOutlined,
   CheckCircleOutlined,
   CheckSquareOutlined,
   CommentOutlined,
-  HistoryOutlined,
-  PieChartOutlined,
-  SendOutlined,
+  FieldTimeOutlined,
+  ProjectOutlined,
   SmileOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
-import type { HomeWidgetId } from '../home-layout/homeLayout';
+import type { HomeHeaderId, HomeWidgetId } from '../home-layout/homeLayout';
 
-/** The greeting banner is not a widget, but "Add widget" offers it once it has been removed. */
-export const HOME_GREETING_ICON: React.ReactNode = <SmileOutlined />;
+/** Not widgets, but "Add widget" offers them once they have been removed. */
+export const HOME_HEADER_ICONS: Record<HomeHeaderId, React.ReactNode> = {
+  greeting: <SmileOutlined />,
+  'stat-cards': <BarChartOutlined />,
+};
 
 /** One icon per widget, for the "Add widget" menu and the ghost shown while dragging. */
 export const HOME_WIDGET_ICONS: Record<HomeWidgetId, React.ReactNode> = {
-  'stat-cards': <BarChartOutlined />,
+  week: <CalendarOutlined />,
+  'next-up': <ThunderboltOutlined />,
   priorities: <CheckSquareOutlined />,
-  'progress-donut': <PieChartOutlined />,
-  continue: <HistoryOutlined />,
-  'team-members': <TeamOutlined />,
-  'assigned-by-me': <SendOutlined />,
-  mentions: <CommentOutlined />,
+  projects: <ProjectOutlined />,
+  'needs-you': <CommentOutlined />,
+  time: <FieldTimeOutlined />,
+  'team-today': <TeamOutlined />,
+  waiting: <BellOutlined />,
   todo: <CheckCircleOutlined />,
 };

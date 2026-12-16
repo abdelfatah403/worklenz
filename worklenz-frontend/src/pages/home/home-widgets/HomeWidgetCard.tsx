@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Card, theme, type MenuProps } from '@/shared/antd-imports';
+import { Button, theme, type MenuProps } from '@/shared/antd-imports';
 import { WorklenzLogoLoader } from '@/components/worklenz-loader/worklenz-loader';
 import { useTranslation } from 'react-i18next';
 import { HomeWidgetMenuButton } from './HomeWidgetMenuButton';
@@ -12,42 +12,40 @@ import './home-widgets.css';
 const LOADING_MIN_HEIGHT = 160;
 
 interface HomeWidgetCardProps {
-  title: string;
+  title: React.ReactNode;
+  /** Quiet text right after the title, such as the period shown. */
+  subtitle?: React.ReactNode;
   /** Controls shown in the header, just before the "..." menu. */
   extra?: React.ReactNode;
   /** Entries of the widget's own for its "..." menu, listed above the ones every widget has. */
   menuItems?: MenuProps['items'];
+  /** Replaces the "..." menu, for a widget whose menu also opens dialogs of its own. */
+  menu?: React.ReactNode;
+  className?: string;
   children: React.ReactNode;
 }
 
-export const HomeWidgetCard: React.FC<HomeWidgetCardProps> = ({ title, extra, menuItems, children }) => {
-  const { token } = theme.useToken();
-  return (
-    <Card
-      style={{ borderRadius: 10, border: `1px solid ${token.colorBorderSecondary}` }}
-      styles={{ body: { padding: 20 } }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 14,
-            fontWeight: 600,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {title}
-        </div>
+export const HomeWidgetCard: React.FC<HomeWidgetCardProps> = ({
+  title,
+  subtitle,
+  extra,
+  menuItems,
+  menu,
+  className,
+  children,
+}) => (
+  <section className={`home-panel${className ? ` ${className}` : ''}`}>
+    <div className="home-panel__head">
+      <h2 className="home-panel__title">{title}</h2>
+      {subtitle && <span className="home-panel__subtitle">{subtitle}</span>}
+      <div className="home-panel__extra">
         {extra}
-        <HomeWidgetMenuButton extraItems={menuItems} />
+        {menu ?? <HomeWidgetMenuButton extraItems={menuItems} />}
       </div>
-      {children}
-    </Card>
-  );
-};
+    </div>
+    {children}
+  </section>
+);
 
 /** The Worklenz logo loader, the same one Today's Priorities shows while its data loads. */
 export const WidgetLoading: React.FC = () => (

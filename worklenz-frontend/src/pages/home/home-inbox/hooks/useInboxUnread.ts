@@ -25,7 +25,7 @@ const REFETCH_EVENTS = [
 ];
 
 /** What can't be loaded counts as nothing unread. */
-const rowsOf = async <T>(request: Promise<IServerResponse<T[]>>): Promise<T[]> => {
+export const rowsOf = async <T>(request: Promise<IServerResponse<T[]>>): Promise<T[]> => {
   try {
     return (await request).body || [];
   } catch {
@@ -73,12 +73,9 @@ const api = homePageApi.injectEndpoints({
 const useSeesClientChats = () =>
   canUseFeature(useAuthService().getCurrentSession(), 'client_portal_chats');
 
-/** How many messages wait in the Inbox, kept live for the count on its menu item. */
-export const useInboxUnread = (): number => {
+/** Calls `refetch` soon after a message arrives or a chat is read, here or on another device. */
+export const useRefetchOnMessages = (refetch: () => unknown, extraEvent?: string) => {
   const { socket } = useSocket();
-  const { data = 0, refetch } = api.useGetInboxUnreadQuery(useSeesClientChats(), {
-    refetchOnMountOrArgChange: true,
-  });
 
   useEffect(() => {
     if (!socket) return;
@@ -87,13 +84,21 @@ export const useInboxUnread = (): number => {
       clearTimeout(timer);
       timer = setTimeout(refetch, REFETCH_DELAY_MS);
     };
-    REFETCH_EVENTS.forEach(event => socket.on(event, refetchSoon));
+    const events = extraEvent ? [...REFETCH_EVENTS, extraEvent] : REFETCH_EVENTS;
+    events.forEach(event => socket.on(event, refetchSoon));
     return () => {
       clearTimeout(timer);
-      REFETCH_EVENTS.forEach(event => socket.off(event, refetchSoon));
+      events.forEach(event => socket.off(event, refetchSoon));
     };
-  }, [socket, refetch]);
+  }, [socket, refetch, extraEvent]);
+};
 
+/** How many messages wait in the Inbox, kept live for the count on its menu item. */
+export const useInboxUnread = (): number => {
+  const { data = 0, refetch } = api.useGetInboxUnreadQuery(useSeesClientChats(), {
+    refetchOnMountOrArgChange: true,
+  });
+  useRefetchOnMessages(refetch);
   return data;
 };
 

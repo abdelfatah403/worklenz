@@ -1,5 +1,6 @@
 {
   "taskAssigned": "<strong>{{reporter}}</strong> 已将 <strong>{{task}}</strong> 指派给您",
+  "taskNudge": "<strong>{{user}}</strong> 正在等您完成 <strong>{{task}}</strong>",
   "taskRemoved": "<strong>{{reporter}}</strong> 已将您从 <strong>{{task}}</strong> 中移除",
   "taskAdded": "<strong>{{user}}</strong> 已将 “<strong>{{task}}</strong>” 添加到 “<strong>{{project}}</strong>”",
   "taskRemovedFromProject": "<strong>{{user}}</strong> 已从 “<strong>{{project}}</strong>” 中移除了 “<strong>{{task}}</strong>”",

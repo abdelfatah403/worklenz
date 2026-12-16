@@ -112,7 +112,10 @@
     "pinLimitReached": "Mund të fiksosh deri në {{limit}} detyra. Hiq fiksimin e një detyre për të fiksuar një tjetër.",
     "noPinnedTasks": "Ende nuk ka detyra të fiksuara. Vendos kursorin mbi çdo detyrë dhe kliko ikonën e gjilpërës për ta mbajtur këtu.",
     "pinFailed": "Fiksimi nuk u përditësua. Provo përsëri.",
-    "viewAll": "Shiko të gjitha ({{total}})"
+    "viewAll": "Shiko të gjitha ({{total}})",
+    "priorities": "Prioritetet",
+    "later": "Më vonë",
+    "filter": "Filtro"
   },
   "homeCalendar": {
     "todayButton": "Sot",
@@ -304,18 +307,6 @@
     "emptySubtitle": "Krijoni regjistrimin e parë të klientit duke përdorur formularin në të majtë.",
     "createClientButton": "Krijo klient"
   },
-  "continueCard": {
-    "noRecentProjects": "Asnjë projekt i fundit",
-    "noRecentProjectsSubtitle": "Projektet që vizitoni do të shfaqen këtu për qasje të shpejtë.",
-    "browseProjects": "Shfleto projektet",
-    "noActiveTasks": "Asnjë detyrë aktive",
-    "noActiveTasksSubtitle": "Detyrat e caktuara për ju do të shfaqen këtu.",
-    "noRecentActivity": "Asnjë aktivitet i fundit",
-    "noRecentActivitySubtitle": "Detyrat me të cilat punoni do të shfaqen këtu gradualisht.",
-    "noTimeLogged": "Ende pa kohë të regjistruar",
-    "noTimeLoggedSubtitle": "Koha e regjistruar për detyrat do të shfaqet këtu.",
-    "viewTimeEntries": "Shiko regjistrimet e kohës"
-  },
   "myTeam": {
     "emptyTitle": "Le të ndërtojmë ekipin tuaj!",
     "emptySubtitle": "Ftoni bashkëpunëtorët për të bashkëpunuar në projekte dhe detyra së bashku.",
@@ -352,51 +343,32 @@
     "exportEmployeesError": "Eksportimi i punonjësve dështoi"
   },
   "greeting": {
-    "attentionToday": "Ja çfarë ka nevojë për vëmendjen tuaj sot.",
     "today": "Sot",
     "thisWeek": "Këtë javë",
-    "todaysPriorities": "Prioritetet e sotme",
-    "weeksPriorities": "Prioritetet e kësaj jave"
+    "goodMorning": "Mirëmëngjes",
+    "goodAfternoon": "Mirëdita",
+    "goodEvening": "Mirëmbrëma",
+    "dueToday_one": "{{count}} detyrë për sot.",
+    "dueToday_other": "{{count}} detyra për sot.",
+    "dueTodayAndTomorrow_one": "{{count}} detyrë për sot, {{tomorrow}} për nesër.",
+    "dueTodayAndTomorrow_other": "{{count}} detyra për sot, {{tomorrow}} për nesër.",
+    "dueTomorrow": "Asgjë për sot, {{count}} për nesër.",
+    "nothingDue": "Asgjë për sot apo nesër.",
+    "overdue": "{{count}} me vonesë.",
+    "nothingLate": "Asgjë nuk është me vonesë."
   },
   "overview": {
     "today": "Sot",
     "thisWeek": "Këtë javë"
   },
   "statCards": {
-    "tasksToday": "Detyra sot",
-    "tasksThisWeek": "Detyra këtë javë",
-    "overdue": "Ngarkuara",
-    "completedToday": "Përfunduar sot",
-    "completedThisWeek": "Përfunduar këtë javë",
-    "todaysFocusTime": "Koha e fokusit sot",
-    "weeksFocusTime": "Koha e fokusit e javës",
-    "billable": "E faturueshme",
-    "nonBillable": "E pafaturueshme",
     "tasksTooltip": "Detyra të hapura të caktuara për ju (ose raportuara nga ju, sipas ndryshuesit më sipër) me afat {{periodWord}}, sipas ditës suaj lokale kalendarike. Detyrat e shënuara si Përfunduar përjashtohen.",
     "overdueTooltip": "Detyra të hapura të caktuara për ju që kanë kaluar afatin. Nuk preket nga ndryshuesi Sot/Këtë javë, pasi një detyrë ose është ngarkuar ose nuk është.",
     "completedTooltip": "Detyrat që keni zhvendosur në statusin Përfunduar {{periodWord}}, sipas kur është përfunduar detyra, jo afatit të saj. Një detyrë e ngarkuar javën e kaluar por e përfunduar sot ende llogaritet këtu.",
-    "focusTimeTooltip": "Koha totale e regjistruar {{periodWord}} në detyrat tuaja, e ndarë në të faturueshme dhe të pafaturueshme sipas flamurit të faturueshëm të çdo detyre."
-  },
-  "progressDonut": {
-    "myProgressToday": "Përparimi im i sotëm",
-    "myProgressThisWeek": "Përparimi im i kësaj jave",
-    "titleTooltip": "Çdo detyrë e caktuar për ju (ose raportuar nga ju, sipas ndryshuesit të kartës së Prioriteteve) me afat {{periodWord}}, e hapur ose tashmë Përfunduar, sipas ditës suaj lokale kalendarike.",
-    "done": "Përfunduar",
-    "doing": "Në zhvillim",
-    "toDo": "Për të bërë",
-    "doneShort": "përfunduar",
-    "tasks": "detyra",
-    "assignedToday": "Caktuar për sot",
-    "assignedThisWeek": "Caktuar këtë javë",
-    "nothingDue": "Asnjë detyrë e ngarkuar, shijoni qetësinë"
-  },
-  "continueCardTabs": {
-    "projects": "Projektet",
-    "tasks": "Detyrat",
-    "activity": "Aktiviteti",
-    "timeLogged": "Koha e regjistruar",
-    "title": "Vazhdoni ku mbetët",
-    "showTabs": "Shfaq skedat"
+    "dueToday": "për sot",
+    "dueThisWeek": "për këtë javë",
+    "overdueShort": "me vonesë",
+    "completedShort": "të përfunduara"
   },
   "focusTime": {
     "title": "Fokusi dhe Koha",
@@ -436,15 +408,17 @@
     "cancel": "Anulo",
     "save": "Ruaj",
     "widgets": {
-      "statCards": "Kartat përmbledhëse",
+      "statCards": "Numrat përmbledhës",
       "priorities": "Përparësitë e detyrave",
-      "progressDonut": "Progresi im",
-      "continue": "Vazhdo aty ku e le",
-      "greeting": "Banderola e përshëndetjes",
-      "teamMembers": "Anëtarët e ekipit",
-      "assignedByMe": "Detyrat e caktuara nga unë",
-      "mentions": "Komente që më përmendin",
-      "todo": "Lista ime e detyrave"
+      "greeting": "Përshëndetja",
+      "todo": "Lista ime e detyrave",
+      "week": "Java juaj",
+      "nextUp": "Në vijim",
+      "projects": "Projektet",
+      "needsYou": "Ju presin",
+      "time": "Koha këtë javë",
+      "teamToday": "Ekipi sot",
+      "waiting": "Në pritje të të tjerëve"
     },
     "tabs": {
       "layout": "Paraqitja",
@@ -488,15 +462,17 @@
       "empty": "Të gjitha widget-et janë tashmë në faqen tuaj kryesore."
     },
     "descriptions": {
-      "greeting": "Një përshëndetje me datën e sotme dhe çfarë kërkon vëmendjen tuaj.",
-      "statCards": "Detyrat e sotme, ato me vonesë, ato të përfunduara dhe koha juaj e fokusit.",
+      "greeting": "Një përshëndetje dhe çfarë kërkon vëmendjen tuaj.",
+      "statCards": "Çfarë ka afat, çfarë është me vonesë dhe çfarë keni përfunduar.",
       "priorities": "Detyrat tuaja për sot ose këtë javë, gati për t'u kryer.",
-      "progressDonut": "Sa nga puna juaj e caktuar është e kryer, në progres ose ende pa nisur.",
-      "continue": "Kthehuni te projektet, detyrat, aktiviteti dhe koha e regjistruar së fundmi.",
-      "teamMembers": "Shihni kush është në ekipin tuaj dhe hapni faqen e plotë të ekipit.",
-      "assignedByMe": "Detyra që u keni caktuar kolegëve, që t'i ndiqni më lehtë.",
-      "mentions": "Komentet e fundit në detyra ku një koleg ju ka përmendur me @.",
-      "todo": "Shënoni detyra personale dhe shënojini si të kryera."
+      "todo": "Shënoni detyra personale dhe shënojini si të kryera.",
+      "week": "Çfarë ka afat dhe çfarë keni përfunduar, ditë pas dite.",
+      "nextUp": "Detyra juaj më urgjente, me kohëmatësin një klik larg.",
+      "projects": "Sa ka ecur çdo projekt, çfarë vjen më pas dhe çfarë është me vonesë.",
+      "needsYou": "Komente dhe mesazhe të palexuara, me përgjigje aty për aty.",
+      "time": "Orët e regjistruara çdo ditë, pranë atyre të planifikuara.",
+      "teamToday": "Kush po punon për çfarë, kush ka mbetur pas dhe kush mungon sot.",
+      "waiting": "Detyra që ua dhatë të tjerëve ose që ju bllokojnë, me një buton për të dërguar kujtesë."
     },
     "drag": {
       "pickedUp": "U mor {{name}}.",
@@ -514,33 +490,91 @@
       "button": "Shto widget-e"
     }
   },
-  "teamMembers": {
-    "empty": "Ende nuk ka anëtarë në ekip.",
-    "viewTeam": "Shiko ekipin"
-  },
-  "assignedByMe": {
-    "empty": "Nuk keni caktuar asnjë detyrë të hapur.",
-    "assignNewTask": "Cakto detyrë të re",
-    "viewAll": "Shiko të gjitha detyrat e caktuara ({{total}})"
-  },
-  "mentions": {
-    "empty": "Askush nuk ju ka përmendur ende në një koment.",
-    "reply": "Përgjigju",
-    "replyPlaceholder": "Shkruani një përgjigje…",
-    "replyHint": "Postohet si koment te “{{task}}”.",
-    "replySent": "Përgjigjja u shtua te “{{task}}”.",
-    "replyFailed": "Përgjigjja juaj nuk u postua. Ju lutemi provoni përsëri.",
-    "replyLabel": "Përgjigju {{name}}"
-  },
   "todoWidget": {
-    "addPlaceholder": "Shtoni një detyrë dhe shtypni Enter",
     "addLabel": "Detyrë e re",
     "empty": "Keni përfunduar gjithçka.",
     "viewAll": "Hap listën time të detyrave",
     "viewAllMore": "Shiko të gjitha ({{remaining}} të tjera)",
     "addFailed": "Detyra nuk u shtua. Ju lutemi provoni përsëri.",
-    "completeFailed": "Detyra nuk u përditësua. Ju lutemi provoni përsëri."
+    "completeFailed": "Detyra nuk u përditësua. Ju lutemi provoni përsëri.",
+    "progress": "{{done}} nga {{total}}",
+    "add": "Shto një detyrë"
   },
   "projectsAtRisk": "Projektet në rrezik",
-  "flagged": "me flamur"
+  "flagged": "me flamur",
+  "week": {
+    "title": "Java juaj",
+    "previous": "Java e kaluar",
+    "next": "Java tjetër",
+    "free": "E lirë",
+    "more": "+{{number}} të tjera",
+    "taskCount_one": "{{count}} detyrë",
+    "taskCount_other": "{{count}} detyra"
+  },
+  "nextUp": {
+    "title": "Në vijim",
+    "dueToday": "Për sot",
+    "dueTomorrow": "Për nesër",
+    "dueOn": "Afati {{date}}",
+    "start": "Nis kohëmatësin",
+    "startShort": "Nis",
+    "stop": "Ndalo kohëmatësin",
+    "logged": "regjistruar deri tani",
+    "empty": "Keni përfunduar gjithçka",
+    "emptyHint": "Detyrat e caktuara për ju do të shfaqen këtu."
+  },
+  "needsYou": {
+    "title": "Ju presin",
+    "empty": "Nuk ka komente apo mesazhe të palexuara.",
+    "mention": "ju përmendi te {{place}}",
+    "comment": "komentoi te {{place}}",
+    "message": "shkroi te {{place}}",
+    "directMessage": "ju dërgoi një mesazh",
+    "attachment": "Dërgoi një bashkëngjitje",
+    "replyTo": "Përgjigjuni {{name}}",
+    "markRead": "Shëno si të lexuar",
+    "send": "Dërgo",
+    "replySent": "Përgjigjja u dërgua",
+    "replyFailed": "Përgjigjja nuk u dërgua. Provoni përsëri."
+  },
+  "projectsWidget": {
+    "title": "Projektet",
+    "all": "Të gjitha projektet",
+    "empty": "Nuk keni projekte në vazhdim.",
+    "progress": "{{done}} nga {{total}}",
+    "noTasks": "Pa detyra",
+    "next": "Në vijim:",
+    "late": "{{number}} me vonesë",
+    "done": "Përfunduar",
+    "onTrack": "Sipas planit"
+  },
+  "timeWidget": {
+    "title": "Koha këtë javë",
+    "log": "Regjistro kohën",
+    "planned": "nga {{time}} të planifikuara"
+  },
+  "teamToday": {
+    "title": "Ekipi sot",
+    "viewTeam": "Ekipi im",
+    "empty": "Askush tjetër nuk punon ende me ju në një projekt.",
+    "back": "Kthehet: {{day}}",
+    "due_one": "{{count}} detyrë për sot",
+    "due_other": "{{count}} detyra për sot",
+    "nothingDue": "Asgjë për sot",
+    "timeOff": "Me pushim"
+  },
+  "waiting": {
+    "title": "Në pritje të të tjerëve",
+    "viewAll": "Shiko të gjitha",
+    "empty": "Nuk po prisni askënd.",
+    "due": "afati: {{day}}",
+    "daysLate_one": "{{count}} ditë vonesë",
+    "daysLate_other": "{{count}} ditë vonesë",
+    "blocks": "bllokon detyrën tuaj {{task}}",
+    "nudge": "Kujto",
+    "nudgeAbout": "Kujtoji {{name}} për {{task}}",
+    "nudged": "Kujtesa iu dërgua {{name}}",
+    "nudgeFailed": "Kujtesa nuk u dërgua. Provoni përsëri.",
+    "reminded": "U kujtua"
+  }
 }

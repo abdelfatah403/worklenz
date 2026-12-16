@@ -112,7 +112,10 @@
     "pinLimitReached": "最多可置顶 {{limit}} 个任务。请先取消置顶一个任务。",
     "noPinnedTasks": "暂无置顶任务。将鼠标悬停在任意任务上并点击图钉图标，即可将其保留在此处。",
     "pinFailed": "无法更新置顶状态，请重试。",
-    "viewAll": "查看全部（{{total}}）"
+    "viewAll": "查看全部（{{total}}）",
+    "priorities": "优先事项",
+    "later": "稍后",
+    "filter": "筛选"
   },
   "homeCalendar": {
     "todayButton": "今天",
@@ -304,18 +307,6 @@
     "emptySubtitle": "使用左侧表单创建您的第一个客户记录。",
     "createClientButton": "创建客户"
   },
-  "continueCard": {
-    "noRecentProjects": "暂无最近项目",
-    "noRecentProjectsSubtitle": "您访问过的项目将显示在这里，方便快速访问。",
-    "browseProjects": "浏览项目",
-    "noActiveTasks": "暂无进行中的任务",
-    "noActiveTasksSubtitle": "分配给您的任务将显示在这里。",
-    "noRecentActivity": "暂无最近活动",
-    "noRecentActivitySubtitle": "您处理过的任务会陆续显示在这里。",
-    "noTimeLogged": "暂无时间记录",
-    "noTimeLoggedSubtitle": "您为任务记录的时间将显示在这里。",
-    "viewTimeEntries": "查看时间记录"
-  },
   "myTeam": {
     "emptyTitle": "开始组建您的团队吧！",
     "emptySubtitle": "邀请团队成员一起协作项目和任务。",
@@ -352,51 +343,32 @@
     "exportEmployeesError": "导出员工失败"
   },
   "greeting": {
-    "attentionToday": "以下是您今天需要关注的内容。",
     "today": "今天",
     "thisWeek": "本周",
-    "todaysPriorities": "今天的优先事项",
-    "weeksPriorities": "本周的优先事项"
+    "goodMorning": "早上好",
+    "goodAfternoon": "下午好",
+    "goodEvening": "晚上好",
+    "dueToday_one": "今天有 {{count}} 个任务到期。",
+    "dueToday_other": "今天有 {{count}} 个任务到期。",
+    "dueTodayAndTomorrow_one": "今天有 {{count}} 个任务到期，明天 {{tomorrow}} 个。",
+    "dueTodayAndTomorrow_other": "今天有 {{count}} 个任务到期，明天 {{tomorrow}} 个。",
+    "dueTomorrow": "今天没有到期任务，明天有 {{count}} 个。",
+    "nothingDue": "今明两天没有到期任务。",
+    "overdue": "{{count}} 个已逾期。",
+    "nothingLate": "没有逾期任务。"
   },
   "overview": {
     "today": "今天",
     "thisWeek": "本周"
   },
   "statCards": {
-    "tasksToday": "今日任务",
-    "tasksThisWeek": "本周任务",
-    "overdue": "已逾期",
-    "completedToday": "今日已完成",
-    "completedThisWeek": "本周已完成",
-    "todaysFocusTime": "今日专注时间",
-    "weeksFocusTime": "本周专注时间",
-    "billable": "可计费",
-    "nonBillable": "不可计费",
     "tasksTooltip": "分配给您（或根据上方切换由您报告）的、截止日期为{{periodWord}}的未完成任务，基于您的本地日历日。已标记为“完成”的任务不计入。",
     "overdueTooltip": "分配给您且已过截止日期的未完成任务。不受“今天/本周”切换影响，因为任务要么逾期要么没有。",
     "completedTooltip": "您在{{periodWord}}移动到“完成”状态的任务，基于任务完成的时间，而非其截止日期。上周到期但今天完成的任务仍计入此处。",
-    "focusTimeTooltip": "您在{{periodWord}}记录到各任务的总时间，根据每个任务的可计费标志拆分为可计费和不可计费。"
-  },
-  "progressDonut": {
-    "myProgressToday": "我今天的进度",
-    "myProgressThisWeek": "我本周的进度",
-    "titleTooltip": "分配给您（或根据优先事项卡片的切换由您报告）的、截止日期为{{periodWord}}的每个任务，无论是进行中还是已完成，基于您的本地日历日。",
-    "done": "已完成",
-    "doing": "进行中",
-    "toDo": "待办",
-    "doneShort": "已完成",
-    "tasks": "任务",
-    "assignedToday": "今天分配",
-    "assignedThisWeek": "本周分配",
-    "nothingDue": "没有到期任务，享受平静吧"
-  },
-  "continueCardTabs": {
-    "projects": "项目",
-    "tasks": "任务",
-    "activity": "动态",
-    "timeLogged": "已记录时间",
-    "title": "继续您上次的工作",
-    "showTabs": "显示标签页"
+    "dueToday": "今天到期",
+    "dueThisWeek": "本周到期",
+    "overdueShort": "已逾期",
+    "completedShort": "已完成"
   },
   "focusTime": {
     "title": "专注与时间",
@@ -436,15 +408,17 @@
     "cancel": "取消",
     "save": "保存",
     "widgets": {
-      "statCards": "概览卡片",
+      "statCards": "数据概览",
       "priorities": "任务优先级",
-      "progressDonut": "我的进度",
-      "continue": "继续上次的工作",
-      "greeting": "问候横幅",
-      "teamMembers": "团队成员",
-      "assignedByMe": "我分配的任务",
-      "mentions": "提及我的评论",
-      "todo": "我的待办事项"
+      "greeting": "问候语",
+      "todo": "我的待办事项",
+      "week": "您的一周",
+      "nextUp": "接下来",
+      "projects": "项目",
+      "needsYou": "等您处理",
+      "time": "本周工时",
+      "teamToday": "今日团队",
+      "waiting": "等待他人"
     },
     "tabs": {
       "layout": "布局",
@@ -488,15 +462,17 @@
       "empty": "所有小组件都已在您的主页上。"
     },
     "descriptions": {
-      "greeting": "带有今日日期的问候语，以及需要您关注的事项。",
-      "statCards": "今日任务、已逾期、已完成的任务以及您的专注时间。",
+      "greeting": "问候语，以及需要您关注的事项。",
+      "statCards": "到期、逾期和已完成的任务。",
       "priorities": "您今天或本周的任务，随时可以开始处理。",
-      "progressDonut": "您被分配的工作中，已完成、进行中和待办的比例。",
-      "continue": "快速回到最近的项目、任务、动态和已记录的时间。",
-      "teamMembers": "查看团队成员，并打开完整的团队页面。",
-      "assignedByMe": "您分配给同事的任务，方便您跟进。",
-      "mentions": "同事在任务评论中 @提及 您的最新评论。",
-      "todo": "记下个人待办事项，完成后逐项勾选。"
+      "todo": "记下个人待办事项，完成后逐项勾选。",
+      "week": "逐日查看到期和已完成的任务。",
+      "nextUp": "您最紧急的任务，一键即可开始计时。",
+      "projects": "每个项目的进度、下一步和逾期情况。",
+      "needsYou": "未读评论和消息，可直接回复。",
+      "time": "每天登记的工时与计划工时。",
+      "teamToday": "谁在做什么、谁落后了、今天谁休假。",
+      "waiting": "您交给他人或阻塞您的任务，可一键提醒。"
     },
     "drag": {
       "pickedUp": "已拿起 {{name}}。",
@@ -514,33 +490,91 @@
       "button": "添加小组件"
     }
   },
-  "teamMembers": {
-    "empty": "还没有团队成员。",
-    "viewTeam": "查看团队"
-  },
-  "assignedByMe": {
-    "empty": "您还没有分配任何未完成的任务。",
-    "assignNewTask": "分配新任务",
-    "viewAll": "查看所有已分配任务（{{total}}）"
-  },
-  "mentions": {
-    "empty": "还没有人在评论中提及您。",
-    "reply": "回复",
-    "replyPlaceholder": "写下回复…",
-    "replyHint": "将作为评论发布在“{{task}}”下。",
-    "replySent": "已将回复添加到“{{task}}”。",
-    "replyFailed": "无法发布您的回复，请重试。",
-    "replyLabel": "回复 {{name}}"
-  },
   "todoWidget": {
-    "addPlaceholder": "添加待办事项并按 Enter",
     "addLabel": "新的待办事项",
     "empty": "您已完成所有事项。",
     "viewAll": "打开我的待办事项列表",
     "viewAllMore": "查看全部（还有 {{remaining}} 项）",
     "addFailed": "无法添加该待办事项，请重试。",
-    "completeFailed": "无法更新该待办事项，请重试。"
+    "completeFailed": "无法更新该待办事项，请重试。",
+    "progress": "{{done}}/{{total}}",
+    "add": "添加待办"
   },
   "projectsAtRisk": "面临风险的项目",
-  "flagged": "标记的"
+  "flagged": "标记的",
+  "week": {
+    "title": "您的一周",
+    "previous": "上一周",
+    "next": "下一周",
+    "free": "空闲",
+    "more": "还有 {{number}} 个",
+    "taskCount_one": "{{count}} 个任务",
+    "taskCount_other": "{{count}} 个任务"
+  },
+  "nextUp": {
+    "title": "接下来",
+    "dueToday": "今天到期",
+    "dueTomorrow": "明天到期",
+    "dueOn": "{{date}}到期",
+    "start": "开始计时",
+    "startShort": "开始",
+    "stop": "停止计时",
+    "logged": "已记录",
+    "empty": "全部完成",
+    "emptyHint": "分配给您的任务会显示在这里。"
+  },
+  "needsYou": {
+    "title": "等您处理",
+    "empty": "没有未读评论或消息。",
+    "mention": "在 {{place}} 中提到了您",
+    "comment": "评论了 {{place}}",
+    "message": "在 {{place}} 中发了消息",
+    "directMessage": "给您发了一条消息",
+    "attachment": "发送了附件",
+    "replyTo": "回复 {{name}}",
+    "markRead": "标为已读",
+    "send": "发送",
+    "replySent": "回复已发送",
+    "replyFailed": "无法发送回复，请重试。"
+  },
+  "projectsWidget": {
+    "title": "项目",
+    "all": "所有项目",
+    "empty": "您没有进行中的项目。",
+    "progress": "{{done}}/{{total}}",
+    "noTasks": "没有任务",
+    "next": "接下来：",
+    "late": "{{number}} 个逾期",
+    "done": "已完成",
+    "onTrack": "进展顺利"
+  },
+  "timeWidget": {
+    "title": "本周工时",
+    "log": "登记工时",
+    "planned": "计划 {{time}}"
+  },
+  "teamToday": {
+    "title": "今日团队",
+    "viewTeam": "我的团队",
+    "empty": "还没有其他人与您一起参与项目。",
+    "back": "返回：{{day}}",
+    "due_one": "今天有 {{count}} 个任务到期",
+    "due_other": "今天有 {{count}} 个任务到期",
+    "nothingDue": "今天没有到期任务",
+    "timeOff": "休假"
+  },
+  "waiting": {
+    "title": "等待他人",
+    "viewAll": "查看全部",
+    "empty": "您没有在等待任何人。",
+    "due": "{{day}}到期",
+    "daysLate_one": "逾期 {{count}} 天",
+    "daysLate_other": "逾期 {{count}} 天",
+    "blocks": "阻塞了您的 {{task}}",
+    "nudge": "提醒",
+    "nudgeAbout": "提醒 {{name}} 处理 {{task}}",
+    "nudged": "已向 {{name}} 发送提醒",
+    "nudgeFailed": "无法发送提醒，请重试。",
+    "reminded": "已提醒"
+  }
 }

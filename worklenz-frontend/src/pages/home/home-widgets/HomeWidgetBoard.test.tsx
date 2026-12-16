@@ -11,7 +11,7 @@ import {
   type HomeWidgetId,
 } from '../home-layout/homeLayout';
 import { AddWidgetButton } from './AddWidgetButton';
-import { HomeGreetingFrame } from './HomeGreetingFrame';
+import { HomeHeaderSection } from './HomeHeaderSection';
 import { HomeWidgetBoard } from './HomeWidgetBoard';
 import { HomeWidgetMenuButton } from './HomeWidgetMenuButton';
 
@@ -69,15 +69,15 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>, title: string)
 
 describe('HomeWidgetBoard', () => {
   it('lays the visible widgets out in their two columns, leaving hidden ones off', () => {
-    const layout = setSectionHidden(DEFAULT_HOME_LAYOUT, 'progress-donut', true);
+    const layout = setSectionHidden(DEFAULT_HOME_LAYOUT, 'needs-you', true);
     const { container } = render(<BoardHarness initial={layout} />);
-    expect(column(container, 'main')).toEqual(['stat-cards', 'priorities']);
-    expect(column(container, 'side')).toEqual(['todo']);
+    expect(column(container, 'main')).toEqual(['week', 'priorities', 'projects']);
+    expect(column(container, 'side')).toEqual(['next-up', 'time', 'todo']);
   });
 
   it('gives every widget a "..." menu named after it', () => {
-    render(<BoardHarness initial={addWidget(DEFAULT_HOME_LAYOUT, 'continue')} />);
-    for (const title of ['Task priorities', 'Summary cards', 'My progress', 'Continue where you left off']) {
+    render(<BoardHarness initial={addWidget(DEFAULT_HOME_LAYOUT, 'team-today')} />);
+    for (const title of ['Task priorities', 'Your week', 'Needs you', 'Team today']) {
       expect(screen.getByRole('button', { name: `${title} options` })).toBeInTheDocument();
     }
   });
@@ -86,7 +86,7 @@ describe('HomeWidgetBoard', () => {
     const user = userEvent.setup();
     render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} />);
 
-    await openMenu(user, 'My progress');
+    await openMenu(user, 'Needs you');
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
       'Move to main area',
       'Remove widget',
@@ -98,7 +98,7 @@ describe('HomeWidgetBoard', () => {
     const user = userEvent.setup();
     render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} />);
 
-    await openMenu(user, 'Summary cards');
+    await openMenu(user, 'Your week');
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove widget']);
     expect(screen.queryByRole('separator')).toBeNull();
   });
@@ -107,7 +107,7 @@ describe('HomeWidgetBoard', () => {
     const user = userEvent.setup();
     render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} />);
 
-    await openMenu(user, 'My progress');
+    await openMenu(user, 'Needs you');
     const remove = screen.getByRole('menuitem', { name: /Remove widget/ });
     expect(remove).toHaveClass('ant-dropdown-menu-item-danger');
     expect(remove.querySelector('.anticon-delete')).not.toBeNull();
@@ -123,20 +123,20 @@ describe('HomeWidgetBoard', () => {
     await openMenu(user, 'My todo list');
     await user.click(screen.getByRole('menuitem', { name: /Move to main area/ }));
 
-    expect(column(container, 'main')).toEqual(['todo', 'stat-cards', 'priorities']);
-    expect(column(container, 'side')).toEqual(['progress-donut']);
+    expect(column(container, 'main')).toEqual(['todo', 'week', 'priorities', 'projects']);
+    expect(column(container, 'side')).toEqual(['next-up', 'needs-you', 'time']);
   });
 
   it('takes an optional widget off the page when it is removed', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const { container } = render(<BoardHarness initial={addWidget(DEFAULT_HOME_LAYOUT, 'continue')} onChange={onChange} />);
-    expect(shown(container)).toContain('continue');
+    const { container } = render(<BoardHarness initial={addWidget(DEFAULT_HOME_LAYOUT, 'team-today')} onChange={onChange} />);
+    expect(shown(container)).toContain('team-today');
 
-    await openMenu(user, 'Continue where you left off');
+    await openMenu(user, 'Team today');
     await user.click(screen.getByRole('menuitem', { name: /Remove widget/ }));
 
-    expect(shown(container)).not.toContain('continue');
+    expect(shown(container)).not.toContain('team-today');
     expect(onChange.mock.calls[0][0]).toEqual(DEFAULT_HOME_LAYOUT);
   });
 
@@ -145,10 +145,10 @@ describe('HomeWidgetBoard', () => {
     const onChange = vi.fn();
     render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} onChange={onChange} />);
 
-    await openMenu(user, 'My progress');
+    await openMenu(user, 'Needs you');
     await user.click(screen.getByRole('menuitem', { name: /Remove widget/ }));
 
-    expect(onChange.mock.calls[0][0].hidden).toEqual(['progress-donut']);
+    expect(onChange.mock.calls[0][0].hidden).toEqual(['needs-you']);
     expect(onChange.mock.calls[0][0].columns).toEqual(DEFAULT_HOME_LAYOUT.columns);
   });
 
@@ -172,17 +172,18 @@ describe('HomeWidgetBoard', () => {
     const { container } = render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} isDesktop={false} />);
 
     expect(container.querySelector('[data-home-column]')).toBeNull();
-    expect(shown(container)).toEqual(['stat-cards', 'priorities', 'progress-donut', 'todo']);
+    // What to do now comes first, although it sits in the side panel on a wide screen.
+    expect(shown(container)).toEqual(['next-up', 'week', 'priorities', 'needs-you', 'projects', 'time', 'todo']);
     expect(container.querySelector('.home-widget__grip')).toBeNull();
 
-    await openMenu(user, 'My progress');
+    await openMenu(user, 'Needs you');
     await user.click(screen.getByRole('menuitem', { name: /Remove widget/ }));
-    expect(shown(container)).toEqual(['stat-cards', 'priorities', 'todo']);
+    expect(shown(container)).toEqual(['next-up', 'week', 'priorities', 'projects', 'time', 'todo']);
   });
 
   it('shows the grip on every widget of a desktop board', () => {
     const { container } = render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} />);
-    expect(container.querySelectorAll('.home-widget__grip')).toHaveLength(4);
+    expect(container.querySelectorAll('.home-widget__grip')).toHaveLength(7);
   });
 
   it('marks the pointer as on the drag surface over whitespace but not over data', async () => {
@@ -203,15 +204,15 @@ describe('HomeWidgetBoard', () => {
         )}
       />
     );
-    const widget = container.querySelector('[data-home-widget-id="progress-donut"]') as HTMLElement;
+    const widget = container.querySelector('[data-home-widget-id="needs-you"]') as HTMLElement;
 
-    await user.hover(within(widget).getByText('title of progress-donut'));
+    await user.hover(within(widget).getByText('title of needs-you'));
     expect(widget).toHaveClass('is-surface');
 
-    await user.hover(within(widget).getByText('row of progress-donut'));
+    await user.hover(within(widget).getByText('row of needs-you'));
     expect(widget).not.toHaveClass('is-surface');
 
-    await user.hover(within(widget).getByText('title of progress-donut'));
+    await user.hover(within(widget).getByText('title of needs-you'));
     expect(widget).toHaveClass('is-surface');
 
     await user.unhover(widget);
@@ -220,7 +221,7 @@ describe('HomeWidgetBoard', () => {
 });
 
 describe('HomeWidgetBoard with no widgets', () => {
-  const nothingShown = ['stat-cards', 'priorities', 'progress-donut', 'todo'].reduce(
+  const nothingShown = ['week', 'next-up', 'priorities', 'projects', 'needs-you', 'time', 'todo'].reduce(
     (layout, id) => setSectionHidden(layout, id as HomeWidgetId, true),
     DEFAULT_HOME_LAYOUT
   );
@@ -268,24 +269,24 @@ describe('HomeWidgetBoard with no widgets', () => {
     renderEmpty({ onAddSection });
     await user.click(screen.getByRole('button', { name: 'Add widgets' }));
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(8);
+    expect(screen.getAllByRole('listitem')).toHaveLength(9);
     await user.click(screen.getByRole('button', { name: 'Add Task priorities' }));
     expect(onAddSection).toHaveBeenCalledWith('priorities');
   });
 });
 
-describe('HomeGreetingFrame', () => {
+describe('HomeHeaderSection', () => {
   it('gives the greeting banner a "..." menu whose only action is Remove widget', async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();
     render(
-      <HomeGreetingFrame onRemove={onRemove}>
+      <HomeHeaderSection id="greeting" onRemove={onRemove}>
         <div>Good afternoon</div>
-      </HomeGreetingFrame>
+      </HomeHeaderSection>
     );
     expect(screen.getByText('Good afternoon')).toBeInTheDocument();
 
-    await openMenu(user, 'Greeting banner');
+    await openMenu(user, 'Greeting');
     const items = screen.getAllByRole('menuitem');
     expect(items.map(item => item.textContent)).toEqual(['Remove widget']);
     expect(items[0]).not.toHaveAttribute('aria-disabled', 'true');
@@ -296,9 +297,9 @@ describe('HomeGreetingFrame', () => {
 
   it('is not a drag surface: no grip, and nothing to pick it up by', () => {
     const { container } = render(
-      <HomeGreetingFrame onRemove={() => {}}>
+      <HomeHeaderSection id="greeting" onRemove={() => {}}>
         <div>Good afternoon</div>
-      </HomeGreetingFrame>
+      </HomeHeaderSection>
     );
     expect(container.querySelector('.home-widget__grip')).toBeNull();
     expect(container.querySelector('[data-home-widget-id]')).toBeNull();
@@ -319,8 +320,8 @@ describe('AddWidgetButton', () => {
 
     expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
-    expect(rows()).toHaveLength(4);
-    for (const name of ["Team members", 'Tasks assigned by me', 'Comments mentioning me', 'Continue where you left off']) {
+    expect(rows()).toHaveLength(2);
+    for (const name of ['Team today', 'Waiting on others']) {
       expect(addButton(name)).toHaveTextContent('Add');
     }
   });
@@ -331,11 +332,11 @@ describe('AddWidgetButton', () => {
     render(<AddWidgetButton layout={removeSection(DEFAULT_HOME_LAYOUT, 'greeting')} onAdd={onAdd} />);
     await open(user);
 
-    expect(rows()).toHaveLength(5);
-    expect(rows()[0].textContent).toContain('Greeting banner');
-    expect(rows()[0].textContent).toContain("today's date");
+    expect(rows()).toHaveLength(3);
+    expect(rows()[0].textContent).toContain('Greeting');
+    expect(rows()[0].textContent).toContain('what needs your attention');
 
-    await user.click(addButton('Greeting banner'));
+    await user.click(addButton('Greeting'));
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd).toHaveBeenCalledWith('greeting');
   });
@@ -346,14 +347,14 @@ describe('AddWidgetButton', () => {
     render(<AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={onAdd} isDragEnabled />);
     await open(user);
 
-    await user.click(screen.getByText('Team members'));
-    await user.click(screen.getByText(/See who is on your team/));
+    await user.click(screen.getByText('Waiting on others'));
+    await user.click(screen.getByText(/Who is working on what/));
     await user.click(rows()[0]);
-    await user.dblClick(screen.getByText('Continue where you left off'));
+    await user.dblClick(screen.getByText('Team today'));
 
     expect(onAdd).not.toHaveBeenCalled();
     // The panel is still there to read from.
-    expect(rows()).toHaveLength(4);
+    expect(rows()).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -363,10 +364,10 @@ describe('AddWidgetButton', () => {
     const trigger = screen.getByRole('button', { name: 'Add widget' });
 
     await user.click(trigger);
-    await waitFor(() => expect(addButton('Team members')).toHaveFocus());
+    await waitFor(() => expect(addButton('Team today')).toHaveFocus());
 
     await user.keyboard('{Tab}');
-    expect(addButton('Tasks assigned by me')).toHaveFocus();
+    expect(addButton('Waiting on others')).toHaveFocus();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
@@ -380,10 +381,10 @@ describe('AddWidgetButton', () => {
     const trigger = screen.getByRole('button', { name: 'Add widget' });
 
     await user.click(trigger);
-    await waitFor(() => expect(addButton('Team members')).toHaveFocus());
+    await waitFor(() => expect(addButton('Team today')).toHaveFocus());
     await user.keyboard('{Tab}{Enter}');
 
-    expect(onAdd).toHaveBeenCalledWith('assigned-by-me');
+    expect(onAdd).toHaveBeenCalledWith('waiting');
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
@@ -393,9 +394,9 @@ describe('AddWidgetButton', () => {
     render(<AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={onAdd} />);
     await open(user);
 
-    await user.click(addButton('Continue where you left off'));
+    await user.click(addButton('Team today'));
     expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(onAdd).toHaveBeenCalledWith('continue');
+    expect(onAdd).toHaveBeenCalledWith('team-today');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'false'));
   });
 
@@ -405,9 +406,9 @@ describe('AddWidgetButton', () => {
     await open(user);
 
     expect(screen.getByText('Press Add, or drag a widget onto your page.')).toBeInTheDocument();
-    expect(document.querySelectorAll('[data-home-widget-drag-source]')).toHaveLength(4);
-    // The hint is not a row, so there are still exactly the four widgets to pick from.
-    expect(rows()).toHaveLength(4);
+    expect(document.querySelectorAll('[data-home-widget-drag-source]')).toHaveLength(2);
+    // The hint is not a row, so there are still exactly the two widgets to pick from.
+    expect(rows()).toHaveLength(2);
     unmount();
 
     render(<AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={() => {}} isDragEnabled={false} />);
@@ -439,7 +440,7 @@ describe('AddWidgetButton', () => {
     const [greeting, ...widgets] = rows();
     expect(greeting.querySelector('[data-home-widget-drag-source]')).toBeNull();
     // It can still be added, with its button.
-    expect(within(greeting).getByRole('button', { name: 'Add Greeting banner' })).toBeInTheDocument();
+    expect(within(greeting).getByRole('button', { name: 'Add Greeting' })).toBeInTheDocument();
     for (const widget of widgets) expect(widget.querySelector('[data-home-widget-drag-source]')).not.toBeNull();
   });
 
@@ -448,8 +449,8 @@ describe('AddWidgetButton', () => {
     render(<AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={() => {}} />);
     await open(user);
 
-    expect(rows()).toHaveLength(4);
-    expect(screen.queryByRole('button', { name: /Add Greeting banner/ })).toBeNull();
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Add Greeting/ })).toBeNull();
   });
 
   it('lists every widget that is not on the page, with what it does', async () => {
@@ -458,12 +459,10 @@ describe('AddWidgetButton', () => {
     await open(user);
 
     const items = rows().map(item => item.textContent);
-    expect(items).toHaveLength(4);
-    expect(items[0]).toContain('Team members');
-    expect(items[1]).toContain('Tasks assigned by me');
-    expect(items[2]).toContain('Comments mentioning me');
-    expect(items[2]).toContain('@mentioned you');
-    expect(items[3]).toContain('Continue where you left off');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toContain('Team today');
+    expect(items[1]).toContain('Waiting on others');
+    expect(items[1]).toContain('Tasks you handed over');
   });
 
   it('offers a core widget again once it has been hidden', async () => {
@@ -480,7 +479,7 @@ describe('AddWidgetButton', () => {
   it('says so when there is nothing left to add', async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();
-    const everything = (['team-members', 'assigned-by-me', 'mentions', 'continue'] as const).reduce(
+    const everything = (['waiting', 'team-today'] as const).reduce(
       addWidget,
       DEFAULT_HOME_LAYOUT
     );

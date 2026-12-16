@@ -112,7 +112,10 @@
     "pinLimitReached": "Sie können bis zu {{limit}} Aufgaben anheften. Lösen Sie eine, um eine andere anzuheften.",
     "noPinnedTasks": "Noch keine angehefteten Aufgaben. Fahren Sie über eine Aufgabe und klicken Sie auf die Stecknadel, um sie hier zu behalten.",
     "pinFailed": "Die Anheftung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
-    "viewAll": "Alle anzeigen ({{total}})"
+    "viewAll": "Alle anzeigen ({{total}})",
+    "priorities": "Prioritäten",
+    "later": "Später",
+    "filter": "Filtern"
   },
   "homeCalendar": {
     "todayButton": "Heute",
@@ -304,18 +307,6 @@
     "emptySubtitle": "Erstellen Sie Ihren ersten Kundendatensatz über das Formular links.",
     "createClientButton": "Kunde erstellen"
   },
-  "continueCard": {
-    "noRecentProjects": "Keine kürzlich verwendeten Projekte",
-    "noRecentProjectsSubtitle": "Projekte, die Sie besuchen, werden hier für schnellen Zugriff angezeigt.",
-    "browseProjects": "Projekte durchsuchen",
-    "noActiveTasks": "Keine aktiven Aufgaben",
-    "noActiveTasksSubtitle": "Ihnen zugewiesene Aufgaben werden hier angezeigt.",
-    "noRecentActivity": "Keine aktuellen Aktivitäten",
-    "noRecentActivitySubtitle": "Aufgaben, an denen Sie arbeiten, werden hier nach und nach angezeigt.",
-    "noTimeLogged": "Noch keine Zeit erfasst",
-    "noTimeLoggedSubtitle": "Für Aufgaben erfasste Zeit wird hier angezeigt.",
-    "viewTimeEntries": "Zeiteinträge anzeigen"
-  },
   "myTeam": {
     "emptyTitle": "Bauen Sie Ihr Team auf!",
     "emptySubtitle": "Laden Sie Teammitglieder ein, um gemeinsam an Projekten und Aufgaben zu arbeiten.",
@@ -352,51 +343,32 @@
     "exportEmployeesError": "Mitarbeiter konnten nicht exportiert werden"
   },
   "greeting": {
-    "attentionToday": "Hier ist, was heute Ihre Aufmerksamkeit erfordert.",
     "today": "Heute",
     "thisWeek": "Diese Woche",
-    "todaysPriorities": "Heutige Prioritäten",
-    "weeksPriorities": "Prioritäten dieser Woche"
+    "goodMorning": "Guten Morgen",
+    "goodAfternoon": "Guten Tag",
+    "goodEvening": "Guten Abend",
+    "dueToday_one": "{{count}} Aufgabe ist heute fällig.",
+    "dueToday_other": "{{count}} Aufgaben sind heute fällig.",
+    "dueTodayAndTomorrow_one": "{{count}} Aufgabe ist heute fällig, morgen {{tomorrow}}.",
+    "dueTodayAndTomorrow_other": "{{count}} Aufgaben sind heute fällig, morgen {{tomorrow}}.",
+    "dueTomorrow": "Heute ist nichts fällig, morgen {{count}}.",
+    "nothingDue": "Heute und morgen ist nichts fällig.",
+    "overdue": "{{count}} überfällig.",
+    "nothingLate": "Nichts ist überfällig."
   },
   "overview": {
     "today": "Heute",
     "thisWeek": "Diese Woche"
   },
   "statCards": {
-    "tasksToday": "Aufgaben heute",
-    "tasksThisWeek": "Aufgaben diese Woche",
-    "overdue": "Überfällig",
-    "completedToday": "Heute abgeschlossen",
-    "completedThisWeek": "Diese Woche abgeschlossen",
-    "todaysFocusTime": "Fokuszeit heute",
-    "weeksFocusTime": "Fokuszeit der Woche",
-    "billable": "Abrechenbar",
-    "nonBillable": "Nicht abrechenbar",
     "tasksTooltip": "Offene Aufgaben, die Ihnen zugewiesen sind (oder von Ihnen gemeldet, je nach Umschalter oben) mit Frist {{periodWord}}, basierend auf Ihrem lokalen Kalendertag. Bereits als Erledigt markierte Aufgaben werden ausgeschlossen.",
     "overdueTooltip": "Offene Aufgaben, die Ihnen zugewiesen sind und deren Frist verstrichen ist. Nicht betroffen vom Umschalter Heute/Diese Woche, da eine Aufgabe entweder überfällig ist oder nicht.",
     "completedTooltip": "Aufgaben, die Sie {{periodWord}} in den Status Erledigt versetzt haben, basierend auf dem Zeitpunkt der Fertigstellung, nicht der Frist. Eine letzte Woche fällige, aber heute abgeschlossene Aufgabe zählt hier weiterhin.",
-    "focusTimeTooltip": "Gesamte erfasste Zeit {{periodWord}} über Ihre Aufgaben, aufgeteilt in abrechenbar und nicht abrechenbar basierend auf dem Abrechenbar-Kennzeichen jeder Aufgabe."
-  },
-  "progressDonut": {
-    "myProgressToday": "Mein Fortschritt heute",
-    "myProgressThisWeek": "Mein Fortschritt diese Woche",
-    "titleTooltip": "Jede Ihnen zugewiesene (oder von Ihnen gemeldete, je nach Umschalter der Prioritäten-Karte) Aufgabe mit Frist {{periodWord}}, offen oder bereits Erledigt, basierend auf Ihrem lokalen Kalendertag.",
-    "done": "Erledigt",
-    "doing": "In Bearbeitung",
-    "toDo": "Zu erledigen",
-    "doneShort": "erledigt",
-    "tasks": "Aufgaben",
-    "assignedToday": "Heute zugewiesen",
-    "assignedThisWeek": "Diese Woche zugewiesen",
-    "nothingDue": "Nichts fällig, genießen Sie die Ruhe"
-  },
-  "continueCardTabs": {
-    "projects": "Projekte",
-    "tasks": "Aufgaben",
-    "activity": "Aktivität",
-    "timeLogged": "Erfasste Zeit",
-    "title": "Machen Sie dort weiter, wo Sie aufgehört haben",
-    "showTabs": "Tabs anzeigen"
+    "dueToday": "heute fällig",
+    "dueThisWeek": "diese Woche fällig",
+    "overdueShort": "überfällig",
+    "completedShort": "erledigt"
   },
   "focusTime": {
     "title": "Fokus & Zeit",
@@ -436,15 +408,17 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "widgets": {
-      "statCards": "Übersichtskarten",
+      "statCards": "Zahlen im Überblick",
       "priorities": "Aufgabenprioritäten",
-      "progressDonut": "Mein Fortschritt",
-      "continue": "Dort weitermachen, wo Sie aufgehört haben",
-      "greeting": "Begrüßungsbanner",
-      "teamMembers": "Teammitglieder",
-      "assignedByMe": "Von mir zugewiesene Aufgaben",
-      "mentions": "Kommentare, die mich erwähnen",
-      "todo": "Meine Aufgabenliste"
+      "greeting": "Begrüßung",
+      "todo": "Meine Aufgabenliste",
+      "week": "Ihre Woche",
+      "nextUp": "Als Nächstes",
+      "projects": "Projekte",
+      "needsYou": "Wartet auf Sie",
+      "time": "Zeit diese Woche",
+      "teamToday": "Team heute",
+      "waiting": "Warten auf andere"
     },
     "tabs": {
       "layout": "Anordnung",
@@ -488,15 +462,17 @@
       "empty": "Alle Widgets befinden sich bereits auf Ihrer Startseite."
     },
     "descriptions": {
-      "greeting": "Eine Begrüßung mit dem heutigen Datum und dem, was Ihre Aufmerksamkeit braucht.",
-      "statCards": "Heutige Aufgaben, Überfälliges, Erledigtes und Ihre Fokuszeit.",
+      "greeting": "Eine Begrüßung und was Ihre Aufmerksamkeit braucht.",
+      "statCards": "Was fällig ist, was überfällig ist und was Sie erledigt haben.",
       "priorities": "Ihre Aufgaben für heute oder diese Woche, bereit zur Bearbeitung.",
-      "progressDonut": "Wie viel Ihrer zugewiesenen Arbeit erledigt, in Bearbeitung oder noch offen ist.",
-      "continue": "Springen Sie zurück zu zuletzt verwendeten Projekten, Aufgaben, Aktivitäten und erfasster Zeit.",
-      "teamMembers": "Sehen Sie, wer in Ihrem Team ist, und öffnen Sie die vollständige Teamseite.",
-      "assignedByMe": "Aufgaben, die Sie an Teammitglieder übergeben haben, damit Sie den Stand verfolgen können.",
-      "mentions": "Aktuelle Aufgabenkommentare, in denen ein Teammitglied Sie mit @ erwähnt hat.",
-      "todo": "Notieren Sie persönliche Aufgaben und haken Sie sie nach und nach ab."
+      "todo": "Notieren Sie persönliche Aufgaben und haken Sie sie nach und nach ab.",
+      "week": "Was fällig ist und was Sie erledigt haben, Tag für Tag.",
+      "nextUp": "Ihre dringendste Aufgabe, der Timer nur einen Klick entfernt.",
+      "projects": "Wie weit jedes Projekt ist, was als Nächstes kommt und was überfällig ist.",
+      "needsYou": "Ungelesene Kommentare und Nachrichten, direkt hier beantworten.",
+      "time": "Ihre erfassten Stunden pro Tag neben den geplanten.",
+      "teamToday": "Wer woran arbeitet, wer im Rückstand ist und wer heute fehlt.",
+      "waiting": "Aufgaben, die Sie abgegeben haben oder die Sie aufhalten, mit einem Knopf zum Erinnern."
     },
     "drag": {
       "pickedUp": "{{name}} aufgenommen.",
@@ -514,33 +490,91 @@
       "button": "Widgets hinzufügen"
     }
   },
-  "teamMembers": {
-    "empty": "Noch keine Teammitglieder.",
-    "viewTeam": "Team ansehen"
-  },
-  "assignedByMe": {
-    "empty": "Sie haben keine offenen Aufgaben zugewiesen.",
-    "assignNewTask": "Neue Aufgabe zuweisen",
-    "viewAll": "Alle zugewiesenen Aufgaben anzeigen ({{total}})"
-  },
-  "mentions": {
-    "empty": "Sie wurden noch in keinem Kommentar erwähnt.",
-    "reply": "Antworten",
-    "replyPlaceholder": "Antwort schreiben …",
-    "replyHint": "Wird als Kommentar zu „{{task}}“ veröffentlicht.",
-    "replySent": "Antwort zu „{{task}}“ hinzugefügt.",
-    "replyFailed": "Ihre Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
-    "replyLabel": "Auf {{name}} antworten"
-  },
   "todoWidget": {
-    "addPlaceholder": "Aufgabe hinzufügen und Enter drücken",
     "addLabel": "Neue Aufgabe",
     "empty": "Alles erledigt.",
     "viewAll": "Meine Aufgabenliste öffnen",
     "viewAllMore": "Alle anzeigen ({{remaining}} weitere)",
     "addFailed": "Die Aufgabe konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
-    "completeFailed": "Die Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut."
+    "completeFailed": "Die Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "progress": "{{done}} von {{total}}",
+    "add": "To-do hinzufügen"
   },
   "projectsAtRisk": "Gefährdete Projekte",
-  "flagged": "markiert"
+  "flagged": "markiert",
+  "week": {
+    "title": "Ihre Woche",
+    "previous": "Vorherige Woche",
+    "next": "Nächste Woche",
+    "free": "Frei",
+    "more": "+{{number}} weitere",
+    "taskCount_one": "{{count}} Aufgabe",
+    "taskCount_other": "{{count}} Aufgaben"
+  },
+  "nextUp": {
+    "title": "Als Nächstes",
+    "dueToday": "Heute fällig",
+    "dueTomorrow": "Morgen fällig",
+    "dueOn": "Fällig am {{date}}",
+    "start": "Timer starten",
+    "startShort": "Starten",
+    "stop": "Timer stoppen",
+    "logged": "bisher erfasst",
+    "empty": "Alles erledigt",
+    "emptyHint": "Ihnen zugewiesene Aufgaben erscheinen hier."
+  },
+  "needsYou": {
+    "title": "Wartet auf Sie",
+    "empty": "Keine ungelesenen Kommentare oder Nachrichten.",
+    "mention": "hat Sie in {{place}} erwähnt",
+    "comment": "hat {{place}} kommentiert",
+    "message": "hat in {{place}} geschrieben",
+    "directMessage": "hat Ihnen eine Nachricht geschickt",
+    "attachment": "Hat einen Anhang geschickt",
+    "replyTo": "{{name}} antworten",
+    "markRead": "Als gelesen markieren",
+    "send": "Senden",
+    "replySent": "Antwort gesendet",
+    "replyFailed": "Ihre Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
+  },
+  "projectsWidget": {
+    "title": "Projekte",
+    "all": "Alle Projekte",
+    "empty": "Sie haben keine laufenden Projekte.",
+    "progress": "{{done}} von {{total}}",
+    "noTasks": "Keine Aufgaben",
+    "next": "Als Nächstes:",
+    "late": "{{number}} überfällig",
+    "done": "Fertig",
+    "onTrack": "Im Plan"
+  },
+  "timeWidget": {
+    "title": "Zeit diese Woche",
+    "log": "Zeit erfassen",
+    "planned": "von {{time}} geplant"
+  },
+  "teamToday": {
+    "title": "Team heute",
+    "viewTeam": "Mein Team",
+    "empty": "Noch arbeitet niemand mit Ihnen an einem Projekt.",
+    "back": "Zurück: {{day}}",
+    "due_one": "{{count}} Aufgabe heute fällig",
+    "due_other": "{{count}} Aufgaben heute fällig",
+    "nothingDue": "Heute nichts fällig",
+    "timeOff": "Abwesend"
+  },
+  "waiting": {
+    "title": "Warten auf andere",
+    "viewAll": "Alle anzeigen",
+    "empty": "Sie warten auf niemanden.",
+    "due": "fällig: {{day}}",
+    "daysLate_one": "{{count}} Tag überfällig",
+    "daysLate_other": "{{count}} Tage überfällig",
+    "blocks": "blockiert Ihre Aufgabe {{task}}",
+    "nudge": "Erinnern",
+    "nudgeAbout": "{{name}} an {{task}} erinnern",
+    "nudged": "Erinnerung an {{name}} gesendet",
+    "nudgeFailed": "Die Erinnerung konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+    "reminded": "Erinnert"
+  }
 }

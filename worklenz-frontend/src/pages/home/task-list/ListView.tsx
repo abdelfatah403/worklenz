@@ -1,43 +1,99 @@
-import { useAppSelector } from '@/hooks/useAppSelector';
+import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useGetTaskStatsQuery } from '@/api/home-page/home-page.api.service';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
+import { useAppSelector } from '@/hooks/useAppSelector';
 import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
-import PillToggle from '../PillToggle';
 import { selectHomeTabs } from '@/features/home-page/homePreferences.slice';
-import {
-  getHomeTabDefinition,
-  getVisibleTabs,
-  type HomePriorityTab,
-} from '../home-layout/homeTabs';
+import { Dropdown } from '@/shared/antd-imports';
+import PillToggle from '../PillToggle';
+import { HOME_TIME_ZONE } from '../home-widgets/homeDates';
+import { getHomeTabDefinition, getVisibleTabs, type HomePriorityTab } from '../home-layout/homeTabs';
 
 interface ListViewProps {
   refetch: () => void;
+  /** Counts cover every task in a tab, so they are left off while the list is filtered. */
+  hasCounts: boolean;
+  groupByLabels: string[];
+  groupBy: number;
+  onGroupByChange: (groupBy: number) => void;
 }
 
-const ListView = ({ refetch }: ListViewProps) => {
+/** The tabs of the Priorities list: pills where there is room, one dropdown where there is not. */
+const ListView = ({ refetch, hasCounts, groupByLabels, groupBy, onGroupByChange }: ListViewProps) => {
   const { t } = useTranslation('home');
   const dispatch = useAppDispatch();
 
   const { homeTasksConfig } = useAppSelector(state => state.homePageReducer);
   const tabs = useAppSelector(selectHomeTabs);
+  const { data } = useGetTaskStatsQuery({ group_by: homeTasksConfig.tasks_group_by, time_zone: HOME_TIME_ZONE });
+  const stats = data?.body;
+
+  const counts: Partial<Record<HomePriorityTab, number>> =
+    stats && hasCounts
+      ? {
+          All: stats.open,
+          Today: stats.today,
+          Overdue: stats.overdue,
+          Upcoming: stats.upcoming,
+          NoDueDate: stats.no_due_date,
+        }
+      : {};
 
   // Only the tabs the user has left switched on, in their chosen order (see the Customize dialog).
-  const tabOptions: { value: HomePriorityTab; label: string }[] = getVisibleTabs(tabs).map(id => {
+  const options = getVisibleTabs(tabs).map(id => {
     const { labelKey, labelDefault } = getHomeTabDefinition(id);
-    return { value: id, label: t(labelKey, { defaultValue: labelDefault }) };
+    const count = counts[id];
+    return {
+      value: id,
+      name: t(labelKey, { defaultValue: labelDefault }),
+      label: (
+        <>
+          {t(labelKey, { defaultValue: labelDefault })}
+          {count ? <small className="home-tasks__count">{count}</small> : null}
+        </>
+      ),
+    };
   });
+  const current = (homeTasksConfig.current_tab as HomePriorityTab) || 'All';
+
+  const handleChange = (tab: HomePriorityTab) => {
+    dispatch(setHomeTasksConfig({ ...homeTasksConfig, current_tab: tab }));
+    refetch();
+  };
 
   return (
-    <PillToggle<HomePriorityTab>
-      value={(homeTasksConfig.current_tab as HomePriorityTab) || 'All'}
-      options={tabOptions}
-      ariaLabel={t('tasks.tabsLabel', { defaultValue: 'Filter tasks' })}
-      style={{ maxWidth: '100%', overflowX: 'auto' }}
-      onChange={key => {
-        dispatch(setHomeTasksConfig({ ...homeTasksConfig, current_tab: key }));
-        refetch();
-      }}
-    />
+    <>
+      <PillToggle<HomePriorityTab>
+        variant="soft"
+        className="home-tasks__pills"
+        value={current}
+        options={options}
+        ariaLabel={t('tasks.tabsLabel', { defaultValue: 'Filter tasks' })}
+        onChange={handleChange}
+      />
+      <Dropdown
+        trigger={['click']}
+        menu={{
+          selectedKeys: [current, `group:${groupBy}`],
+          items: [
+            ...options.map(({ value, label }) => ({ key: value as string, label })),
+            { type: 'divider' },
+            ...groupByLabels.map((label, index) => ({ key: `group:${index}`, label })),
+          ],
+          onClick: ({ key }) =>
+            key.startsWith('group:')
+              ? onGroupByChange(Number(key.slice('group:'.length)))
+              : handleChange(key as HomePriorityTab),
+        }}
+      >
+        <button type="button" className="home-tasks__select home-tasks__tab-select">
+          {options.find(option => option.value === current)?.name}
+          {groupBy === 1 && <span className="home-tasks__by-me">· {groupByLabels[1]}</span>}
+          <ChevronDown size={16} aria-hidden />
+        </button>
+      </Dropdown>
+    </>
   );
 };
 

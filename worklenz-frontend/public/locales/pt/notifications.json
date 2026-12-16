@@ -1,5 +1,6 @@
 {
   "taskAssigned": "<strong>{{reporter}}</strong> atribuiu-lhe <strong>{{task}}</strong>",
+  "taskNudge": "<strong>{{user}}</strong> está à espera que conclua <strong>{{task}}</strong>",
   "taskRemoved": "<strong>{{reporter}}</strong> removeu-o de <strong>{{task}}</strong>",
   "taskAdded": "<strong>{{user}}</strong> adicionou \"<strong>{{task}}</strong>\" a \"<strong>{{project}}</strong>\"",
   "taskRemovedFromProject": "<strong>{{user}}</strong> removeu \"<strong>{{task}}</strong>\" de \"<strong>{{project}}</strong>\"",
