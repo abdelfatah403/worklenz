@@ -21,8 +21,5 @@
   "modeSwitchTo": "Zu {{mode}} wechseln",
   "modeAdvanced": "Erweitert",
   "modeClassic": "Klassisch",
-  "reportsTitle": "Berichte",
-  "expandSidebar": "Seitenleiste erweitern",
-  "collapseSidebar": "Seitenleiste einklappen",
-  "classicNavAria": "Klassische Berichte-Navigation"
+  "reportsTitle": "Berichte"
 }

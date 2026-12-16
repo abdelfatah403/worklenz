@@ -25,6 +25,7 @@ import PinnedMessagesPanel from './components/PinnedMessagesPanel';
 import ChatSearchPanel from './components/ChatSearchPanel';
 import GroupInfoDrawer from './components/GroupInfoDrawer';
 import { useInboxVars } from './hooks/useInboxVars';
+import { useShareInboxUnread } from './hooks/useInboxUnread';
 import { ITeamChat } from '@/types/home/team-chat.types';
 import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
 import NewChatModal, { NewChatMode } from './components/NewChatModal';
@@ -180,6 +181,7 @@ const HomeInboxView: React.FC = () => {
         sum + (!c.isArchived && (!category || c.category === category) ? c.unreadCount || 0 : 0),
       0
     );
+  useShareInboxUnread(countUnread(), !loading);
   const visibleConversations = allConversations.filter(c => {
     if (!canOpen(c)) return false;
     if (isArchivedView) return c.isArchived;

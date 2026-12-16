@@ -1,23 +1,18 @@
 import React, { useEffect, useMemo } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../hooks/useAppSelector';
-import { useResponsive } from '../hooks/useResponsive';
 import ClientPortalSidebar from '../pages/client-portal/sidebar/client-portal-sidebar';
 import { themeWiseColor } from '../utils/themeWiseColor';
 import { useAuthService } from '@/hooks/useAuth';
 import { canUseFeature } from '@/utils/subscription-utils';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_client_portal_viewed } from '@/shared/worklenz-analytics-events';
-import { useNavPreferences } from '@/features/navigation/useNavPreferences';
 import {
   NAV_RAIL_BG_DARK,
   NAV_RAIL_BG_LIGHT,
-  NAV_RAIL_COLLAPSED_WIDTH,
   NAV_RAIL_DIVIDER_DARK,
   NAV_RAIL_DIVIDER_LIGHT,
-  NAV_RAIL_EXPANDED_WIDTH,
 } from '@/components/nav-rail/nav-rail-constants';
-import '@/components/nav-rail/nav-rail.css';
 import '@/components/nav-rail/section-shell.css';
 import FeatureUpgradePreview from '@/components/upgrade/FeatureUpgradePreview';
 import { useClientPortalFeaturePreviews } from '@/components/upgrade/clientPortalFeaturePreviews';
@@ -27,9 +22,6 @@ import { useClientPortalRealtimeSync } from '@/hooks/useClientPortalRealtimeSync
 const CLIENT_PORTAL_BASE_PATH = '/worklenz/client-portal';
 
 const ClientPortalLayout = () => {
-  const { resolved } = useNavPreferences('client-portal');
-  const sidebarCollapsed = resolved.collapsed;
-  const { isMobile } = useResponsive();
   const location = useLocation();
   // Keep Approvals / Change Requests / counts in sync with the client-side portal.
   useClientPortalRealtimeSync();
@@ -67,9 +59,6 @@ const ClientPortalLayout = () => {
     return <Navigate to="/auth/signin" replace />;
   }
 
-  // On phones ClientPortalSidebar is a bottom bar, so this width only ever
-  // matters on tablet/desktop.
-  const sidebarWidth = sidebarCollapsed ? NAV_RAIL_COLLAPSED_WIDTH : NAV_RAIL_EXPANDED_WIDTH;
   const railBg = themeMode === 'dark' ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT;
   const railDividerColor = themeMode === 'dark' ? NAV_RAIL_DIVIDER_DARK : NAV_RAIL_DIVIDER_LIGHT;
 
@@ -78,28 +67,11 @@ const ClientPortalLayout = () => {
       className="section-shell"
       style={{ background: railBg, '--shell-line': railDividerColor } as React.CSSProperties}
     >
-      {/* Sidebar - a bottom bar on phones, fixed-width rail otherwise */}
-      {isMobile ? (
-        <ClientPortalSidebar />
-      ) : (
-        <div
-          className="nav-rail-width-transition"
-          style={{
-            width: sidebarWidth,
-            minWidth: sidebarWidth,
-            flexShrink: 0,
-            height: '100%',
-            overflow: 'auto',
-            background: railBg,
-          }}
-        >
-          <ClientPortalSidebar />
-        </div>
-      )}
+      <ClientPortalSidebar />
 
       {/* Main Content */}
       <div
-        className="section-shell__content nav-rail-width-transition"
+        className="section-shell__content"
         style={{ background: themeWiseColor(NAV_RAIL_BG_LIGHT, '#1f1f1f', themeMode) }}
       >
         <div

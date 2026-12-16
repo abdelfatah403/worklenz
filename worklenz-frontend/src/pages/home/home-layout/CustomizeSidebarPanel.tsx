@@ -23,6 +23,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useTranslation } from 'react-i18next';
+import { getNavItemIcon } from '@/components/mobile-nav/mobile-nav-config';
 import { SortableCustomizeRow } from './CustomizeRow';
 import {
   canHideSidebarItem,
@@ -114,7 +115,7 @@ export const CustomizeSidebarPanel: React.FC<CustomizeSidebarPanelProps> = ({
                   key={key}
                   id={key}
                   title={title}
-                  icon={item.icon}
+                  icon={getNavItemIcon('home', item)}
                   isVisible={!draft.hidden.includes(key)}
                   canHide={canHide}
                   lockedReason={lockedReason}

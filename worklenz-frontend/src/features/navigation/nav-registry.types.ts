@@ -63,5 +63,4 @@ export interface NavSurface {
 export interface ResolvedNavState {
   groups: NavGroup[];
   activeDefaultKey: string;
-  collapsed: boolean;
 }

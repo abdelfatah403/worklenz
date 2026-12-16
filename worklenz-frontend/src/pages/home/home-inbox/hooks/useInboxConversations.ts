@@ -93,6 +93,44 @@ const toTeamConversation = (chat: ITeamChat, userId?: string): InboxConversation
   };
 };
 
+/** The clients API has answered in a few shapes; all of them end up as rows of the list. */
+export const toClientConversations = (apiChatsData: unknown): InboxConversation[] => {
+  let chatsArray: any[] = [];
+  if (Array.isArray(apiChatsData)) {
+    chatsArray = apiChatsData;
+  } else if (apiChatsData && typeof apiChatsData === 'object') {
+    const data = apiChatsData as any;
+    if (Array.isArray(data.chats)) chatsArray = data.chats;
+    else if (Array.isArray(data.body)) chatsArray = data.body;
+    else if (Array.isArray(data.data)) chatsArray = data.data;
+  }
+
+  return chatsArray.map((chat: any) => {
+    let clientId = chat.clientId;
+    if (!clientId && chat.id?.includes('-')) {
+      const parts = chat.id.split('-');
+      if (parts.length >= 4) {
+        const dateStrTest = parts.slice(-3).join('-');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateStrTest)) clientId = parts.slice(0, -3).join('-');
+      }
+    }
+    return {
+      id: chat.id || '',
+      category: 'client' as const,
+      name:
+        decodeHtmlEntities(chat.clientName || chat.title || chat.participants?.join(', ')) ||
+        'Unknown',
+      chats_data: [],
+      status: (chat.unreadCount > 0 ? 'unread' : 'read') as 'read' | 'unread',
+      lastMessage: chat.lastMessage || '',
+      lastMessageTime: chat.lastMessageTime || chat.lastMessageAt || '',
+      unreadCount: chat.unreadCount || 0,
+      participants: chat.participants || [],
+      clientId: clientId || chat.clientId,
+    };
+  });
+};
+
 /**
  * A personal or project chat nobody has written in yet. It can be open, but it isn't listed until
  * its first message. New groups are listed right away, so their members can find them.
@@ -264,42 +302,7 @@ export const useInboxConversations = () => {
     );
   }, [updatesList, threadId]);
 
-  const clientConversations = useMemo<InboxConversation[]>(() => {
-    let chatsArray: any[] = [];
-    if (Array.isArray(apiChatsData)) {
-      chatsArray = apiChatsData;
-    } else if (apiChatsData && typeof apiChatsData === 'object') {
-      const data = apiChatsData as any;
-      if (Array.isArray(data.chats)) chatsArray = data.chats;
-      else if (Array.isArray(data.body)) chatsArray = data.body;
-      else if (Array.isArray(data.data)) chatsArray = data.data;
-    }
-
-    return chatsArray.map((chat: any) => {
-      let clientId = chat.clientId;
-      if (!clientId && chat.id?.includes('-')) {
-        const parts = chat.id.split('-');
-        if (parts.length >= 4) {
-          const dateStrTest = parts.slice(-3).join('-');
-          if (/^\d{4}-\d{2}-\d{2}$/.test(dateStrTest)) clientId = parts.slice(0, -3).join('-');
-        }
-      }
-      return {
-        id: chat.id || '',
-        category: 'client' as const,
-        name:
-          decodeHtmlEntities(chat.clientName || chat.title || chat.participants?.join(', ')) ||
-          'Unknown',
-        chats_data: [],
-        status: (chat.unreadCount > 0 ? 'unread' : 'read') as 'read' | 'unread',
-        lastMessage: chat.lastMessage || '',
-        lastMessageTime: chat.lastMessageTime || chat.lastMessageAt || '',
-        unreadCount: chat.unreadCount || 0,
-        participants: chat.participants || [],
-        clientId: clientId || chat.clientId,
-      };
-    });
-  }, [apiChatsData]);
+  const clientConversations = useMemo(() => toClientConversations(apiChatsData), [apiChatsData]);
 
   const sortAndFilter = useCallback(
     (list: InboxConversation[]) => {

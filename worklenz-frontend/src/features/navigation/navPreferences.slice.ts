@@ -28,10 +28,7 @@ export interface NavPreferencesState {
   // One flag shared by every rail — expanding/collapsing on any page expands/
   // collapses all of them, rather than remembering a state per surface.
   collapsed: boolean;
-  // True once the user has explicitly toggled collapse at least once. Until
-  // then, useNavPreferences applies a responsive default (collapsed on
-  // mobile/tablet, expanded on desktop) instead of this stored `collapsed`
-  // value — see useNavPreferences.ts.
+  // True once the user has toggled it. Until then the sidebar is open.
   collapsedIsUserSet: boolean;
   pinnedDefaults: Partial<Record<SurfaceKey, string>>;
   // surfaceKey -> groupKey -> ordered item keys. groupKey '' is the default,
@@ -46,11 +43,14 @@ export interface NavPreferencesState {
   preview?: NavPreview | null;
 }
 
+/** What decides which items show, in which order. Not whether the sidebar is open. */
+export type NavItemPreferences = Omit<NavPreferencesState, 'collapsed' | 'collapsedIsUserSet'>;
+
 /** The preferences to render with: the saved ones, with any live preview laid over them. */
 export const applyNavPreview = (
-  prefs: NavPreferencesState,
+  prefs: NavItemPreferences,
   surfaceKey: SurfaceKey
-): NavPreferencesState => {
+): NavItemPreferences => {
   const preview = prefs.preview;
   if (!preview || preview.surfaceKey !== surfaceKey) return prefs;
   const pinnedDefaults = { ...prefs.pinnedDefaults };
@@ -152,18 +152,9 @@ const navPreferencesSlice = createSlice({
   name: 'navPreferencesReducer',
   initialState,
   reducers: {
-    // Takes the target value explicitly rather than blindly flipping the
-    // stored `collapsed` — useNavPreferences derives an effective collapsed
-    // value (see `collapsedIsUserSet`) that can differ from this raw stored
-    // one, so toggling must flip *that* displayed value, not this one.
+    // Takes the target value: what shows (see useSidebarCollapsed) can differ from what is stored.
     setCollapsed: (state, action: PayloadAction<boolean>) => {
       state.collapsed = action.payload;
-      state.collapsedIsUserSet = true;
-      saveToLocalStorage(state);
-    },
-    // Toggles the collapsed state by inverting the current value.
-    toggleCollapsed: (state) => {
-      state.collapsed = !state.collapsed;
       state.collapsedIsUserSet = true;
       saveToLocalStorage(state);
     },
@@ -208,7 +199,6 @@ const navPreferencesSlice = createSlice({
 
 export const {
   setCollapsed,
-  toggleCollapsed,
   setPinnedDefault,
   clearPinnedDefault,
   setGroupOrder,

@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { shallowEqual } from 'react-redux';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   DndContext,
   DragEndEvent,
@@ -9,190 +9,119 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { MenuFoldOutlined, MenuUnfoldOutlined } from '@/shared/antd-imports';
-import { useAppSelector } from '@/hooks/useAppSelector';
-import type { NavItem, ResolvedNavState } from '@/features/navigation/nav-registry.types';
+import Sidebar from '@/components/sidebar/Sidebar';
+import { getNavItemIcon } from '@/components/mobile-nav/mobile-nav-config';
+import RailBottomNav from '@/components/mobile-nav/RailBottomNav';
+import { useNavBadges } from '@/components/mobile-nav/useNavBadges';
+import { useNavPreferences } from '@/features/navigation/useNavPreferences';
+import type { NavItem, SurfaceKey } from '@/features/navigation/nav-registry.types';
+import { useResponsive } from '@/hooks/useResponsive';
 import NavRailItem from './NavRailItem';
 
+/** Each section's name in the header, so the two always match. */
+const TITLE_KEYS: Record<Exclude<SurfaceKey, 'reporting'>, string> = {
+  home: 'home',
+  projects: 'projects',
+  planner: 'planner',
+  'client-portal': 'client-portal',
+  finance: 'finance',
+  'team-lead-reports': 'my-team-reports',
+};
+
 interface NavRailProps {
-  resolved: ResolvedNavState;
+  surfaceKey: Exclude<SurfaceKey, 'reporting'>;
   activeKey: string;
-  isDark: boolean;
   onSelect: (key: string) => void;
-  isPinned: (itemKey: string) => boolean;
-  onPin: (itemKey: string) => void;
-  onUnpin: () => void;
-  onReorder: (groupKey: string, order: string[]) => void;
-  onToggleCollapse: () => void;
-  renderLabel?: (item: NavItem) => React.ReactNode;
-  renderGroupLabel?: (label: NavItem['label']) => React.ReactNode;
+  /** Counts the page works out itself, by item key. */
+  badges?: Record<string, number>;
 }
 
-const defaultRenderLabel = (item: NavItem): React.ReactNode =>
-  typeof item.label === 'string' ? item.label : item.label.defaultValue;
+/**
+ * A section's pages: the left sidebar, or the bottom bar on phones. Roles, hidden items, the
+ * pinned page and the order people drag the items into all come from useNavPreferences.
+ */
+const NavRail: React.FC<NavRailProps> = ({ surfaceKey, activeKey, onSelect, badges }) => {
+  const { surface, resolved, pin, unpin, isPinned, reorder } = useNavPreferences(surfaceKey);
+  const { groups } = resolved;
+  const { isMobile } = useResponsive();
+  const counts = useNavBadges(groups, badges);
 
-const defaultRenderGroupLabel = (label: NavItem['label']): React.ReactNode =>
-  typeof label === 'string' ? label : label.defaultValue;
-
-// The one template every left rail (Home, Planner, Reporting, Client Portal)
-// mounts for its item list — collapse, themed tooltip, pin-as-default, and
-// drag-to-reorder live here exactly once instead of once per page.
-const NavRail: React.FC<NavRailProps> = ({
-  resolved,
-  activeKey,
-  isDark,
-  onSelect,
-  isPinned,
-  onPin,
-  onUnpin,
-  onReorder,
-  onToggleCollapse,
-  renderLabel = defaultRenderLabel,
-  renderGroupLabel = defaultRenderGroupLabel,
-}) => {
-  const { groups, collapsed } = resolved;
-
-  const badgeValues = useAppSelector(state => {
-    const values: Record<string, number> = {};
-    for (const group of groups) {
-      for (const item of group.items) {
-        if (item.badgeSelector) values[item.key] = item.badgeSelector(state);
-      }
-    }
-    return values;
-  }, shallowEqual);
-
-  const groupKeyByItemKey = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const group of groups) {
-      for (const item of group.items) map.set(item.key, group.key);
-    }
-    return map;
-  }, [groups]);
+  const namespaces = surface.groups.flatMap(group =>
+    group.items.flatMap(item => (typeof item.label === 'string' ? [] : item.label.i18nNs))
+  );
+  const { t } = useTranslation(['navbar', ...new Set(namespaces)]);
+  const renderLabel = ({ label }: NavItem) =>
+    typeof label === 'string'
+      ? label
+      : t(label.i18nKey, { ns: label.i18nNs, defaultValue: label.defaultValue });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-
-    const activeGroupKey = groupKeyByItemKey.get(active.id as string);
-    const overGroupKey = groupKeyByItemKey.get(over.id as string);
-    // Different group (or an unrecognized drop target) — reject silently;
-    // not calling onReorder leaves the saved order untouched, so the item
-    // snaps back to its original position. Group keys are often '' (the
-    // default, ungrouped bucket used by every surface but Reporting), so
-    // this must check for a missing map entry specifically, not falsiness.
-    if (activeGroupKey === undefined || activeGroupKey !== overGroupKey) return;
-
-    const group = groups.find(g => g.key === activeGroupKey);
+    // An item dropped in another group goes back to where it was.
+    const group = groups.find(({ items }) => items.some(item => item.key === active.id));
     if (!group) return;
-
-    const orderedKeys = group.items.filter(item => !item.lockedOrder).map(item => item.key);
-    const oldIndex = orderedKeys.indexOf(active.id as string);
-    const newIndex = orderedKeys.indexOf(over.id as string);
-    if (oldIndex === -1 || newIndex === -1) return;
-
-    onReorder(activeGroupKey, arrayMove(orderedKeys, oldIndex, newIndex));
+    const order = group.items.filter(item => !item.lockedOrder).map(item => item.key);
+    const from = order.indexOf(String(active.id));
+    const to = order.indexOf(String(over.id));
+    if (from !== -1 && to !== -1) reorder(group.key, arrayMove(order, from, to));
   };
 
-  const handleTogglePin = (itemKey: string) => {
-    if (isPinned(itemKey)) onUnpin();
-    else onPin(itemKey);
-  };
-
-  // Spacing unit for the gap between items themselves.
-  const RAIL_ITEM_GAP = 12;
-  // Toggle-to-first-item gap is intentionally larger (~3x a single item's
-  // own vertical padding) so the collapse control reads as separate from
-  // the nav items below it, rather than the tight item-to-item rhythm.
-  const RAIL_TOGGLE_BOTTOM_GAP = 12;
+  if (isMobile) {
+    return (
+      <RailBottomNav
+        surfaceKey={surfaceKey}
+        resolved={resolved}
+        activeKey={activeKey}
+        onSelect={onSelect}
+        renderLabel={renderLabel}
+        badges={counts}
+      />
+    );
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ padding: `${RAIL_ITEM_GAP}px 8px ${RAIL_TOGGLE_BOTTOM_GAP}px`, display: 'flex', justifyContent: 'center' }}>
-        <button
-          onClick={onToggleCollapse}
-          title={collapsed ? 'Expand' : 'Collapse'}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            padding: 0,
-            fontSize: 17,
-            color: isDark ? 'rgba(255,255,255,.45)' : 'rgba(0,0,0,.45)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-        </button>
-      </div>
-
-      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
-        <div
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            overflowX: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: RAIL_ITEM_GAP,
-            paddingTop: RAIL_ITEM_GAP,
-          }}
-        >
-          {groups.map((group, groupIndex) => {
-            const sortableIds = group.items.filter(item => !item.lockedOrder).map(item => item.key);
-            return (
-              <React.Fragment key={group.key || `group-${groupIndex}`}>
-                {groupIndex > 0 && (
-                  <div style={{ margin: '6px auto', width: 'calc(100% - 16px)' }}>
-                    {!collapsed && group.label && (
-                      <div
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 600,
-                          letterSpacing: 0.4,
-                          textTransform: 'uppercase',
-                          color: isDark ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.35)',
-                          padding: '6px 4px 4px',
-                        }}
-                      >
-                        {renderGroupLabel(group.label)}
-                      </div>
-                    )}
-                    <div style={{ height: 1, background: isDark ? '#303030' : '#e8e8e8' }} />
-                  </div>
-                )}
-                <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-                  {group.items.map(item => (
-                    <NavRailItem
-                      key={item.key}
-                      item={item}
-                      label={renderLabel(item)}
-                      active={activeKey === item.key}
-                      collapsed={collapsed}
-                      isDark={isDark}
-                      isPinned={isPinned(item.key)}
-                      badgeValue={badgeValues[item.key]}
-                      draggable={!item.lockedOrder}
-                      onSelect={() => onSelect(item.key)}
-                      onTogglePin={() => handleTogglePin(item.key)}
-                    />
-                  ))}
-                </SortableContext>
-              </React.Fragment>
-            );
-          })}
-        </div>
+    <Sidebar title={t(TITLE_KEYS[surfaceKey], { ns: 'navbar' })}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        modifiers={[restrictToVerticalAxis]}
+        onDragEnd={handleDragEnd}
+      >
+        {groups.map(group => (
+          <SortableContext
+            key={group.key}
+            items={group.items.filter(item => !item.lockedOrder).map(item => item.key)}
+            strategy={verticalListSortingStrategy}
+          >
+            {group.items.map(item => (
+              <NavRailItem
+                key={item.key}
+                item={item}
+                icon={getNavItemIcon(surfaceKey, item)}
+                label={renderLabel(item)}
+                active={activeKey === item.key}
+                isPinned={isPinned(item.key)}
+                count={counts[item.key]}
+                onSelect={() => onSelect(item.key)}
+                onTogglePin={() => (isPinned(item.key) ? unpin() : pin(item.key))}
+              />
+            ))}
+          </SortableContext>
+        ))}
       </DndContext>
-    </div>
+    </Sidebar>
   );
 };
 

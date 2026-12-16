@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
+import { shallowEqual } from 'react-redux';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
-import { useResponsive } from '@/hooks/useResponsive';
 import { useAuthService } from '@/hooks/useAuth';
 import { selectCurrentProject } from '@/app/selectors';
 import { isSessionGuest } from '@/utils/guest-session';
@@ -11,20 +11,22 @@ import { resolveNavState } from './resolveNavState';
 import {
   applyNavPreview,
   clearPinnedDefault,
-  setCollapsed,
-  toggleCollapsed,
   setGroupOrder,
   setPinnedDefault,
 } from './navPreferences.slice';
 import type { SurfaceKey } from './nav-registry.types';
 
-// One hook, reused identically by every page that mounts a NavRail — wraps
+// One hook behind every section's NavRail — wraps
 // the registry + saved preferences + the debounce-free localStorage writes
 // behind the actions NavRail actually calls (spec §10's useNavPreferences).
 export function useNavPreferences(surfaceKey: SurfaceKey) {
   const dispatch = useAppDispatch();
-  const prefs = useAppSelector(state => state.navPreferencesReducer);
-  const { isDesktop } = useResponsive();
+  // Without the collapsed state: whole pages use this hook, and toggling the sidebar must not
+  // render them again.
+  const prefs = useAppSelector(
+    ({ navPreferencesReducer: { collapsed, collapsedIsUserSet, ...items } }) => items,
+    shallowEqual
+  );
   const surface = NAV_REGISTRY[surfaceKey];
   const authService = useAuthService();
   const session = authService.getCurrentSession();
@@ -73,8 +75,6 @@ export function useNavPreferences(surfaceKey: SurfaceKey) {
     return { ...effective, activeDefaultKey: saved.activeDefaultKey };
   }, [surface, surfaceKey, prefs, isGuestUser, isOwnerOrAdmin, isTeamLead]);
 
-  const toggleCollapsedHandler = useCallback(() => dispatch(toggleCollapsed()), [dispatch]);
-
   const pin = useCallback(
     (itemKey: string) => dispatch(setPinnedDefault({ surfaceKey, itemKey })),
     [dispatch, surfaceKey]
@@ -92,5 +92,5 @@ export function useNavPreferences(surfaceKey: SurfaceKey) {
     [prefs, surfaceKey]
   );
 
-  return { surface, resolved, allItems, hiddenKeys, toggleCollapsed: toggleCollapsedHandler, pin, unpin, isPinned, reorder };
+  return { surface, resolved, allItems, hiddenKeys, pin, unpin, isPinned, reorder };
 }

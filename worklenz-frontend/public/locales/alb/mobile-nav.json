@@ -4,6 +4,10 @@
   "more": "Më shumë",
   "close": "Mbyll",
   "soon": "Së shpejti",
+  "expandSidebar": "Zgjero shiritin anësor",
+  "collapseSidebar": "Palos shiritin anësor",
+  "pinDefault": "Hape këtë faqe të parën",
+  "unpinDefault": "Mos e hap më këtë faqe të parën",
   "short": {
     "inbox": "Mesazhet",
     "timeEntries": "Koha"

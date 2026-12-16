@@ -1,5 +1,5 @@
 import type { NavGroup, NavSurface, ResolvedNavState } from './nav-registry.types';
-import type { NavPreferencesState } from './navPreferences.slice';
+import type { NavItemPreferences } from './navPreferences.slice';
 
 // Merges a static registry entry with a user's saved preferences. Per build
 // spec §8/§11: saved order/pins are overrides only — a stale key (removed
@@ -7,7 +7,7 @@ import type { NavPreferencesState } from './navPreferences.slice';
 // item with no saved order entry is appended at the end of its group.
 export function resolveNavState(
   surface: NavSurface,
-  prefs: NavPreferencesState,
+  prefs: NavItemPreferences,
   isGuestUser?: boolean,
   isOwnerOrAdmin?: boolean,
   // The customize dialog lists hidden items too, so it can show them again.
@@ -69,6 +69,5 @@ export function resolveNavState(
   return {
     groups: shownGroups,
     activeDefaultKey: pinnedStillExists ? (pinned as string) : fallbackKey,
-    collapsed: prefs.collapsed,
   };
 }

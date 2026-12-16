@@ -264,7 +264,7 @@ export const CLIENT_PORTAL_NAV_SURFACE: NavSurface = {
           label: {
             i18nNs: 'client-portal-common',
             i18nKey: 'changeRequests',
-            defaultValue: 'Change Req.',
+            defaultValue: 'Change Requests',
           },
           icon: <SwapOutlined />,
           badgeSelector: portalCount(counts => counts.review_change_requests),
@@ -299,7 +299,7 @@ export const CLIENT_PORTAL_NAV_SURFACE: NavSurface = {
           label: {
             i18nNs: 'client-portal-common',
             i18nKey: 'settings',
-            defaultValue: 'Portal\nSettings',
+            defaultValue: 'Portal Settings',
           },
           icon: <SettingOutlined />,
         },

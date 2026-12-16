@@ -4,6 +4,10 @@
   "more": "Mehr",
   "close": "Schließen",
   "soon": "Bald",
+  "expandSidebar": "Seitenleiste erweitern",
+  "collapseSidebar": "Seitenleiste einklappen",
+  "pinDefault": "Diese Seite zuerst öffnen",
+  "unpinDefault": "Diese Seite nicht mehr zuerst öffnen",
   "short": {
     "inbox": "Posteingang",
     "timeEntries": "Zeiten"

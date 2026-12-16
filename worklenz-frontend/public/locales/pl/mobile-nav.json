@@ -4,6 +4,10 @@
   "more": "Więcej",
   "close": "Zamknij",
   "soon": "Wkrótce",
+  "expandSidebar": "Rozwiń pasek boczny",
+  "collapseSidebar": "Zwiń pasek boczny",
+  "pinDefault": "Otwieraj tę stronę jako pierwszą",
+  "unpinDefault": "Nie otwieraj już tej strony jako pierwszej",
   "short": {
     "inbox": "Skrzynka",
     "timeEntries": "Czas"

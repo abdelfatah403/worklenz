@@ -39,7 +39,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import type { SurfaceKey } from '@/features/navigation/nav-registry.types';
+import type { NavItem, SurfaceKey } from '@/features/navigation/nav-registry.types';
 
 interface MobileNavConfig {
   /** Most important first. The first four this user can see go on the bar, the rest are stand-ins
@@ -145,6 +145,12 @@ export const MOBILE_NAV_CONFIG: Record<Exclude<SurfaceKey, 'reporting'>, MobileN
     rank: ['overview', 'export'],
     icons: { overview: LayoutDashboard, export: Download },
   },
+};
+
+/** An item's icon, the same on the sidebar, the phone bar and the Customize dialog. */
+export const getNavItemIcon = (surfaceKey: Exclude<SurfaceKey, 'reporting'>, item: NavItem) => {
+  const Icon = MOBILE_NAV_CONFIG[surfaceKey].icons[item.key];
+  return Icon ? <Icon /> : item.icon;
 };
 
 export const ANALYTICS_REPORTS_RANK = [

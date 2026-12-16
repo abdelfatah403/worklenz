@@ -1,7 +1,3 @@
-// Matches Asana's left mode-switcher rail width.
-export const NAV_RAIL_EXPANDED_WIDTH = 64;
-export const NAV_RAIL_COLLAPSED_WIDTH = 56;
-
 // Shared panel background for every left-rail host (Home, Planner, Reporting,
 // Client Portal) and the shared header above them — must stay identical
 // across all of them so the header and rail read as one seamless panel

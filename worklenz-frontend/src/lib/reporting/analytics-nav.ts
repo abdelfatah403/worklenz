@@ -1,18 +1,3 @@
-import React, { type ReactNode } from 'react';
-import {
-  AppstoreOutlined,
-  HeartOutlined,
-  CheckSquareOutlined,
-  FlagOutlined,
-  DashboardOutlined,
-  ClockCircleOutlined,
-  DollarOutlined,
-  RiseOutlined,
-  FundOutlined,
-  FieldTimeOutlined,
-  SafetyCertificateOutlined,
-} from '@/shared/antd-imports';
-
 export const ANALYTICS_BASE_PATH = '/worklenz/reporting/analytics';
 
 export interface AnalyticsNavItem {
@@ -48,7 +33,7 @@ export interface AnalyticsNavGroup {
   items: AnalyticsNavItem[];
 }
 
-/** Prototype-matching sidebar structure (not NavRail). */
+/** The sidebar's items. */
 export const ANALYTICS_NAV: {
   allReports: AnalyticsNavItem;
   groups: AnalyticsNavGroup[];
@@ -180,24 +165,6 @@ export const ANALYTICS_NAV: {
       ],
     },
   ],
-};
-
-export const getAnalyticsNavIcon = (key: string): ReactNode => {
-  const map: Record<string, ReactNode> = {
-    'all-reports': React.createElement(AppstoreOutlined),
-    'project-health': React.createElement(HeartOutlined),
-    'planned-vs-actual-tasks': React.createElement(CheckSquareOutlined),
-    'planned-vs-actual-milestones': React.createElement(FlagOutlined),
-    utilization: React.createElement(DashboardOutlined),
-    'time-report': React.createElement(ClockCircleOutlined),
-    'budget-tracking': React.createElement(DollarOutlined),
-    velocity: React.createElement(RiseOutlined),
-    'cumulative-flow': React.createElement(FundOutlined),
-    'time-in-status': React.createElement(FieldTimeOutlined),
-    sla: React.createElement(SafetyCertificateOutlined),
-    'client-dashboard': React.createElement(AppstoreOutlined),
-  };
-  return map[key] ?? React.createElement(AppstoreOutlined);
 };
 
 export const analyticsPath = (segment = ''): string =>

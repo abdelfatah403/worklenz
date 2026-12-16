@@ -4,6 +4,10 @@
   "more": "Altro",
   "close": "Chiudi",
   "soon": "Presto",
+  "expandSidebar": "Espandi barra laterale",
+  "collapseSidebar": "Comprimi barra laterale",
+  "pinDefault": "Apri prima questa pagina",
+  "unpinDefault": "Non aprire più prima questa pagina",
   "short": {
     "inbox": "Posta",
     "timeEntries": "Tempo"

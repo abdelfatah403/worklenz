@@ -78,7 +78,11 @@ const CustomizeRowView: React.FC<CustomizeRowViewProps> = ({
     >
       {dragHandle ?? <span style={{ width: HANDLE_SLOT_WIDTH, flexShrink: 0 }} aria-hidden />}
       {icon && (
-        <span aria-hidden style={{ display: 'flex', color: token.colorTextSecondary }}>
+        <span
+          aria-hidden
+          className="[&>svg]:size-4"
+          style={{ display: 'flex', color: token.colorTextSecondary }}
+        >
           {icon}
         </span>
       )}

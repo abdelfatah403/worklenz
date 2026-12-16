@@ -4,6 +4,10 @@
   "more": "更多",
   "close": "关闭",
   "soon": "即将推出",
+  "expandSidebar": "展开侧边栏",
+  "collapseSidebar": "折叠侧边栏",
+  "pinDefault": "优先打开此页面",
+  "unpinDefault": "不再优先打开此页面",
   "short": {
     "inbox": "收件箱",
     "timeEntries": "工时"

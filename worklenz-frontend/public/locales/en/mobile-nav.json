@@ -4,6 +4,10 @@
   "more": "More",
   "close": "Close",
   "soon": "Soon",
+  "expandSidebar": "Expand sidebar",
+  "collapseSidebar": "Collapse sidebar",
+  "pinDefault": "Open this page first",
+  "unpinDefault": "Stop opening this page first",
   "short": {
     "inbox": "Inbox",
     "timeEntries": "Time"

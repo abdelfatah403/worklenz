@@ -21,8 +21,5 @@
   "modeSwitchTo": "Przełącz na {{mode}}",
   "modeAdvanced": "Zaawansowane",
   "modeClassic": "Klasyczne",
-  "reportsTitle": "Raporty",
-  "expandSidebar": "Rozwiń pasek boczny",
-  "collapseSidebar": "Zwiń pasek boczny",
-  "classicNavAria": "Nawigacja klasycznych raportów"
+  "reportsTitle": "Raporty"
 }

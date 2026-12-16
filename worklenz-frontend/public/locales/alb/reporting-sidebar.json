@@ -21,8 +21,5 @@
   "modeSwitchTo": "Kalo te {{mode}}",
   "modeAdvanced": "I avancuar",
   "modeClassic": "Klasik",
-  "reportsTitle": "Raportet",
-  "expandSidebar": "Zgjero shiritin anësor",
-  "collapseSidebar": "Palos shiritin anësor",
-  "classicNavAria": "Navigimi i raporteve klasike"
+  "reportsTitle": "Raportet"
 }

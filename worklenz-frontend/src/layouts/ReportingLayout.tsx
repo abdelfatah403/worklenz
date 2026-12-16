@@ -8,19 +8,22 @@ import { reportingApiService } from '@/api/reporting/reporting.api.service';
 import { setCurrentOrganization } from '@/features/reporting/reporting.slice';
 import { fetchOrganizationDetails } from '@/features/admin-center/admin-center.slice';
 import GlobalUpgradeModal from '@/components/upgrade/GlobalUpgradeModal';
+import {
+  NAV_RAIL_BG_DARK,
+  NAV_RAIL_BG_LIGHT,
+  NAV_RAIL_DIVIDER_DARK,
+  NAV_RAIL_DIVIDER_LIGHT,
+} from '@/components/nav-rail/nav-rail-constants';
 import '@/components/nav-rail/section-shell.css';
 import logger from '@/utils/errorLogger';
 
-/**
- * Classic reporting layout — list-style sidebar matching analytics reporting chrome.
- * Other app surfaces (Home, Planner, etc.) keep using NavRail unchanged.
- */
+/** Layout of the classic reports. */
 const ReportingLayout = () => {
   const dispatch = useAppDispatch();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const isDark = themeMode === 'dark';
-  const shellBg = isDark ? '#141414' : '#f5f5f5';
-  const borderColor = isDark ? '#303030' : '#f0f0f0';
+  const shellBg = isDark ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT;
+  const borderColor = isDark ? NAV_RAIL_DIVIDER_DARK : NAV_RAIL_DIVIDER_LIGHT;
   const contentBg = isDark ? '#1f1f1f' : '#ffffff';
 
   const fetchCurrentOrganization = async () => {
