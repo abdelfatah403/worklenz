@@ -1,12 +1,11 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Crown, Ellipsis, X } from 'lucide-react';
-import { Drawer, theme } from '@/shared/antd-imports';
-import { useAppSelector } from '@/hooks/useAppSelector';
-import { NAV_RAIL_BG_DARK, NAV_RAIL_BG_LIGHT } from '@/components/nav-rail/nav-rail-constants';
+import { Crown, Ellipsis } from 'lucide-react';
 import type { MobileNavItem } from './mobile-nav.types';
 import { isWorthShowing, splitNavItems } from './splitNavItems';
+import MobileSheet from './MobileSheet';
+import { useMobileNavVars } from './useMobileNavVars';
 import { useIsMobileNavHeld, useKeyboardOpen } from './mobileNavVisibility';
 import './mobile-nav.css';
 
@@ -37,8 +36,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   sheetExtra,
 }) => {
   const { t } = useTranslation('mobile-nav');
-  const { token } = theme.useToken();
-  const isDark = useAppSelector(state => state.themeReducer.mode) === 'dark';
+  const vars = useMobileNavVars();
   const [moreOpen, setMoreOpen] = useState(false);
   const held = useIsMobileNavHeld();
   const keyboardOpen = useKeyboardOpen();
@@ -64,16 +62,6 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       root.style.removeProperty('--safe-bottom');
     };
   }, [keyboardOpen]);
-
-  const vars = {
-    '--mobile-nav-bg': isDark ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT,
-    '--mobile-nav-line': token.colorBorderSecondary,
-    '--mobile-nav-text': token.colorText,
-    '--mobile-nav-muted': token.colorTextSecondary,
-    '--mobile-nav-active': token.colorPrimary,
-    '--mobile-nav-press': token.colorFillSecondary,
-    '--mobile-nav-badge': token.colorError,
-  } as React.CSSProperties;
 
   const isMoreActive = more.some(item => item.key === activeKey);
   const hasMoreBadge = more.some(item => !!item.badge);
@@ -129,52 +117,35 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           document.body
         )}
 
-      <Drawer
+      <MobileSheet
         open={moreOpen && visible}
-        placement="bottom"
-        height="auto"
-        closable={false}
-        rootClassName="mobile-nav-sheet"
-        styles={{ body: { padding: 0 } }}
+        title={t('more', { defaultValue: 'More' })}
         onClose={() => setMoreOpen(false)}
       >
-        <div style={vars}>
-          <div className="mobile-nav-sheet__header">
-            <h2>{t('more', { defaultValue: 'More' })}</h2>
-            <button
-              type="button"
-              className="mobile-nav-sheet__close"
-              aria-label={t('close', { defaultValue: 'Close' })}
-              onClick={() => setMoreOpen(false)}
-            >
-              <X size={20} />
-            </button>
-          </div>
-          {sheetExtra}
-          {more.map((item, index) => {
-            const active = item.key === activeKey;
-            const startsGroup = !!item.group && item.group !== more[index - 1]?.group;
-            return (
-              <React.Fragment key={item.key}>
-                {startsGroup && <h3 className="mobile-nav-sheet__group">{item.group}</h3>}
-                <button
-                  type="button"
-                  className={`mobile-nav-sheet__row${active ? ' is-active' : ''}`}
-                  aria-current={active ? 'page' : undefined}
-                  disabled={item.disabled}
-                  onClick={() => selectFromSheet(item.key)}
-                >
-                  {item.icon}
-                  <span className="mobile-nav-sheet__label">{item.label}</span>
-                  {item.tag && <span className="mobile-nav-sheet__tag">{item.tag}</span>}
-                  {item.locked && <Crown className="mobile-nav-sheet__crown" />}
-                  <Badge count={item.badge} />
-                </button>
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </Drawer>
+        {sheetExtra}
+        {more.map((item, index) => {
+          const active = item.key === activeKey;
+          const startsGroup = !!item.group && item.group !== more[index - 1]?.group;
+          return (
+            <React.Fragment key={item.key}>
+              {startsGroup && <h3 className="mobile-nav-sheet__group">{item.group}</h3>}
+              <button
+                type="button"
+                className={`mobile-nav-sheet__row${active ? ' is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                disabled={item.disabled}
+                onClick={() => selectFromSheet(item.key)}
+              >
+                {item.icon}
+                <span className="mobile-nav-sheet__label">{item.label}</span>
+                {item.tag && <span className="mobile-nav-sheet__tag">{item.tag}</span>}
+                {item.locked && <Crown className="mobile-nav-sheet__crown" />}
+                <Badge count={item.badge} />
+              </button>
+            </React.Fragment>
+          );
+        })}
+      </MobileSheet>
     </>
   );
 };

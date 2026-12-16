@@ -1,0 +1,138 @@
+/* Phone header: the buttons to the right of the logo, each a 44px target */
+.mobile-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  line-height: normal;
+}
+
+.mobile-header .navbar-icon-hover,
+.mobile-header__new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--mobile-nav-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-header .navbar-icon-hover svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+
+.mobile-header .navbar-icon-hover .ant-badge {
+  color: inherit;
+}
+
+.mobile-header__new span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: #fff;
+  background: var(--mobile-nav-active);
+  border-radius: 10px;
+}
+
+.mobile-header button:focus-visible,
+.mobile-menu__team:focus-visible {
+  outline: 2px solid var(--mobile-nav-active);
+  outline-offset: -2px;
+}
+
+/* ── Menu from the right ── */
+.mobile-menu__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--mobile-nav-text);
+}
+
+.mobile-menu__top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px 10px 10px;
+}
+
+.mobile-menu__team {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 10px;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 1px solid var(--mobile-nav-line);
+  border-radius: 10px;
+}
+
+button.mobile-menu__team {
+  cursor: pointer;
+}
+
+.mobile-menu__team > svg {
+  flex: none;
+  color: var(--mobile-nav-muted);
+}
+
+.mobile-menu__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mobile-menu__scroll hr {
+  margin: 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--mobile-nav-line);
+}
+
+.mobile-menu__scroll .mobile-nav-sheet__row {
+  min-height: 46px;
+}
+
+.mobile-menu__scroll .mobile-nav-sheet__row.is-active {
+  /* Nudged towards the text color: plain primary is too faint on the dark tint */
+  color: color-mix(in srgb, var(--mobile-nav-active) 75%, var(--mobile-nav-text));
+  background: color-mix(in srgb, var(--mobile-nav-active) 11%, transparent);
+}
+
+.mobile-menu__trial {
+  display: flex;
+  padding: 0 12px 8px;
+}
+
+/* Not on a trial: the badge renders nothing */
+.mobile-menu__trial:empty {
+  display: none;
+}
+
+.mobile-menu__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px 10px 20px;
+  border-top: 1px solid var(--mobile-nav-line);
+}
+
+/* Narrow phones: keeps a wide custom logo and the buttons on one line */
+@media (max-width: 350px) {
+  .mobile-header .navbar-icon-hover,
+  .mobile-header__new {
+    width: 40px;
+  }
+}

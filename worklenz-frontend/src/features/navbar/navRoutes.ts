@@ -15,7 +15,7 @@ export type NavRoutesType = {
   guestExcluded?: boolean; // Hide for guest-only users
 };
 
-// Shared by desktop (navbar.tsx) and mobile (MobileMenuButton.tsx) so both
+// Shared by desktop (navbar.tsx) and mobile (MobileMenu.tsx) so both
 // surfaces gate the exact same routes for free-plan users instead of each
 // re-deriving the rule independently.
 export const isRouteGatedForFreePlan = (route: NavRoutesType, isFreePlan: boolean): boolean =>

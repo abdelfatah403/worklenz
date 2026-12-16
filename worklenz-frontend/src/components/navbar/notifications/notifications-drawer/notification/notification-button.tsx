@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { BellOutlined } from '@/shared/antd-imports';
 import { Badge, Tooltip } from '@/shared/antd-imports';
 import { toggleDrawer } from '@features/navbar/notificationSlice';
@@ -7,7 +8,11 @@ import { useAppSelector } from '@/hooks/useAppSelector';
 import { useTooltipTheme } from '@/hooks/useTooltipTheme';
 import '@/features/navbar/navbar-icon-hover.css';
 
-const NotificationButton = () => {
+const NotificationButton = ({
+  icon = <BellOutlined style={{ fontSize: 20 }} />,
+}: {
+  icon?: ReactNode;
+}) => {
   const dispatch = useAppDispatch();
   const { unreadNotificationsCount } = useAppSelector(state => state.notificationReducer);
   const { t } = useTranslation('navbar');
@@ -19,13 +24,15 @@ const NotificationButton = () => {
 
   return (
     <Tooltip title={t('notificationTooltip')} trigger={'hover'} {...tooltipProps}>
-      <button className="navbar-icon-hover" onClick={() => dispatch(toggleDrawer())}>
+      <button
+        className="navbar-icon-hover"
+        aria-label={t('notificationTooltip')}
+        onClick={() => dispatch(toggleDrawer())}
+      >
         {hasUnreadNotifications() ? (
-          <Badge count={unreadNotificationsCount}>
-            <BellOutlined style={{ fontSize: 20 }} />
-          </Badge>
+          <Badge count={unreadNotificationsCount}>{icon}</Badge>
         ) : (
-          <BellOutlined style={{ fontSize: 20 }} />
+          icon
         )}
       </button>
     </Tooltip>

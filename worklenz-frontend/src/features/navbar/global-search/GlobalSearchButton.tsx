@@ -41,7 +41,15 @@ const TYPE_ICON: Record<ResultType, React.ReactNode> = {
   Task: <CheckCircleOutlined />,
 };
 
-const GlobalSearchButton: React.FC = () => {
+interface GlobalSearchButtonProps {
+  icon?: React.ReactNode;
+  /** Desktop: looks like a search field, and Ctrl+K opens it too. */
+  asField?: boolean;
+}
+
+const IS_MAC = /Mac/i.test(navigator.platform);
+
+const GlobalSearchButton: React.FC<GlobalSearchButtonProps> = ({ icon, asField = false }) => {
   const navigate = useNavigate();
   const { token } = useToken();
   const { t } = useTranslation('navbar');
@@ -54,6 +62,20 @@ const GlobalSearchButton: React.FC = () => {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
   const inputRef = useRef<InputRef>(null);
+
+  useEffect(() => {
+    if (!asField) return;
+    const openOnShortcut = (event: KeyboardEvent) => {
+      if (!(IS_MAC ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== 'k' || event.defaultPrevented) return;
+      // Text editors use it to add a link.
+      if (event.target instanceof HTMLElement && event.target.isContentEditable) return;
+      event.preventDefault();
+      setOpen(true);
+    };
+    document.addEventListener('keydown', openOnShortcut);
+    return () => document.removeEventListener('keydown', openOnShortcut);
+  }, [asField]);
 
   const runSearch = async (q: string) => {
     const requestId = ++requestIdRef.current;
@@ -156,8 +178,18 @@ const GlobalSearchButton: React.FC = () => {
   return (
     <>
       <Tooltip title={t('searchAnything', { defaultValue: 'Search anything' })} {...tooltipProps}>
-        <button className="navbar-icon-hover" onClick={() => setOpen(true)}>
-          <SearchOutlined style={{ fontSize: 20 }} />
+        <button
+          className={asField ? 'header-search' : 'navbar-icon-hover'}
+          aria-label={t('searchAnything', { defaultValue: 'Search anything' })}
+          onClick={() => setOpen(true)}
+        >
+          {icon ?? <SearchOutlined style={{ fontSize: 20 }} />}
+          {asField && (
+            <>
+              <span>{t('searchAnything', { defaultValue: 'Search anything' })}</span>
+              <kbd>{IS_MAC ? '⌘ K' : 'Ctrl K'}</kbd>
+            </>
+          )}
         </button>
       </Tooltip>
 

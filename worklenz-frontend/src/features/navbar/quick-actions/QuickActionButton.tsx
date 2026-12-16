@@ -1,16 +1,17 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-  PlusOutlined,
-  UserOutlined,
-  ProjectOutlined,
-  CheckSquareOutlined,
-  DollarOutlined,
-  ClockCircleOutlined,
-  UserAddOutlined,
-  UsergroupAddOutlined,
-  CalendarOutlined,
-} from '@ant-design/icons';
-import { theme } from '@/shared/antd-imports';
+  Building2,
+  CalendarOff,
+  Clock,
+  FolderKanban,
+  Plus,
+  ReceiptText,
+  SquareCheckBig,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import MobileSheet from '@/components/mobile-nav/MobileSheet';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAuthService } from '@/hooks/useAuth';
 import { useOrganizationPermission } from '@/hooks/useOrganizationPermission';
@@ -34,26 +35,38 @@ import {
 } from '@/features/task-drawer/task-drawer.slice';
 import { setProjectId } from '@/features/project/project.slice';
 import useIsProjectManager from '@/hooks/useIsProjectManager';
+import '../header.css';
+
+const ICONS: Record<string, LucideIcon> = {
+  'new-task': SquareCheckBig,
+  'log-time': Clock,
+  'mark-time-off': CalendarOff,
+  'new-project': FolderKanban,
+  'new-client': Building2,
+  'add-expense': ReceiptText,
+  'add-guest': Users,
+  'invite-member': UserPlus,
+};
 
 interface QuickActionItem {
   key: string;
   label: string;
-  icon: React.ReactNode;
   disabled?: boolean;
 }
-
-const { useToken } = theme;
 
 interface QuickActionButtonProps {
   canInviteMembers?: boolean;
   isInviteRestricted?: boolean;
   isGuest?: boolean;
+  /** Phones: a plain plus button whose actions slide up from the bottom. */
+  asSheet?: boolean;
 }
 
 const QuickActionButton: React.FC<QuickActionButtonProps> = ({
   canInviteMembers = false,
   isInviteRestricted = false,
   isGuest = false,
+  asSheet = false,
 }) => {
   const { t } = useTranslation('navbar');
   const dispatch = useAppDispatch();
@@ -64,7 +77,6 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
     ORGANIZATION_PERMISSIONS.CREATE_PROJECTS
   );
   const isProjectManager = useIsProjectManager();
-  const { token } = useToken();
 
   const [open, setOpen] = useState(false);
   const [logTimeOpen, setLogTimeOpen] = useState(false);
@@ -77,6 +89,7 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (asSheet) return; // the sheet closes itself, and isn't inside `ref`
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
@@ -84,22 +97,22 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
     };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
-  }, []);
+  }, [asSheet]);
 
   const ALL_ITEMS = useMemo<QuickActionItem[]>(() => [
-    { key: 'new-task',      label: t('quickActions.task', { defaultValue: 'New Task' }),        icon: <CheckSquareOutlined /> },
-    { key: 'log-time',      label: t('quickActions.logTime', { defaultValue: 'Log Time' }),    icon: <ClockCircleOutlined /> },
-    { key: 'mark-time-off', label: t('quickActions.markTimeOff', { defaultValue: 'Mark Time Off' }), icon: <CalendarOutlined /> },
-    { key: 'new-project',   label: t('quickActions.project', { defaultValue: 'New Project' }),     icon: <ProjectOutlined /> },
-    { key: 'new-client',    label: t('quickActions.client', { defaultValue: 'New Client' }),      icon: <UserOutlined /> },
-    { key: 'add-expense',   label: t('quickActions.addExpense', { defaultValue: 'Add Expense' }), icon: <DollarOutlined /> },
-    { key: 'add-guest',     label: t('quickActions.addGuest', { defaultValue: 'Add Guest' }), icon: <UsergroupAddOutlined /> },
+    { key: 'new-task',      label: t('quickActions.task', { defaultValue: 'New Task' }) },
+    { key: 'log-time',      label: t('quickActions.logTime', { defaultValue: 'Log Time' }) },
+    { key: 'mark-time-off', label: t('quickActions.markTimeOff', { defaultValue: 'Mark Time Off' }) },
+    { key: 'new-project',   label: t('quickActions.project', { defaultValue: 'New Project' }) },
+    { key: 'new-client',    label: t('quickActions.client', { defaultValue: 'New Client' }) },
+    { key: 'add-expense',   label: t('quickActions.addExpense', { defaultValue: 'Add Expense' }) },
+    { key: 'add-guest',     label: t('quickActions.addGuest', { defaultValue: 'Add Guest' }) },
   ], [t]);
 
   const MEMBER_ITEMS = useMemo<QuickActionItem[]>(() => [
-    { key: 'new-task',      label: t('quickActions.task', { defaultValue: 'New Task' }),    icon: <CheckSquareOutlined /> },
-    { key: 'log-time',      label: t('quickActions.logTime', { defaultValue: 'Log Time' }), icon: <ClockCircleOutlined /> },
-    { key: 'mark-time-off', label: t('quickActions.markTimeOff', { defaultValue: 'Mark Time Off' }), icon: <CalendarOutlined /> },
+    { key: 'new-task',      label: t('quickActions.task', { defaultValue: 'New Task' }) },
+    { key: 'log-time',      label: t('quickActions.logTime', { defaultValue: 'Log Time' }) },
+    { key: 'mark-time-off', label: t('quickActions.markTimeOff', { defaultValue: 'Mark Time Off' }) },
   ], [t]);
 
   const PM_ITEMS = useMemo<QuickActionItem[]>(
@@ -108,7 +121,6 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
       {
         key: 'add-guest',
         label: t('quickActions.addGuest', { defaultValue: 'Add Guest' }),
-        icon: <UsergroupAddOutlined />,
       },
     ],
     [MEMBER_ITEMS, t]
@@ -168,126 +180,83 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
           {
             key: 'new-project',
             label: t('quickActions.project', { defaultValue: 'New Project' }),
-            icon: <ProjectOutlined />,
           },
         ]
       : baseItems;
-  const allItems = canInviteMembers
+  const allItems: QuickActionItem[] = canInviteMembers
     ? [
         ...items,
         {
           key: 'invite-member',
           label: t('quickActions.inviteMember', { defaultValue: 'Invite Member' }),
-          icon: <UserAddOutlined />,
           disabled: isInviteRestricted,
         },
       ]
     : items;
 
+  const newLabel = t('quickActions.new', { defaultValue: 'New' });
+
+  const row = (item: QuickActionItem, className: string, labelClassName: string) => {
+    const Icon = ICONS[item.key];
+    return (
+      <button
+        key={item.key}
+        type="button"
+        className={className}
+        disabled={item.disabled}
+        onClick={() => handleAction(item.key)}
+      >
+        <Icon />
+        <span className={labelClassName}>{item.label}</span>
+      </button>
+    );
+  };
+
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button
-        onClick={() => setOpen(v => !v)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          height: 34,
-          padding: '4px 16px 4px 4px',
-          borderRadius: 17,
-          cursor: 'pointer',
-          border: `1px solid ${token.colorBorderSecondary}`,
-          background: 'transparent',
-          fontSize: 13.5,
-          fontWeight: 500,
-          color: token.colorText,
-          transition: 'background .15s',
-        }}
-        onMouseEnter={e => {
-          const el = e.currentTarget as HTMLButtonElement;
-          el.style.background = token.colorFillTertiary;
-          el.style.color = '#1677ff';
-        }}
-        onMouseLeave={e => {
-          const el = e.currentTarget as HTMLButtonElement;
-          el.style.background = 'transparent';
-          el.style.color = token.colorText;
-        }}
-      >
-        <span
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 26,
-            height: 26,
-            borderRadius: '50%',
-            background: token.colorPrimary,
-            flexShrink: 0,
-          }}
-        >
-          <PlusOutlined style={{ fontSize: 12, color: token.colorWhite ?? '#fff' }} />
-        </span>
-        {t('quickActions.new', { defaultValue: 'New' })}
-      </button>
-
-      {open && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            right: 0,
-            background: token.colorBgElevated,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: 8,
-            boxShadow: token.boxShadowSecondary,
-            minWidth: 180,
-            zIndex: 9999,
-            padding: 4,
-            lineHeight: 'normal',
-          }}
-        >
-          {allItems.map((item, index) => (
-            <div
-              key={item.key}
-              onClick={() => !item.disabled && handleAction(item.key)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 12px',
-                lineHeight: '20px',
-                cursor: item.disabled ? 'not-allowed' : 'pointer',
-                fontSize: 13,
-                borderRadius: 5,
-                transition: 'background .1s',
-                whiteSpace: 'nowrap',
-                color: item.disabled ? token.colorTextDisabled : token.colorText,
-                marginTop: item.key === 'invite-member' ? 4 : 0,
-                borderTop:
-                  item.key === 'invite-member' ? `1px solid ${token.colorBorderSecondary}` : 'none',
-                paddingTop: item.key === 'invite-member' ? 10 : 6,
-              }}
-              onMouseEnter={e =>
-                !item.disabled &&
-                ((e.currentTarget as HTMLDivElement).style.background = token.colorFillTertiary)
-              }
-              onMouseLeave={e => ((e.currentTarget as HTMLDivElement).style.background = 'transparent')}
-            >
-              <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  fontSize: 14,
-                  color: item.disabled ? token.colorTextDisabled : token.colorTextSecondary,
-                }}
-              >
-                {item.icon}
-              </span>
-               {t(item.label)}
+      {asSheet ? (
+        <>
+          <button
+            type="button"
+            className="mobile-header__new"
+            aria-label={newLabel}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
+            <span>
+              <Plus size={19} strokeWidth={2.4} />
+            </span>
+          </button>
+          <MobileSheet open={open} title={newLabel} onClose={() => setOpen(false)}>
+            {allItems.map(item =>
+              row(item, 'mobile-nav-sheet__row', 'mobile-nav-sheet__label')
+            )}
+          </MobileSheet>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="header-new"
+            aria-label={newLabel}
+            aria-expanded={open}
+            onClick={() => setOpen(value => !value)}
+          >
+            <Plus size={17} strokeWidth={2.4} />
+            <span>{newLabel}</span>
+          </button>
+          {open && (
+            <div className="header-menu header-menu--new">
+              {allItems.map(item => (
+                <React.Fragment key={item.key}>
+                  {item.key === 'invite-member' && <hr />}
+                  {row(item, 'header-menu__row', 'header-menu__label')}
+                </React.Fragment>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       <LogTimeModal

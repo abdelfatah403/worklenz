@@ -1,12 +1,13 @@
 import { useEffect, useState, useMemo, useCallback, memo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Col, ConfigProvider, Flex, Menu, Tooltip } from '@/shared/antd-imports';
+import { Col, ConfigProvider, Flex, Menu, Tooltip, theme } from '@/shared/antd-imports';
 import { CrownOutlined } from '@ant-design/icons';
+import { Bell, Search } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 import InviteTeamMembers from '../../components/common/invite-team-members/InviteTeamMembers';
-import MobileMenuButton from './mobile-menu/MobileMenuButton';
+import MobileHeader from './mobile-header/MobileHeader';
 import NavbarLogo from './NavbarLogo';
 import NotificationButton from '../../components/navbar/notifications/notifications-drawer/notification/notification-button';
 import ProfileButton from './user-profile/ProfileButton';
@@ -27,7 +28,6 @@ import logger from '@/utils/errorLogger';
 import TimerButton from './timers/TimerButton';
 import QuickActionButton from './quick-actions/QuickActionButton';
 import GlobalSearchButton from './global-search/GlobalSearchButton';
-import WhatsNewTag from '@/components/whats-new/WhatsNewTag';
 import WhatsNewModal from '@/components/whats-new/WhatsNewModal';
 import WhatsNewReleaseViewerModal from '@/components/whats-new/WhatsNewReleaseViewerModal';
 import { fetchCurrentRelease } from '@/features/whats-new/whatsNewSlice';
@@ -45,6 +45,8 @@ import { ConnectionStatusIndicator } from '@/components/connection-status/Connec
 import { getSessionRoleName } from '@/utils/role-permissions.utils';
 import { isSessionGuest } from '@/utils/guest-session';
 import { useOrganizationPermissions } from '@/hooks/useOrganizationPermission';
+import { useMobileNavVars } from '@/components/mobile-nav/useMobileNavVars';
+import './header.css';
 
 const Navbar = () => {
   const dispatch = useAppDispatch();
@@ -52,9 +54,12 @@ const Navbar = () => {
   const [daysUntilExpiry, setDaysUntilExpiry] = useState<number | null>(null);
 
   const location = useLocation();
-  const { isDesktop, isMobile, isTablet } = useResponsive();
+  const { isDesktop, isMobile } = useResponsive();
   const { t } = useTranslation('navbar');
   const { t: tCommon } = useTranslation('common');
+  const { token } = theme.useToken();
+  const isDark = useAppSelector((state: RootState) => state.themeReducer.mode) === 'dark';
+  const vars = useMobileNavVars();
 
   // Get auth service and memoize derived values
   const authService = useAuthService();
@@ -72,7 +77,6 @@ const Navbar = () => {
 
   const { setIdentity } = useMixpanelTracking();
   const [navRoutesList, setNavRoutesList] = useState<NavRoutesType[]>(navRoutes);
-  const showUpgradeTypes = useMemo(() => [ISUBSCRIPTION_TYPE.TRIAL], []);
   const organization = useAppSelector((state: RootState) => state.adminCenterReducer.organization);
   const currentProject = useAppSelector(selectCurrentProject);
   const guestProjectStateRef = useRef<{ projectId: string | null; isGuest: boolean }>({
@@ -198,7 +202,7 @@ const Navbar = () => {
   const shouldHideGuestHome = isGuest;
 
   // Filtered NavRoutesType[] — shared by the desktop Menu (mapped below into
-  // antd's {key, label} item shape) and MobileMenuButton, which needs the
+  // antd's {key, label} item shape) and MobileHeader, which needs the
   // original route objects (route.name, route.path, ...) rather than the
   // mapped-down menu items.
   const filteredRoutes = useMemo(() => {
@@ -281,11 +285,14 @@ const Navbar = () => {
 
   return (
     <Col
+      className="header-bar"
       style={{
+        ...vars,
         width: '100%',
         display: 'flex',
         flexDirection: 'column',
-        paddingInline: isDesktop ? 24 : 16,
+        // The phone and tablet buttons carry their own space around the icon.
+        paddingInline: isDesktop ? 24 : '16px 4px',
         gap: 8,
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -300,83 +307,94 @@ const Navbar = () => {
           justifyContent: 'space-between',
         }}
       >
-        {/* logo */}
-        <NavbarLogo />
+        <div className="header-bar__side">
+          <NavbarLogo />
+          {!isMobile && (
+            <>
+              <span className="header-bar__divider" />
+              <SwitchTeamButton />
+            </>
+          )}
+        </div>
 
-        <Flex
-          align="center"
-          justify={isDesktop ? 'space-between' : 'flex-end'}
-          style={{ width: '100%' }}
-        >
-          {isDesktop && (
+        {isDesktop && (
+          <div className="header-bar__nav">
+            {/* The menu hides what doesn't fit, so it can't tell how wide it would like to be */}
+            <div className="header-bar__nav-sizer" aria-hidden>
+              {filteredRoutes.map(route => (
+                <span key={route.name}>
+                  {t(route.name)}
+                  {isRouteGatedForFreePlan(route, isFreePlan) && <CrownOutlined />}
+                </span>
+              ))}
+            </div>
             <ConfigProvider
               theme={{
                 components: {
                   Menu: {
                     fontSize: 13.5,
-                    itemHeight: 32,
-                    itemPaddingInline: 12,
-                    itemMarginInline: 1,
-                    itemBorderRadius: 6,
+                    itemPaddingInline: 10,
+                    activeBarHeight: 3,
+                    itemColor: token.colorTextSecondary,
+                    horizontalItemHoverColor: token.colorText,
+                    horizontalItemSelectedColor: isDark
+                      ? token.colorPrimaryHover
+                      : token.colorPrimaryActive,
                   },
                 },
               }}
             >
+              {/* As tall as the header, so the line under the open section sits on its edge */}
               <Menu
                 selectedKeys={[current]}
                 mode="horizontal"
-                style={{ flex: 10, maxWidth: 720, minWidth: 0, border: 'none', lineHeight: '32px' }}
+                style={{ border: 'none', lineHeight: '52px' }}
                 items={visibleRoutes}
                 onClick={handleMenuClick}
               />
             </ConfigProvider>
-          )}
+          </div>
+        )}
 
-          <Flex gap={12} align="center">
+        <Flex
+          align="center"
+          justify="flex-end"
+          className="header-bar__side"
+        >
+          <Flex gap={12} align="center" flex="none">
             <ConfigProvider wave={{ disabled: true }}>
               {isDesktop && (
-                <Flex>
-                  <Flex gap={12} align="center">
-                    {!isSelfHostedDeployment && <TrialDaysBadge />}
-                    {!isSelfHostedDeployment &&
-                      isOwnerOrAdmin &&
-                      showUpgradeTypes.includes(
-                        currentSession?.subscription_type as ISUBSCRIPTION_TYPE
-                      ) && <UpgradePlanButton showModal redirectToBilling={false} />}
-                    <ConnectionStatusIndicator />
-                    <Flex align="center" gap={6}>
-                      <WhatsNewTag />
-                      <QuickActionButton
-                        canInviteMembers={canInviteMembers}
-                        isInviteRestricted={Boolean(currentSession?.is_expired)}
-                        isGuest={isGuest}
-                      />
-                      {!isGuest && <TimerButton />}
-                      <NotificationButton />
-                      <GlobalSearchButton />
-                      <SwitchTeamButton />
-                      {/* <HelpButton /> */}
-                      <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
-                    </Flex>
-                  </Flex>
-                </Flex>
-              )}
-              {isTablet && !isDesktop && (
-                <Flex gap={12} align="center">
-                  {!isSelfHostedDeployment && <TrialDaysBadge />}
-                  <SwitchTeamButton />
-                  <NotificationButton />
+                <div className="header-bar__actions">
+                  <ConnectionStatusIndicator />
+                  {!isSelfHostedDeployment &&
+                    (isOwnerOrAdmin &&
+                    currentSession?.subscription_type === ISUBSCRIPTION_TYPE.TRIAL ? (
+                      <UpgradePlanButton showModal redirectToBilling={false} />
+                    ) : (
+                      <TrialDaysBadge />
+                    ))}
+                  <GlobalSearchButton asField icon={<Search />} />
+                  {!isGuest && <TimerButton />}
+                  <NotificationButton icon={<Bell size={20} />} />
+                  <QuickActionButton
+                    canInviteMembers={canInviteMembers}
+                    isInviteRestricted={Boolean(currentSession?.is_expired)}
+                    isGuest={isGuest}
+                  />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
-                  <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
-                </Flex>
+                </div>
               )}
-              {isMobile && (
-                <Flex gap={12} align="center">
-                  {!isSelfHostedDeployment && <TrialDaysBadge />}
-                  <NotificationButton />
-                  <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
-                  <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
-                </Flex>
+              {!isDesktop && (
+                <MobileHeader
+                  isPhone={isMobile}
+                  routes={filteredRoutes}
+                  isFreePlan={isFreePlan}
+                  isOwnerOrAdmin={isOwnerOrAdmin}
+                  canInviteMembers={canInviteMembers}
+                  isInviteRestricted={Boolean(currentSession?.is_expired)}
+                  isGuest={isGuest}
+                  showTrial={!isSelfHostedDeployment}
+                />
               )}
             </ConfigProvider>
           </Flex>

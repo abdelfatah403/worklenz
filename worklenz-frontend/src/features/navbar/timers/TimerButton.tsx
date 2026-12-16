@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Dropdown,
   List,
@@ -24,6 +23,7 @@ import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { format, parseISO, formatDistanceToNow } from 'date-fns';
 import NavbarTimer from './NavbarTimer';
+import RunningClock from './RunningClock';
 import { useTooltipTheme } from '@/hooks/useTooltipTheme';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -31,6 +31,7 @@ import { setTargetDrawerTab, setSelectedTaskId, setShowTaskDrawer, fetchTask } f
 import { setProjectId } from '@/features/project/project.slice';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import '../navbar-icon-hover.css';
+import '../header.css';
 
 const { Text } = Typography;
 const { useToken } = theme;
@@ -773,17 +774,19 @@ const TimerButton = () => {
           onOpenChange={handleDropdownOpenChange}
         >
           <Tooltip title={t('timerButton.runningTimers')} {...tooltipProps}>
-            <button className="navbar-icon-hover" disabled={loading}>
-              {loading ? (
-                <Spin size="small" />
-              ) : hasRunningTimers() ? (
-                <Badge count={timerCount()}>
-                  <TimerIcon size={22} />
-                </Badge>
-              ) : (
-                <TimerIcon size={22} />
-              )}
-            </button>
+            {hasRunningTimers() ? (
+              <button className="header-timer">
+                <RunningClock startTime={runningTimers[0].start_time} others={timerCount() - 1} />
+              </button>
+            ) : (
+              <button
+                className="navbar-icon-hover"
+                disabled={loading}
+                aria-label={t('timerButton.runningTimers')}
+              >
+                {loading ? <Spin size="small" /> : <TimerIcon size={20} />}
+              </button>
+            )}
           </Tooltip>
         </Dropdown>
         <LogTimeModal

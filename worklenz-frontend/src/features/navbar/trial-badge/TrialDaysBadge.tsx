@@ -3,8 +3,8 @@ import { Tooltip } from '@/shared/antd-imports';
 import { ClockCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAuthService } from '@/hooks/useAuth';
-import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
 import { useNavigate } from 'react-router-dom';
+import { getTrialDaysLeft } from './getTrialDaysLeft';
 import './TrialDaysBadge.css';
 
 export const TrialDaysBadge = () => {
@@ -15,20 +15,8 @@ export const TrialDaysBadge = () => {
 
   const trialInfo = useMemo(() => {
     // Show for the full trial period in navbar (not only near expiry)
-    if (currentSession?.subscription_type !== ISUBSCRIPTION_TYPE.TRIAL) {
-      return null;
-    }
-
-    const expireDateStr = currentSession.valid_till_date || currentSession.trial_expire_date;
-    if (!expireDateStr) return null;
-
-    const today = new Date();
-    const expiryDate = new Date(expireDateStr);
-    const diffTime = expiryDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    // Hide once trial has expired
-    if (diffDays < 0) return null;
+    const diffDays = getTrialDaysLeft(currentSession);
+    if (diffDays === null) return null;
 
     const isLastDay = diffDays === 0;
     const isAboutToExpire = diffDays > 0 && diffDays <= 3;
@@ -80,9 +68,7 @@ export const TrialDaysBadge = () => {
       title={
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontWeight: 600, marginBottom: 4 }}>{trialInfo.tooltip}</div>
-          <div style={{ fontSize: 12, opacity: 0.9 }}>
-            {t('business-trial-upgrade')}
-          </div>
+          <div style={{ fontSize: 12, opacity: 0.9 }}>{t('business-trial-upgrade')}</div>
         </div>
       }
       placement="bottom"
