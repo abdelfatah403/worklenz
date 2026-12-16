@@ -63,6 +63,7 @@ const phase = (overrides: Partial<ITaskPhase>): ITaskPhase => ({
   default_assignee_ids: [],
   default_assignees: [],
   owner_team_member_id: null,
+  owner_team_member_ids: [],
   ...overrides,
 });
 
@@ -86,6 +87,7 @@ const DESIGN = phase({
     { id: 'tm-ana', name: 'Ana Adel', is_owner: false },
   ],
   owner_team_member_id: 'tm-ben',
+  owner_team_member_ids: ['tm-ben'],
 });
 const BUILD = phase({
   id: 'ph-build',
@@ -122,6 +124,8 @@ beforeEach(() => {
   state.phaseList = [DESIGN, BUILD, HANDOVER];
   state.candidates = [
     candidate({ id: 'tm-ana', name: 'Ana Adel' }),
+    candidate({ id: 'tm-ben', name: 'Ben Bakr' }),
+    candidate({ id: 'tm-cara', name: 'Cara Camal' }),
     candidate({ id: 'tm-dina', name: 'Dina Darwish', is_project_member: false }),
     candidate({ id: 'tm-pending', name: 'Pending Person', pending_invitation: true }),
   ];
@@ -134,7 +138,7 @@ describe.each([
   ['light', theme.defaultAlgorithm],
   ['dark', theme.darkAlgorithm],
 ])('Phase owners settings in %s theme', (_mode, algorithm) => {
-  it('lists every phase with its assignees, the owner first, and the current owner selected', () => {
+  it('lists every phase with its assignees, the owners first, and the current owners selected', () => {
     renderSection(true, algorithm);
 
     expect(state.dispatched).toContainEqual({ type: 'phase/fetch', payload: PROJECT_ID });
@@ -150,58 +154,64 @@ describe.each([
     // No owner is picked automatically for a phase that has assignees.
     const build = rowOf('Build');
     expect(within(build).queryByTestId('phase-owner-badge')).not.toBeInTheDocument();
-    expect(within(build).getByText('No owner')).toBeInTheDocument();
+    expect(within(build).getByText('Choose a person')).toBeInTheDocument();
 
     expect(within(rowOf('Handover')).getByText('No assignees yet')).toBeInTheDocument();
   });
 });
 
 describe('Phase owners settings', () => {
-  it('saves the chosen assignee as the owner of that phase only', async () => {
+  it('saves the chosen person as an owner of that phase only', async () => {
     renderSection();
 
     await choose('Build', 'Cara Camal');
 
     await waitFor(() =>
       expect(ownerUpdates()).toEqual([
-        { phaseId: 'ph-build', projectId: PROJECT_ID, ownerTeamMemberId: 'tm-cara', addAsAssignee: false },
+        { phaseId: 'ph-build', projectId: PROJECT_ID, ownerTeamMemberIds: ['tm-cara'] },
       ])
     );
   });
 
-  it('clears the owner with "No owner"', async () => {
+  it('adds a second owner to a phase without taking the first one off', async () => {
     renderSection();
 
-    await choose('Design', 'No owner');
+    await choose('Design', 'Ana Adel');
 
     await waitFor(() =>
       expect(ownerUpdates()).toEqual([
-        { phaseId: 'ph-design', projectId: PROJECT_ID, ownerTeamMemberId: null, addAsAssignee: false },
+        { phaseId: 'ph-design', projectId: PROJECT_ID, ownerTeamMemberIds: ['tm-ben', 'tm-ana'] },
       ])
     );
   });
 
-  it('a phase without assignees: picks any eligible person, added to the phase and made owner at once', async () => {
+  it('takes an owner off by removing them from the select', async () => {
     renderSection();
 
-    const handover = rowOf('Handover');
-    expect(
-      within(handover).getByText(
-        'This phase has no assignees. The person you choose is added to the phase and becomes its owner.'
-      )
-    ).toBeInTheDocument();
+    fireEvent.click(
+      rowOf('Design').querySelector('.ant-select-selection-item-remove') as HTMLElement
+    );
+
+    await waitFor(() =>
+      expect(ownerUpdates()).toEqual([
+        { phaseId: 'ph-design', projectId: PROJECT_ID, ownerTeamMemberIds: [] },
+      ])
+    );
+  });
+
+  it('a phase without assignees: picks any eligible person, who is added to the phase and made owner', async () => {
+    renderSection();
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Owner of Handover' }));
-    // Non-members are marked "Phase only"; pending invitations cannot be chosen.
-    expect(await screen.findByText('Phase only')).toBeInTheDocument();
+    // Everyone eligible can be chosen, whether or not they are in the project yet; pending invitations cannot.
+    expect(await screen.findByText('Dina Darwish')).toBeInTheDocument();
     expect(screen.queryByText('Pending Person')).not.toBeInTheDocument();
-    expect(screen.queryByText('No owner', { selector: '.ant-select-item-option-content' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Dina Darwish'));
 
     await waitFor(() =>
       expect(ownerUpdates()).toEqual([
-        { phaseId: 'ph-handover', projectId: PROJECT_ID, ownerTeamMemberId: 'tm-dina', addAsAssignee: true },
+        { phaseId: 'ph-handover', projectId: PROJECT_ID, ownerTeamMemberIds: ['tm-dina'] },
       ])
     );
   });

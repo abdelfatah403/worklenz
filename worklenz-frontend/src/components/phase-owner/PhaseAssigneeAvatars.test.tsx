@@ -2,7 +2,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { ConfigProvider, theme } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PhaseAssigneeAvatars } from './PhaseAssigneeAvatars';
-import { getPhaseAssigneeViews, getPhaseOwnerId, sortOwnerFirst } from '@/utils/phase-owner.utils';
+import {
+  getPhaseAssigneeViews,
+  getPhaseOwnerId,
+  getPhaseOwnerIds,
+  sortOwnerFirst,
+  toggleOwnerId,
+} from '@/utils/phase-owner.utils';
 import { ITaskPhase } from '@/types/tasks/taskPhase.types';
 
 vi.mock('react-i18next', () => ({
@@ -56,6 +62,20 @@ describe.each([
     expect(screen.getByText('Ben Bakr — Phase owner')).toBeInTheDocument();
   });
 
+  it('shows every owner first, each with a crown badge', () => {
+    render(
+      <ConfigProvider theme={{ algorithm }}>
+        <PhaseAssigneeAvatars
+          members={getPhaseAssigneeViews(phase({ owner_team_member_ids: ['tm-cara', 'tm-ana'] }))}
+          isDarkMode={isDarkMode}
+        />
+      </ConfigProvider>
+    );
+
+    expect(labels()).toEqual(['Ana Adel — Phase owner', 'Cara Camal — Phase owner', 'Ben Bakr']);
+    expect(screen.getAllByTestId('phase-owner-badge')).toHaveLength(2);
+  });
+
   it('shows no badge when the phase has no owner and keeps the order', () => {
     render(
       <ConfigProvider theme={{ algorithm }}>
@@ -106,6 +126,35 @@ describe('phase owner helpers', () => {
     expect(getPhaseOwnerId(null)).toBeNull();
   });
 
+  it('reads every owner, from owner_team_member_ids first', () => {
+    expect(getPhaseOwnerIds(phase())).toEqual([]);
+    expect(getPhaseOwnerIds(null)).toEqual([]);
+    expect(getPhaseOwnerIds(phase({ owner_team_member_ids: ['tm-ben', 'tm-cara'] }))).toEqual([
+      'tm-ben',
+      'tm-cara',
+    ]);
+    // Older payloads: the single owner id, then the is_owner flags.
+    expect(getPhaseOwnerIds(phase({ owner_team_member_id: 'tm-ben' }))).toEqual(['tm-ben']);
+    expect(
+      getPhaseOwnerIds(
+        phase({
+          default_assignees: [
+            { id: 'tm-ana', name: 'Ana Adel', is_owner: true },
+            { id: 'tm-ben', name: 'Ben Bakr', is_owner: false },
+            { id: 'tm-cara', name: 'Cara Camal', is_owner: true },
+          ],
+        })
+      )
+    ).toEqual(['tm-ana', 'tm-cara']);
+    expect(getPhaseOwnerId(phase({ owner_team_member_ids: ['tm-ben', 'tm-cara'] }))).toBe('tm-ben');
+  });
+
+  it('toggleOwnerId adds an owner at the end or takes one out', () => {
+    expect(toggleOwnerId(['tm-ben'], 'tm-ana')).toEqual(['tm-ben', 'tm-ana']);
+    expect(toggleOwnerId(['tm-ben', 'tm-ana'], 'tm-ben')).toEqual(['tm-ana']);
+    expect(toggleOwnerId(['tm-ben'], 'tm-ben')).toEqual([]);
+  });
+
   it('falls back to the legacy single assignee, who is not an owner', () => {
     const legacy: ITaskPhase = {
       id: 'phase-2',
@@ -125,5 +174,7 @@ describe('phase owner helpers', () => {
     expect(sortOwnerFirst(items, 'c').map(item => item.id)).toEqual(['c', 'a', 'b']);
     expect(sortOwnerFirst(items, null)).toBe(items);
     expect(sortOwnerFirst(items, 'missing')).toBe(items);
+    expect(sortOwnerFirst(items, ['c', 'b']).map(item => item.id)).toEqual(['b', 'c', 'a']);
+    expect(sortOwnerFirst(items, [])).toBe(items);
   });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PhaseAssigneeSelector from './PhaseAssigneeSelector';
 import { IPhaseAssigneeCandidate, ITaskPhase } from '@/types/tasks/taskPhase.types';
@@ -188,7 +188,7 @@ describe('PhaseAssigneeSelector', () => {
       expect(cara.querySelector('button')).toBeNull();
     });
 
-    it('sets any assignee as the owner (not the first one) and refreshes the phases', async () => {
+    it('sets any assignee as an owner (not the first one) and refreshes the phases', async () => {
       renderSelector({ default_assignee_ids: ['tm-ana', 'tm-ben'] });
       await screen.findByText('Ben Bakr');
 
@@ -196,7 +196,7 @@ describe('PhaseAssigneeSelector', () => {
       fireEvent.click(benRow.querySelector('button') as HTMLButtonElement);
 
       await waitFor(() =>
-        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, 'tm-ben')
+        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, ['tm-ben'])
       );
       expect(state.dispatch).toHaveBeenCalledWith({ type: 'phases/fetch', payload: PROJECT_ID });
       // Setting the owner never changes who is assigned to the phase.
@@ -207,7 +207,7 @@ describe('PhaseAssigneeSelector', () => {
       expect(screen.getByTestId('phase-owner-tag')).toHaveTextContent('Owner');
     });
 
-    it('lists the owner first with an Owner tag, and moves the ownership when another is chosen', async () => {
+    it('lists the owner first with an Owner tag, and adds a second owner without taking the first one off', async () => {
       renderSelector({
         default_assignee_ids: ['tm-ana', 'tm-ben'],
         owner_team_member_id: 'tm-ben',
@@ -229,15 +229,17 @@ describe('PhaseAssigneeSelector', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Set as owner' }));
       await waitFor(() =>
-        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, 'tm-ana')
+        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, ['tm-ben', 'tm-ana'])
       );
-      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+      // Both are owners now, each with its own Owner tag.
+      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(2);
       expect(screen.getByTestId('phase-assignee-row-tm-ana')).toContainElement(
-        screen.getByTestId('phase-owner-tag')
+        within(screen.getByTestId('phase-assignee-row-tm-ana')).getByTestId('phase-owner-tag')
       );
+      expect(screen.getAllByTestId('phase-owner-tag')).toHaveLength(2);
     });
 
-    it('clears the owner when the current owner is clicked again', async () => {
+    it('clears the ownership when the current owner is clicked again', async () => {
       renderSelector({
         default_assignee_ids: ['tm-ana', 'tm-ben'],
         default_assignees: [
@@ -250,7 +252,7 @@ describe('PhaseAssigneeSelector', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove as owner' }));
 
       await waitFor(() =>
-        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, null)
+        expect(state.updatePhaseOwner).toHaveBeenCalledWith('phase-1', PROJECT_ID, [])
       );
       expect(screen.queryByTestId('phase-owner-tag')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { pressed: true })).not.toBeInTheDocument();

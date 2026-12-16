@@ -7,7 +7,6 @@ import {
   Flex,
   Select,
   Table,
-  Tag,
   Typography,
   message,
   theme,
@@ -20,8 +19,8 @@ import {
   fetchPhasesByProjectId,
   updatePhaseOwner,
 } from '@/features/projects/singleProject/phase/phases.slice';
-import { IPhaseAssigneeCandidate, ITaskPhase } from '@/types/tasks/taskPhase.types';
-import { getPhaseAssigneeViews, getPhaseOwnerId } from '@/utils/phase-owner.utils';
+import { ITaskPhase } from '@/types/tasks/taskPhase.types';
+import { getPhaseAssigneeViews, getPhaseOwnerIds } from '@/utils/phase-owner.utils';
 
 interface PhaseOwnersSettingsSectionProps {
   projectId: string;
@@ -30,9 +29,9 @@ interface PhaseOwnersSettingsSectionProps {
 }
 
 /**
- * Project Settings > Phase owners: one row per phase with its assignees and a select to choose which of
- * them is the phase's owner ("No owner" clears it). A phase without assignees lets the manager pick any
- * eligible person instead: they are added to the phase and made its owner in one step.
+ * Project Settings > Phase owners: one row per phase with its assignees and a multi-select to choose the
+ * phase's owners (a phase can have several; clearing the select leaves it without an owner). Any eligible
+ * person can be picked: they are added to the phase as an assignee and to the project as a member.
  * Every change is saved at once, per row. Read-only without the `phases` permission.
  */
 const PhaseOwnersSettingsSection = ({ projectId, canManage }: PhaseOwnersSettingsSectionProps) => {
@@ -65,19 +64,11 @@ const PhaseOwnersSettingsSection = ({ projectId, canManage }: PhaseOwnersSetting
   );
 
   const handleOwnerChange = useCallback(
-    async (phase: ITaskPhase, value: string) => {
-      const ownerTeamMemberId = value === NO_OWNER_VALUE ? null : value;
-      const hasAssignees = getPhaseAssigneeViews(phase).length > 0;
+    async (phase: ITaskPhase, ownerTeamMemberIds: string[]) => {
       setSavingPhaseId(phase.id);
       try {
         await dispatch(
-          updatePhaseOwner({
-            phaseId: phase.id,
-            projectId,
-            ownerTeamMemberId,
-            // A phase without assignees: the chosen person is added to the phase as its owner.
-            addAsAssignee: Boolean(ownerTeamMemberId) && !hasAssignees,
-          })
+          updatePhaseOwner({ phaseId: phase.id, projectId, ownerTeamMemberIds })
         ).unwrap();
       } catch {
         message.error(
@@ -129,71 +120,66 @@ const PhaseOwnersSettingsSection = ({ projectId, canManage }: PhaseOwnersSetting
       {
         title: t('phaseOwnersOwnerColumn', { defaultValue: 'Owner' }),
         key: 'owner',
-        width: 280,
+        width: 320,
         render: (_: unknown, phase: ITaskPhase) => {
           const assignees = getPhaseAssigneeViews(phase);
-          const ownerId = getPhaseOwnerId(phase);
-          const owner = assignees.find(assignee => assignee.id === ownerId);
+          const ownerIds = getPhaseOwnerIds(phase);
+          const owners = assignees.filter(assignee => ownerIds.includes(assignee.id));
           const noOwnerLabel = t('phaseOwnersNoOwner', { defaultValue: 'No owner' });
 
           if (!canManage) {
-            return owner ? (
-              <Flex align="center" gap={6}>
-                <CrownFilled aria-hidden style={{ color: token.colorWarning }} />
-                <Typography.Text>{owner.name}</Typography.Text>
+            return owners.length > 0 ? (
+              <Flex vertical gap={2}>
+                {owners.map(owner => (
+                  <Flex key={owner.id} align="center" gap={6}>
+                    <CrownFilled aria-hidden style={{ color: token.colorWarning }} />
+                    <Typography.Text>{owner.name}</Typography.Text>
+                  </Flex>
+                ))}
               </Flex>
             ) : (
               <Typography.Text type="secondary">{noOwnerLabel}</Typography.Text>
             );
           }
 
-          const hasAssignees = assignees.length > 0;
-          const options = hasAssignees
-            ? assignees.map(assignee => ({
-                value: assignee.id,
-                label: assignee.name,
-                searchText: assignee.name,
-              }))
-            : candidates
-                .filter(candidate => !candidate.pending_invitation)
-                .map(candidate => ({
-                  value: candidate.id,
-                  label: <CandidateOptionLabel candidate={candidate} phaseOnlyTag={t('phaseOwnersPhaseOnlyTag', { defaultValue: 'Phase only' })} phaseOnlyHint={t('phaseOwnersPhaseOnlyHint', { defaultValue: 'Not a project member. They will see only the phases they are assigned to.' })} />,
-                  searchText: `${candidate.name || ''} ${candidate.email || ''}`,
-                }));
+          // Anyone eligible can be picked; an owner who is not in the candidate list (e.g. while it loads)
+          // keeps their own option so the select never shows a bare id.
+          const options = new Map<string, { value: string; label: string; searchText: string }>();
+          candidates
+            .filter(candidate => !candidate.pending_invitation)
+            .forEach(candidate =>
+              options.set(candidate.id, {
+                value: candidate.id,
+                label: candidate.name || candidate.email || candidate.id,
+                searchText: `${candidate.name || ''} ${candidate.email || ''}`,
+              })
+            );
+          owners.forEach(owner => {
+            if (!options.has(owner.id)) {
+              options.set(owner.id, { value: owner.id, label: owner.name, searchText: owner.name });
+            }
+          });
 
           return (
-            <Flex vertical gap={4}>
-              <Select
-                size="small"
-                style={{ width: '100%' }}
-                value={ownerId ?? (hasAssignees ? NO_OWNER_VALUE : undefined)}
-                placeholder={t('phaseOwnersPickPerson', { defaultValue: 'Choose a person' })}
-                aria-label={t('phaseOwnersSelectLabel', {
-                  defaultValue: 'Owner of {{phase}}',
-                  phase: phase.name,
-                })}
-                showSearch
-                optionFilterProp="searchText"
-                loading={savingPhaseId === phase.id || (!hasAssignees && isLoadingCandidates)}
-                disabled={savingPhaseId === phase.id}
-                options={[
-                  ...(hasAssignees
-                    ? [{ value: NO_OWNER_VALUE, label: noOwnerLabel, searchText: noOwnerLabel }]
-                    : []),
-                  ...options,
-                ]}
-                onChange={(value: string) => void handleOwnerChange(phase, value)}
-              />
-              {!hasAssignees && (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {t('phaseOwnersNoAssigneesHint', {
-                    defaultValue:
-                      'This phase has no assignees. The person you choose is added to the phase and becomes its owner.',
-                  })}
-                </Typography.Text>
-              )}
-            </Flex>
+            <Select
+              mode="multiple"
+              size="small"
+              style={{ width: '100%' }}
+              value={ownerIds}
+              placeholder={t('phaseOwnersPickPerson', { defaultValue: 'Choose a person' })}
+              aria-label={t('phaseOwnersSelectLabel', {
+                defaultValue: 'Owner of {{phase}}',
+                phase: phase.name,
+              })}
+              showSearch
+              allowClear
+              maxTagCount={2}
+              optionFilterProp="searchText"
+              loading={savingPhaseId === phase.id || isLoadingCandidates}
+              disabled={savingPhaseId === phase.id}
+              options={[...options.values()]}
+              onChange={(values: string[]) => void handleOwnerChange(phase, values)}
+            />
           );
         },
       },
@@ -210,7 +196,7 @@ const PhaseOwnersSettingsSection = ({ projectId, canManage }: PhaseOwnersSetting
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 0 }}>
           {t('phaseOwnersSectionDescription', {
             defaultValue:
-              'Choose who owns each phase. The owner is one of the phase assignees and is shown first, with a crown. It is a label: it does not change what they can do.',
+              'Choose who owns each phase. A phase can have several owners. Each owner is added to the phase and to the project members, and is shown first, with a crown.',
           })}
         </Typography.Paragraph>
       </div>
@@ -256,26 +242,5 @@ const PhaseOwnersSettingsSection = ({ projectId, canManage }: PhaseOwnersSetting
     </Flex>
   );
 };
-
-interface CandidateOptionLabelProps {
-  candidate: IPhaseAssigneeCandidate;
-  phaseOnlyTag: string;
-  phaseOnlyHint: string;
-}
-
-const CandidateOptionLabel = ({ candidate, phaseOnlyTag, phaseOnlyHint }: CandidateOptionLabelProps) => (
-  <Flex align="center" gap={6} style={{ minWidth: 0 }}>
-    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-      {candidate.name || candidate.email}
-    </span>
-    {!candidate.is_project_member && (
-      <Tag title={phaseOnlyHint} style={{ marginInlineEnd: 0, fontSize: 10, lineHeight: '16px', paddingInline: 4 }}>
-        {phaseOnlyTag}
-      </Tag>
-    )}
-  </Flex>
-);
-
-const NO_OWNER_VALUE = '__no_owner__';
 
 export default PhaseOwnersSettingsSection;

@@ -220,23 +220,17 @@ export const updatePhaseOwner = createAsyncThunk(
     {
       phaseId,
       projectId,
-      ownerTeamMemberId,
-      addAsAssignee,
+      ownerTeamMemberIds,
     }: {
       phaseId: string;
       projectId: string;
-      ownerTeamMemberId: string | null;
-      addAsAssignee?: boolean;
+      /** The complete list of owners of the phase (empty clears them). */
+      ownerTeamMemberIds: string[];
     },
     { rejectWithValue }
   ) => {
     try {
-      const response = await phasesApiService.updatePhaseOwner(
-        phaseId,
-        projectId,
-        ownerTeamMemberId,
-        { addAsAssignee }
-      );
+      const response = await phasesApiService.updatePhaseOwner(phaseId, projectId, ownerTeamMemberIds);
       if (!response.done) return rejectWithValue(response);
       return response;
     } catch (error) {
@@ -311,7 +305,7 @@ export const addPhaseWithDates = createAsyncThunk(
     }
   }
 );
-/** Patches the assignee fields (assignees, their owner flag, the owner) of one phase in the list. */
+/** Patches the assignee fields (assignees, their owner flag, the owners) of one phase in the list. */
 const applyPhaseAssignees = (state: PhaseState, updated: ITaskPhase | null | undefined) => {
   if (!updated) return;
   const idx = state.phaseList.findIndex(p => p.id === updated.id);
@@ -324,6 +318,7 @@ const applyPhaseAssignees = (state: PhaseState, updated: ITaskPhase | null | und
     default_assignee_ids: updated.default_assignee_ids,
     default_assignees: updated.default_assignees,
     owner_team_member_id: updated.owner_team_member_id ?? null,
+    owner_team_member_ids: updated.owner_team_member_ids ?? [],
   };
 };
 

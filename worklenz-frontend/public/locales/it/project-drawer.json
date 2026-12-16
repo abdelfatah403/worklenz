@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "Impossibile verificare lo stato dell'esportazione. Apri Impostazioni progetto → Esportazione attività o riprova.",
   "phaseOwnersTab": "Responsabili di fase",
   "phaseOwnersSectionTitle": "Responsabili di fase",
-  "phaseOwnersSectionDescription": "Scegli chi è responsabile di ogni fase. Il responsabile è una delle persone assegnate alla fase e viene mostrato per primo, con una corona. È un'etichetta: non cambia ciò che la persona può fare.",
+  "phaseOwnersSectionDescription": "Scegli i responsabili di ogni fase. Una fase può avere più responsabili. Ogni responsabile viene aggiunto alla fase e ai membri del progetto e viene mostrato per primo, con una corona.",
   "phaseOwnersPhaseColumn": "Fase",
   "phaseOwnersAssigneesColumn": "Assegnatari",
   "phaseOwnersOwnerColumn": "Responsabile",

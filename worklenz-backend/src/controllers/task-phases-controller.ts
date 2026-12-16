@@ -10,7 +10,7 @@ import {IO} from "../shared/io";
 import {isValidUuid} from "../shared/validation-helpers";
 import {buildPhaseVisibilityFilter, resolvePhaseVisibility} from "../shared/phase-visibility";
 import {SocketEvents} from "../socket.io/events";
-import {buildPhaseOwnerIdSql, PHASE_ASSIGNEES_ORDER_SQL} from "../shared/phase-owner";
+import {buildPhaseOwnerIdsSql, buildPhaseOwnerIdSql, PHASE_ASSIGNEES_ORDER_SQL} from "../shared/phase-owner";
 import {
   completeSprintRecord,
   getSprintLengthDays,
@@ -21,14 +21,16 @@ import {
 export default class TaskPhasesController extends WorklenzControllerBase {
   private static readonly DEFAULT_PHASE_COLOR = "#fbc84c";
   private static readonly SPRINT_GOAL_MAX_LENGTH = 500;
+  private static readonly MAX_PHASE_OWNERS = 50;
   private static readonly PHASE_RETURNING_COLUMNS =
     "id, name, color_code, start_date, end_date, sprint_status, sprint_goal, sort_index";
 
   /**
    * The assignee columns of a phase payload for the `project_phases` row aliased `phaseAlias`:
-   * `default_assignee_ids`, `default_assignees` (each with `is_owner`, the owner first) and
-   * `owner_team_member_id`. Phases that only have the legacy single `default_assignee_id` (no row in
-   * `project_phase_assignees`) list that person, never as an owner.
+   * `default_assignee_ids`, `default_assignees` (each with `is_owner`, the owners first),
+   * `owner_team_member_ids` (every owner) and `owner_team_member_id` (the first one). Phases that only
+   * have the legacy single `default_assignee_id` (no row in `project_phase_assignees`) list that person,
+   * never as an owner.
    */
   private static buildPhaseAssigneeColumnsSql(phaseAlias: string): string {
     return `
@@ -72,7 +74,8 @@ export default class TaskPhasesController extends WorklenzControllerBase {
             ELSE '[]'::JSON
           END
         ) AS default_assignees,
-        ${buildPhaseOwnerIdSql(`${phaseAlias}.id`)} AS owner_team_member_id`;
+        ${buildPhaseOwnerIdSql(`${phaseAlias}.id`)} AS owner_team_member_id,
+        ${buildPhaseOwnerIdsSql(`${phaseAlias}.id`)} AS owner_team_member_ids`;
   }
 
   /** RETURNING list shared by the phase assignee and phase owner updates. */
@@ -429,11 +432,42 @@ export default class TaskPhasesController extends WorklenzControllerBase {
   }
 
   /**
-   * Sets or clears the owner of a phase: `owner_team_member_id` is one of the phase's assignees, or
-   * null to leave the phase without an owner. A phase has at most one owner; choosing another assignee
-   * moves the ownership. `add_as_assignee: true` also accepts an eligible team member who is not on the
-   * phase yet and adds them to it. Ownership is a label (no extra permission). Same permission as
-   * editing the phase's assignees.
+   * Parses the owners the client sent: `owner_team_member_ids` (the complete list of owners, may be empty)
+   * or, for older clients, the single `owner_team_member_id` (null clears). Null when the body is invalid.
+   */
+  private static parseOwnerIds(body: unknown): string[] | null {
+    const payload = (body ?? {}) as Record<string, unknown>;
+    const has = (key: string) => Object.prototype.hasOwnProperty.call(payload, key);
+
+    if (has("owner_team_member_ids")) {
+      const raw = payload.owner_team_member_ids;
+      if (!Array.isArray(raw) || raw.length > TaskPhasesController.MAX_PHASE_OWNERS) return null;
+      const ids: string[] = [];
+      for (const item of raw) {
+        if (typeof item !== "string" || !isValidUuid(item.trim())) return null;
+        const id = item.trim();
+        if (!ids.includes(id)) ids.push(id);
+      }
+      return ids;
+    }
+
+    if (has("owner_team_member_id")) {
+      const raw = payload.owner_team_member_id;
+      if (raw === null || raw === "") return [];
+      if (typeof raw !== "string" || !isValidUuid(raw.trim())) return null;
+      return [raw.trim()];
+    }
+
+    return null;
+  }
+
+  /**
+   * Sets the owners of a phase to exactly `owner_team_member_ids` (an empty list leaves it without an owner).
+   * A phase can have several owners, chosen by the Project Manager from any active, non-guest member of the
+   * team. Every owner is added to the phase as an assignee and to the project as a member (a MEMBER row flagged
+   * `added_via_task_assignment`, like a person added by a task assignment: with "Show only assigned tasks to
+   * members" on they see what they are assigned to). People who stop being owners stay phase assignees.
+   * Ownership itself is a label (no extra permission). Same permission as editing the phase's assignees.
    */
   @HandleExceptions()
   public static async updateOwner(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
@@ -442,21 +476,14 @@ export default class TaskPhasesController extends WorklenzControllerBase {
     const invalid = () => res.status(400).send(new ServerResponse(false, null, "Invalid phase owner"));
 
     if (!isValidUuid(phaseId) || !projectId || !isValidUuid(projectId)) return invalid();
-    if (!Object.prototype.hasOwnProperty.call(req.body ?? {}, "owner_team_member_id")) return invalid();
-
-    const rawOwnerId: unknown = req.body.owner_team_member_id;
-    let ownerId: string | null = null;
-    if (rawOwnerId !== null && rawOwnerId !== "") {
-      if (typeof rawOwnerId !== "string" || !isValidUuid(rawOwnerId.trim())) return invalid();
-      ownerId = rawOwnerId.trim();
-    }
-    const addAsAssignee = req.body.add_as_assignee === true;
+    const ownerIds = this.parseOwnerIds(req.body);
+    if (!ownerIds) return invalid();
 
     const client = await db.connect();
     try {
       await client.query("BEGIN");
 
-      // Locks the phase so two people choosing an owner at the same time cannot both win.
+      // Locks the phase so two people changing its owners at the same time cannot interleave.
       const phaseRes = await client.query(
         `SELECT pp.id, pp.default_assignee_id, p.team_id
          FROM project_phases pp
@@ -473,67 +500,77 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         return invalid();
       }
 
-      if (ownerId) {
-        // The owner is one of the phase's assignees (junction row, or the legacy single assignee of a
-        // phase that has no junction row yet) and still an active, non-guest member of the team.
-        // With add_as_assignee, an eligible person who is not on the phase yet is added to it and made
-        // its owner in one step (Project Settings > Phase owners, for a phase without assignees).
-        const assigneeRes = await client.query(
-          `SELECT tm.id,
-                  (
-                    EXISTS (
-                      SELECT 1 FROM project_phase_assignees ppa
-                      WHERE ppa.phase_id = $1 AND ppa.team_member_id = tm.id
-                    )
-                    OR EXISTS (
-                      SELECT 1 FROM project_phases pp
-                      WHERE pp.id = $1 AND pp.default_assignee_id = tm.id
-                    )
-                  ) AS is_assignee
+      // Every owner is an active, non-guest member of the project's team.
+      if (ownerIds.length > 0) {
+        const eligibleRes = await client.query(
+          `SELECT tm.id
            FROM team_members tm
-           WHERE tm.id = $2
-             AND tm.team_id = $3
+           WHERE tm.id = ANY($1::UUID[])
+             AND tm.team_id = $2
              AND COALESCE(tm.active, FALSE) = TRUE
              AND COALESCE(tm.is_guest, FALSE) = FALSE;`,
-          [phaseId, ownerId, phase.team_id]
+          [ownerIds, phase.team_id]
         );
-        const [candidate] = assigneeRes.rows as Array<{ id: string; is_assignee: boolean }>;
-        if (!candidate || (!candidate.is_assignee && !addAsAssignee)) {
+        if (eligibleRes.rows.length !== ownerIds.length) {
           await client.query("ROLLBACK");
-          return res.status(400).send(new ServerResponse(false, null, "The phase owner must be one of the phase assignees"));
+          return invalid();
         }
       }
 
-      // The previous owner (if any) loses the flag first: the unique index allows one owner per phase.
+      // Everyone who is not in the list loses the flag (they stay assignees of the phase).
       await client.query(
         `UPDATE project_phase_assignees
          SET is_owner = FALSE
          WHERE phase_id = $1
            AND is_owner IS TRUE
-           AND team_member_id IS DISTINCT FROM $2::UUID;`,
-        [phaseId, ownerId]
+           AND NOT (team_member_id = ANY($2::UUID[]));`,
+        [phaseId, ownerIds]
       );
 
-      if (ownerId) {
-        // Upsert: a phase that only has the legacy single assignee, or a person added through
-        // add_as_assignee, gets its junction row here.
+      for (const ownerId of ownerIds) {
+        // Upsert: a phase that only has the legacy single assignee, or a person who is not on the phase
+        // yet, gets its junction row here.
         await client.query(
           `INSERT INTO project_phase_assignees (phase_id, team_member_id, is_owner)
            VALUES ($1, $2, TRUE)
            ON CONFLICT (phase_id, team_member_id) DO UPDATE SET is_owner = TRUE;`,
           [phaseId, ownerId]
         );
+
+        // The owner is a member of the project.
+        const memberRes = await client.query(
+          `SELECT 1 FROM project_members WHERE project_id = $1 AND team_member_id = $2 LIMIT 1;`,
+          [projectId, ownerId]
+        );
+        if (!memberRes.rows.length) {
+          const created = await client.query(`SELECT create_project_member($1::JSON) AS res;`, [
+            JSON.stringify({
+              team_member_id: ownerId,
+              team_id: phase.team_id,
+              project_id: projectId,
+              user_id: req.user?.id,
+              access_level: "MEMBER",
+            }),
+          ]);
+          const memberId = created.rows[0]?.res?.id as string | undefined;
+          if (memberId) {
+            await client.query(
+              `UPDATE project_members SET added_via_task_assignment = TRUE WHERE id = $1;`,
+              [memberId]
+            );
+          }
+        }
       }
 
       // The legacy single assignee is only filled in when the phase has none (a first assignee added
-      // through add_as_assignee); otherwise it is left alone, as is everything else about the phase.
+      // through an owner); otherwise it is left alone, as is everything else about the phase.
       const result = await client.query(
         `UPDATE project_phases
          SET default_assignee_id = COALESCE(default_assignee_id, $3::UUID)
          WHERE id = $1
            AND project_id = $2
          RETURNING ${this.PHASE_ASSIGNEES_RETURNING_SQL};`,
-        [phaseId, projectId, ownerId]
+        [phaseId, projectId, ownerIds[0] ?? null]
       );
       await client.query("COMMIT");
 

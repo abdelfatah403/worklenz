@@ -219,9 +219,21 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async create(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const userId = req.user?.id;
-    const mentions: IMention[] = req.body.mentions || [];
     const projectId = req.body.project_id;
     const teamId = req.user?.team_id;
+
+    // Everyone taking part in the chat (members, Owners/Admins, Team Leads of members) gets the live message;
+    // the in-app notification for every message goes to members and managing Team Leads only.
+    const projectMembers = await getProjectChatParticipants(projectId);
+
+    // Only members of the project can be mentioned: a mention of anyone else is dropped (the "@Name" stays as
+    // plain text), however the request was made.
+    const mentionableUserIds = new Set(
+      projectMembers.filter(participant => participant.is_project_member).map(participant => participant.id)
+    );
+    const mentions: IMention[] = ((req.body.mentions || []) as IMention[]).filter(
+      mention => mention?.id && mentionableUserIds.has(mention.id)
+    );
 
     // Sanitize content to prevent XSS attacks
     let commentContent = sanitizeCommentContent(req.body.content || '');
@@ -287,11 +299,6 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       void syncProjectCommentLinks(projectId, data.comment.id, teamId, commentContent, userId);
     }
 
-    // Everyone taking part in the chat (members, Owners/Admins, Team Leads of members) gets the live message;
-    // the in-app notification for every message goes to members and managing Team Leads only (a mention
-    // always notifies, see below).
-    const projectMembers = await getProjectChatParticipants(projectId);
-
     const commentMessage = `<b>${req.user?.name}</b> added a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
     const mentionedUserIds = new Set((mentions || []).map(mention => mention.id).filter(Boolean));
     // Where a click on the notification lands: the Inbox conversation, scrolled to this message.
@@ -347,7 +354,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     }
 
     const mentionMessage = `<b>${req.user?.name}</b> has mentioned you in a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
-    const rdMentions = [...new Set(req.body.mentions || [])] as IMention[]; // remove duplicates
+    const rdMentions = [...new Set(mentions)] as IMention[]; // remove duplicates
 
     for (const mention of rdMentions) {
       if (mention) {

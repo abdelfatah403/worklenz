@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "无法检查导出状态。打开项目设置 → 任务导出，或重试。",
   "phaseOwnersTab": "阶段负责人",
   "phaseOwnersSectionTitle": "阶段负责人",
-  "phaseOwnersSectionDescription": "选择每个阶段的负责人。负责人是该阶段的指派成员之一，会排在最前并带有皇冠标记。这只是一个标签，不会改变其权限。",
+  "phaseOwnersSectionDescription": "选择每个阶段的负责人。一个阶段可以有多位负责人。每位负责人都会被加入该阶段和项目成员，并排在最前并带有皇冠标记。",
   "phaseOwnersPhaseColumn": "阶段",
   "phaseOwnersAssigneesColumn": "指派成员",
   "phaseOwnersOwnerColumn": "负责人",

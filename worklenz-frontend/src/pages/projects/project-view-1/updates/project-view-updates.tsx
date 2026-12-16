@@ -218,8 +218,13 @@ const ProjectViewUpdates = ({
 
   const { updatesList, loading } = useAppSelector(state => state.updatesReducer);
   const user = useAppSelector(state => state.userReducer);
-  // Everyone in the chat can be mentioned: project members, Owners/Admins and Team Leads of members.
-  const { participants: chatParticipants } = useProjectChatParticipants(projectId);
+  // Only members of the project can be mentioned (not the Owners/Admins or Team Leads who can read the chat
+  // without being members; the server drops any other mention too).
+  const { participants } = useProjectChatParticipants(projectId);
+  const chatParticipants = useMemo(
+    () => participants.filter(participant => participant.is_project_member),
+    [participants]
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);

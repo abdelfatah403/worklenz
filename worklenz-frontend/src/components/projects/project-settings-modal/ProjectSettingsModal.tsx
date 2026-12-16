@@ -22,7 +22,6 @@ import IntegrationsSettingsSection from './sections/integrations-settings-sectio
 import TaskExportSettingsSection from './sections/task-export-settings-section';
 import DangerZoneSection from './sections/danger-zone-section';
 import PrivacySettingsSection from './sections/privacy-settings-section';
-import { ProjectTeamLeadsSection } from '@/components/team-lead-assignments/project-team-leads-section';
 import GeneralSettingsSection from './sections/GeneralSettingsSection';
 import AdvancedSettingsSection from './sections/AdvancedSettingsSection';
 import BudgetSettingsSection from './sections/BudgetSettingsSection';
@@ -64,7 +63,6 @@ import {
   ExportOutlined,
   WarningOutlined,
   LockOutlined,
-  TeamOutlined,
 } from '@/shared/antd-imports';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { refreshCsrfToken } from '@/api/api-client';
@@ -143,8 +141,6 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
   // Auth and permissions — keyed by the modal's project id (not team role / form PM field).
   const { permissions, isProjectManager, financeAccess } = useProjectPermissions(projectId);
   const isOwnerorAdmin = authService.isOwnerOrAdmin();
-  // Owner/Admin, or a member granted the "assign Team Leads" exception (server re-checks per project).
-  const canAssignTeamLeads = authService.canAssignProjectTeamLeads();
   const isTeamLead = isTeamLeadRole(authService.role);
   // Create mode (no project yet): Owner/Admin only. Edit mode: server permissions for that project.
   const isEditable = projectId ? permissions.settings : isOwnerorAdmin;
@@ -438,16 +434,6 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
             },
           ]
         : []),
-      ...(canAssignTeamLeads && editMode && projectId
-        ? [
-            {
-              key: 'teamLeads',
-              icon: <TeamOutlined />,
-              label: t('teamLeadsTab', { defaultValue: 'Team Leads' }),
-              children: <ProjectTeamLeadsSection projectId={projectId} />,
-            },
-          ]
-        : []),
       ...(canManageBudgetSettings
         ? [
             {
@@ -582,7 +568,6 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
     projectId,
     isDeletingProject,
     isOwnerorAdmin,
-    canAssignTeamLeads,
     permissions.phases,
     canDeleteProject,
     canAssignPm,

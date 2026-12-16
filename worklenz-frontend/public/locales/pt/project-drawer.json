@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "Não foi possível verificar o status da exportação. Abra Configurações do projeto → Exportação de tarefas ou tente novamente.",
   "phaseOwnersTab": "Responsáveis de fase",
   "phaseOwnersSectionTitle": "Responsáveis de fase",
-  "phaseOwnersSectionDescription": "Escolha quem é responsável por cada fase. O responsável é uma das pessoas atribuídas à fase e aparece primeiro, com uma coroa. É uma etiqueta: não altera o que a pessoa pode fazer.",
+  "phaseOwnersSectionDescription": "Escolha quem são os responsáveis por cada fase. Uma fase pode ter vários responsáveis. Cada responsável é adicionado à fase e aos membros do projeto e aparece primeiro, com uma coroa.",
   "phaseOwnersPhaseColumn": "Fase",
   "phaseOwnersAssigneesColumn": "Atribuídos",
   "phaseOwnersOwnerColumn": "Responsável",
