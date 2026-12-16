@@ -115,9 +115,8 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
   const canArchiveProjects = isOwnerOrAdmin || isTeamLead;
   const { trackMixpanelEvent } = useMixpanelTracking();
 
-  // Track which groups are collapsed. Default: only the first group expanded.
+  // Track which groups the user collapsed. Default: every group is expanded.
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-  const hasInitialized = React.useRef(false);
 
   // Manual sort state per group table, used only for the PROJECT_MANAGER
   // column (see compareProjectManagerPresenceTop above for why it needs
@@ -154,16 +153,6 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
     },
     []
   );
-
-  React.useEffect(() => {
-    if (!hasInitialized.current && groups.length > 0) {
-      hasInitialized.current = true;
-      const collapsedByDefault = groups
-        .map((g, i) => g?.groupKey || String(i))
-        .filter((_, i) => i !== 0);
-      setCollapsedGroups(new Set(collapsedByDefault));
-    }
-  }, [groups]);
 
   const toggleGroup = useCallback((groupKey: string) => {
     setCollapsedGroups(prev => {

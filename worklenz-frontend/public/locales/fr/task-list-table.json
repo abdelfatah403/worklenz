@@ -128,6 +128,7 @@
   "clearStartDate": "Effacer la date de début",
   "dueDatePlaceholder": "Date limite",
   "startDatePlaceholder": "Date de début",
+  "startedAtTime": "Commencée à {{time}}",
   "exampleTasks": {
     "prefix": "par ex.",
     "task1": "Définir la portée et les objectifs du projet",

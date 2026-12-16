@@ -79,6 +79,8 @@ export interface ITask {
   start_date: string;
   end_date: string;
   due_time: string;
+  /** Time of day (HH:mm) the task was first started; null until it moves to a doing status. */
+  start_time?: string | null;
   total_hours: number;
   total_minutes: number;
   billable: boolean;

@@ -31,7 +31,7 @@ import taskPhasesApiRouter from "../routes/apis/task-phases-api-router";
 import { getDeadlineRecipients, IDeadlineCandidate } from "../services/deadline-notifications/deadline-notifications.service";
 import { DEADLINE_RECIPIENT_ROLES } from "../services/deadline-notifications/deadline-rules";
 import { getOverrideDetails } from "../services/project-access-override.service";
-import { buildProjectPhaseOwnersSql, getPhaseOwner, IProjectPhaseOwner } from "../shared/phase-owner";
+import { buildProjectPhaseOwnersSql, getPhaseOwner, getPhaseOwners, IProjectPhaseOwner } from "../shared/phase-owner";
 
 const integration = process.env.TEST_PHASE_OWNER_DATABASE_URL ? describe : describe.skip;
 
@@ -41,6 +41,7 @@ interface IPhasePayload {
   default_assignee_ids: string[];
   default_assignees: Array<{ id: string; name: string; avatar_url: string | null; is_owner: boolean }>;
   owner_team_member_id: string | null;
+  owner_team_member_ids: string[];
 }
 
 interface IPerson {
@@ -160,11 +161,12 @@ const call = async (
   return res as { statusCode: number; body: { done: boolean; body: IPhasePayload; message?: string | null } };
 };
 
-const setOwner = (phaseId: string, ownerId: string | null, extra: Record<string, unknown> = {}, projectId = world?.P) =>
+/** Sets the complete list of owners of a phase (a single id, null or [] included). */
+const setOwner = (phaseId: string, ownerIds: string | string[] | null, extra: Record<string, unknown> = {}, projectId = world?.P) =>
   call(TaskPhasesController.updateOwner, {
     params: { id: phaseId },
     query: { id: projectId },
-    body: { owner_team_member_id: ownerId, ...extra },
+    body: { owner_team_member_ids: ownerIds === null ? [] : Array.isArray(ownerIds) ? ownerIds : [ownerIds], ...extra },
   });
 
 const setAssignees = (phaseId: string, ids: string[]) =>
@@ -228,6 +230,7 @@ integration("phase owner (real database)", () => {
   it("has no owner by default: nobody is picked automatically, not even the first assignee", async () => {
     const design = (await listPhases()).find((phase) => phase.id === world.design) as IPhasePayload;
     expect(design.owner_team_member_id).toBeNull();
+    expect(design.owner_team_member_ids).toEqual([]);
     expect(design.default_assignee_ids).toEqual([world.ana.teamMemberId, world.ben.teamMemberId]);
     expect(design.default_assignees.map((a) => a.is_owner)).toEqual([false, false]);
     expect(await getPhaseOwner(world.design)).toBeNull();
@@ -237,6 +240,7 @@ integration("phase owner (real database)", () => {
     const res = await setOwner(world.design, world.ben.teamMemberId);
     expect(res.statusCode).toBe(200);
     expect(res.body.body.owner_team_member_id).toBe(world.ben.teamMemberId);
+    expect(res.body.body.owner_team_member_ids).toEqual([world.ben.teamMemberId]);
     expect(res.body.body.default_assignees.map((a) => [a.id, a.is_owner])).toEqual([
       [world.ben.teamMemberId, true],
       [world.ana.teamMemberId, false],
@@ -254,28 +258,39 @@ integration("phase owner (real database)", () => {
     expect(owner?.name).toContain("Ben Assignee");
   });
 
-  it("keeps a single owner: choosing another assignee moves the ownership", async () => {
-    const res = await setOwner(world.design, world.ana.teamMemberId);
+  it("a phase can have several owners; the list sent is exactly who owns it afterwards", async () => {
+    const both = await setOwner(world.design, [world.ana.teamMemberId, world.ben.teamMemberId]);
+    expect(both.statusCode).toBe(200);
+    expect([...(await ownersInDb(world.design))].sort()).toEqual([world.ana.teamMemberId, world.ben.teamMemberId].sort());
+    expect([...both.body.body.owner_team_member_ids].sort()).toEqual([world.ana.teamMemberId, world.ben.teamMemberId].sort());
+    // Owners come first in the assignee list.
+    expect(both.body.body.default_assignees.map((a) => a.is_owner)).toEqual([true, true]);
+
+    // Sending only Ana takes the ownership off Ben, who stays an assignee of the phase.
+    const onlyAna = await setOwner(world.design, [world.ana.teamMemberId]);
+    expect(onlyAna.statusCode).toBe(200);
+    expect(await ownersInDb(world.design)).toEqual([world.ana.teamMemberId]);
+    expect(onlyAna.body.body.default_assignees.filter((a) => a.is_owner).map((a) => a.id)).toEqual([world.ana.teamMemberId]);
+    expect(onlyAna.body.body.default_assignee_ids).toContain(world.ben.teamMemberId);
+    expect((await getPhaseOwners(world.design)).map((owner) => owner.team_member_id)).toEqual([world.ana.teamMemberId]);
+  });
+
+  it("the older single owner_team_member_id still works", async () => {
+    const res = await call(TaskPhasesController.updateOwner, {
+      params: { id: world.design },
+      query: { id: world.P },
+      body: { owner_team_member_id: world.ana.teamMemberId },
+    });
     expect(res.statusCode).toBe(200);
     expect(await ownersInDb(world.design)).toEqual([world.ana.teamMemberId]);
-    expect(res.body.body.default_assignees.filter((a) => a.is_owner).map((a) => a.id)).toEqual([world.ana.teamMemberId]);
   });
 
-  it("the database itself refuses a second owner on the same phase", async () => {
-    await expect(
-      q("UPDATE project_phase_assignees SET is_owner = TRUE WHERE phase_id = $1 AND team_member_id = $2", [world.design, world.ben.teamMemberId])
-    ).rejects.toMatchObject({ code: "23505" });
-    expect(await ownersInDb(world.design)).toEqual([world.ana.teamMemberId]);
-  });
-
-  it("refuses someone who is not an assignee of the phase, a guest, another team's member and bad input", async () => {
-    for (const id of [world.cara.teamMemberId, world.guest.teamMemberId, world.outsider]) {
-      const res = await setOwner(world.design, id);
-      expect(res.statusCode).toBe(400);
+  it("refuses a guest, another team's member and bad input, and changes nothing", async () => {
+    for (const id of [world.guest.teamMemberId, world.outsider]) {
+      expect((await setOwner(world.design, id)).statusCode).toBe(400);
+      // One bad id refuses the whole list.
+      expect((await setOwner(world.design, [world.ana.teamMemberId, id])).statusCode).toBe(400);
     }
-    // add_as_assignee never lets a guest or another team's member in.
-    expect((await setOwner(world.design, world.guest.teamMemberId, { add_as_assignee: true })).statusCode).toBe(400);
-    expect((await setOwner(world.design, world.outsider, { add_as_assignee: true })).statusCode).toBe(400);
     expect((await setOwner(world.design, "not-a-uuid")).statusCode).toBe(400);
     expect((await call(TaskPhasesController.updateOwner, { params: { id: world.design }, query: { id: world.P }, body: {} })).statusCode).toBe(400);
     // A phase of another project is not reachable through this project.
@@ -311,15 +326,33 @@ integration("phase owner (real database)", () => {
     expect(res.body.body.default_assignee_ids).toHaveLength(3);
   });
 
-  it("add_as_assignee adds an eligible person to a phase without assignees and makes them its owner", async () => {
-    const res = await setOwner(world.empty, world.cara.teamMemberId, { add_as_assignee: true });
+  it("an owner who is not on the phase yet is added to it and becomes a member of the project", async () => {
+    const before = await q("SELECT 1 FROM project_members WHERE project_id = $1 AND team_member_id = $2", [world.P, world.cara.teamMemberId]);
+    expect(before).toHaveLength(0);
+
+    const res = await setOwner(world.empty, world.cara.teamMemberId);
     expect(res.statusCode).toBe(200);
     expect(res.body.body.default_assignee_ids).toEqual([world.cara.teamMemberId]);
     expect(res.body.body.owner_team_member_id).toBe(world.cara.teamMemberId);
     expect(res.body.body.default_assignee_id).toBe(world.cara.teamMemberId);
-    // They are not added to the project members (phase-only access, as with any phase assignee).
-    const membership = await q("SELECT 1 FROM project_members WHERE project_id = $1 AND team_member_id = $2", [world.P, world.cara.teamMemberId]);
-    expect(membership).toHaveLength(0);
+
+    // They are a MEMBER of the project, flagged like a person added through a task assignment.
+    const membership = await q<{ key: string; added_via_task_assignment: boolean }>(
+      `SELECT pal.key, pm.added_via_task_assignment
+       FROM project_members pm JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
+       WHERE pm.project_id = $1 AND pm.team_member_id = $2`,
+      [world.P, world.cara.teamMemberId]
+    );
+    expect(membership).toEqual([{ key: "MEMBER", added_via_task_assignment: true }]);
+
+    // Choosing the same person again does not add a second membership row.
+    expect((await setOwner(world.empty, world.cara.teamMemberId)).statusCode).toBe(200);
+    expect(await q("SELECT 1 FROM project_members WHERE project_id = $1 AND team_member_id = $2", [world.P, world.cara.teamMemberId])).toHaveLength(1);
+
+    // Taking the ownership away leaves them on the phase and in the project.
+    const cleared = await setOwner(world.empty, null);
+    expect(cleared.body.body.default_assignee_ids).toEqual([world.cara.teamMemberId]);
+    expect(await q("SELECT 1 FROM project_members WHERE project_id = $1 AND team_member_id = $2", [world.P, world.cara.teamMemberId])).toHaveLength(1);
   });
 
   it("a phase that only has the legacy single assignee: they can be made owner and get their assignee row", async () => {
@@ -376,7 +409,7 @@ integration("phase owner (real database)", () => {
     await setAssignees(world.design, [world.ana.teamMemberId, world.ben.teamMemberId]);
     await setOwner(world.design, world.ben.teamMemberId);
     await setOwner(world.build, world.ana.teamMemberId);
-    await setOwner(world.empty, world.ana.teamMemberId, { add_as_assignee: true });
+    await setOwner(world.empty, world.ana.teamMemberId);
 
     const row = await one<{ phase_owners: IProjectPhaseOwner[] }>(
       `SELECT ${buildProjectPhaseOwnersSql("p.id", "p.phase_assignees_enabled")} AS phase_owners FROM projects p WHERE p.id = $1`,

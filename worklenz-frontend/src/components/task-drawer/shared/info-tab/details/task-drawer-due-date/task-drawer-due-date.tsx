@@ -248,6 +248,12 @@ const handleDueTimeChange = useCallback(
           disabled={disabled}
         />
       </Form.Item>
+      {task?.start_time && (
+        // Set automatically the first time the task moves to a doing status; read-only.
+        <Form.Item label={t('taskInfoTab.details.start-time', { defaultValue: 'Start Time' })}>
+          <Typography.Text>{task.start_time}</Typography.Text>
+        </Form.Item>
+      )}
     </>
   );
 };

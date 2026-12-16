@@ -3,7 +3,6 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ILocalSession } from '@/types/auth/local-session.types';
-import { canAssignProjectTeamLeads } from '@/utils/team-lead-assign-access';
 import { ProjectSettingsModal } from './ProjectSettingsModal';
 
 const PROJECT_ID = '00000000-0000-4000-8000-000000000020';
@@ -66,7 +65,6 @@ vi.mock('@/hooks/useAuth', () => ({
     return {
       getCurrentSession: () => session,
       isOwnerOrAdmin: () => isOwnerOrAdmin,
-      canAssignProjectTeamLeads: () => canAssignProjectTeamLeads(session),
       role: session?.role_name ?? 'Member',
     };
   },
@@ -109,9 +107,6 @@ vi.mock('./components/ProjectSettingsFooter', () => ({ default: () => null }));
 vi.mock('./components/ProjectAuditInfo', () => ({ default: () => null }));
 vi.mock('../software-project-settings-modal/software-project-settings-modal', () => ({
   SoftwareProjectSettingsModal: () => null,
-}));
-vi.mock('@/components/team-lead-assignments/project-team-leads-section', () => ({
-  ProjectTeamLeadsSection: () => null,
 }));
 
 vi.mock('@/features/settings/client/clientSlice', () => ({ fetchClients: vi.fn() }));
@@ -157,44 +152,34 @@ const sidebar = async () => {
   return within(nav);
 };
 
-describe('Project Settings: Team Leads tab', () => {
+describe('Project Settings: no Team Leads tab', () => {
   beforeEach(() => {
     testState.session = null;
   });
   afterEach(() => cleanup());
 
-  it('is shown to a member who holds the exception flag, without the admin-only Project Privacy tab', async () => {
-    testState.session = { role_name: 'Member', can_assign_project_team_leads: true };
-    render(<ProjectSettingsModal onClose={vi.fn()} />);
-
-    const nav = await sidebar();
-    expect(nav.getByText('Team Leads')).toBeTruthy();
-    expect(nav.queryByText('Project Privacy')).toBeNull();
-    expect(nav.queryByText('Budget Settings')).toBeNull();
-  });
-
-  it('is hidden from a member without the flag', async () => {
-    testState.session = { role_name: 'Member', can_assign_project_team_leads: false };
+  // A project has one Project Manager; Team Leads are no longer assigned to a project from its settings.
+  it.each([
+    ['a member who holds the old exception flag', { role_name: 'Member', can_assign_project_team_leads: true }],
+    ['a member without the flag', { role_name: 'Member', can_assign_project_team_leads: false }],
+    ['a Team Lead', { role_name: 'Team Lead' }],
+    ['an Admin', { role_name: 'Admin', is_admin: true }],
+  ])('never shows it to %s', async (_label, session) => {
+    testState.session = session;
     render(<ProjectSettingsModal onClose={vi.fn()} />);
 
     const nav = await sidebar();
     expect(nav.queryByText('Team Leads')).toBeNull();
   });
 
-  it('is hidden from a Team Lead without the flag', async () => {
-    testState.session = { role_name: 'Team Lead' };
-    render(<ProjectSettingsModal onClose={vi.fn()} />);
-
-    const nav = await sidebar();
-    expect(nav.queryByText('Team Leads')).toBeNull();
-  });
-
-  it('is still shown to an Admin, together with Project Privacy', async () => {
+  it('keeps Project Privacy for an Admin only', async () => {
     testState.session = { role_name: 'Admin', is_admin: true };
     render(<ProjectSettingsModal onClose={vi.fn()} />);
+    expect((await sidebar()).getByText('Project Privacy')).toBeTruthy();
+    cleanup();
 
-    const nav = await sidebar();
-    expect(nav.getByText('Team Leads')).toBeTruthy();
-    expect(nav.getByText('Project Privacy')).toBeTruthy();
+    testState.session = { role_name: 'Member' };
+    render(<ProjectSettingsModal onClose={vi.fn()} />);
+    expect((await sidebar()).queryByText('Project Privacy')).toBeNull();
   });
 });

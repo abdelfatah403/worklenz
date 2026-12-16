@@ -405,6 +405,7 @@ export const fetchTasksV3 = createAsyncThunk(
           dueDate: task.dueDate,
           startDate: task.startDate,
           due_time: task.due_time || null,
+          start_time: task.start_time || null,
           approval_state: task.approval_state || 'none',
           completedAt: task.completedAt || task.completed_at || undefined,
           timeTracking: {

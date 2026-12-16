@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "Der Exportstatus konnte nicht überprüft werden. Öffnen Sie Projekteinstellungen → Aufgabenexport oder versuchen Sie es erneut.",
   "phaseOwnersTab": "Phasenverantwortliche",
   "phaseOwnersSectionTitle": "Phasenverantwortliche",
-  "phaseOwnersSectionDescription": "Legen Sie fest, wer für jede Phase verantwortlich ist. Die verantwortliche Person ist eine der Phasenzuständigen und wird zuerst angezeigt, mit einer Krone. Es ist nur eine Kennzeichnung: Sie ändert nicht, was die Person tun darf.",
+  "phaseOwnersSectionDescription": "Legen Sie fest, wer für jede Phase verantwortlich ist. Eine Phase kann mehrere Verantwortliche haben. Jede verantwortliche Person wird der Phase und den Projektmitgliedern hinzugefügt und zuerst angezeigt, mit einer Krone.",
   "phaseOwnersPhaseColumn": "Phase",
   "phaseOwnersAssigneesColumn": "Zuständige",
   "phaseOwnersOwnerColumn": "Verantwortlich",

@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "Could not check export status. Open Project Settings → Task Export, or try again.",
   "phaseOwnersTab": "Phase owners",
   "phaseOwnersSectionTitle": "Phase owners",
-  "phaseOwnersSectionDescription": "Choose who owns each phase. The owner is one of the phase assignees and is shown first, with a crown. It is a label: it does not change what they can do.",
+  "phaseOwnersSectionDescription": "Choose who owns each phase. A phase can have several owners. Each owner is added to the phase and to the project members, and is shown first, with a crown.",
   "phaseOwnersPhaseColumn": "Phase",
   "phaseOwnersAssigneesColumn": "Assignees",
   "phaseOwnersOwnerColumn": "Owner",

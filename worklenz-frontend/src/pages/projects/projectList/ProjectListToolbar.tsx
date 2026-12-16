@@ -133,6 +133,10 @@ const ProjectListToolbarComponent: React.FC<ProjectListToolbarProps> = ({
         label: t('groupBy.category', { defaultValue: 'Category' }),
       },
       { value: ProjectGroupBy.CLIENT, label: t('groupBy.client', { defaultValue: 'Client' }) },
+      {
+        value: ProjectGroupBy.MANAGER,
+        label: t('groupBy.manager', { defaultValue: 'Project Manager' }),
+      },
     ],
     [t]
   );

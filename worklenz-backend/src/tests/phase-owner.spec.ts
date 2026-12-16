@@ -1,5 +1,6 @@
 /**
- * Phase owner: one of a phase's assignees is marked as its owner (a label, at most one per phase).
+ * Phase owners: any number of a phase's assignees are marked as its owners (a label); every owner is also a
+ * member of the project.
  * These specs run without a database; phase-owner.integration.test.ts runs the same flows on PostgreSQL.
  */
 
@@ -23,7 +24,9 @@ import {
 import {
   buildProjectPhaseOwnersSql,
   buildTaskPhaseIdsSql,
+  buildPhaseOwnerIdsSql,
   getPhaseOwner,
+  getPhaseOwners,
   PHASE_ASSIGNEES_ORDER_SQL,
 } from "../shared/phase-owner";
 import { createMockResponse } from "./utils/express-mock";
@@ -34,24 +37,39 @@ const mockedConnect = db.connect as jest.Mock;
 
 const PROJECT_ID = "22222222-2222-4222-8222-222222222222";
 const OWNER_ID = "44444444-4444-4444-8444-444444444444";
+const SECOND_OWNER_ID = "66666666-6666-4666-8666-666666666666";
 const PHASE_ID = "55555555-5555-4555-8555-555555555555";
 const TEAM_ID = "77777777-7777-4777-8777-777777777777";
 
 interface IClientOptions {
   phaseFound?: boolean;
-  candidate?: { id: string; is_assignee: boolean } | null;
+  /** How many of the requested people are active, non-guest members of the team (default: all). */
+  eligibleCount?: number | null;
+  /** team_members ids that already are project members. */
+  existingMembers?: string[];
 }
 
-const mockClient = ({ phaseFound = true, candidate = { id: OWNER_ID, is_assignee: true } }: IClientOptions = {}) => {
+const mockClient = ({ phaseFound = true, eligibleCount = null, existingMembers = [] }: IClientOptions = {}) => {
   const client = {
-    query: jest.fn((sql: string) => {
+    query: jest.fn((sql: string, params?: unknown[]) => {
       if (sql.includes("FOR UPDATE OF pp")) {
         return Promise.resolve(createQueryResult(phaseFound ? [{ id: PHASE_ID, default_assignee_id: null, team_id: TEAM_ID }] : []));
       }
-      if (sql.includes("AS is_assignee")) return Promise.resolve(createQueryResult(candidate ? [candidate] : []));
+      if (sql.includes("tm.id = ANY($1::UUID[])")) {
+        const requested = (params?.[0] as string[]) ?? [];
+        const count = eligibleCount ?? requested.length;
+        return Promise.resolve(createQueryResult(requested.slice(0, count).map((id) => ({ id }))));
+      }
+      if (sql.includes("FROM project_members WHERE project_id")) {
+        const isMember = existingMembers.includes(params?.[1] as string);
+        return Promise.resolve(createQueryResult(isMember ? [{ "?column?": 1 }] : []));
+      }
+      if (sql.includes("create_project_member")) {
+        return Promise.resolve(createQueryResult([{ res: { id: "pm-row-1" } }]));
+      }
       if (sql.includes("UPDATE project_phases")) {
         return Promise.resolve(
-          createQueryResult([{ id: PHASE_ID, color_code: "#fbc84c", owner_team_member_id: OWNER_ID, default_assignees: [] }])
+          createQueryResult([{ id: PHASE_ID, color_code: "#fbc84c", owner_team_member_ids: [OWNER_ID], default_assignees: [] }])
         );
       }
       return Promise.resolve(createQueryResult([]));
@@ -69,7 +87,7 @@ const paramsOf = (client: { query: jest.Mock }, fragment: string): unknown[] | u
 const updateOwner = async (body: Record<string, unknown>, phaseId = PHASE_ID) => {
   const res = createMockResponse();
   await TaskPhasesController.updateOwner(
-    { params: { id: phaseId }, query: { id: PROJECT_ID }, body } as unknown as IWorkLenzRequest,
+    { params: { id: phaseId }, query: { id: PROJECT_ID }, body, user: { id: "actor-user", team_id: TEAM_ID } } as unknown as IWorkLenzRequest,
     res as unknown as IWorkLenzResponse
   );
   return res;
@@ -78,97 +96,129 @@ const updateOwner = async (body: Record<string, unknown>, phaseId = PHASE_ID) =>
 describe("TaskPhasesController.updateOwner", () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it("moves the ownership to the chosen assignee inside one transaction", async () => {
-    const client = mockClient();
-    const res = await updateOwner({ owner_team_member_id: OWNER_ID });
+  it("sets several owners inside one transaction and makes each of them an assignee", async () => {
+    const client = mockClient({ existingMembers: [OWNER_ID, SECOND_OWNER_ID] });
+    const res = await updateOwner({ owner_team_member_ids: [OWNER_ID, SECOND_OWNER_ID] });
 
     expect(res.statusCode).toBe(200);
     const sql = statements(client);
     expect(sql[0]).toBe("BEGIN");
     expect(sql[sql.length - 1]).toBe("COMMIT");
-    // The previous owner loses the flag before the new one gets it (one owner per phase).
-    const clearIndex = sql.findIndex((s) => s.includes("SET is_owner = FALSE"));
-    const setIndex = sql.findIndex((s) => s.includes("DO UPDATE SET is_owner = TRUE"));
-    expect(clearIndex).toBeGreaterThan(-1);
-    expect(setIndex).toBeGreaterThan(clearIndex);
-    expect(paramsOf(client, "DO UPDATE SET is_owner = TRUE")).toEqual([PHASE_ID, OWNER_ID]);
+    // Whoever is not in the list loses the flag; the listed people get it (one upsert each).
+    expect(paramsOf(client, "SET is_owner = FALSE")).toEqual([PHASE_ID, [OWNER_ID, SECOND_OWNER_ID]]);
+    const upserts = client.query.mock.calls.filter(([s]: [string]) => s.includes("DO UPDATE SET is_owner = TRUE"));
+    expect(upserts.map(([, params]: [string, unknown[]]) => params)).toEqual([
+      [PHASE_ID, OWNER_ID],
+      [PHASE_ID, SECOND_OWNER_ID],
+    ]);
     expect(paramsOf(client, "FOR UPDATE OF pp")).toEqual([PHASE_ID, PROJECT_ID]);
     expect(sql.find((s) => s.includes("FOR UPDATE OF pp"))).toContain("p.phase_assignees_enabled IS TRUE");
     expect(client.release).toHaveBeenCalled();
   });
 
-  it("returns the phase payload with the owner and is_owner on every assignee", async () => {
+  it("makes an owner who is not a project member yet a member of the project", async () => {
+    const client = mockClient({ existingMembers: [OWNER_ID] });
+    const res = await updateOwner({ owner_team_member_ids: [OWNER_ID, SECOND_OWNER_ID] });
+
+    expect(res.statusCode).toBe(200);
+    const created = client.query.mock.calls.filter(([s]: [string]) => s.includes("create_project_member"));
+    expect(created).toHaveLength(1);
+    expect(JSON.parse(created[0][1][0])).toEqual({
+      team_member_id: SECOND_OWNER_ID,
+      team_id: TEAM_ID,
+      project_id: PROJECT_ID,
+      user_id: "actor-user",
+      access_level: "MEMBER",
+    });
+    // Flagged like a person added through a task assignment (they only see what they are assigned to when
+    // "Show only assigned tasks to members" is on).
+    expect(paramsOf(client, "SET added_via_task_assignment = TRUE")).toEqual(["pm-row-1"]);
+  });
+
+  it("returns the phase payload with every owner and is_owner on every assignee", async () => {
     const client = mockClient();
-    const res = await updateOwner({ owner_team_member_id: OWNER_ID });
+    const res = await updateOwner({ owner_team_member_ids: [OWNER_ID] });
 
     const returning = statements(client).find((s) => s.includes("UPDATE project_phases")) as string;
     expect(returning).toContain("'is_owner', ppa.is_owner");
-    expect(returning).toContain("AS owner_team_member_id");
+    expect(returning).toContain("AS owner_team_member_id,");
+    expect(returning).toContain("AS owner_team_member_ids");
     expect(returning).toContain(`ORDER BY ${PHASE_ASSIGNEES_ORDER_SQL}`);
     // The legacy single assignee is only filled in when the phase has none.
     expect(returning).toContain("COALESCE(default_assignee_id, $3::UUID)");
+    expect(paramsOf(client, "UPDATE project_phases")).toEqual([PHASE_ID, PROJECT_ID, OWNER_ID]);
     expect((res.body as { body: { color_code: string } }).body.color_code).toBe("#fbc84c69");
   });
 
-  it("clears the owner with null without touching the assignees", async () => {
+  it("accepts the single owner_team_member_id of older clients", async () => {
     const client = mockClient();
-    const res = await updateOwner({ owner_team_member_id: null });
+    const res = await updateOwner({ owner_team_member_id: OWNER_ID });
+
+    expect(res.statusCode).toBe(200);
+    expect(paramsOf(client, "SET is_owner = FALSE")).toEqual([PHASE_ID, [OWNER_ID]]);
+  });
+
+  it.each([
+    ["an empty list", { owner_team_member_ids: [] }],
+    ["a null owner_team_member_id", { owner_team_member_id: null }],
+  ])("clears every owner with %s without touching the assignees or the members", async (_label, body) => {
+    const client = mockClient();
+    const res = await updateOwner(body);
 
     expect(res.statusCode).toBe(200);
     const sql = statements(client);
-    expect(paramsOf(client, "SET is_owner = FALSE")).toEqual([PHASE_ID, null]);
+    expect(paramsOf(client, "SET is_owner = FALSE")).toEqual([PHASE_ID, []]);
     expect(sql.some((s) => s.includes("INSERT INTO project_phase_assignees"))).toBe(false);
     expect(sql.some((s) => s.includes("DELETE"))).toBe(false);
-    expect(sql.some((s) => s.includes("AS is_assignee"))).toBe(false);
+    expect(sql.some((s) => s.includes("create_project_member"))).toBe(false);
+    expect(sql.some((s) => s.includes("tm.id = ANY($1::UUID[])"))).toBe(false);
+    expect(paramsOf(client, "UPDATE project_phases")).toEqual([PHASE_ID, PROJECT_ID, null]);
   });
 
-  it("refuses a person who is not an assignee of the phase", async () => {
-    const client = mockClient({ candidate: { id: OWNER_ID, is_assignee: false } });
-    const res = await updateOwner({ owner_team_member_id: OWNER_ID });
+  it("refuses an unknown, inactive, guest or other-team person", async () => {
+    const client = mockClient({ eligibleCount: 1 });
+    const res = await updateOwner({ owner_team_member_ids: [OWNER_ID, SECOND_OWNER_ID] });
 
     expect(res.statusCode).toBe(400);
-    expect((res.body as { message: string }).message).toBe("The phase owner must be one of the phase assignees");
+    const candidateSql = statements(client).find((s) => s.includes("tm.id = ANY($1::UUID[])")) as string;
+    expect(candidateSql).toContain("COALESCE(tm.active, FALSE) = TRUE");
+    expect(candidateSql).toContain("COALESCE(tm.is_guest, FALSE) = FALSE");
+    expect(paramsOf(client, "tm.id = ANY($1::UUID[])")).toEqual([[OWNER_ID, SECOND_OWNER_ID], TEAM_ID]);
     const sql = statements(client);
     expect(sql).toContain("ROLLBACK");
     expect(sql.some((s) => s.includes("is_owner = TRUE"))).toBe(false);
+    expect(sql.some((s) => s.includes("create_project_member"))).toBe(false);
     expect(client.release).toHaveBeenCalled();
-  });
-
-  it("refuses an unknown, inactive, guest or other-team person even with add_as_assignee", async () => {
-    const client = mockClient({ candidate: null });
-    const res = await updateOwner({ owner_team_member_id: OWNER_ID, add_as_assignee: true });
-
-    expect(res.statusCode).toBe(400);
-    const candidateSql = statements(client).find((s) => s.includes("AS is_assignee")) as string;
-    expect(candidateSql).toContain("COALESCE(tm.active, FALSE) = TRUE");
-    expect(candidateSql).toContain("COALESCE(tm.is_guest, FALSE) = FALSE");
-    expect(paramsOf(client, "AS is_assignee")).toEqual([PHASE_ID, OWNER_ID, TEAM_ID]);
-  });
-
-  it("with add_as_assignee, adds an eligible person to the phase and makes them its owner", async () => {
-    const client = mockClient({ candidate: { id: OWNER_ID, is_assignee: false } });
-    const res = await updateOwner({ owner_team_member_id: OWNER_ID, add_as_assignee: true });
-
-    expect(res.statusCode).toBe(200);
-    expect(statements(client).find((s) => s.includes("INSERT INTO project_phase_assignees"))).toContain("VALUES ($1, $2, TRUE)");
   });
 
   it("refuses a phase of another project or a project with phase assignees turned off", async () => {
     const client = mockClient({ phaseFound: false });
-    const res = await updateOwner({ owner_team_member_id: OWNER_ID });
+    const res = await updateOwner({ owner_team_member_ids: [OWNER_ID] });
 
     expect(res.statusCode).toBe(400);
     expect(statements(client)).toContain("ROLLBACK");
   });
 
   it.each([
-    ["a missing owner_team_member_id", {}],
+    ["a missing owner list", {}],
     ["an id that is not a UUID", { owner_team_member_id: "not-a-uuid" }],
     ["a non-string id", { owner_team_member_id: 12 }],
+    ["a list that is not an array", { owner_team_member_ids: OWNER_ID }],
+    ["a list with an id that is not a UUID", { owner_team_member_ids: [OWNER_ID, "nope"] }],
+    ["a list with a non-string id", { owner_team_member_ids: [12] }],
   ])("rejects %s before opening a transaction", async (_label, body) => {
     const res = await updateOwner(body);
     expect(res.statusCode).toBe(400);
     expect(mockedConnect).not.toHaveBeenCalled();
+  });
+
+  it("ignores a repeated id", async () => {
+    const client = mockClient();
+    const res = await updateOwner({ owner_team_member_ids: [OWNER_ID, OWNER_ID] });
+
+    expect(res.statusCode).toBe(200);
+    expect(paramsOf(client, "SET is_owner = FALSE")).toEqual([PHASE_ID, [OWNER_ID]]);
+    expect(client.query.mock.calls.filter(([s]: [string]) => s.includes("DO UPDATE SET is_owner = TRUE"))).toHaveLength(1);
   });
 });
 
@@ -199,7 +249,7 @@ describe("TaskPhasesController.updateDefaultAssignee and the owner", () => {
 describe("phase payloads and routes", () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it("GET /task-phases returns is_owner per assignee and owner_team_member_id", async () => {
+  it("GET /task-phases returns is_owner per assignee, owner_team_member_id and owner_team_member_ids", async () => {
     mockedQuery
       .mockResolvedValueOnce(createQueryResult([{ role_name: "Owner", owner: true }]))
       .mockResolvedValue(createQueryResult([]));
@@ -211,7 +261,8 @@ describe("phase payloads and routes", () => {
 
     const listSql = mockedQuery.mock.calls.map(([sql]: [string]) => sql).find((sql) => sql.includes("FROM project_phases pp")) as string;
     expect(listSql).toContain("'is_owner', ppa.is_owner");
-    expect(listSql).toContain("AS owner_team_member_id");
+    expect(listSql).toContain("AS owner_team_member_id,");
+    expect(listSql).toContain("AS owner_team_member_ids");
     // A phase with only the legacy single assignee lists them, never as an owner.
     expect(listSql).toContain("'is_owner', FALSE");
   });
@@ -231,7 +282,31 @@ describe("phase payloads and routes", () => {
 describe("getPhaseOwner and SQL fragments", () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it("returns the owner row, or null when the phase has none", async () => {
+  it("returns every owner row, earliest added first, or an empty list when the phase has none", async () => {
+    mockedQuery.mockResolvedValueOnce(
+      createQueryResult([
+        { phase_id: PHASE_ID, team_member_id: OWNER_ID, user_id: "u1", name: "Sara", avatar_url: null },
+        { phase_id: PHASE_ID, team_member_id: SECOND_OWNER_ID, user_id: "u2", name: "Omar", avatar_url: null },
+      ])
+    );
+    await expect(getPhaseOwners(PHASE_ID)).resolves.toHaveLength(2);
+    expect(mockedQuery.mock.calls[0][0]).toContain("ppa.is_owner IS TRUE");
+    expect(mockedQuery.mock.calls[0][0]).toContain("ORDER BY ppa.created_at ASC");
+
+    mockedQuery.mockResolvedValueOnce(createQueryResult([]));
+    await expect(getPhaseOwners(PHASE_ID)).resolves.toEqual([]);
+    await expect(getPhaseOwners(undefined)).resolves.toEqual([]);
+  });
+
+  it("buildPhaseOwnerIdsSql aggregates every owner, earliest added first", () => {
+    const sql = buildPhaseOwnerIdsSql("pp.id");
+    expect(sql).toContain("ARRAY_AGG");
+    expect(sql).toContain("ppa_ows.phase_id = pp.id");
+    expect(sql).toContain("ppa_ows.is_owner IS TRUE");
+    expect(sql).toContain("ARRAY[]::UUID[]");
+  });
+
+  it("returns the first owner row, or null when the phase has none", async () => {
     mockedQuery.mockResolvedValueOnce(
       createQueryResult([{ phase_id: PHASE_ID, team_member_id: OWNER_ID, user_id: "u1", name: "Sara", avatar_url: null }])
     );

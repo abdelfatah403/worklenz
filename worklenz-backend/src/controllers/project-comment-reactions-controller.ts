@@ -1,3 +1,4 @@
+import { getCommentChatUserIds } from "../shared/project-chat-access";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import db from "../config/db";
@@ -29,14 +30,7 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
     const [data] = result.rows;
 
     // Get project members and emit to each
-    const membersQuery = `
-      SELECT DISTINCT tm.user_id
-      FROM project_members pm
-      INNER JOIN team_members tm ON pm.team_member_id = tm.id
-      WHERE pm.project_id = (SELECT project_id FROM project_comments WHERE id = $1)
-      AND tm.user_id IS NOT NULL
-    `;
-    const membersResult = await db.query(membersQuery, [comment_id]);
+    const userIds = await getCommentChatUserIds(comment_id);
     
     const eventData = {
       comment_id,
@@ -46,9 +40,9 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
       reactions: data.reactions
     };
 
-    // Emit to all project members
-    for (const member of membersResult.rows) {
-      IO.emitToRoom(`user:${member.user_id}`, SocketEvents.PROJECT_COMMENT_REACTION_ADDED, eventData);
+    // Emit to everyone taking part in the project chat
+    for (const userId of userIds) {
+      IO.emitToRoom(`user:${userId}`, SocketEvents.PROJECT_COMMENT_REACTION_ADDED, eventData);
     }
 
     return res.status(200).send(new ServerResponse(true, data.reactions));
@@ -68,14 +62,7 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
     const [data] = result.rows;
 
     // Get project members and emit to each
-    const membersQuery = `
-      SELECT DISTINCT tm.user_id
-      FROM project_members pm
-      INNER JOIN team_members tm ON pm.team_member_id = tm.id
-      WHERE pm.project_id = (SELECT project_id FROM project_comments WHERE id = $1)
-      AND tm.user_id IS NOT NULL
-    `;
-    const membersResult = await db.query(membersQuery, [comment_id]);
+    const userIds = await getCommentChatUserIds(comment_id);
     
     const eventData = {
       comment_id,
@@ -84,9 +71,9 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
       reactions: data.reactions
     };
 
-    // Emit to all project members
-    for (const member of membersResult.rows) {
-      IO.emitToRoom(`user:${member.user_id}`, SocketEvents.PROJECT_COMMENT_REACTION_REMOVED, eventData);
+    // Emit to everyone taking part in the project chat
+    for (const userId of userIds) {
+      IO.emitToRoom(`user:${userId}`, SocketEvents.PROJECT_COMMENT_REACTION_REMOVED, eventData);
     }
 
     return res.status(200).send(new ServerResponse(true, data.reactions));
@@ -126,14 +113,7 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
       const [data] = result.rows;
 
       // Get project members and emit to each
-      const membersQuery = `
-        SELECT DISTINCT tm.user_id
-        FROM project_members pm
-        INNER JOIN team_members tm ON pm.team_member_id = tm.id
-        WHERE pm.project_id = (SELECT project_id FROM project_comments WHERE id = $1)
-        AND tm.user_id IS NOT NULL
-      `;
-      const membersResult = await db.query(membersQuery, [comment_id]);
+      const userIds = await getCommentChatUserIds(comment_id);
       
       const eventData = {
         comment_id,
@@ -143,9 +123,9 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
         ...data.result
       };
 
-      // Emit to all project members
-      for (const member of membersResult.rows) {
-        IO.emitToRoom(`user:${member.user_id}`, SocketEvents.PROJECT_COMMENT_EDITED, eventData);
+      // Emit to everyone taking part in the project chat
+      for (const userId of userIds) {
+        IO.emitToRoom(`user:${userId}`, SocketEvents.PROJECT_COMMENT_EDITED, eventData);
       }
 
       return res.status(200).send(new ServerResponse(true, data.result));

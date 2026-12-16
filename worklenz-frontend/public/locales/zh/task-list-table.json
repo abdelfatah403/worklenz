@@ -128,6 +128,7 @@
   "clearStartDate": "清除开始日期",
   "dueDatePlaceholder": "截止日期",
   "startDatePlaceholder": "开始日期",
+  "startedAtTime": "开始于 {{time}}",
   "exampleTasks": {
     "prefix": "例如",
     "task1": "定义项目范围和目标",

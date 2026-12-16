@@ -14,7 +14,7 @@ import { phasesApiService } from '@/api/taskAttributes/phases/phases.api.service
 import { fetchPhasesByProjectId } from '@/features/projects/singleProject/phase/phases.slice';
 import { useTranslation } from 'react-i18next';
 import { usePhaseAssigneeCandidates } from '@/hooks/usePhaseAssigneeCandidates';
-import { getPhaseAssigneeIds, getPhaseOwnerId } from '@/utils/phase-owner.utils';
+import { getPhaseAssigneeIds, getPhaseOwnerIds, toggleOwnerId } from '@/utils/phase-owner.utils';
 
 interface PhaseAssigneeSelectorProps {
   phase: ITaskPhase;
@@ -41,16 +41,16 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [phase.default_assignee_ids, phase.default_assignee_id]
   );
-  const initialOwnerId = useMemo(
-    () => getPhaseOwnerId(phase),
+  const initialOwnerIds = useMemo(
+    () => getPhaseOwnerIds(phase),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [phase.owner_team_member_id, phase.default_assignees]
+    [phase.owner_team_member_ids, phase.owner_team_member_id, phase.default_assignees]
   );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
-  const [ownerId, setOwnerId] = useState<string | null>(initialOwnerId);
+  const [ownerIds, setOwnerIds] = useState<string[]>(initialOwnerIds);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -63,8 +63,8 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   const { candidates, isLoading, hasError, reload } = usePhaseAssigneeCandidates(projectId, isOpen);
 
   const filteredMembers = useMemo(
-    () => orderCandidates(filterCandidates(candidates, searchQuery), initialAssigneeIds, initialOwnerId),
-    [candidates, searchQuery, initialAssigneeIds, initialOwnerId]
+    () => orderCandidates(filterCandidates(candidates, searchQuery), initialAssigneeIds, initialOwnerIds),
+    [candidates, searchQuery, initialAssigneeIds, initialOwnerIds]
   );
 
   const updateDropdownPosition = useCallback(() => {
@@ -128,12 +128,12 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
       ? prevIds.filter(id => id !== memberId)
       : [...prevIds, memberId];
 
-    const prevOwnerId = ownerId;
+    const prevOwnerIds = ownerIds;
 
     try {
       setSelectedAssigneeIds(nextIds);
-      // Taking the owner off the phase clears the ownership; nobody else becomes the owner.
-      if (prevOwnerId && !nextIds.includes(prevOwnerId)) setOwnerId(null);
+      // Taking an owner off the phase clears their ownership; nobody else becomes an owner.
+      setOwnerIds(prevOwnerIds.filter(id => nextIds.includes(id)));
 
       // Call API to update phase default assignees
       await phasesApiService.updateDefaultAssignee(phase.id, projectId, nextIds);
@@ -144,29 +144,29 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
       console.error('Error updating phase assignees:', error);
       // Reset state on error
       setSelectedAssigneeIds(prevIds);
-      setOwnerId(prevOwnerId);
+      setOwnerIds(prevOwnerIds);
     }
   };
 
-  // Marks one of the phase's assignees as its owner; clicking the current owner clears it.
+  // Marks one of the phase's assignees as an owner (a phase can have several); clicking an owner clears it.
   const handleOwnerToggle = async (memberId: string) => {
     if (!memberId || !projectId || !canSetOwner) return;
     if (!selectedAssigneeIds.includes(memberId)) return;
 
-    const prevOwnerId = ownerId;
-    const nextOwnerId = prevOwnerId === memberId ? null : memberId;
+    const prevOwnerIds = ownerIds;
+    const nextOwnerIds = toggleOwnerId(prevOwnerIds, memberId);
 
     try {
-      setOwnerId(nextOwnerId);
-      const response = await phasesApiService.updatePhaseOwner(phase.id, projectId, nextOwnerId);
+      setOwnerIds(nextOwnerIds);
+      const response = await phasesApiService.updatePhaseOwner(phase.id, projectId, nextOwnerIds);
       if (response && response.done === false) {
-        setOwnerId(prevOwnerId);
+        setOwnerIds(prevOwnerIds);
         return;
       }
       dispatch(fetchPhasesByProjectId(projectId));
     } catch (error) {
       console.error('Error updating phase owner:', error);
-      setOwnerId(prevOwnerId);
+      setOwnerIds(prevOwnerIds);
     }
   };
 
@@ -180,9 +180,9 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSelectedAssigneeIds(initialAssigneeIds);
-      setOwnerId(initialOwnerId);
+      setOwnerIds(initialOwnerIds);
     }
-  }, [isOpen, initialAssigneeIds, initialOwnerId]);
+  }, [isOpen, initialAssigneeIds, initialOwnerIds]);
 
   if (!isOpen) return null;
 
@@ -247,7 +247,7 @@ const PhaseAssigneeSelector: React.FC<PhaseAssigneeSelectorProps> = ({
         ) : filteredMembers.length > 0 ? (
           filteredMembers.map(member => {
             const isSelected = Boolean(member.id && selectedAssigneeIds.includes(member.id));
-            const isOwner = isSelected && member.id === ownerId;
+            const isOwner = isSelected && ownerIds.includes(member.id);
             const ownerActionLabel = isOwner
               ? t('removeOwner', { defaultValue: 'Remove as owner' })
               : t('setAsOwner', { defaultValue: 'Set as owner' });
@@ -412,15 +412,16 @@ const filterCandidates = (
   );
 };
 
-/** The owner first, then the other selected, then project members, then the rest; pending invitations last. */
+/** The owners first, then the other selected, then project members, then the rest; pending invitations last. */
 const orderCandidates = (
   candidates: IPhaseAssigneeCandidate[],
   selectedIds: string[],
-  ownerId: string | null
+  ownerIds: string[]
 ): IPhaseAssigneeCandidate[] => {
   const selected = new Set(selectedIds);
+  const owners = new Set(ownerIds);
   const rank = (candidate: IPhaseAssigneeCandidate) =>
-    (ownerId && candidate.id === ownerId ? 0 : 8) +
+    (owners.has(candidate.id) ? 0 : 8) +
     (selected.has(candidate.id) ? 0 : 4) +
     (candidate.is_project_member ? 0 : 2) +
     (candidate.pending_invitation ? 1 : 0);

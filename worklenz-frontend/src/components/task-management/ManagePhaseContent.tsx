@@ -10,7 +10,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import { useCreatePhaseMutation } from '@/pages/projects/projectView/gantt/services/roadmap-api.service';
 
 import { PhaseAssigneeAvatars } from '@/components/phase-owner/PhaseAssigneeAvatars';
-import { getPhaseAssigneeIds, getPhaseOwnerId } from '@/utils/phase-owner.utils';
+import { getPhaseAssigneeIds, getPhaseOwnerIds, toggleOwnerId } from '@/utils/phase-owner.utils';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -56,8 +56,8 @@ interface PhaseItemProps {
   onClipboard?: (id: string, name: string, mode: 'copy' | 'cut') => void;
   onColorChange: (id: string, color: string) => void;
   onAssigneeChange: (id: string, assigneeIds: string[]) => void;
-  /** Sets (or clears, with null) the owner of the phase. Resolves to false when it was not saved. */
-  onOwnerChange: (id: string, ownerId: string | null) => Promise<boolean>;
+  /** Sets the complete list of owners of the phase ([] clears them). Resolves to false when it was not saved. */
+  onOwnerChange: (id: string, ownerIds: string[]) => Promise<boolean>;
   onDatesChange?: (id: string, startDate: Dayjs | null, endDate: Dayjs | null) => void;
   onStartSprint?: (id: string) => void;
   onCompleteSprint?: (id: string) => void;
@@ -89,7 +89,7 @@ interface PhaseAssigneeDropdownProps {
   isOpen: boolean;
   onClose: () => void;
   onAssigneeSelect: (assigneeIds: string[]) => void;
-  onOwnerSelect: (ownerId: string | null) => Promise<boolean>;
+  onOwnerSelect: (ownerIds: string[]) => Promise<boolean>;
   triggerRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -111,12 +111,12 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [phase.default_assignee_ids, phase.default_assignee_id]
   );
-  const initialOwnerId = useMemo(
-    () => getPhaseOwnerId(phase),
+  const initialOwnerIds = useMemo(
+    () => getPhaseOwnerIds(phase),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [phase.owner_team_member_id, phase.default_assignees]
+    [phase.owner_team_member_ids, phase.owner_team_member_id, phase.default_assignees]
   );
-  const [ownerId, setOwnerId] = useState<string | null>(initialOwnerId);
+  const [ownerIds, setOwnerIds] = useState<string[]>(initialOwnerIds);
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(initialAssigneeIds);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<any>(null);
@@ -124,16 +124,17 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSelectedAssigneeIds(initialAssigneeIds);
-      setOwnerId(initialOwnerId);
+      setOwnerIds(initialOwnerIds);
     }
-  }, [isOpen, initialAssigneeIds, initialOwnerId]);
+  }, [isOpen, initialAssigneeIds, initialOwnerIds]);
 
   const { candidates, isLoading, hasError, reload } = assigneeCandidates;
   const filteredMembers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const selected = new Set(initialAssigneeIds);
+    const owners = new Set(initialOwnerIds);
     const rank = (candidate: IPhaseAssigneeCandidate) =>
-      (initialOwnerId && candidate.id === initialOwnerId ? 0 : 8) +
+      (owners.has(candidate.id) ? 0 : 8) +
       (selected.has(candidate.id) ? 0 : 4) +
       (candidate.is_project_member ? 0 : 2) +
       (candidate.pending_invitation ? 1 : 0);
@@ -145,7 +146,7 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
           (candidate.email || '').toLowerCase().includes(query)
       )
       .sort((a, b) => rank(a) - rank(b));
-  }, [candidates, searchQuery, initialAssigneeIds, initialOwnerId]);
+  }, [candidates, searchQuery, initialAssigneeIds, initialOwnerIds]);
 
   const updateDropdownPosition = useCallback(() => {
     const buttonElement = triggerRef?.current;
@@ -205,19 +206,19 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
       ? selectedAssigneeIds.filter(id => id !== memberId)
       : [...selectedAssigneeIds, memberId];
     setSelectedAssigneeIds(nextIds);
-    // Taking the owner off the phase clears the ownership; nobody else becomes the owner.
-    if (ownerId && !nextIds.includes(ownerId)) setOwnerId(null);
+    // Taking an owner off the phase clears their ownership; nobody else becomes an owner.
+    setOwnerIds(prev => prev.filter(id => nextIds.includes(id)));
     onAssigneeSelect(nextIds);
   };
 
-  // Marks one of the phase's assignees as its owner; clicking the current owner clears it.
+  // Marks one of the phase's assignees as an owner (a phase can have several); clicking an owner clears it.
   const handleOwnerToggle = async (memberId: string) => {
     if (!memberId || !selectedAssigneeIds.includes(memberId)) return;
-    const prevOwnerId = ownerId;
-    const nextOwnerId = prevOwnerId === memberId ? null : memberId;
-    setOwnerId(nextOwnerId);
-    const saved = await onOwnerSelect(nextOwnerId);
-    if (!saved) setOwnerId(prevOwnerId);
+    const prevOwnerIds = ownerIds;
+    const nextOwnerIds = toggleOwnerId(prevOwnerIds, memberId);
+    setOwnerIds(nextOwnerIds);
+    const saved = await onOwnerSelect(nextOwnerIds);
+    if (!saved) setOwnerIds(prevOwnerIds);
   };
 
   if (!isOpen) return null;
@@ -272,7 +273,7 @@ const PhaseAssigneeDropdown: React.FC<PhaseAssigneeDropdownProps> = ({
         ) : filteredMembers.length > 0 ? (
           filteredMembers.map(member => {
             const isSelected = selectedAssigneeIds.includes(member.id);
-            const isOwner = isSelected && member.id === ownerId;
+            const isOwner = isSelected && ownerIds.includes(member.id);
             const ownerActionLabel = isOwner
               ? t('removeOwner', { defaultValue: 'Remove as owner' })
               : t('setAsOwner', { defaultValue: 'Set as owner' });
@@ -485,9 +486,9 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
   const defaultAssigneeMembers = useMemo(() => {
     const ids = getPhaseAssigneeIds(phase);
     if (ids.length === 0) return [];
-    const ownerId = getPhaseOwnerId(phase);
+    const ownerIds = getPhaseOwnerIds(phase);
     return ids.map(assigneeId => {
-      const is_owner = assigneeId === ownerId;
+      const is_owner = ownerIds.includes(assigneeId);
       const fromMembers = members.find(m => (m.team_member_id || m.id) === assigneeId);
       if (fromMembers) {
         return {
@@ -522,6 +523,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
     phase.default_assignees,
     phase.default_assignee_name,
     phase.owner_team_member_id,
+    phase.owner_team_member_ids,
     members,
     assigneeCandidates.candidates,
   ]);
@@ -799,7 +801,7 @@ const SortablePhaseItem: React.FC<PhaseItemProps & { id: string }> = ({
           onAssigneeSelect={(assigneeIds: string[]) => {
             onAssigneeChange(id, assigneeIds);
           }}
-          onOwnerSelect={(ownerId: string | null) => onOwnerChange(id, ownerId)}
+          onOwnerSelect={(ownerIds: string[]) => onOwnerChange(id, ownerIds)}
           triggerRef={assigneeButtonRef}
         />
       )}
@@ -1098,12 +1100,12 @@ const ManagePhaseContent: React.FC<ManagePhaseContentProps> = ({
   );
 
   const handleOwnerChange = useCallback(
-    async (phaseId: string, ownerId: string | null): Promise<boolean> => {
+    async (phaseId: string, ownerIds: string[]): Promise<boolean> => {
       if (disabled || !finalProjectId) return false;
 
       try {
         await dispatch(
-          updatePhaseOwner({ phaseId, projectId: finalProjectId, ownerTeamMemberId: ownerId })
+          updatePhaseOwner({ phaseId, projectId: finalProjectId, ownerTeamMemberIds: ownerIds })
         ).unwrap();
         return true;
       } catch (error) {

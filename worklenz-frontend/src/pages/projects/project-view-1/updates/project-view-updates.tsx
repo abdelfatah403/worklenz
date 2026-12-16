@@ -52,7 +52,6 @@ import { IProjectUpdateCommentViewModel } from '@/types/project/project.types';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
-import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
 import {
   ChatThreadKind,
   getChatThreadApi,
@@ -60,6 +59,7 @@ import {
 } from '@/api/team-chats/chat-thread-api';
 import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
 import { ITeamChat } from '@/types/home/team-chat.types';
+import { useProjectChatParticipants } from '@/hooks/useProjectChatParticipants';
 import { useAuthService } from '@/hooks/useAuth';
 import {
   ChatMediaAttachment,
@@ -249,22 +249,24 @@ const ProjectViewUpdates = ({
   const loading = updates.loading || !isCurrentThread;
   const hasMore = isCurrentThread && updates.hasMore;
   const user = useAppSelector(state => state.userReducer);
-  const projectMembers = useAppSelector(state => state.projectMemberReducer.currentMembersList);
+  // Only members of the project can be mentioned (not the Owners/Admins or Team Leads who can read the chat
+  // without being members; the server drops any other mention too).
+  const { participants } = useProjectChatParticipants(kind === 'project' ? threadId : null);
   // Who can be mentioned. In a personal chat there is nobody else to point at.
   const chatMembers = chat?.members;
   const chatType = chat?.type;
   const members = useMemo(() => {
-    if (!chatType) return projectMembers;
+    if (!chatType) return participants.filter(participant => participant.is_project_member);
     if (chatType === 'direct') return [];
     return (chatMembers || [])
       .filter(member => member.is_active && member.user_id !== user.id)
       .map(member => ({
         id: member.user_id,
-        user_id: member.user_id,
+        team_member_id: member.user_id,
         name: member.name,
-        avatar_url: member.avatar_url || undefined,
+        avatar_url: member.avatar_url,
       }));
-  }, [chatType, chatMembers, projectMembers, user.id]);
+  }, [chatType, chatMembers, participants, user.id]);
 
   const [submitting, setSubmitting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -315,7 +317,6 @@ const ProjectViewUpdates = ({
     setPendingFiles([]);
     if (threadId) {
       dispatch(getProjectComments({ id: threadId, kind }));
-      if (kind === 'project') dispatch(getAllProjectMembers(threadId));
       // Opening the conversation clears its unread badge (Inbox + project tab)
       getChatThreadApi(kind)
         .markConversationRead(threadId)
@@ -536,11 +537,11 @@ const ProjectViewUpdates = ({
   const mentionMemberOptions: MentionMemberOption[] = useMemo(
     () =>
       members
-        .filter(member => member.name && member.user_id)
+        .filter(member => member.name && member.id)
         .map(member => ({
-          id: member.user_id!,
+          id: member.id,
           name: member.name!,
-          avatar_url: member.avatar_url,
+          avatar_url: member.avatar_url ?? undefined,
         })),
     [members]
   );
@@ -549,13 +550,17 @@ const ProjectViewUpdates = ({
   const mentionsOptions = useMemo(
     () =>
       members
-        .filter(member => member.name && member.user_id)
+        .filter(member => member.name && member.id)
         .map(member => ({
           value: member.name!,
-          key: member.user_id!,
+          key: member.id,
           label: (
             <Space>
-              <SingleAvatar avatarUrl={member.avatar_url} name={member.name} size={24} />
+              <SingleAvatar
+                avatarUrl={member.avatar_url ?? undefined}
+                name={member.name ?? undefined}
+                size={24}
+              />
               <span>{member.name}</span>
             </Space>
           ),
@@ -567,19 +572,19 @@ const ProjectViewUpdates = ({
     (member: any) => {
       if (!member?.value || !member?.key) return;
 
-      const selectedMember = members.find(m => m.user_id === member.key);
+      const selectedMember = members.find(m => m.id === member.key);
 
-      if (!selectedMember || !selectedMember.user_id) return;
+      if (!selectedMember || !selectedMember.name) return;
 
       const mentionObject = {
-        id: selectedMember.user_id!,
-        team_member_id: selectedMember.id!,
-        name: selectedMember.name!,
-        user_id: selectedMember.user_id!,
+        id: selectedMember.id,
+        team_member_id: selectedMember.team_member_id,
+        name: selectedMember.name,
+        user_id: selectedMember.id,
       };
 
       setSelectedMembers(prev => {
-        if (prev.some(m => m.id === selectedMember.user_id)) {
+        if (prev.some(m => m.id === selectedMember.id)) {
           return prev;
         }
         return [...prev, mentionObject];

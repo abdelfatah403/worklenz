@@ -106,5 +106,17 @@
     "groupText": "把多位同事拉进同一个聊天",
     "project": "打开项目聊天",
     "projectText": "与项目中的所有人交流"
+  },
+  "chatParticipants": {
+    "title": "此聊天中的成员（{{count}}）",
+    "empty": "此聊天中还没有人",
+    "chatOnly": "聊天访问权限",
+    "roles": {
+      "Owner": "所有者",
+      "Admin": "管理员",
+      "Team Lead": "团队负责人",
+      "Member": "成员",
+      "Guest": "访客"
+    }
   }
 }

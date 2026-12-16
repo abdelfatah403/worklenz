@@ -106,5 +106,17 @@
     "groupText": "Bring several teammates into one chat",
     "project": "Open a project chat",
     "projectText": "Talk with everyone on a project"
+  },
+  "chatParticipants": {
+    "title": "People in this chat ({{count}})",
+    "empty": "No one is in this chat yet",
+    "chatOnly": "Chat access",
+    "roles": {
+      "Owner": "Owner",
+      "Admin": "Admin",
+      "Team Lead": "Team Lead",
+      "Member": "Member",
+      "Guest": "Guest"
+    }
   }
 }

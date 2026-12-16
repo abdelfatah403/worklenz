@@ -61,6 +61,7 @@
       "notify": "通知",
       "when-done-notify": "完成时通知",
       "start-date": "开始日期",
+      "start-time": "开始时间",
       "end-date": "结束日期",
       "hide-start-date": "隐藏开始日期",
       "show-start-date": "显示开始日期",

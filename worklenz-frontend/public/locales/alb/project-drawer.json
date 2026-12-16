@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "Nuk mund të kontrollohej statusi i eksportit. Hapni Cilësimet e projektit → Eksporti i detyrave ose provoni përsëri.",
   "phaseOwnersTab": "Pronarët e fazave",
   "phaseOwnersSectionTitle": "Pronarët e fazave",
-  "phaseOwnersSectionDescription": "Zgjidhni kush është pronari i secilës fazë. Pronari është një nga të caktuarit e fazës dhe shfaqet i pari, me kurorë. Është vetëm një etiketë: nuk ndryshon atë që ai mund të bëjë.",
+  "phaseOwnersSectionDescription": "Zgjidhni kush janë pronarët e secilës fazë. Një fazë mund të ketë disa pronarë. Çdo pronar shtohet në fazë dhe te anëtarët e projektit dhe shfaqet i pari, me kurorë.",
   "phaseOwnersPhaseColumn": "Faza",
   "phaseOwnersAssigneesColumn": "Të caktuarit",
   "phaseOwnersOwnerColumn": "Pronari",

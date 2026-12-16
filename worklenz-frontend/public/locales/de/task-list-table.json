@@ -128,6 +128,7 @@
   "clearStartDate": "Startdatum löschen",
   "dueDatePlaceholder": "Frist",
   "startDatePlaceholder": "Startdatum",
+  "startedAtTime": "Gestartet um {{time}}",
   "exampleTasks": {
     "prefix": "z.B.",
     "task1": "Projektumfang und Ziele definieren",

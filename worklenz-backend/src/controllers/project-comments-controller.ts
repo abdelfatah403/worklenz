@@ -19,6 +19,7 @@ import {
   getVisibleProjectIds,
   userProjectKey
 } from "../shared/project-role-permissions";
+import { buildManagesProjectMemberSql, getProjectChatParticipants } from "../shared/project-chat-access";
 import {
   uploadBase64,
   getProjectCommentAttachmentKey,
@@ -224,9 +225,21 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async create(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const userId = req.user?.id;
-    const mentions: IMention[] = req.body.mentions || [];
     const projectId = req.body.project_id;
     const teamId = req.user?.team_id;
+
+    // Everyone taking part in the chat (members, Owners/Admins, Team Leads of members) gets the live message;
+    // the in-app notification for every message goes to members and managing Team Leads only.
+    const projectMembers = await getProjectChatParticipants(projectId);
+
+    // Only members of the project can be mentioned: a mention of anyone else is dropped (the "@Name" stays as
+    // plain text), however the request was made.
+    const mentionableUserIds = new Set(
+      projectMembers.filter(participant => participant.is_project_member).map(participant => participant.id)
+    );
+    const mentions: IMention[] = ((req.body.mentions || []) as IMention[]).filter(
+      mention => mention?.id && mentionableUserIds.has(mention.id)
+    );
 
     // Sanitize content to prevent XSS attacks
     let commentContent = sanitizeCommentContent(req.body.content || '');
@@ -292,8 +305,6 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       void syncProjectCommentLinks(projectId, data.comment.id, teamId, commentContent, userId);
     }
 
-    const projectMembers = await this.getMembersList(projectId);
-
     const commentMessage = `<b>${req.user?.name}</b> added a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
     const mentionedUserIds = new Set((mentions || []).map(mention => mention.id).filter(Boolean));
     // Where a click on the notification lands: the Inbox conversation, scrolled to this message.
@@ -328,25 +339,27 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     // In-app notifications only: chat is too frequent for an email per message.
     for (const member of projectMembers || []) {
-      // Every open device of each member, the author's other devices included.
+      // Every open device of each participant, the author's other devices included.
       IO.emitToRoom(`user:${member.id}`, SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, newCommentPayload);
       if (member.id === req.user?.id) continue;
-      NotificationsService.createNotification({
-        userId: member.id,
-        teamId: req.user?.team_id as string,
-        socketId: member.socket_id,
-        message: commentMessage,
-        messageKey: "notifications.commentAdded",
-        messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
-        notificationTypeKey: "PROJECT_COMMENT_ADDED",
-        taskId: null,
-        projectId,
-        url: inboxCommentUrl
-      });
+      if (member.receives_all_messages) {
+        NotificationsService.createNotification({
+          userId: member.id,
+          teamId: req.user?.team_id as string,
+          socketId: member.socket_id as string,
+          message: commentMessage,
+          messageKey: "notifications.commentAdded",
+          messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
+          notificationTypeKey: "PROJECT_COMMENT_ADDED",
+          taskId: null,
+          projectId,
+          url: inboxCommentUrl
+        });
+      }
     }
 
     const mentionMessage = `<b>${req.user?.name}</b> has mentioned you in a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
-    const rdMentions = [...new Set(req.body.mentions || [])] as IMention[]; // remove duplicates
+    const rdMentions = [...new Set(mentions)] as IMention[]; // remove duplicates
 
     for (const mention of rdMentions) {
       if (mention) {
@@ -421,6 +434,13 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     return result.rows
       .filter(member => granted.get(userProjectKey(member.id, projectId))?.length)
       .map(({ team_id, ...member }) => member);
+  }
+
+  /** Everyone taking part in the project chat: the "@" mention list and the "who is in this chat" list. */
+  @HandleExceptions()
+  public static async getChatParticipants(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const participants = await getProjectChatParticipants(req.params.id as string);
+    return res.status(200).send(new ServerResponse(true, participants.map(({ socket_id: _socketId, ...participant }) => participant)));
   }
 
   @HandleExceptions()
@@ -595,7 +615,8 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     const userId = req.user?.id;
 
     // Membership alone isn't enough: an access override or the role's permissions can shut a member
-    // out, and opening the chat would then answer 403 (verify-project-access).
+    // out, and opening the chat would then answer 403 (verify-project-chat-access). A Team Lead of a
+    // member gets in either way.
     const visibleProjectIds = await getVisibleProjectIds(userId, teamId);
 
     // One row per member project that has at least one non-deleted message:
@@ -641,9 +662,34 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
             NOW() - INTERVAL '90 days')
       ) uc ON TRUE
       WHERE p.team_id = $1
-        AND p.id = ANY($3::UUID[])
+        AND (p.id = ANY($3::UUID[])
+             OR EXISTS (SELECT 1
+                        FROM team_members tm_lead
+                        WHERE tm_lead.user_id = $2
+                          AND tm_lead.team_id = $1
+                          AND tm_lead.active = TRUE
+                          AND ${buildManagesProjectMemberSql("tm_lead.id", "p.id")}))
         AND p.deleted_at IS NULL
-        AND is_member_of_project(p.id, $2, $1)
+        AND (is_member_of_project(p.id, $2, $1)
+             OR EXISTS (SELECT 1
+                        FROM team_members tm_me
+                                 INNER JOIN roles r_me ON r_me.id = tm_me.role_id
+                        WHERE tm_me.user_id = $2
+                          AND tm_me.team_id = $1
+                          AND tm_me.active = TRUE
+                          AND (r_me.owner IS TRUE
+                               OR r_me.admin_role IS TRUE
+                               OR ${buildManagesProjectMemberSql("tm_me.id", "p.id")})))
+        AND NOT EXISTS (SELECT 1
+                        FROM project_access_overrides pao_me
+                                 INNER JOIN team_members tm_pao ON tm_pao.id = pao_me.team_member_id
+                                 INNER JOIN roles r_pao ON r_pao.id = tm_pao.role_id
+                        WHERE pao_me.project_id = p.id
+                          AND tm_pao.user_id = $2
+                          AND tm_pao.team_id = $1
+                          AND pao_me.level = 'none'
+                          AND r_pao.owner IS NOT TRUE
+                          AND r_pao.admin_role IS NOT TRUE)
       ORDER BY lm.created_at DESC
     `;
     const result = await db.query(q, [teamId, userId, visibleProjectIds]);

@@ -7,6 +7,7 @@ import ProjectViewUpdates from '@/pages/projects/project-view-1/updates/project-
 import { getChatPeer, InboxConversation } from '../hooks/useInboxConversations';
 import type { ChatMenuItems } from '../hooks/useChatActions';
 import { ConversationAvatar } from './ConversationListItem';
+import { ChatParticipantsButton } from './ChatParticipantsButton';
 import InboxWelcome from './InboxWelcome';
 import type { NewChatMode } from './NewChatModal';
 import PinnedMessagesBar from './PinnedMessagesBar';
@@ -136,6 +137,7 @@ const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
         ) : (
           title
         )}
+        {!teamChat && <ChatParticipantsButton projectId={selected.id} />}
         <button
           type="button"
           className={`wl-chat__icon-btn${openPanel === 'search' ? ' wl-chat__icon-btn--active' : ''}`}

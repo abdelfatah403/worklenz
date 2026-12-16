@@ -106,5 +106,17 @@
     "groupText": "Zbierz kilka osób w jednym czacie",
     "project": "Otwórz czat projektu",
     "projectText": "Rozmawiaj ze wszystkimi w projekcie"
+  },
+  "chatParticipants": {
+    "title": "Osoby w tym czacie ({{count}})",
+    "empty": "Nikogo jeszcze nie ma w tym czacie",
+    "chatOnly": "Dostęp do czatu",
+    "roles": {
+      "Owner": "Właściciel",
+      "Admin": "Administrator",
+      "Team Lead": "Lider zespołu",
+      "Member": "Członek",
+      "Guest": "Gość"
+    }
   }
 }

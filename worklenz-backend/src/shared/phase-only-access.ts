@@ -24,7 +24,7 @@ import { buildTaskLineagePhaseIdsSql } from "./task-phase-lineage";
  * Who qualifies (all must hold, re-read on every request):
  * - an active, non-guest member of the project's team who is not the team owner, an Owner or an Admin
  *   (those already see every project);
- * - not a project member (a project member, e.g. a Team Lead added through Settings > Team Leads, keeps
+ * - not a project member (a project member, e.g. a Team Lead added on the Members tab, keeps
  *   seeing the whole project as before);
  * - the project has phase assignees turned on (`projects.phase_assignees_enabled`): turning the feature
  *   off removes phase-only access, so hidden leftover assignments never grant anything;

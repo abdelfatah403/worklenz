@@ -585,6 +585,61 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Who is in a project chat */
+.wl-chat__participants-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wl-chat__participants-btn:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-chat__participants-btn:focus-visible {
+  outline: 2px solid var(--inbox-accent);
+  outline-offset: 2px;
+}
+
+.wl-chat__participants-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 240px;
+  max-width: 320px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.wl-chat__participants-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-chat__participants-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wl-chat__participants-role {
+  font-size: 12px;
+}
+
+.wl-chat__participants-tag {
+  margin-inline-end: 0;
+}
+
 .wl-chat__thread {
   display: flex;
   flex-direction: column;

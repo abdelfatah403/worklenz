@@ -51,9 +51,11 @@
     "priority": "Prioriteti",
     "category": "Kategoria",
     "client": "Klienti",
+    "manager": "Menaxheri i projektit",
     "priorities": "prioritetet",
     "categories": "kategoritë",
-    "clients": "klientët"
+    "clients": "klientët",
+    "managers": "menaxherë projektesh"
   },
   "noPermission": "Nuk keni leje për të kryer këtë veprim",
   "fieldsText": "Fushat",

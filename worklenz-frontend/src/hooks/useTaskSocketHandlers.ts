@@ -809,7 +809,12 @@ export const useTaskSocketHandlers = () => {
   );
 
   const handleStartDateChange = useCallback(
-    (task: { id: string; parent_task: string | null; start_date: string }) => {
+    (task: {
+      id: string;
+      parent_task: string | null;
+      start_date: string;
+      start_time?: string | null;
+    }) => {
       if (!task) return;
 
       const taskWithProgress = {
@@ -826,6 +831,8 @@ export const useTaskSocketHandlers = () => {
         const updatedTask: Task = {
           ...currentTask,
           startDate: task.start_date,
+          // Only the automatic start (a status change to "doing") sends a start time; a manual date change keeps it.
+          start_time: task.start_time !== undefined ? task.start_time : currentTask.start_time,
           updatedAt: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };

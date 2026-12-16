@@ -51,9 +51,11 @@
     "priority": "Priorité",
     "category": "Catégorie",
     "client": "Clientèle",
+    "manager": "Chef de projet",
     "priorities": "priorités",
     "categories": "catégories",
-    "clients": "clients"
+    "clients": "clients",
+    "managers": "chefs de projet"
   },
   "noPermission": "Vous n'êtes pas autorisé à effectuer cette action",
   "fieldsText": "Champs",

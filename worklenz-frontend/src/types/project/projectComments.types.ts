@@ -28,3 +28,16 @@ export interface IProjectCommentsCreateRequest {
   reply_to_id?: string;
   attachments?: { name: string; url: string; key: string; type?: string; size?: number }[];
 }
+
+/** Someone taking part in a project's chat: a project member, an Owner/Admin or a Team Lead of a member. */
+export interface IProjectChatParticipant {
+  /** User id. */
+  id: string;
+  team_member_id: string;
+  name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  role_name: string | null;
+  is_project_member: boolean;
+  is_managing_team_lead: boolean;
+}

@@ -108,22 +108,14 @@ export const phasesApiService = {
   },
 
   /**
-   * Sets (or, with null, clears) the owner of a phase. The owner is one of the phase's assignees;
-   * `addAsAssignee` also accepts an eligible person who is not on the phase yet and adds them to it.
+   * Sets the owners of a phase to exactly `ownerTeamMemberIds` (an empty list clears them). A phase can have
+   * several owners; each one is added to the phase as an assignee and to the project as a member.
    */
-  updatePhaseOwner: async (
-    phaseId: string,
-    projectId: string,
-    ownerTeamMemberId: string | null,
-    options: { addAsAssignee?: boolean } = {}
-  ) => {
+  updatePhaseOwner: async (phaseId: string, projectId: string, ownerTeamMemberIds: string[]) => {
     const q = toQueryString({ id: projectId, current_project_id: projectId });
     const response = await apiClient.patch<IServerResponse<ITaskPhase>>(
       `${rootUrl}/${phaseId}/owner${q}`,
-      {
-        owner_team_member_id: ownerTeamMemberId,
-        ...(options.addAsAssignee ? { add_as_assignee: true } : {}),
-      }
+      { owner_team_member_ids: ownerTeamMemberIds }
     );
     return response.data;
   },

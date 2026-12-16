@@ -5,6 +5,7 @@ import { API_BASE_URL } from '@/shared/constants';
 import {
   IMentionMemberSelectOption,
   IMentionMemberViewModel,
+  IProjectChatParticipant,
   IProjectCommentsCreateRequest,
 } from '@/types/project/projectComments.types';
 import { toQueryString } from '@/utils/toQueryString';
@@ -80,6 +81,13 @@ export const projectCommentsApiService = {
   ): Promise<IServerResponse<IMentionMemberViewModel[]>> => {
     const url = `${rootUrl}/project-members/${projectId}${toQueryString({ index, size, field, order, search: search || '' })}`;
     const response = await apiClient.get<IServerResponse<IMentionMemberViewModel[]>>(`${url}`);
+    return response.data;
+  },
+
+  /** Everyone taking part in the project chat (members, Owners/Admins, Team Leads of members). */
+  getChatParticipants: async (projectId: string): Promise<IServerResponse<IProjectChatParticipant[]>> => {
+    const url = `${rootUrl}/chat-participants/${projectId}`;
+    const response = await apiClient.get<IServerResponse<IProjectChatParticipant[]>>(`${url}`);
     return response.data;
   },
 

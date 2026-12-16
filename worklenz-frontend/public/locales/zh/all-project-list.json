@@ -50,9 +50,11 @@
     "priority": "优先级",
     "category": "类别",
     "client": "客户",
+    "manager": "项目经理",
     "priorities": "优先级",
     "categories": "类别",
-    "clients": "客户"
+    "clients": "客户",
+    "managers": "项目经理"
   },
   "noPermission": "您没有权限执行此操作",
   "favorite": "收藏",

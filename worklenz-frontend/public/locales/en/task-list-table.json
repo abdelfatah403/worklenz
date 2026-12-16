@@ -128,6 +128,7 @@
   "clearStartDate": "Clear start date",
   "dueDatePlaceholder": "Deadline",
   "startDatePlaceholder": "Start Date",
+  "startedAtTime": "Started at {{time}}",
   "exampleTasks": {
     "prefix": "e.g.",
     "task1": "Define project scope and objectives",

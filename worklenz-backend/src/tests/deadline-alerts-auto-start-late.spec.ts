@@ -402,20 +402,35 @@ describe("processDeadlineNotifications (mocked database)", () => {
   });
 });
 
-describe("automatic start date bookkeeping (mocked database)", () => {
-  /** `before`: start dates before the change; the change itself sets `after`. */
-  const createTasks = (before: Record<string, string | null>) => {
+describe("automatic start date and start time bookkeeping (mocked database)", () => {
+  interface ITaskStart {
+    date: string | null;
+    time: string | null;
+  }
+
+  /** `before`: start date and time before the change; the change itself sets what the trigger sets. */
+  const createTasks = (before: Record<string, ITaskStart>) => {
     const tasks = { ...before };
     query.mockImplementation(async (sql: string, params: unknown[] = []) => {
       const ids = (params[0] as string[]) ?? [];
-      if (sql.includes("start_date IS NULL")) {
-        return { rows: ids.filter(id => tasks[id] === null).map(id => ({ id })) };
-      }
-      if (sql.includes("start_date IS NOT NULL")) {
+      if (sql.includes("no_start_date")) {
         return {
           rows: ids
-            .filter(id => tasks[id] !== null)
-            .map(id => ({ id, parent_task_id: null, start_date: tasks[id], end_date: null })),
+            .filter(id => tasks[id] && (tasks[id].date === null || tasks[id].time === null))
+            .map(id => ({ id, no_start_date: tasks[id].date === null, no_start_time: tasks[id].time === null })),
+        };
+      }
+      if (sql.includes("start_date IS NOT NULL OR start_time IS NOT NULL")) {
+        return {
+          rows: ids
+            .filter(id => tasks[id] && (tasks[id].date !== null || tasks[id].time !== null))
+            .map(id => ({
+              id,
+              parent_task_id: null,
+              start_date: tasks[id].date,
+              start_time: tasks[id].time,
+              end_date: null,
+            })),
         };
       }
       return { rows: [] };
@@ -423,15 +438,15 @@ describe("automatic start date bookkeeping (mocked database)", () => {
     return tasks;
   };
 
-  it("logs and emits the start date the status change just set", async () => {
-    const tasks = createTasks({ a: null });
+  it("logs and emits the start date and start time the status change just set", async () => {
+    const tasks = createTasks({ a: { date: null, time: null } });
     const emit = jest.fn();
 
     const outcome = await withAutoStartDate(
       ["a"],
       "user-1",
       async () => {
-        tasks.a = "2030-03-11"; // what the database trigger does
+        tasks.a = { date: "2030-03-11", time: "09:30" }; // what the database trigger does
         return "changed";
       },
       { emit } as unknown as Socket
@@ -449,17 +464,39 @@ describe("automatic start date bookkeeping (mocked database)", () => {
     expect(emit).toHaveBeenCalledWith(SocketEvents.TASK_START_DATE_CHANGE.toString(), {
       id: "a",
       start_date: "2030-03-11",
+      start_time: "09:30",
       parent_task: null,
       end_date: null,
     });
   });
 
-  it("does nothing for a task that already had a start date or did not get one", async () => {
-    const tasks = createTasks({ planned: "2030-01-01", todo: null });
+  it("announces a new start time without logging a start date when the task already had a planned one", async () => {
+    const tasks = createTasks({ planned: { date: "2030-03-20", time: null } });
     const emit = jest.fn();
 
-    await withAutoStartDate(["planned", "todo", undefined, null], "user-1", async () => {
-      tasks.planned = "2030-01-01";
+    await withAutoStartDate(["planned"], "user-1", async () => {
+      tasks.planned = { date: "2030-03-20", time: "14:05" };
+    }, { emit } as unknown as Socket);
+
+    expect(insertToActivityLogs).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(SocketEvents.TASK_START_DATE_CHANGE.toString(), {
+      id: "planned",
+      start_date: "2030-03-20",
+      start_time: "14:05",
+      parent_task: null,
+      end_date: null,
+    });
+  });
+
+  it("does nothing for a task that was already started or did not get a start", async () => {
+    const tasks = createTasks({
+      started: { date: "2030-01-01", time: "08:00" },
+      todo: { date: null, time: null },
+    });
+    const emit = jest.fn();
+
+    await withAutoStartDate(["started", "todo", undefined, null], "user-1", async () => {
+      tasks.started = { date: "2030-01-01", time: "08:00" };
     }, { emit } as unknown as Socket);
 
     expect(insertToActivityLogs).not.toHaveBeenCalled();
@@ -467,17 +504,21 @@ describe("automatic start date bookkeeping (mocked database)", () => {
   });
 
   it("handles several tasks (bulk) and works without a socket or a user", async () => {
-    const tasks = createTasks({ a: null, b: null, c: "2030-01-01" });
+    const tasks = createTasks({
+      a: { date: null, time: null },
+      b: { date: null, time: null },
+      c: { date: "2030-01-01", time: "08:00" },
+    });
     await withAutoStartDate(["a", "b", "c", "a"], "user-1", async () => {
-      tasks.a = "2030-03-11";
-      tasks.b = "2030-03-11";
+      tasks.a = { date: "2030-03-11", time: "09:30" };
+      tasks.b = { date: "2030-03-11", time: "09:30" };
     });
     expect((insertToActivityLogs as jest.Mock).mock.calls.map(([log]) => log.task_id).sort()).toEqual(["a", "b"]);
 
     (insertToActivityLogs as jest.Mock).mockClear();
-    const again = createTasks({ d: null });
+    const again = createTasks({ d: { date: null, time: null } });
     await withAutoStartDate(["d"], null, async () => {
-      again.d = "2030-03-11";
+      again.d = { date: "2030-03-11", time: "09:30" };
     });
     expect(insertToActivityLogs).not.toHaveBeenCalled();
   });

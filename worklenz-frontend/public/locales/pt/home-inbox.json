@@ -106,5 +106,17 @@
     "groupText": "Reúna vários colegas em uma conversa",
     "project": "Abrir a conversa de um projeto",
     "projectText": "Fale com todos de um projeto"
+  },
+  "chatParticipants": {
+    "title": "Pessoas neste chat ({{count}})",
+    "empty": "Ainda não há ninguém neste chat",
+    "chatOnly": "Acesso ao chat",
+    "roles": {
+      "Owner": "Proprietário",
+      "Admin": "Administrador",
+      "Team Lead": "Líder de equipe",
+      "Member": "Membro",
+      "Guest": "Convidado"
+    }
   }
 }

@@ -314,7 +314,7 @@
   "taskExportPollFailedMessage": "Nie można sprawdzić statusu eksportu. Otwórz ustawienia projektu → Eksport zadań lub zmień ponownie.",
   "phaseOwnersTab": "Właściciele faz",
   "phaseOwnersSectionTitle": "Właściciele faz",
-  "phaseOwnersSectionDescription": "Wybierz właściciela każdej fazy. Właściciel jest jedną z osób przypisanych do fazy i jest wyświetlany jako pierwszy, z koroną. To tylko etykieta: nie zmienia tego, co ta osoba może robić.",
+  "phaseOwnersSectionDescription": "Wybierz właścicieli każdej fazy. Faza może mieć kilku właścicieli. Każdy właściciel jest dodawany do fazy i do członków projektu oraz wyświetlany jako pierwszy, z koroną.",
   "phaseOwnersPhaseColumn": "Faza",
   "phaseOwnersAssigneesColumn": "Przypisani",
   "phaseOwnersOwnerColumn": "Właściciel",

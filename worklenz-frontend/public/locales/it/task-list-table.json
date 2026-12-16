@@ -128,6 +128,7 @@
   "clearStartDate": "Cancella data di inizio",
   "dueDatePlaceholder": "Scadenza",
   "startDatePlaceholder": "Data di inizio",
+  "startedAtTime": "Iniziata alle {{time}}",
   "exampleTasks": {
     "prefix": "ad es.",
     "task1": "Definire la portata e gli obiettivi del progetto",
