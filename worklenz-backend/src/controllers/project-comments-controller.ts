@@ -13,6 +13,7 @@ import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import { syncProjectCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
 import { isValidUuid } from "../shared/validation-helpers";
+import { buildManagesProjectMemberSql, getProjectChatParticipants } from "../shared/project-chat-access";
 import {
   uploadBase64,
   getProjectCommentAttachmentKey,
@@ -286,7 +287,10 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       void syncProjectCommentLinks(projectId, data.comment.id, teamId, commentContent, userId);
     }
 
-    const projectMembers = await this.getMembersList(projectId);
+    // Everyone taking part in the chat (members, Owners/Admins, Team Leads of members) gets the live message;
+    // the in-app notification for every message goes to members and managing Team Leads only (a mention
+    // always notifies, see below).
+    const projectMembers = await getProjectChatParticipants(projectId);
 
     const commentMessage = `<b>${req.user?.name}</b> added a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
     const mentionedUserIds = new Set((mentions || []).map(mention => mention.id).filter(Boolean));
@@ -323,18 +327,20 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     // In-app notifications only: chat is too frequent for an email per message.
     for (const member of projectMembers || []) {
       if (member.id && member.id === req.user?.id) continue;
-      NotificationsService.createNotification({
-        userId: member.id,
-        teamId: req.user?.team_id as string,
-        socketId: member.socket_id,
-        message: commentMessage,
-        messageKey: "notifications.commentAdded",
-        messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
-        notificationTypeKey: "PROJECT_COMMENT_ADDED",
-        taskId: null,
-        projectId,
-        url: inboxCommentUrl
-      });
+      if (member.receives_all_messages) {
+        NotificationsService.createNotification({
+          userId: member.id,
+          teamId: req.user?.team_id as string,
+          socketId: member.socket_id as string,
+          message: commentMessage,
+          messageKey: "notifications.commentAdded",
+          messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
+          notificationTypeKey: "PROJECT_COMMENT_ADDED",
+          taskId: null,
+          projectId,
+          url: inboxCommentUrl
+        });
+      }
       if (member.id !== req.user?.id && member.socket_id) {
         IO.emit(SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, member.socket_id, newCommentPayload);
       }
@@ -406,6 +412,13 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     const result = await db.query(q, [projectId]);
     const members = result.rows;
     return members;
+  }
+
+  /** Everyone taking part in the project chat: the "@" mention list and the "who is in this chat" list. */
+  @HandleExceptions()
+  public static async getChatParticipants(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const participants = await getProjectChatParticipants(req.params.id as string);
+    return res.status(200).send(new ServerResponse(true, participants.map(({ socket_id: _socketId, ...participant }) => participant)));
   }
 
   @HandleExceptions()
@@ -622,7 +635,28 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
                       WHERE r.user_id = $2 AND r.project_id = p.id), '-infinity'::TIMESTAMPTZ),
             NOW() - INTERVAL '90 days')
       ) uc ON TRUE
-      WHERE p.team_id = $1 AND is_member_of_project(p.id, $2, $1)
+      WHERE p.team_id = $1
+        AND p.deleted_at IS NULL
+        AND (is_member_of_project(p.id, $2, $1)
+             OR EXISTS (SELECT 1
+                        FROM team_members tm_me
+                                 INNER JOIN roles r_me ON r_me.id = tm_me.role_id
+                        WHERE tm_me.user_id = $2
+                          AND tm_me.team_id = $1
+                          AND tm_me.active = TRUE
+                          AND (r_me.owner IS TRUE
+                               OR r_me.admin_role IS TRUE
+                               OR ${buildManagesProjectMemberSql("tm_me.id", "p.id")})))
+        AND NOT EXISTS (SELECT 1
+                        FROM project_access_overrides pao_me
+                                 INNER JOIN team_members tm_pao ON tm_pao.id = pao_me.team_member_id
+                                 INNER JOIN roles r_pao ON r_pao.id = tm_pao.role_id
+                        WHERE pao_me.project_id = p.id
+                          AND tm_pao.user_id = $2
+                          AND tm_pao.team_id = $1
+                          AND pao_me.level = 'none'
+                          AND r_pao.owner IS NOT TRUE
+                          AND r_pao.admin_role IS NOT TRUE)
       ORDER BY lm.created_at DESC
     `;
     const result = await db.query(q, [teamId, userId]);

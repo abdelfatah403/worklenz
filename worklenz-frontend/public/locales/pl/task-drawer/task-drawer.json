@@ -61,6 +61,7 @@
       "notify": "Powiadom",
       "when-done-notify": "Po zakończeniu powiadom",
       "start-date": "Data rozpoczęcia",
+      "start-time": "Godzina rozpoczęcia",
       "end-date": "Data zakończenia",
       "hide-start-date": "Ukryj datę rozpoczęcia",
       "show-start-date": "Pokaż datę rozpoczęcia",

@@ -270,9 +270,10 @@ const taskDrawerSlice = createSlice({
     },
     setStartDate: (state, action: PayloadAction<IProjectTask>) => {
       if (!action.payload) return;
-      const { start_date, id: taskId } = action.payload;
+      const { start_date, start_time, id: taskId } = action.payload;
       if (state.taskFormViewModel?.task && state.taskFormViewModel.task.id === taskId) {
         if (start_date !== undefined) state.taskFormViewModel.task.start_date = start_date;
+        if (start_time !== undefined) state.taskFormViewModel.task.start_time = start_time;
       }
     },
     setTaskEndDate: (state, action: PayloadAction<IProjectTask>) => {

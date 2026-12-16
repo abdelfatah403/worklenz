@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useState, useEffect } from 'react';
-import { DatePicker } from '@/shared/antd-imports';
+import { DatePicker, Tooltip } from '@/shared/antd-imports';
 import { CloseOutlined } from '@/shared/antd-imports';
 import { dayjs, taskManagementAntdConfig } from '@/shared/antd-imports';
 import { Task } from '@/types/task-management.types';
@@ -189,6 +189,19 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
             ) : localDate ? (
               <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                 {localDate.format('MMM DD, YYYY')}
+                {field === 'startDate' && task.start_time && (
+                  // The time of day the task was first started (set when it first moved to a doing status).
+                  <Tooltip
+                    title={t('startedAtTime', {
+                      defaultValue: 'Started at {{time}}',
+                      time: task.start_time,
+                    })}
+                  >
+                    <span className="ml-1 text-xs text-gray-400 dark:text-gray-500">
+                      {task.start_time}
+                    </span>
+                  </Tooltip>
+                )}
               </span>
             ) : (
               <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">

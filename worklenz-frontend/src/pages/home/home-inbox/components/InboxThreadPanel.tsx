@@ -11,6 +11,7 @@ import ChatBox from '@/pages/client-portal/chats/chat-container/chat-box/chat-bo
 import ProjectViewUpdates from '@/pages/projects/project-view-1/updates/project-view-updates';
 import { InboxConversation } from '../hooks/useInboxConversations';
 import { ConversationAvatar } from './ConversationListItem';
+import { ChatParticipantsButton } from './ChatParticipantsButton';
 
 interface InboxThreadPanelProps {
   selected: InboxConversation | null;
@@ -80,6 +81,7 @@ const InboxThreadPanel: React.FC<InboxThreadPanelProps> = ({
             {t('projectChat', { defaultValue: 'Project chat' })}
           </div>
         </div>
+        <ChatParticipantsButton projectId={selected.id} />
         <button
           type="button"
           className={`wl-chat__icon-btn${pinnedPanelOpen ? ' wl-chat__icon-btn--active' : ''}`}

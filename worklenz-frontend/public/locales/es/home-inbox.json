@@ -39,5 +39,17 @@
   "chats": "Conversaciones",
   "projectChat": "Conversación del proyecto",
   "clientChat": "Conversación con el cliente",
-  "back": "Atrás"
+  "back": "Atrás",
+  "chatParticipants": {
+    "title": "Personas en este chat ({{count}})",
+    "empty": "Aún no hay nadie en este chat",
+    "chatOnly": "Acceso al chat",
+    "roles": {
+      "Owner": "Propietario",
+      "Admin": "Administrador",
+      "Team Lead": "Líder de equipo",
+      "Member": "Miembro",
+      "Guest": "Invitado"
+    }
+  }
 }

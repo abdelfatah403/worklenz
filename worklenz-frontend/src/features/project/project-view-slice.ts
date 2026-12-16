@@ -7,7 +7,7 @@ interface ProjectViewState {
   lastUpdated?: string;
 }
 
-const LOCAL_STORAGE_KEY = 'project_view_preferences_v2';
+const LOCAL_STORAGE_KEY = 'project_view_preferences_v3';
 
 const loadInitialState = (): ProjectViewState => {
   const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -15,13 +15,13 @@ const loadInitialState = (): ProjectViewState => {
     const parsed = JSON.parse(saved) as ProjectViewState;
     return {
       ...parsed,
-      groupBy: parsed.groupBy || ProjectGroupBy.PRIORITY,
+      groupBy: parsed.groupBy || ProjectGroupBy.MANAGER,
     };
   }
 
   return {
-    mode: ProjectViewType.LIST,
-    groupBy: ProjectGroupBy.PRIORITY,
+    mode: ProjectViewType.GROUP,
+    groupBy: ProjectGroupBy.MANAGER,
     lastUpdated: new Date().toISOString(),
   };
 };

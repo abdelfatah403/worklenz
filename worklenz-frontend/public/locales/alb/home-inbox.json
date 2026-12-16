@@ -39,5 +39,17 @@
   "chats": "Bisedat",
   "projectChat": "Biseda e projektit",
   "clientChat": "Biseda me klientin",
-  "back": "Kthehu"
+  "back": "Kthehu",
+  "chatParticipants": {
+    "title": "Personat në këtë bisedë ({{count}})",
+    "empty": "Askush nuk është ende në këtë bisedë",
+    "chatOnly": "Qasje në bisedë",
+    "roles": {
+      "Owner": "Pronar",
+      "Admin": "Administrator",
+      "Team Lead": "Udhëheqës ekipi",
+      "Member": "Anëtar",
+      "Guest": "Mysafir"
+    }
+  }
 }

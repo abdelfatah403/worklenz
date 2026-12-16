@@ -39,5 +39,17 @@
   "chats": "Discussions",
   "projectChat": "Discussion du projet",
   "clientChat": "Discussion avec le client",
-  "back": "Retour"
+  "back": "Retour",
+  "chatParticipants": {
+    "title": "Personnes dans ce chat ({{count}})",
+    "empty": "Personne n'est encore dans ce chat",
+    "chatOnly": "Accès au chat",
+    "roles": {
+      "Owner": "Propriétaire",
+      "Admin": "Administrateur",
+      "Team Lead": "Chef d'équipe",
+      "Member": "Membre",
+      "Guest": "Invité"
+    }
+  }
 }

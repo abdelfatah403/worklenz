@@ -5,13 +5,15 @@ import { ServerResponse } from "../models/server-response";
 import db from "../config/db";
 import { log_error } from "../shared/utils";
 import { isValidUuid } from "../shared/validation-helpers";
+import { isManagingTeamLeadOfProject } from "../shared/project-chat-access";
 
 /**
  * Middleware to verify the user can act on a project comment when only the
  * comment id is known (reactions, edits, edit history). Resolves the
  * comment's project, requires it to belong to the user's active team, then
- * applies the same role rules as verify-project-access: Owner/Admin/Team
- * Lead pass, regular members must be project members.
+ * applies the same role rules as verify-project-access: Owner/Admin pass,
+ * regular members must be project members; a Team Lead who manages a project
+ * member also passes (chat participant, see shared/project-chat-access.ts).
  *
  * Usage:
  * - Comment id in URL params:  verifyProjectCommentAccess('params', 'comment_id')
@@ -68,6 +70,11 @@ export default function verifyProjectCommentAccess(
       const accessResult = await db.query(accessQuery, [projectId, userId, teamId]);
 
       if (accessResult.rowCount) {
+        return next();
+      }
+
+      // A Team Lead of a project member takes part in the project chat without being a member.
+      if (await isManagingTeamLeadOfProject(userId, teamId, projectId)) {
         return next();
       }
 

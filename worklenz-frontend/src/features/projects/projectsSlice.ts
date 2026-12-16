@@ -111,7 +111,7 @@ const initialState: ProjectState = {
     field: DEFAULT_PROJECT_SORT_FIELD,
     order: DEFAULT_PROJECT_SORT_ORDER,
     search: '',
-    groupBy: ProjectGroupBy.PRIORITY,
+    groupBy: ProjectGroupBy.MANAGER,
     filter: 0,
     statuses: null,
     categories: null,

@@ -97,7 +97,7 @@ export const BASE_COLUMNS: ColumnConfig[] = [
     key: COLUMN_KEYS.TIME_TRACKING,
   },
   { id: 'estimation', label: 'estimationColumn', width: '120px', key: COLUMN_KEYS.ESTIMATION },
-  { id: 'startDate', label: 'startDateColumn', width: '140px', key: COLUMN_KEYS.START_DATE },
+  { id: 'startDate', label: 'startDateColumn', width: '170px', key: COLUMN_KEYS.START_DATE },
   { id: 'dueDate', label: 'dueDateColumn', width: '140px', key: COLUMN_KEYS.DUE_DATE },
   { id: 'dueTime', label: 'dueTimeColumn', width: '120px', key: COLUMN_KEYS.DUE_TIME },
   {

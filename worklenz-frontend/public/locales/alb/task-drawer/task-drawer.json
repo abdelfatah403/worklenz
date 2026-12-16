@@ -61,6 +61,7 @@
       "notify": "Njofto",
       "when-done-notify": "Kur përfundon, njofto",
       "start-date": "Data e fillimit",
+      "start-time": "Ora e fillimit",
       "end-date": "Data e përfundimit",
       "hide-start-date": "Fshih datën e fillimit",
       "show-start-date": "Shfaq datën e fillimit",

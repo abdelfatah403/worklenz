@@ -18,6 +18,11 @@ export const groupProjects = (
         groupName = groupKey;
         groupColor = '#688';
         break;
+      case ProjectGroupBy.MANAGER:
+        groupKey = project.project_manager?.name || 'No Project Manager';
+        groupName = groupKey;
+        groupColor = '#688';
+        break;
       case ProjectGroupBy.CATEGORY:
       default:
         groupKey = project.category_name || 'Uncategorized';

@@ -24,6 +24,7 @@ export interface Task {
   due_date?: string;
   dueDate?: string; // Alternative due date field
   due_time?: string | null; // Due time stored separately (HH:mm)
+  start_time?: string | null; // Time of day the task was first started (HH:mm), set when it first moves to a doing status
   /** Team Lead / Head approval (the done gate). */
   approval_state?: TaskApprovalState;
   startDate?: string; // Start date field

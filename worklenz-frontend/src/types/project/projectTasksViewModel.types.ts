@@ -22,6 +22,7 @@ export interface IProjectTask {
   issue_type?: IssueType;
   is_blocked?: boolean;
   due_time?: string;
+  start_time?: string | null;
   id?: string;
   name?: string;
   task_key?: string;

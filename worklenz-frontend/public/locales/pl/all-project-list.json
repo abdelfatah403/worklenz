@@ -51,9 +51,11 @@
     "priority": "Priorytet",
     "category": "Kategoria",
     "client": "Klient",
+    "manager": "Kierownik projektu",
     "priorities": "priorytety",
     "categories": "kategorie",
-    "clients": "klienci"
+    "clients": "klienci",
+    "managers": "kierowników projektów"
   },
   "noPermission": "Nie masz uprawnień do wykonania tej czynności",
   "fieldsText": "Pola",

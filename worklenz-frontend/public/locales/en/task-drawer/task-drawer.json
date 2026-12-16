@@ -61,6 +61,7 @@
       "notify": "Notify",
       "when-done-notify": "When done, notify",
       "start-date": "Start Date",
+      "start-time": "Start Time",
       "end-date": "End Date",
       "hide-start-date": "Hide Start Date",
       "show-start-date": "Show Start Date",

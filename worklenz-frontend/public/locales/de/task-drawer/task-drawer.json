@@ -61,6 +61,7 @@
       "notify": "Benachrichtigen",
       "when-done-notify": "Bei Fertigstellung benachrichtigen",
       "start-date": "Startdatum",
+      "start-time": "Startzeit",
       "end-date": "Enddatum",
       "hide-start-date": "Startdatum ausblenden",
       "show-start-date": "Startdatum anzeigen",

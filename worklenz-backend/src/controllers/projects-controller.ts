@@ -1919,6 +1919,25 @@ export default class ProjectsController extends WorklenzControllerBase {
         groupByFields = "projects.client_id, clients.name";
         groupOrderBy = "COALESCE(clients.name, 'No Client')";
         break;
+      case "manager":
+        // The project manager is the first member with the PROJECT_MANAGER access level (the same rule as the
+        // project_manager column of the rows). The join is a plain derived table keyed by project; its alias
+        // (pmgr) is renamed for the inner per-group project query below so the group-key comparison there
+        // still points at the group's own row.
+        groupField = "COALESCE(pmgr.manager_team_member_id::text, 'no-manager')";
+        groupName = "COALESCE(pmgr.manager_name, 'No Project Manager')";
+        groupColor = "'#688'";
+        groupJoin = `LEFT JOIN (SELECT DISTINCT ON (pm.project_id) pm.project_id AS manager_project_id,
+                                       pm.team_member_id AS manager_team_member_id,
+                                       tmi.name AS manager_name
+                                FROM project_members pm
+                                         LEFT JOIN team_member_info_view tmi ON tmi.team_member_id = pm.team_member_id
+                                WHERE pm.project_access_level_id = (SELECT pal.id FROM project_access_levels pal WHERE pal.key = 'PROJECT_MANAGER')
+                                ORDER BY pm.project_id, pm.created_at) pmgr ON pmgr.manager_project_id = projects.id`;
+        groupByFields = "pmgr.manager_team_member_id, pmgr.manager_name";
+        // Projects without a manager last, the others alphabetically.
+        groupOrderBy = "(pmgr.manager_team_member_id IS NULL), COALESCE(pmgr.manager_name, '')";
+        break;
       case "status":
         groupField = "COALESCE(projects.status_id::text, 'no-status')";
         groupName = "COALESCE(sys_project_statuses.name, 'No Status')";
@@ -2051,10 +2070,10 @@ export default class ProjectsController extends WorklenzControllerBase {
                                                        AND tasks.project_id = p2.id)
                                              ELSE p2.updated_at END) AS updated_at
                             FROM projects p2
-                            ${groupJoin.replace("projects.", "p2.")}
+                            ${groupJoin.replace("projects.", "p2.").replace(/\bpmgr\b/g, "pmgr_inner")}
                             WHERE p2.team_id = $1
                               AND p2.id = ANY($${offsetParam + 1}::UUID[])
-                              AND ${groupField.replace(/projects\./g, "p2.")} = ${groupField}
+                              AND ${groupField.replace(/projects\./g, "p2.").replace(/\bpmgr\b/g, "pmgr_inner")} = ${groupField}
                               ${categories.replace(/projects\./g, "p2.")}
                               ${statuses.replace(/projects\./g, "p2.")}
                               ${priorities.replace(/projects\./g, "p2.")}

@@ -51,9 +51,11 @@
     "priority": "Priority",
     "category": "Category",
     "client": "Client",
+    "manager": "Project Manager",
     "priorities": "priorities",
     "categories": "categories",
-    "clients": "clients"
+    "clients": "clients",
+    "managers": "project managers"
   },
   "noPermission": "You don't have permission to perform this action",
   "fieldsText": "Fields",

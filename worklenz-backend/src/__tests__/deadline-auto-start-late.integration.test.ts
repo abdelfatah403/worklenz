@@ -139,14 +139,22 @@ const addTask = async (name: string, options: ITaskOptions = {}): Promise<string
 
 interface ITaskState {
   start_date: string | null;
+  start_time: string | null;
   completed_at: Date | null;
   completed_late: boolean | null;
   days_late: number | null;
 }
 
+/** "HH:mm" as minutes since midnight. */
+const minutesOf = (time: string): number => {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+
 const taskState = (taskId: string) =>
   one<ITaskState>(
-    `SELECT TO_CHAR(start_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS start_date, completed_at, completed_late, days_late
+    `SELECT TO_CHAR(start_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS start_date,
+            TO_CHAR(start_time, 'HH24:MI') AS start_time, completed_at, completed_late, days_late
      FROM tasks WHERE id = $1`,
     [taskId]
   );
@@ -416,9 +424,15 @@ integration("deadline reminders, automatic start date and late tracking (real da
       const cairoToday = (await one<{ d: string }>("SELECT TO_CHAR(NOW() AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS d")).d;
       expect(state.start_date).toBe(cairoToday);
 
+      // The start time is the time of day in the same (team) timezone, to the minute.
+      const cairoNow = (await one<{ t: string }>("SELECT TO_CHAR(NOW() AT TIME ZONE 'Africa/Cairo', 'HH24:MI') AS t")).t;
+      expect(state.start_time).toMatch(/^\d{2}:\d{2}$/);
+      expect(Math.abs(minutesOf(state.start_time as string) - minutesOf(cairoNow))).toBeLessThanOrEqual(1);
+
       expect(emit).toHaveBeenCalledWith(SocketEvents.TASK_START_DATE_CHANGE.toString(), {
         id: taskId,
         start_date: cairoToday,
+        start_time: state.start_time,
         parent_task: null,
         end_date: null,
       });
@@ -443,17 +457,47 @@ integration("deadline reminders, automatic start date and late tracking (real da
       expect(emit).not.toHaveBeenCalled();
     });
 
-    it("never overwrites an existing start date", async () => {
+    it("never overwrites an existing start date, but still records the start time", async () => {
       const taskId = await addTask("Planned", { startDate: "2029-02-01" });
+      const emit = jest.fn();
+      await withAutoStartDate([taskId], world.ownerUserId, () => setStatus(taskId, world.statuses.doing), { emit } as unknown as Socket);
+
+      const state = await taskState(taskId);
+      expect(state.start_date).toBe("2029-02-01");
+      expect(state.start_time).toMatch(/^\d{2}:\d{2}$/);
+      expect(emit).toHaveBeenCalledWith(SocketEvents.TASK_START_DATE_CHANGE.toString(), {
+        id: taskId,
+        start_date: "2029-02-01",
+        start_time: state.start_time,
+        parent_task: null,
+        end_date: null,
+      });
+      // The start date was planned, not set automatically: no activity log entry for it.
+      expect(
+        await q("SELECT 1 FROM task_activity_logs WHERE task_id = $1 AND attribute_type = 'start_date'", [taskId])
+      ).toHaveLength(0);
+    });
+
+    it("records the start time once: starting the task again keeps the first one", async () => {
+      const taskId = await addTask("Start time once");
       await setStatus(taskId, world.statuses.doing);
-      expect((await taskState(taskId)).start_date).toBe("2029-02-01");
+      await q("UPDATE tasks SET start_time = '07:15' WHERE id = $1", [taskId]);
+
+      await setStatus(taskId, world.statuses.todo);
+      await setStatus(taskId, world.statuses.doing);
+      await setStatus(taskId, world.statuses.done);
+      await setStatus(taskId, world.statuses.doing);
+
+      expect((await taskState(taskId)).start_time).toBe("07:15");
     });
 
     it("is not set by other statuses (to do, done)", async () => {
       const taskId = await addTask("Skipped");
       await setStatus(taskId, world.statuses.done);
       await setStatus(taskId, world.statuses.todo);
-      expect((await taskState(taskId)).start_date).toBeNull();
+      const state = await taskState(taskId);
+      expect(state.start_date).toBeNull();
+      expect(state.start_time).toBeNull();
     });
 
     it("covers every change path: bulk status, board drag and a direct update", async () => {

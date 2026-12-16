@@ -180,7 +180,7 @@ const ProjectList: React.FC = () => {
         ...current,
         ...overrides,
         groupBy:
-          overrides.groupBy || current.groupBy || groupByRef.current || ProjectGroupBy.PRIORITY,
+          overrides.groupBy || current.groupBy || groupByRef.current || ProjectGroupBy.MANAGER,
       };
     },
     [groupedRequestParamsRef, groupByRef]
@@ -458,7 +458,7 @@ const ProjectList: React.FC = () => {
 
       const current = requestParamsRef.current;
       const groupedParams = buildGroupedParams({
-        groupBy: groupByRef.current || ProjectGroupBy.PRIORITY,
+        groupBy: groupByRef.current || ProjectGroupBy.MANAGER,
         field: DEFAULT_GROUPED_PROJECT_SORT_FIELD,
         order: DEFAULT_GROUPED_PROJECT_SORT_ORDER,
         search: current.search,
@@ -613,7 +613,7 @@ const ProjectList: React.FC = () => {
       dispatch(setRequestParams({ filter: filterIndex }));
     }
     if (!groupedRequestParamsRef.current.groupBy) {
-      const initialGroupBy = groupByRef.current || ProjectGroupBy.PRIORITY;
+      const initialGroupBy = groupByRef.current || ProjectGroupBy.MANAGER;
       const isPriority = initialGroupBy === ProjectGroupBy.PRIORITY;
       dispatch(
         setGroupedRequestParams({
@@ -685,7 +685,9 @@ const ProjectList: React.FC = () => {
             ? t('groupBy.priorities', { defaultValue: 'priorities' })
             : groupBy === ProjectGroupBy.CLIENT
               ? t('groupBy.clients', { defaultValue: 'clients' })
-              : t('groups', { defaultValue: 'groups' });
+              : groupBy === ProjectGroupBy.MANAGER
+                ? t('groupBy.managers', { defaultValue: 'project managers' })
+                : t('groups', { defaultValue: 'groups' });
       return `${range} of ${total} ${label}`;
     },
     [groupBy, t]

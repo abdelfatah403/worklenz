@@ -39,5 +39,17 @@
   "chats": "Unterhaltungen",
   "projectChat": "Projektunterhaltung",
   "clientChat": "Kundenunterhaltung",
-  "back": "Zurück"
+  "back": "Zurück",
+  "chatParticipants": {
+    "title": "Personen in diesem Chat ({{count}})",
+    "empty": "Noch niemand in diesem Chat",
+    "chatOnly": "Chat-Zugriff",
+    "roles": {
+      "Owner": "Inhaber",
+      "Admin": "Admin",
+      "Team Lead": "Teamleiter",
+      "Member": "Mitglied",
+      "Guest": "Gast"
+    }
+  }
 }

@@ -49,7 +49,7 @@ import { IProjectUpdateCommentViewModel } from '@/types/project/project.types';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
-import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
+import { useProjectChatParticipants } from '@/hooks/useProjectChatParticipants';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
 import { useAuthService } from '@/hooks/useAuth';
 import {
@@ -218,7 +218,8 @@ const ProjectViewUpdates = ({
 
   const { updatesList, loading } = useAppSelector(state => state.updatesReducer);
   const user = useAppSelector(state => state.userReducer);
-  const projectMembers = useAppSelector(state => state.projectMemberReducer.currentMembersList);
+  // Everyone in the chat can be mentioned: project members, Owners/Admins and Team Leads of members.
+  const { participants: chatParticipants } = useProjectChatParticipants(projectId);
 
   const [submitting, setSubmitting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -269,7 +270,6 @@ const ProjectViewUpdates = ({
     setPendingFiles([]);
     if (projectId) {
       dispatch(getProjectComments(projectId));
-      dispatch(getAllProjectMembers(projectId));
       // Opening the conversation clears its unread badge (Inbox + project tab)
       projectCommentsApiService.markConversationRead(projectId).catch(() => {});
     }
@@ -433,57 +433,61 @@ const ProjectViewUpdates = ({
 
   const mentionMemberOptions: MentionMemberOption[] = useMemo(
     () =>
-      projectMembers
-        .filter(member => member.name && member.user_id)
+      chatParticipants
+        .filter(member => member.name && member.id)
         .map(member => ({
-          id: member.user_id!,
+          id: member.id,
           name: member.name!,
-          avatar_url: member.avatar_url,
+          avatar_url: member.avatar_url ?? undefined,
         })),
-    [projectMembers]
+    [chatParticipants]
   );
 
   // Plain-text composer options: value is the name typed after "@"
   const mentionsOptions = useMemo(
     () =>
-      projectMembers
-        .filter(member => member.name && member.user_id)
+      chatParticipants
+        .filter(member => member.name && member.id)
         .map(member => ({
           value: member.name!,
-          key: member.user_id!,
+          key: member.id,
           label: (
             <Space>
-              <SingleAvatar avatarUrl={member.avatar_url} name={member.name} size={24} />
+              <SingleAvatar
+                avatarUrl={member.avatar_url ?? undefined}
+                name={member.name ?? undefined}
+                size={24}
+              />
               <span>{member.name}</span>
             </Space>
           ),
         })),
-    [projectMembers]
+    [chatParticipants]
   );
 
   const memberSelectHandler = useCallback(
     (member: any) => {
       if (!member?.value || !member?.key) return;
 
-      const selectedMember = projectMembers.find(m => m.user_id === member.key);
+      const selectedMember = chatParticipants.find(m => m.id === member.key);
 
-      if (!selectedMember || !selectedMember.user_id) return;
+      if (!selectedMember || !selectedMember.name) return;
 
       const mentionObject = {
-        id: selectedMember.user_id!,
-        team_member_id: selectedMember.id!,
-        name: selectedMember.name!,
-        user_id: selectedMember.user_id!,
+        id: selectedMember.id,
+        team_member_id: selectedMember.team_member_id,
+        name: selectedMember.name,
+        user_id: selectedMember.id,
       };
 
       setSelectedMembers(prev => {
-        if (prev.some(m => m.id === selectedMember.user_id)) {
+        if (prev.some(m => m.id === selectedMember.id)) {
           return prev;
         }
         return [...prev, mentionObject];
       });
     },
-    [projectMembers]
+    [chatParticipants]
   );
 
   const handleCommentChange = useCallback((value: string) => {
