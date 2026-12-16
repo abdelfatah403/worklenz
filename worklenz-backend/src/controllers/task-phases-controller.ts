@@ -11,6 +11,7 @@ import {isValidUuid} from "../shared/validation-helpers";
 import {buildPhaseVisibilityFilter, resolvePhaseVisibility} from "../shared/phase-visibility";
 import {SocketEvents} from "../socket.io/events";
 import {buildPhaseOwnerIdsSql, buildPhaseOwnerIdSql, PHASE_ASSIGNEES_ORDER_SQL} from "../shared/phase-owner";
+import {ensureProjectMember} from "../shared/ensure-project-member";
 import {
   completeSprintRecord,
   getSprintLengthDays,
@@ -249,7 +250,7 @@ export default class TaskPhasesController extends WorklenzControllerBase {
   /**
    * People who can be assigned to a phase of the project: every active, non-guest member of the
    * project's team (Owners, Admins, Team Leads and Members), not only project members.
-   * `is_project_member` tells the UI who would get phase-only access (they are not project members).
+   * `is_project_member` tells the UI who is not a project member yet (assigning them to a phase adds them).
    */
   @HandleExceptions()
   public static async getAssigneeCandidates(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
@@ -334,8 +335,8 @@ export default class TaskPhasesController extends WorklenzControllerBase {
     const teamId = validateRes.rows[0].team_id;
 
     // A phase can be assigned to any active, non-guest member of the project's team, not only to
-    // project members: someone who is not a project member gets phase-only access (they see only
-    // the phases they are assigned to). They are NOT added to the project members.
+    // project members. Whoever is assigned is added to the project as a member (like a task
+    // assignment), so they show up in the Members list.
     // Someone already on the phase who no longer qualifies (deactivated, made a guest, removed
     // from the team) is dropped quietly instead of failing the whole save, so a stale name on the
     // phase can never block editing it. New ids must qualify.
@@ -400,6 +401,14 @@ export default class TaskPhasesController extends WorklenzControllerBase {
            ON CONFLICT (phase_id, team_member_id) DO NOTHING;`,
           [phaseId, memberId]
         );
+
+        // Everyone assigned to the phase is also a member of the project (shown in the Members list).
+        await ensureProjectMember(client, {
+          projectId,
+          teamId,
+          teamMemberId: memberId,
+          actorUserId: req.user?.id,
+        });
       }
 
       const updateQ = `
@@ -538,28 +547,12 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         );
 
         // The owner is a member of the project.
-        const memberRes = await client.query(
-          `SELECT 1 FROM project_members WHERE project_id = $1 AND team_member_id = $2 LIMIT 1;`,
-          [projectId, ownerId]
-        );
-        if (!memberRes.rows.length) {
-          const created = await client.query(`SELECT create_project_member($1::JSON) AS res;`, [
-            JSON.stringify({
-              team_member_id: ownerId,
-              team_id: phase.team_id,
-              project_id: projectId,
-              user_id: req.user?.id,
-              access_level: "MEMBER",
-            }),
-          ]);
-          const memberId = created.rows[0]?.res?.id as string | undefined;
-          if (memberId) {
-            await client.query(
-              `UPDATE project_members SET added_via_task_assignment = TRUE WHERE id = $1;`,
-              [memberId]
-            );
-          }
-        }
+        await ensureProjectMember(client, {
+          projectId,
+          teamId: phase.team_id,
+          teamMemberId: ownerId,
+          actorUserId: req.user?.id,
+        });
       }
 
       // The legacy single assignee is only filled in when the phase has none (a first assignee added

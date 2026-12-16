@@ -11,29 +11,32 @@ const projectFinanceApiRouter = express.Router();
 
 // Project finance is a Business Edition feature — gate every route server-side.
 projectFinanceApiRouter.use(requireFeature("finance_module"));
-const requireFinance = requireProjectPermission("finance", {
+const financeSources: Parameters<typeof requireProjectPermission>[1] = {
   sources: [
     "params.project_id",
     "body.project_id",
     "query.current_project_id",
     "query.project_id",
   ],
-});
+};
+// Reading the Finance tab: every non-guest project member. Changing anything needs `finance`.
+const requireFinanceView = requireProjectPermission("financeView", financeSources);
+const requireFinance = requireProjectPermission("finance", financeSources);
 
 projectFinanceApiRouter.get(
   "/project/:project_id/tasks",
-  requireFinance,
+  requireFinanceView,
   safeControllerFunction(ProjectfinanceController.getTasks)
 );
 projectFinanceApiRouter.get(
   "/project/:project_id/tasks/:parent_task_id/subtasks",
-  requireFinance,
+  requireFinanceView,
   safeControllerFunction(ProjectfinanceController.getSubTasks)
 );
 projectFinanceApiRouter.get(
   "/task/:id/breakdown",
   idParamValidator,
-  requireFinanceFromRelatedEntity("task_param"),
+  requireFinanceFromRelatedEntity("task_param", "financeView"),
   safeControllerFunction(ProjectfinanceController.getTaskBreakdown)
 );
 projectFinanceApiRouter.put(
@@ -66,7 +69,7 @@ projectFinanceApiRouter.put(
 );
 projectFinanceApiRouter.get(
   "/project/:project_id/export",
-  requireFinance,
+  requireFinanceView,
   safeControllerFunction(ProjectfinanceController.exportFinanceData)
 );
 

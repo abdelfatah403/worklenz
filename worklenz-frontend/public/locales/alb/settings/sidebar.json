@@ -56,6 +56,8 @@
   "guest-members-search": "mysafir vizitorë përdorues të jashtëm akses i përkohshëm",
   "mobile-app": "Aplikacioni Mobil",
   "mobile-app-search": "ios android telefon mobil shkarko kod qr dyqan aplikacioni google play",
+  "ai-assistants": "Asistentët AI",
+  "ai-assistants-search": "mcp claude cursor chatgpt asistentë ai aplikacione të lidhura oauth tokenë",
   "configuration": "Konfigurimi",
   "configuration-search": "konfigurim cilësime hapësirë pune organizatë menaxhim konfigurimi"
 }

@@ -103,6 +103,9 @@ import financeOverviewApiRouter from "./finance-overview-api-router";
 import meetingsApiRouter from "./meetings-api-router";
 import worklenzReportApiRouter from "./worklenz-report-api-router";
 import trashApiRouter from "./trash-api-router";
+import mcpOAuthApiRouter from "./mcp-oauth-api-router";
+import mcpConnectionsApiRouter from "./mcp-connections-api-router";
+import { isMcpEnabled } from "../../mcp/config";
 import teamLeadAssignmentApiRouter from "./team-lead-assignment-api-router";
 
 const api = express.Router();
@@ -248,5 +251,11 @@ api.use("/meetings", meetingsApiRouter);
 
 // Worklenz Report APIs (all teams, members, member tasks & time logs)
 api.use("/worklenz-report", worklenzReportApiRouter);
+
+// MCP (AI assistants): consent/connection management APIs, only when ENABLE_MCP=true
+if (isMcpEnabled()) {
+  api.use("/mcp/oauth", mcpOAuthApiRouter);
+  api.use("/mcp/connections", mcpConnectionsApiRouter);
+}
 
 export default api;

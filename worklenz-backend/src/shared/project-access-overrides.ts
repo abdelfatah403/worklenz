@@ -237,6 +237,16 @@ export const buildIsProjectAssigneeSql = (
  * The parent of an assigned subtask is NOT included otherwise: such a subtask is listed on its own
  * (with its parent's name for context) and the parent stays hidden.
  */
+/**
+ * SQL selecting the team members who report to team member `teamMemberIdExpression`, directly or
+ * through others (the `team_lead_managed_members` view). Empty unless that person is a Team Lead.
+ * Use inside `IN (...)`.
+ */
+export const buildTeamLeadReportsSql = (teamMemberIdExpression: string): string => `
+    SELECT tlmm.managed_member_id
+    FROM team_lead_managed_members tlmm
+    WHERE tlmm.manager_id = ${teamMemberIdExpression}`;
+
 export const buildMemberVisibleTasksSql = (
   taskIdExpression: string,
   teamMemberIdExpression: string,
@@ -245,7 +255,9 @@ export const buildMemberVisibleTasksSql = (
   const p = teamMemberIdExpression;
   return `(
     ${taskIdExpression} IN (
-      SELECT task_id FROM tasks_assignees WHERE team_member_id = ${p}
+      SELECT task_id FROM tasks_assignees
+      WHERE team_member_id = ${p}
+         OR team_member_id IN (${buildTeamLeadReportsSql(p)})
     )
     OR ${buildTaskGrantedSql(taskIdExpression, p)}
     OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}${

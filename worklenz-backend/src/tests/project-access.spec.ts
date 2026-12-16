@@ -233,10 +233,13 @@ describe("buildProjectAccess (Phase 1)", () => {
       expect(access.permissions.insights).toBe(true);
     });
 
-    it("is denied to a plain project Member", () => {
+    it("is granted to a plain project Member (view only)", () => {
       const access = buildProjectAccess(memberCtx());
       expect(access.isProjectMember).toBe(true);
-      expect(access.permissions.insights).toBe(false);
+      expect(access.permissions.insights).toBe(true);
+      // Finance is view-only for a member: they cannot manage it.
+      expect(access.permissions.financeView).toBe(true);
+      expect(access.permissions.finance).toBe(false);
     });
 
     it("is denied to a Guest, even one flagged as PROJECT_MANAGER", () => {

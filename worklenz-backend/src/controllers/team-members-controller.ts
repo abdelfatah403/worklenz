@@ -1,4 +1,5 @@
 import { planLiftsLtdMemberLimit } from "../shared/entitlements/gates";
+import { revokeConnectionsForTeamMember, revokeConnectionsForUserInTeam } from "../mcp/connections";
 import moment from "moment";
 import Excel from "exceljs";
 import crypto from "crypto";
@@ -1378,7 +1379,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
     // captured before remove_team_member() runs so the audit
     // description below still has a readable identity for the member being removed.
     const removedMemberInfoResult = await db.query(
-      `SELECT name, email FROM team_member_info_view WHERE team_member_id = $1`,
+      `SELECT name, email, (SELECT user_id FROM team_members WHERE id = $1) AS user_id FROM team_member_info_view WHERE team_member_id = $1`,
       [id]
     );
     const removedMemberInfo = removedMemberInfoResult.rows[0];
@@ -1407,6 +1408,10 @@ export default class TeamMembersController extends WorklenzControllerBase {
           .send(
             new ServerResponse(false, null, "Failed to remove the team member. Please try again."),
           );
+      }
+
+      if (removedMemberInfo?.user_id && req.user?.team_id) {
+        await revokeConnectionsForUserInTeam(removedMemberInfo.user_id, req.user.team_id, req.user.id, client);
       }
 
       await client.query("COMMIT");
@@ -2352,6 +2357,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
 
       // Phase 6: deactivating a member clears their PM elevation (query.active === true branch).
       if (data && data.active === false) {
+        await revokeConnectionsForTeamMember(req.params.id, req.user?.id);
         const cleared = await clearPmAccessForTeamMember(req.params.id);
         if (cleared.length) {
           for (const row of cleared) {
@@ -2520,6 +2526,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
 
       // Phase 6: deactivating a member clears their PM elevation.
       if (data && data.active === false) {
+        await revokeConnectionsForTeamMember(req.params.id, req.user?.id);
         const cleared = await clearPmAccessForTeamMember(req.params.id);
         if (cleared.length) {
           for (const row of cleared) {

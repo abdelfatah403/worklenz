@@ -164,9 +164,8 @@ const roleContextRow = (m: IWorldMember, projectId: string) => ({
 const scopeRow = (m: IWorldMember, projectId: string) => {
   const phases = phaseOnlyIds(m, projectId);
   return {
-    restrict_on: PROJECTS[projectId].restrict,
     team_member_id: m.teamMemberId,
-    is_privileged_role: m.role !== "Member",
+    is_privileged_role: m.role === "Admin" || m.role === "Owner",
     is_guest: false,
     is_project_manager: m.memberships[projectId] === "PROJECT_MANAGER",
     is_phase_only: phases.length > 0,
@@ -240,7 +239,7 @@ const fakeQuery = async (sql: string, params: unknown[] = []) => {
     return createQueryResult([roleContextRow(m, projectId)]);
   }
   if (sql.includes("FROM permission_schemes ps")) return createQueryResult([]);
-  if (sql.includes("AS restrict_on")) {
+  if (sql.includes("AS is_privileged_role")) {
     const [userId, projectId] = params as string[];
     const m = byUser(userId);
     if (!m) return createQueryResult([]);
@@ -370,7 +369,7 @@ describe("Access Overview", () => {
       expect(access.permissions.settings).toBe(true);
     });
 
-    it("Team Lead project member: whole project, as getProjectAccess and the assignee scope say", async () => {
+    it("Team Lead project member: their tasks (and their team's), as getProjectAccess and the assignee scope say", async () => {
       const entry = entryOf(members, TEAM_LEAD);
       const project = projectOf(entry, P_WHOLE);
       const session = sessionOf(TEAM_LEAD);
@@ -378,11 +377,11 @@ describe("Access Overview", () => {
       const scope = await resolveAssigneeTaskScope(session.id, P_WHOLE, session);
       expect(access.teamRole).toBe(TEAM_ROLE_NAMES.TEAM_LEAD);
       expect(access.isProjectMember).toBe(true);
-      expect(scope.applyFilter).toBe(false);
-      expect(project?.kind).toBe(PROJECT_ACCESS_KINDS.TEAM_LEAD);
-      expect(project?.level).toBe(ACCESS_LEVELS.WHOLE_PROJECT);
+      expect(scope.applyFilter).toBe(true);
+      expect(project?.kind).toBe(PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS);
+      expect(project?.level).toBe(ACCESS_LEVELS.TASKS);
       expect(project?.tabs.settings).toBe(access.permissions.settings);
-      expect(project?.tabs.finance).toBe(access.permissions.finance);
+      expect(project?.tabs.finance).toBe(access.permissions.financeView);
       expect(entry.flags.can_assign_project_team_leads).toBe(true);
       // Not a member of the other projects: no row, and getProjectAccess denies them.
       expect(projectOf(entry, P_NOBODY)).toBeUndefined();
@@ -407,7 +406,7 @@ describe("Access Overview", () => {
       expect(entry.counts).toEqual({ whole_projects: 0, phase_projects: 1, phases: 2, task_projects: 0 });
     });
 
-    it("member with restrict_tasks_to_assignee ON: Tasks level, as resolveAssigneeTaskScope applies the filter", async () => {
+    it("member: Tasks level, as resolveAssigneeTaskScope applies the filter", async () => {
       const entry = entryOf(members, RESTRICTED);
       const session = sessionOf(RESTRICTED);
       const scope = await resolveAssigneeTaskScope(session.id, P_RESTRICTED, session);
@@ -418,21 +417,21 @@ describe("Access Overview", () => {
       expect(entry.access_type).toBe(MEMBER_ACCESS_TYPES.TASKS);
     });
 
-    it("member with restrict_tasks_to_assignee OFF: whole project (Phase grouping limited to their tasks)", async () => {
+    it("member added on the Members tab: Tasks level too (no project setting involved), Phase grouping limited", async () => {
       const entry = entryOf(members, WHOLE);
       const session = sessionOf(WHOLE);
       const scope = await resolveAssigneeTaskScope(session.id, P_WHOLE, session);
       const visibility = await resolvePhaseVisibility(session, P_WHOLE);
-      expect(scope.applyFilter).toBe(false);
+      expect(scope.applyFilter).toBe(true);
       expect(visibility).toEqual({ restricted: true, memberIds: [WHOLE.teamMemberId] });
       const project = projectOf(entry, P_WHOLE);
-      expect(project?.kind).toBe(PROJECT_ACCESS_KINDS.MEMBER_WHOLE_PROJECT);
-      expect(project?.level).toBe(ACCESS_LEVELS.WHOLE_PROJECT);
+      expect(project?.kind).toBe(PROJECT_ACCESS_KINDS.MEMBER_ASSIGNED_TASKS);
+      expect(project?.level).toBe(ACCESS_LEVELS.TASKS);
       expect(project?.phase_grouping_limited).toBe(true);
-      expect(entry.access_type).toBe(MEMBER_ACCESS_TYPES.WHOLE_PROJECTS);
+      expect(entry.access_type).toBe(MEMBER_ACCESS_TYPES.TASKS);
     });
 
-    it("project manager: whole project even with restrict_tasks_to_assignee ON", async () => {
+    it("project manager: whole project", async () => {
       const entry = entryOf(members, PM);
       const session = sessionOf(PM);
       const access = await getProjectAccess(session, P_RESTRICTED);
@@ -477,11 +476,11 @@ describe("Access Overview", () => {
       expect(mockedQuery.mock.calls.length + mockedConnect.mock.calls.length).toBeLessThanOrEqual(8);
     });
 
-    it("mixed levels across projects: Mixed with counters per level", () => {
+    it("mixed levels across projects: Mixed with counters per level (tasks, tasks, phases)", () => {
       const entry = entryOf(members, MIXED);
       expect(entry.access_type).toBe(MEMBER_ACCESS_TYPES.MIXED);
-      expect(entry.counts).toEqual({ whole_projects: 1, phase_projects: 1, phases: 1, task_projects: 1 });
-      expect(projectOf(entry, P_WHOLE)?.level).toBe(ACCESS_LEVELS.WHOLE_PROJECT);
+      expect(entry.counts).toEqual({ whole_projects: 0, phase_projects: 1, phases: 1, task_projects: 2 });
+      expect(projectOf(entry, P_WHOLE)?.level).toBe(ACCESS_LEVELS.TASKS);
       expect(projectOf(entry, P_RESTRICTED)?.level).toBe(ACCESS_LEVELS.TASKS);
       expect(projectOf(entry, P_PHASES)?.level).toBe(ACCESS_LEVELS.PHASES);
     });
@@ -498,7 +497,7 @@ describe("Access Overview", () => {
       permissions: {
         settings: false, statuses: false, phases: false, customColumns: true,
         members: { add: false, removeMember: false, changeMemberRole: false },
-        tasks: true, saveAsTemplate: false, finance: false, archive: false, delete: false,
+        tasks: true, saveAsTemplate: false, finance: false, financeView: true, archive: false, delete: false,
         move: false, assignPm: false, insights: false, files: true, updates: true, docs: true,
         roadmap: true, workload: true,
       },

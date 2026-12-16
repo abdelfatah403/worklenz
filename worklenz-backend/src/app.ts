@@ -25,6 +25,10 @@ import { isInternalServer, isProduction, log_error } from "./shared/utils";
 import { STORAGE_PROVIDER } from "./shared/constants";
 import sessionMiddleware from "./middlewares/session-middleware";
 import viewAsMiddleware from "./middlewares/view-as-middleware";
+import { mcpBearerAuth, skipForMcp } from "./middlewares/mcp-bearer-auth";
+import mcpOAuthRouter from "./mcp/oauth/oauth-router";
+import mcpRouter from "./mcp/mcp-router";
+import { isMcpEnabled, isMcpLoopbackRequest } from "./mcp/config";
 import safeControllerFunction from "./shared/safe-controller-function";
 import AwsSesController from "./controllers/aws-ses-controller";
 import { verifySnsNotification } from "./shared/sns-validator";
@@ -53,6 +57,8 @@ const globalRateLimiter = rateLimit({
   max: 1_000,
   standardHeaders: true,
   legacyHeaders: false,
+  // MCP tool calls come back in over loopback and are limited per token instead, not per IP.
+  skip: (req) => isMcpEnabled() && isMcpLoopbackRequest(req.headers),
 });
 
 export const startBackgroundWorkers = (): void => {
@@ -180,6 +186,12 @@ allowedOrigins.push(
   ...parseCsvOrigins(process.env.FRONTEND_URL)
 );
 
+if (isMcpEnabled()) {
+  // MCP OAuth endpoints are public and cookie-less: mounted before the global CORS, session and CSRF.
+  app.use(mcpOAuthRouter);
+  app.use("/mcp", mcpRouter);
+}
+
 app.use(cors({
   origin: (origin, callback) => {
     // In development, allow all requests
@@ -230,12 +242,17 @@ app.options("*", cors());
 // }
 
 // Session setup - must be before passport and CSRF
-app.use(sessionMiddleware);
+if (isMcpEnabled()) {
+  app.use(mcpBearerAuth);
+  app.use(skipForMcp(sessionMiddleware));
+} else {
+  app.use(sessionMiddleware);
+}
 
 // Passport initialization
 passportConfig(passport);
 app.use(passport.initialize());
-app.use(passport.session());
+app.use(isMcpEnabled() ? skipForMcp(passport.session()) : passport.session());
 
 // Flash messages
 app.use(flash());
@@ -333,6 +350,9 @@ const { invalidCsrfTokenError, generateToken, csrfSynchronisedProtection } =
 
 // Only exclude: webhooks, public routes, and specific invitation endpoints
 app.use((req, res, next) => {
+  // MCP bearer requests carry no cookie, so CSRF does not apply; they are limited to an allowlist.
+  if ((req as IWorkLenzRequest).mcpAuth) return next();
+
   const stateChangingMethods = ["POST", "PUT", "DELETE", "PATCH"];
   const isStateChanging = stateChangingMethods.includes(req.method);
 

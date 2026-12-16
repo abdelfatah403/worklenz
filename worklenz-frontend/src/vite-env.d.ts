@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_TITLE: string;
   readonly VITE_APP_ENV: string;
   readonly VITE_APP_VERSION?: string;
+  /** 'true' shows the MCP / AI assistants pages (needs ENABLE_MCP=true on the backend). */
+  readonly VITE_ENABLE_MCP?: string;
 }
 
 interface ImportMeta {

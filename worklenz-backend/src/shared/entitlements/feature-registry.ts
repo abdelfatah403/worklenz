@@ -125,6 +125,11 @@ export const FEATURE_REGISTRY = {
   // preserved until product places them.
   task_export: business(),
   restrict_task_creation: business(),
+
+  // AI assistants over MCP. The Worklenz Cloud build denies the "self_hosted" source here because
+  // hosted MCP is a cloud product; this deployment is self-hosted and runs its own MCP server,
+  // so the source is allowed (ENABLE_MCP=true still has to be set).
+  mcp_hosted: business({ alwaysEnforce: true }),
 } satisfies Record<string, IFeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

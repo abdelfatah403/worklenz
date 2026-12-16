@@ -17,7 +17,10 @@ export interface IProjectPermissions {
   };
   tasks: boolean;
   saveAsTemplate: boolean;
+  /** Manage finance (budget, rate cards, fixed costs). */
   finance: boolean;
+  /** Read-only view of the Finance tab (every non-guest project member). */
+  financeView?: boolean;
   archive: boolean;
   delete: boolean;
   move: boolean;

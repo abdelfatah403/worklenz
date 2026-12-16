@@ -186,7 +186,6 @@ describe("access overrides", () => {
 
   describe("task scope (resolveAssigneeTaskScope rules)", () => {
     const row = (overrides: Partial<IAssigneeScopeRow>): IAssigneeScopeRow => ({
-      restrict_on: false,
       team_member_id: MEMBER_TM,
       is_privileged_role: false,
       is_guest: false,
@@ -200,7 +199,7 @@ describe("access overrides", () => {
     const guest = { id: "u", team_id: TEAM, role_name: "Member", is_guest: true } as IPassportSession;
 
     it("whole_project lifts 'Show only assigned tasks to members'", () => {
-      expect(assigneeScopeFromRow(row({ restrict_on: true, override_level: "whole_project" })).applyFilter).toBe(false);
+      expect(assigneeScopeFromRow(row({ override_level: "whole_project" })).applyFilter).toBe(false);
     });
 
     it("phases scopes by phase for anyone (Team Lead, guest, Project Manager)", () => {
@@ -237,7 +236,6 @@ describe("access overrides", () => {
 
   describe("single task (task detail, deep links, sockets, edits)", () => {
     const row = (overrides: Partial<ITaskAccessRow>): ITaskAccessRow => ({
-      restrict_on: false,
       team_member_id: MEMBER_TM,
       override_level: null,
       is_phase_only: false,
@@ -257,9 +255,9 @@ describe("access overrides", () => {
     });
 
     it("whole_project shows and lets them work on every task", () => {
-      expect(taskViewFromRow(row({ restrict_on: true, override_level: "whole_project" }), false)).toBe("visible");
-      expect(taskEditFromRow(row({ restrict_on: true, override_level: "whole_project" }), false)).toBe(true);
-      expect(taskReadonlyFromRow(row({ restrict_on: true, override_level: "whole_project", is_parent_of_visible_subtask: true }), false)).toBe(false);
+      expect(taskViewFromRow(row({ override_level: "whole_project" }), false)).toBe("visible");
+      expect(taskEditFromRow(row({ override_level: "whole_project" }), false)).toBe(true);
+      expect(taskReadonlyFromRow(row({ override_level: "whole_project", is_parent_of_visible_subtask: true }), false)).toBe(false);
     });
 
     it("phases: their phases only, a Team Lead included", () => {
@@ -278,10 +276,12 @@ describe("access overrides", () => {
     });
 
     it("no override: today's rules", () => {
-      expect(taskViewFromRow(row({ restrict_on: true }), false)).toBe("hidden");
-      expect(taskViewFromRow(row({ restrict_on: true }), true)).toBe("visible");
-      expect(taskViewFromRow(row({ restrict_on: false }), false)).toBe("visible");
-      expect(taskEditFromRow(row({ restrict_on: true, is_directly_assigned: true }), false)).toBe(true);
+      // Role-based, always on: a Team Lead / Member only sees their tasks and those of their phases.
+      expect(taskViewFromRow(row({}), false)).toBe("hidden");
+      expect(taskViewFromRow(row({}), true)).toBe("visible");
+      expect(taskViewFromRow(row({ in_assigned_phase: true }), false)).toBe("visible");
+      expect(taskViewFromRow(row({ is_project_manager: true }), false)).toBe("visible");
+      expect(taskEditFromRow(row({ is_directly_assigned: true }), false)).toBe(true);
     });
   });
 
@@ -313,11 +313,10 @@ describe("access overrides", () => {
       expect(buildPhaseVisibilityFilter(visibility, "pp.id", "$2").clause).toContain("project_access_task_grants");
     });
 
-    it("a Team Lead assigned to phases sees only those phases, not the phases of their team's tasks", () => {
+    it("a Team Lead assigned to phases sees those phases plus the phases of their and their team's tasks", () => {
       expect(phaseVisibilityFromRow(user, row({ assigned_phase_ids: [PHASE_B] }), null, ["report"])).toEqual({
         restricted: true,
-        memberIds: [],
-        phaseIds: [PHASE_B],
+        memberIds: [MEMBER_TM, "report"],
       });
     });
 

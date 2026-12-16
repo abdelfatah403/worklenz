@@ -12,7 +12,8 @@ import { hasProjectPermission } from "./require-project-permission";
  * Resolve project id from a task / rate-card route, then require finance permission.
  */
 export default function requireFinanceFromRelatedEntity(
-  kind: "task" | "task_param" | "rate_card_role"
+  kind: "task" | "task_param" | "rate_card_role",
+  permission: "finance" | "financeView" = "finance"
 ) {
   return async (
     req: IWorkLenzRequest,
@@ -70,7 +71,7 @@ export default function requireFinanceFromRelatedEntity(
 
       req.query.current_project_id = projectId;
       const access = await getProjectAccessForRequest(req, projectId);
-      if (!hasProjectPermission(access.permissions, "finance")) {
+      if (!hasProjectPermission(access.permissions, permission)) {
         return res
           .status(403)
           .send(
