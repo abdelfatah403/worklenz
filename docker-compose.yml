@@ -20,7 +20,7 @@ services:
     image: ${WORKLENZ_BACKEND_IMAGE:-worklenz-backend:local}
     container_name: worklenz_backend
     ports:
-      - "3000:3000"
+      - "${BACKEND_HOST_PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
