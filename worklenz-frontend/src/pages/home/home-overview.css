@@ -748,8 +748,10 @@
   display: none;
 }
 
-/* The rows reach past the panel's padding so their hover colour has room, without a sideways scroll. */
+/* The rows reach past the panel's padding so their hover colour has room, without a sideways scroll.
+   Positioned, so the buttons hidden in rows scrolled out of sight don't make the page itself longer. */
 .home-tasks__rows {
+  position: relative;
   margin: 0 -10px;
   overflow: hidden auto;
 }
