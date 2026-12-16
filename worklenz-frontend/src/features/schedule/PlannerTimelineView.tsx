@@ -1125,12 +1125,25 @@ const PlannerTimelineView: React.FC = () => {
   useEffect(() => {
     const el = gridWrapperRef.current;
     if (!el) return;
+    let hasWidth = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(entries => {
       const width = entries[0]?.contentRect.width;
-      if (width) setGridWidth(width);
+      if (!width) return;
+      clearTimeout(timer);
+      if (hasWidth) {
+        // Every bar is placed from this width, so wait until the resizing stops.
+        timer = setTimeout(() => setGridWidth(width), 120);
+      } else {
+        hasWidth = true;
+        setGridWidth(width);
+      }
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, []);
 
   const cfg = TIMELINE_ZOOM_CFG[zoom];

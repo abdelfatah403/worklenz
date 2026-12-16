@@ -158,7 +158,7 @@ export const HomeAssignedByMeWidget: React.FC = () => {
             onClick={() => openTask(record.id ?? '', record.project_id ?? '')}
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
           >
-            <Typography.Text ellipsis style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+            <Typography.Text className="truncate" style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
               {decodeHtmlEntities(record.name)}
             </Typography.Text>
             <div className="row-action-button">
@@ -187,7 +187,7 @@ export const HomeAssignedByMeWidget: React.FC = () => {
         filteredValue: projectIds,
         render: (_, record) => (
           <Typography.Paragraph
-            ellipsis={{ rows: 1, tooltip: false }}
+            className="truncate"
             onClick={() =>
               record.project_id && navigate(`/worklenz/projects/${record.project_id}?tab=tasks-list&pinned_tab=tasks-list`)
             }
@@ -286,10 +286,10 @@ export const HomeAssignedByMeWidget: React.FC = () => {
                       }}
                     />
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <Typography.Text ellipsis style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>
+                      <Typography.Text className="truncate" style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>
                         {decodeHtmlEntities(task.name)}
                       </Typography.Text>
-                      <Typography.Text ellipsis style={{ display: 'block', fontSize: 12, color: token.colorTextSecondary }}>
+                      <Typography.Text className="truncate" style={{ display: 'block', fontSize: 12, color: token.colorTextSecondary }}>
                         {decodeHtmlEntities(task.project_name)}
                       </Typography.Text>
                     </span>
@@ -333,7 +333,7 @@ const Assignees: React.FC<{ task: IMyTask; isDarkMode: boolean }> = ({ task, isD
     <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <AvatarGroup members={members} maxCount={3} size={24} isDarkMode={isDarkMode} />
       {members.length === 1 && (
-        <Typography.Text ellipsis style={{ fontSize: 12, color: token.colorTextSecondary, minWidth: 0 }}>
+        <Typography.Text className="truncate" style={{ fontSize: 12, color: token.colorTextSecondary, minWidth: 0 }}>
           {members[0].name}
         </Typography.Text>
       )}

@@ -48,11 +48,11 @@ export const useRowsViewport = (
       const rowHeight = rows.length
         ? rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0) / rows.length
         : fallbackRowHeight;
-      setLimits({
-        min: Math.ceil(header + rowHeight * minRows),
-        // A pixel more, so the last of the rows isn't cut by its own border.
-        max: Math.ceil(header + rowHeight * VISIBLE_ROWS) + 1,
-      });
+      const min = Math.ceil(header + rowHeight * minRows);
+      // A pixel more, so the last of the rows isn't cut by its own border.
+      const max = Math.ceil(header + rowHeight * VISIBLE_ROWS) + 1;
+      // Keep the same object when nothing changed, or every step of a window resize renders the list.
+      setLimits(prev => (prev?.min === min && prev.max === max ? prev : { min, max }));
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;

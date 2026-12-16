@@ -278,7 +278,8 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
                 />
               </Tooltip>
             </div>
-            <Typography.Text ellipsis style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+            {/* Cut off with CSS: antd's own `ellipsis` measures each one again as the window resizes. */}
+            <Typography.Text className="truncate" style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
               {decodeHtmlEntities(record.name)}
             </Typography.Text>
             <div className="row-action-button">
@@ -307,7 +308,7 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
         filteredValue: selectedProjectIds,
         render: (_, record) => (
           <Typography.Paragraph
-            ellipsis={{ rows: 1, tooltip: false }}
+            className="truncate"
             onClick={() => record.project_id && navigate(`/worklenz/projects/${record.project_id}?tab=tasks-list&pinned_tab=tasks-list`)}
             style={{ margin: 0, paddingInlineEnd: 6, cursor: 'pointer' }}
           >

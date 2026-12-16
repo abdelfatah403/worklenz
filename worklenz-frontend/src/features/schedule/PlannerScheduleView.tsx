@@ -104,8 +104,6 @@ const PlannerScheduleView: React.FC = () => {
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const leftBodyScrollRef = useRef<HTMLDivElement>(null);
-  const gridWrapperRef = useRef<HTMLDivElement>(null);
-  const [gridWidth, setGridWidth] = useState(0);
   const [bodyScrollbarWidth, setBodyScrollbarWidth] = useState(0);
 
   // The member column (left) and the day grid (right) are two entirely separate,
@@ -120,32 +118,40 @@ const PlannerScheduleView: React.FC = () => {
   // match on the left (member avatar/name), so each right-panel row reports its actual
   // rendered height here via ResizeObserver, and the left panel applies that height
   // directly rather than trying to recompute it from chip counts.
-  const [rowHeights, setRowHeights] = useState<Record<string, number>>({});
+  //
+  // The height is written straight to the left row's style, not kept in state: the "+ Add new"
+  // hint slides open on hover and changes it on every frame, and each state change here would
+  // render the whole planner again.
+  const leftRowsRef = useRef(new Map<string, HTMLDivElement>());
+  const rowHeightsRef = useRef(new Map<string, number>());
   const rowObserverRef = useRef<ResizeObserver | null>(null);
-  useEffect(() => {
-    const observer = new ResizeObserver(entries => {
-      setRowHeights(prev => {
-        let changed = false;
-        const next = { ...prev };
-        entries.forEach(entry => {
-          const id = (entry.target as HTMLElement).dataset.memberRowId;
-          if (!id) return;
-          const h = Math.ceil(entry.contentRect.height);
-          if (next[id] !== h) {
-            next[id] = h;
-            changed = true;
-          }
-        });
-        return changed ? next : prev;
+  const getRowObserver = () => {
+    rowObserverRef.current ??= new ResizeObserver(entries => {
+      entries.forEach(entry => {
+        const id = (entry.target as HTMLElement).dataset.memberRowId;
+        if (!id || !entry.target.isConnected) return;
+        const height = Math.ceil(entry.contentRect.height);
+        rowHeightsRef.current.set(id, height);
+        const leftRow = leftRowsRef.current.get(id);
+        if (leftRow) leftRow.style.height = `${height}px`;
       });
     });
-    rowObserverRef.current = observer;
-    return () => observer.disconnect();
-  }, []);
+    return rowObserverRef.current;
+  };
   const registerRowRef = (memberId: string) => (el: HTMLDivElement | null) => {
-    if (!el || !rowObserverRef.current) return;
+    if (!el) return;
     el.dataset.memberRowId = memberId;
-    rowObserverRef.current.observe(el);
+    const observer = getRowObserver();
+    observer.observe(el);
+    return () => observer.unobserve(el);
+  };
+  const registerLeftRowRef = (memberId: string) => (el: HTMLDivElement | null) => {
+    if (!el) return;
+    leftRowsRef.current.set(memberId, el);
+    el.style.height = `${rowHeightsRef.current.get(memberId) ?? ROW_HEIGHT_FLOOR}px`;
+    return () => {
+      leftRowsRef.current.delete(memberId);
+    };
   };
 
   const { socket } = useSocket();
@@ -272,13 +278,12 @@ const PlannerScheduleView: React.FC = () => {
     return list;
   }, [baseDate, anchor, cfg.weeksSpan, showWeekends]);
 
-  // Measure the body scrollport so day columns fill its inner width (excluding any
-  // classic vertical scrollbar) and the header can reserve the matching right gutter.
+  // Measure the body's classic vertical scrollbar, if any, so the header can reserve the
+  // matching right gutter.
   useEffect(() => {
     const el = bodyScrollRef.current;
     if (!el) return;
     const syncMetrics = () => {
-      if (el.clientWidth) setGridWidth(el.clientWidth);
       setBodyScrollbarWidth(Math.max(0, el.offsetWidth - el.clientWidth));
     };
     syncMetrics();
@@ -287,13 +292,14 @@ const PlannerScheduleView: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  // gridWrapperRef now wraps only the right (day-grid) panel, so gridWidth already is
-  // the space available for day columns — no need to subtract the member column's width.
-  const colWidth = useMemo(() => {
-    if (!gridWidth || !days.length) return cfg.colWidth;
-    const natural = days.length * cfg.colWidth;
-    return gridWidth > natural ? gridWidth / days.length : cfg.colWidth;
-  }, [gridWidth, days.length, cfg.colWidth]);
+  // Day columns share the grid's width but never get narrower than the zoom level's own width; past
+  // that the grid scrolls sideways. CSS works this out, so resizing the window renders nothing here.
+  const gridMinWidth = days.length * cfg.colWidth;
+  const columnStyle = (dayCount = 1): React.CSSProperties => ({
+    flex: `${dayCount} 0 ${dayCount * cfg.colWidth}px`,
+    minWidth: 0,
+  });
+  const getDayPx = () => Math.max(cfg.colWidth, (bodyScrollRef.current?.clientWidth ?? 0) / (days.length || 1));
 
   // Consecutive-day groups sharing a month, used to render a spanning "September 2026"
   // header row above the per-day columns in the Months zoom level.
@@ -1056,7 +1062,7 @@ const PlannerScheduleView: React.FC = () => {
   }, []);
 
   // Horizontal drag-to-resize: dragging a chip's left/right edge changes start_date/
-  // end_date by whole days. dayPx is captured at gesture start from the current colWidth
+  // end_date by whole days. dayPx is captured at gesture start from the current column width
   // (already "pixels per day" at every zoom level, including Weeks, since each entry in
   // `days` is always one calendar day — only the column width shrinks by zoom) so the
   // edge tracks the cursor 1:1 regardless of zoom.
@@ -1075,7 +1081,7 @@ const PlannerScheduleView: React.FC = () => {
       startX: e.clientX,
       baseStartDate: liveStart || dayjs().format('YYYY-MM-DD'),
       baseEndDate: liveEnd || dayjs().format('YYYY-MM-DD'),
-      dayPx: colWidth,
+      dayPx: getDayPx(),
       dayDelta: 0,
       onMouseMove: (moveEvent: MouseEvent) => {
         const g = hResizeGestureRef.current;
@@ -1520,7 +1526,7 @@ const PlannerScheduleView: React.FC = () => {
       >
       {/* Grid — the member column (left) and the day grid (right) are two separate
           panels rather than a position:sticky column inside the scrolling grid (see
-          the note by rowHeights above for why). */}
+          the note by registerRowRef above for why). */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
         {/* Loading spinner centered over the whole grid (both panels) — rendering it
             inside just the narrow 240px member column instead would center it in that
@@ -1614,8 +1620,8 @@ const PlannerScheduleView: React.FC = () => {
                 return (
                   <div
                     key={memberId}
+                    ref={registerLeftRowRef(memberId)}
                     style={{
-                      height: rowHeights[memberId] ?? ROW_HEIGHT_FLOOR,
                       minHeight: ROW_HEIGHT_FLOOR,
                       borderBottom: `1px solid ${borderColor}`,
                       padding: '10px 12px',
@@ -1637,7 +1643,7 @@ const PlannerScheduleView: React.FC = () => {
         </div>
 
         {/* RIGHT: day grid */}
-        <div ref={gridWrapperRef} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {/* Header */}
           <div
             style={{
@@ -1658,13 +1664,12 @@ const PlannerScheduleView: React.FC = () => {
               }}
             >
             {cfg.dense === 'bar' && (
-              <div style={{ display: 'flex', width: days.length * colWidth, height: 24, minHeight: 24, borderBottom: `1px solid ${borderColor}` }}>
+              <div style={{ display: 'flex', minWidth: gridMinWidth, height: 24, minHeight: 24, borderBottom: `1px solid ${borderColor}` }}>
                 {monthGroups.map(g => (
                   <div
                     key={g.key}
                     style={{
-                      width: g.count * colWidth,
-                      minWidth: g.count * colWidth,
+                      ...columnStyle(g.count),
                       textAlign: 'center',
                       fontSize: 12,
                       fontWeight: 600,
@@ -1678,13 +1683,12 @@ const PlannerScheduleView: React.FC = () => {
               </div>
             )}
             {zoom === 'weeks' && (
-              <div style={{ display: 'flex', width: days.length * colWidth, height: 24, minHeight: 24, borderBottom: `1px solid ${borderColor}` }}>
+              <div style={{ display: 'flex', minWidth: gridMinWidth, height: 24, minHeight: 24, borderBottom: `1px solid ${borderColor}` }}>
                 {weekGroups.map(g => (
                   <div
                     key={g.key}
                     style={{
-                      width: g.count * colWidth,
-                      minWidth: g.count * colWidth,
+                      ...columnStyle(g.count),
                       textAlign: 'center',
                       fontSize: 12,
                       fontWeight: 600,
@@ -1697,7 +1701,7 @@ const PlannerScheduleView: React.FC = () => {
                 ))}
               </div>
             )}
-            <div style={{ display: 'flex', width: days.length * colWidth, height: 40, minHeight: 40 }}>
+            <div style={{ display: 'flex', minWidth: gridMinWidth, height: 40, minHeight: 40 }}>
               {days.map(d => {
                 const dateStr = d.date.format('YYYY-MM-DD');
                 const isToday = dateStr === todayStr;
@@ -1706,9 +1710,7 @@ const PlannerScheduleView: React.FC = () => {
                   <div
                     key={d.offset}
                     style={{
-                      width: colWidth,
-                      minWidth: colWidth,
-                      flexShrink: 0,
+                      ...columnStyle(),
                       textAlign: 'center',
                       padding: '6px 4px',
                       borderRight: `1px solid ${borderColor}`,
@@ -1755,7 +1757,7 @@ const PlannerScheduleView: React.FC = () => {
             }}
             style={{ flex: 1, minHeight: 0, overflow: 'auto', scrollbarGutter: 'stable' }}
           >
-          <div style={{ minWidth: days.length * colWidth, minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ minWidth: gridMinWidth, minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
             {/* Rows */}
             <div style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column' }}>
               {!teamLoading && visibleMembers.length > 0 &&
@@ -1765,7 +1767,7 @@ const PlannerScheduleView: React.FC = () => {
                 return (
                   // No flex-grow / fixed minHeight here on purpose — the row's height must
                   // come from its tallest child (the day cell with the most stacked task
-                  // chips), which the left panel's row then matches via rowHeights
+                  // chips), which the left panel's row then matches via registerRowRef
                   // (measured through the ResizeObserver registered below).
                   <div
                     key={memberId}
@@ -1831,9 +1833,7 @@ const PlannerScheduleView: React.FC = () => {
                             handleChipDrop(memberId, d.date);
                           }}
                           style={{
-                            width: colWidth,
-                            minWidth: colWidth,
-                            flexShrink: 0,
+                            ...columnStyle(),
                             borderRight: `1px solid ${borderColor}`,
                             padding: '6px 5px',
                             background: over
