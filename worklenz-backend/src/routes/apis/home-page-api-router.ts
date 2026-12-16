@@ -10,6 +10,7 @@ const homePageApiRouter = express.Router();
 homePageApiRouter.post("/personal-task", safeControllerFunction(HomePageController.createPersonalTask));
 homePageApiRouter.get("/tasks", safeControllerFunction(HomePageController.getTasks));
 homePageApiRouter.get("/tasks/filter-options", safeControllerFunction(HomePageController.getTaskFilterOptions));
+homePageApiRouter.get("/tasks/overview", safeControllerFunction(HomePageController.getMyTasksOverview));
 homePageApiRouter.get("/unassigned-tasks", safeControllerFunction(HomePageController.getUnassignedTasks));
 homePageApiRouter.get("/task-stats", safeControllerFunction(HomePageController.getTaskStats));
 homePageApiRouter.get("/week", safeControllerFunction(HomePageController.getWeek));

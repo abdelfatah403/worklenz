@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Button, Dropdown, message, PlusOutlined } from '@/shared/antd-imports';
+import { Button, Dropdown, PlusOutlined } from '@/shared/antd-imports';
 
 import ListView from './ListView';
 import HomeAddTaskModal from './HomeAddTaskModal';
@@ -10,6 +10,8 @@ import { HomeTaskFilter } from './HomeTaskFilter';
 import { HomeTaskRow } from './HomeTaskRow';
 import { groupHomeTasks, type HomeTaskGroupId } from './groupHomeTasks';
 import { TaskTableSettingsMenu } from './TaskTableSettings';
+import { useOpenTaskInList } from './useOpenTaskInList';
+import { useTogglePin } from './useTogglePin';
 import { HomeWidgetCard, WidgetLoading } from '../home-widgets/HomeWidgetCard';
 import { WIDGET_DATA_ATTRIBUTE } from '../home-widgets/widgetInteraction';
 import { MAX_ROWS, useRowsViewport } from '../home-widgets/useRowsViewport';
@@ -18,22 +20,12 @@ import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
 import { selectHomeSort, type HomeSortField } from '@/features/home-page/homePreferences.slice';
 import { IMyTask } from '@/types/home/my-tasks.types';
-import {
-  setSelectedTaskId,
-  setShowTaskDrawer,
-  fetchTask,
-  setNavigationContext,
-} from '@/features/task-drawer/task-drawer.slice';
 import homePageApi, {
-  applyPinToCachedTasks,
   useGetMyTasksQuery,
   useGetTaskFilterOptionsQuery,
-  usePinHomeTaskMutation,
-  useUnpinHomeTaskMutation,
 } from '@/api/home-page/home-page.api.service';
 import { fetchLabels } from '@/features/taskAttributes/taskLabelSlice';
 import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
-import { setProjectId } from '@/features/project/project.slice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 
@@ -120,72 +112,14 @@ const TasksList: React.FC = React.memo(() => {
     );
   }, [dispatch]);
 
-  const handleSelectTask = useCallback(
-    (task: IMyTask) => {
-      // Prev/next navigation in the task drawer is scoped to the rows loaded
-      // here (the full tab's task list doesn't exist client-side).
-      const allTaskIds = tasks.map(t => t.id || '').filter(Boolean);
-      const currentIndex = allTaskIds.indexOf(task.id || '');
-
-      dispatch(
-        setNavigationContext({
-          taskIds: allTaskIds,
-          currentIndex: currentIndex >= 0 ? currentIndex : 0,
-          sourceView: 'home',
-          projectId: task.project_id || null,
-        })
-      );
-
-      dispatch(setSelectedTaskId(task.id || ''));
-      dispatch(fetchTask({ taskId: task.id || '', projectId: task.project_id || '' }));
-      dispatch(setProjectId(task.project_id || ''));
-      dispatch(setShowTaskDrawer(true));
-      // Deliberately NOT writing anything into homeTasksConfig here — that
-      // object feeds useGetMyTasksQuery, so any change to it (even an
-      // unused field like the old `selected_task_id`) forces the whole
-      // table to refetch on every task click. The drawer already receives
-      // the id via setSelectedTaskId above.
-    },
-    [dispatch, tasks]
-  );
+  const handleSelectTask = useOpenTaskInList(tasks);
 
   const refetch = useCallback(() => {
     originalRefetch();
     dispatch(homePageApi.util.invalidateTags(['taskCounts']));
   }, [originalRefetch, dispatch]);
 
-  const [pinTask] = usePinHomeTaskMutation();
-  const [unpinTask] = useUnpinHomeTaskMutation();
-
-  // The pin icon flips at once (optimistic); the list is then refetched so the task moves to its
-  // real place across all pages. If the request fails the icon is put back.
-  const handleTogglePin = useCallback(
-    async (task: IMyTask) => {
-      const taskId = task.id;
-      if (!taskId) return;
-      const willPin = !task.is_pinned;
-
-      const undo = dispatch((d, getState) => applyPinToCachedTasks(d, getState, taskId, willPin));
-      const result = await (willPin ? pinTask(taskId) : unpinTask(taskId));
-      if (!('error' in result)) return;
-
-      undo();
-      const body = (result.error as { data?: { body?: { code?: string; limit?: number } | null } }).data?.body;
-      if (willPin && body?.code === 'PIN_LIMIT_REACHED') {
-        message.warning(
-          t('tasks.pinLimitReached', {
-            defaultValue: 'You can pin up to {{limit}} tasks. Unpin one to pin another.',
-            limit: body.limit ?? 25,
-          })
-        );
-      } else {
-        message.error(t('tasks.pinFailed', { defaultValue: "Couldn't update the pin. Please try again." }));
-      }
-      // The task may have changed since the list loaded (completed, unassigned): show what is true now.
-      refetch();
-    },
-    [dispatch, pinTask, unpinTask, refetch, t]
-  );
+  const handleTogglePin = useTogglePin(refetch);
 
   // Stable, so the menu that holds it doesn't rebuild its items on every render of this list.
   const handleOpenCreateTask = useCallback(() => setAddTaskOpen(true), []);
@@ -311,12 +245,20 @@ const TasksList: React.FC = React.memo(() => {
             </button>
           </Dropdown>
           <HomeTaskFilter
-            projects={projectFilterOptions}
-            priorities={priorityFilterOptions}
-            selectedProjectIds={selectedProjectIds}
-            selectedPriorityIds={selectedPriorityIds}
-            onProjectsChange={setSelectedProjectIds}
-            onPrioritiesChange={setSelectedPriorityIds}
+            fields={[
+              {
+                title: t('tasks.project', { defaultValue: 'Project' }),
+                options: projectFilterOptions,
+                value: selectedProjectIds,
+                onChange: setSelectedProjectIds,
+              },
+              {
+                title: t('tasks.priority', { defaultValue: 'Priority' }),
+                options: priorityFilterOptions,
+                value: selectedPriorityIds,
+                onChange: setSelectedPriorityIds,
+              },
+            ]}
           />
         </>
       }

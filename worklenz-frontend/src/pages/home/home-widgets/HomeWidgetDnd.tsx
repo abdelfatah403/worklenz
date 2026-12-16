@@ -18,7 +18,6 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
-  type Modifier,
   type MouseSensorOptions,
 } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
@@ -26,6 +25,7 @@ import { getEventCoordinates } from '@dnd-kit/utilities';
 import { Typography, theme } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { GripIcon } from './HomeWidgetShell';
+import { snapGhostToPointer } from './snapGhostToPointer';
 import { HOME_WIDGET_ICONS } from './widgetIcons';
 import {
   isWidgetDragSourceTarget,
@@ -52,8 +52,6 @@ import './home-widgets.css';
 const DRAG_START_DISTANCE = 6;
 const GHOST_MIN_WIDTH = 220;
 const GHOST_MAX_WIDTH = 320;
-/** Where on the ghost the pointer sits, measured from its top-left corner. */
-const GHOST_GRAB = { x: 24, y: 20 };
 
 /**
  * The stock mouse sensor, except that a press only starts a drag on a widget's header or
@@ -73,17 +71,6 @@ class WidgetMouseSensor extends MouseSensor {
     },
   ];
 }
-
-/** Puts the ghost's grab point under the pointer, whatever the size of whatever was picked up. */
-const snapGhostToPointer: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
-  const start = activatorEvent ? getEventCoordinates(activatorEvent) : null;
-  if (!start || !draggingNodeRect) return transform;
-  return {
-    ...transform,
-    x: transform.x + (start.x - draggingNodeRect.left) - GHOST_GRAB.x,
-    y: transform.y + (start.y - draggingNodeRect.top) - GHOST_GRAB.y,
-  };
-};
 
 const isSameDropTarget = (a: DropTarget | null, b: DropTarget | null): boolean =>
   a === b || (!!a && !!b && a.column === b.column && a.targetId === b.targetId && a.position === b.position);

@@ -69,6 +69,29 @@ describe("Home week board", () => {
   });
 });
 
+describe("My Tasks overview", () => {
+  const overviewFor = async (query: Record<string, string>) => {
+    mockedQuery.mockReset();
+    mockedQuery.mockResolvedValue(createQueryResult([{ today: "2026-12-16", counts: {}, due: [] }]));
+    await HomePageController.getMyTasksOverview(createMockRequest({ user, query }), mockResponse());
+    const [sql, params] = mockedQuery.mock.calls[0];
+    return { days: (sql as string).split("JSON_AGG(due)")[1], params: params as unknown[], sql: sql as string };
+  };
+
+  it("counts the caller's own tasks by day unless another tab is asked for", async () => {
+    expect((await overviewFor({ time_zone: "UTC" })).days).toMatch(ASSIGNEE_ONLY);
+    expect((await overviewFor({ time_zone: "UTC", view: "nonsense" })).days).toMatch(ASSIGNEE_ONLY);
+    expect((await overviewFor({ time_zone: "UTC", view: "assigned_by_me" })).days).toContain("assigned_by = $2");
+    expect((await overviewFor({ time_zone: "UTC", view: "unassigned" })).days).toContain("t.reporter_id = $2");
+  });
+
+  it("applies the list's filters to every tab's count and to the days", async () => {
+    const { sql, params } = await overviewFor({ time_zone: "UTC", status: "To Do" });
+    expect(params).toEqual(["team-1", "user-1", "UTC", ["to do"]]);
+    expect(sql.match(/LOWER\(ts\.name\) = ANY\(\$4\)/g)).toHaveLength(5);
+  });
+});
+
 describe("Home next up", () => {
   it("only looks at the caller's own open tasks and answers null when there are none", async () => {
     mockedQuery.mockReset();

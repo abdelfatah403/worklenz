@@ -1,13 +1,11 @@
-import { useSocket } from '@/socket/socketContext';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { DatePicker } from '@/shared/antd-imports';
 import dayjs from 'dayjs';
 import calendar from 'dayjs/plugin/calendar';
-import { SocketEvents } from '@/shared/socket-events';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { getUserSession } from '@/utils/session-helper';
+import { useSetTaskDeadline } from './useSetTaskDeadline';
 import { getDueDateStatus, getDueDateAriaLabel } from '@/utils/dueDateColorHelper';
 import { useDeadlineColors } from '@/components/task-deadline/deadline-colors';
 import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
@@ -21,10 +19,12 @@ type HomeTasksDatePickerProps = {
   record: IProjectTask;
   /** Leaves a deadline that is still ahead in the plain text colour, so only today and overdue stand out. */
   isQuiet?: boolean;
+  /** How to write the deadline, instead of "Today" or "Dec 18". */
+  formatDate?: (date: Dayjs) => string;
 };
 
-const HomeTasksDatePicker = ({ record, isQuiet = false }: HomeTasksDatePickerProps) => {
-  const { socket } = useSocket();
+const HomeTasksDatePicker = ({ record, isQuiet = false, formatDate }: HomeTasksDatePickerProps) => {
+  const setTaskDeadline = useSetTaskDeadline();
   const { t } = useTranslation('home');
   const { rejectPastDate } = usePastTaskDateGuard();
   const deadlineColors = useDeadlineColors();
@@ -48,17 +48,7 @@ const HomeTasksDatePicker = ({ record, isQuiet = false }: HomeTasksDatePickerPro
     // A new deadline in the past is never sent (the server refuses it too). Clearing is allowed.
     if (rejectPastDate(value, selectedDate)) return;
     setSelectedDate(value);
-    if (!task.id) return;
-
-    const body = {
-      task_id: task.id,
-      end_date: value?.format('YYYY-MM-DD'),
-      parent_task: task.parent_task_id,
-      time_zone: getUserSession()?.timezone_name
-        ? getUserSession()?.timezone_name
-        : Intl.DateTimeFormat().resolvedOptions().timeZone,
-    };
-    socket?.emit(SocketEvents.TASK_END_DATE_CHANGE.toString(), JSON.stringify(body));
+    setTaskDeadline(task, value?.format('YYYY-MM-DD') ?? null);
   };
 
   // Function to dynamically format the date based on the calendar rules
@@ -120,7 +110,7 @@ const HomeTasksDatePicker = ({ record, isQuiet = false }: HomeTasksDatePickerPro
         placeholder={t('tasks.dueDatePlaceholder', { defaultValue: 'Set Deadline' })}
         value={selectedDate}
         onChange={value => handleEndDateChanged(value || null, record || null)}
-        format={value => getFormattedDate(value)}
+        format={formatDate ?? getFormattedDate}
         style={{
           width: '100%',
           color: dueDateColor,

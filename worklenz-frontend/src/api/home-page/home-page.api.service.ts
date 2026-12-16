@@ -15,6 +15,8 @@ import {
   IHomeTimeWeek,
   IHomeWaitingTask,
   IHomeWeek,
+  IMyTasksOverview,
+  MyTasksViewId,
 } from '@/types/home/home-page.types';
 import { IMyTask } from '@/types/home/my-tasks.types';
 import { IProject } from '@/types/project/project.types';
@@ -24,6 +26,36 @@ import config from '@/config/env';
 import dayjs from 'dayjs';
 
 const rootUrl = '/home';
+
+type MyTasksFilterArgs = Pick<
+  IHomeTasksConfig,
+  'time_zone' | 'status' | 'priorityIds' | 'projectIds' | 'assigneeIds' | 'search'
+>;
+type MyTasksListArgs = Pick<
+  IHomeTasksConfig,
+  'index' | 'size' | 'sortField' | 'sortOrder' | 'thenSortField' | 'thenSortOrder' | 'noDueOnly' | 'dueFrom' | 'dueTo'
+>;
+
+const toFilterParams = (args: MyTasksFilterArgs) => ({
+  time_zone: args.time_zone,
+  status: args.status,
+  priority_ids: args.priorityIds,
+  project_ids: args.projectIds,
+  assignee_ids: args.assigneeIds,
+  search: args.search,
+});
+
+const toListParams = (args: MyTasksListArgs) => ({
+  index: args.index,
+  size: args.size,
+  sort_field: args.sortField,
+  sort_order: args.sortOrder,
+  then_sort_field: args.thenSortField,
+  then_sort_order: args.thenSortOrder,
+  no_due_only: args.noDueOnly,
+  due_from: args.dueFrom,
+  due_to: args.dueTo,
+});
 
 /** What POST/DELETE /home/pinned-tasks/:taskId return. */
 export interface IHomePinResult {
@@ -146,27 +178,16 @@ const api = createApi({
     getMyTasks: builder.query<IServerResponse<IHomeTasksModel>, IHomeTasksConfig>({
       query: config => {
         const {
-          tasks_group_by, current_tab, is_calendar_view, selected_date, time_zone,
-          index, size, status, priorityIds, projectIds, assigneeIds, search,
-          sortField, sortOrder, overdueOnly, noDueOnly, pinFirst,
+          tasks_group_by, current_tab, is_calendar_view, selected_date, overdueOnly, pinFirst,
         } = config;
         const url = `${rootUrl}/tasks${toQueryString({
           group_by: tasks_group_by,
           current_tab,
           is_calendar_view,
           selected_date: selected_date?.toISOString().split('T')[0],
-          time_zone,
-          index,
-          size,
-          status,
-          priority_ids: priorityIds,
-          project_ids: projectIds,
-          assignee_ids: assigneeIds,
-          search,
-          sort_field: sortField,
-          sort_order: sortOrder,
+          ...toFilterParams(config),
+          ...toListParams(config),
           overdue_only: overdueOnly,
-          no_due_only: noDueOnly,
           pin_first: pinFirst,
         }, { arrayFormat: 'brackets' })}`;
         return url;
@@ -197,25 +218,19 @@ const api = createApi({
     updateHomePreferences: builder.mutation<IServerResponse<IHomePreferencesResponse>, HomePreferences>({
       query: body => ({ url: `${rootUrl}/preferences`, method: 'PUT', body }),
     }),
-    getUnassignedTasks: builder.query<
-      IServerResponse<IHomeTasksModel>,
-      {
-        index?: number; size?: number; status?: string[]; priorityIds?: string[];
-        projectIds?: string[]; search?: string; sortField?: string; sortOrder?: 'asc' | 'desc';
-      } | void
-    >({
-      query: params => `${rootUrl}/unassigned-tasks${toQueryString({
-        index: params?.index,
-        size: params?.size,
-        status: params?.status,
-        priority_ids: params?.priorityIds,
-        project_ids: params?.projectIds,
-        search: params?.search,
-        sort_field: params?.sortField,
-        sort_order: params?.sortOrder,
-      }, { arrayFormat: 'brackets' })}`,
+    getUnassignedTasks: builder.query<IServerResponse<IHomeTasksModel>, MyTasksFilterArgs & MyTasksListArgs>({
+      query: params =>
+        `${rootUrl}/unassigned-tasks${toQueryString(
+          { ...toFilterParams(params), ...toListParams(params) },
+          { arrayFormat: 'brackets' }
+        )}`,
       providesTags: ['myTasks'],
       keepUnusedDataFor: 60,
+    }),
+    getMyTasksOverview: builder.query<IServerResponse<IMyTasksOverview>, MyTasksFilterArgs & { view: MyTasksViewId }>({
+      query: ({ view, ...filters }) =>
+        `${rootUrl}/tasks/overview${toQueryString({ view, ...toFilterParams(filters) }, { arrayFormat: 'brackets' })}`,
+      providesTags: ['myTasks'],
     }),
     getTaskFilterOptions: builder.query<IServerResponse<IHomeTaskFilterOptions>, { group_by: number }>({
       query: ({ group_by }) => `${rootUrl}/tasks/filter-options${toQueryString({ group_by })}`,
@@ -305,6 +320,26 @@ export const applyPinToCachedTasks = (
   return () => patches.forEach(patch => patch.undo());
 };
 
+/** Puts a deadline (YYYY-MM-DD, or null for none) on a task in every cached list, so it moves at once. */
+export const applyDeadlineToCachedTasks = (
+  dispatch: ThunkDispatch<HomeApiState, unknown, UnknownAction>,
+  getState: () => HomeApiState,
+  taskId: string,
+  day: string | null
+): void => {
+  const setDeadline = (draft: IServerResponse<IHomeTasksModel>) => {
+    const task = draft.body?.tasks.find(({ id }) => id === taskId);
+    if (task) task.end_date = day ?? undefined;
+  };
+  const state = getState();
+  for (const arg of api.util.selectCachedArgsForQuery(state, 'getMyTasks')) {
+    dispatch(api.util.updateQueryData('getMyTasks', arg, setDeadline));
+  }
+  for (const arg of api.util.selectCachedArgsForQuery(state, 'getUnassignedTasks')) {
+    dispatch(api.util.updateQueryData('getUnassignedTasks', arg, setDeadline));
+  }
+};
+
 export const {
   usePinHomeTaskMutation,
   useUnpinHomeTaskMutation,
@@ -313,6 +348,7 @@ export const {
   useCreatePersonalTaskMutation,
   useGetMyTasksQuery,
   useGetUnassignedTasksQuery,
+  useGetMyTasksOverviewQuery,
   useGetTaskFilterOptionsQuery,
   useGetTaskStatsQuery,
   useGetHomeWeekQuery,

@@ -21,6 +21,15 @@ export const formatShortDate = (date: Dayjs): string =>
     year: date.year() === dayjs().year() ? undefined : 'numeric',
   }).format(date.toDate());
 
+/** "Fri, Dec 18" in the user's language, with the year when it is not this one. */
+export const formatWeekdayDate = (date: Dayjs): string =>
+  new Intl.DateTimeFormat(dayjs.locale(), {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: date.year() === dayjs().year() ? undefined : 'numeric',
+  }).format(date.toDate());
+
 /** "Dec 13 – 19" in the user's language. */
 export const formatDateRange = (start: Dayjs, end: Dayjs): string =>
   new Intl.DateTimeFormat(dayjs.locale(), { month: 'short', day: 'numeric' }).formatRange(

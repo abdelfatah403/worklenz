@@ -8,65 +8,49 @@ export interface HomeTaskFilterOption {
   label: string;
 }
 
-interface HomeTaskFilterProps {
-  projects: HomeTaskFilterOption[];
-  priorities: HomeTaskFilterOption[];
-  selectedProjectIds: string[];
-  selectedPriorityIds: string[];
-  onProjectsChange: (ids: string[]) => void;
-  onPrioritiesChange: (ids: string[]) => void;
+export interface HomeTaskFilterField {
+  title: string;
+  options: HomeTaskFilterOption[];
+  value: string[];
+  onChange: (values: string[]) => void;
 }
 
-/** Narrows the Priorities list to some projects or priorities. A dot marks that it is narrowed. */
-export const HomeTaskFilter: React.FC<HomeTaskFilterProps> = ({
-  projects,
-  priorities,
-  selectedProjectIds,
-  selectedPriorityIds,
-  onProjectsChange,
-  onPrioritiesChange,
-}) => {
-  const { t } = useTranslation('home');
-  const isActive = selectedProjectIds.length > 0 || selectedPriorityIds.length > 0;
-  const label = t('tasks.filter', { defaultValue: 'Filter' });
+interface HomeTaskFilterProps {
+  fields: HomeTaskFilterField[];
+}
 
-  const renderSelect = (
-    title: string,
-    options: HomeTaskFilterOption[],
-    value: string[],
-    onChange: (ids: string[]) => void
-  ) => (
-    <label>
-      <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
-        {title}
-      </Typography.Text>
-      <Select
-        mode="multiple"
-        allowClear
-        optionFilterProp="label"
-        maxTagCount="responsive"
-        style={{ width: '100%' }}
-        aria-label={title}
-        options={options}
-        value={value}
-        onChange={onChange}
-      />
-    </label>
-  );
+/** Narrows a list of tasks, by project or priority for example. A dot marks that it is narrowed. */
+export const HomeTaskFilter: React.FC<HomeTaskFilterProps> = ({ fields }) => {
+  const { t } = useTranslation('home');
+  const isActive = fields.some(field => field.value.length > 0);
+  const label = t('tasks.filter', { defaultValue: 'Filter' });
 
   const content = (
     <Flex vertical gap={12} style={{ width: 260 }}>
-      {renderSelect(t('tasks.project', { defaultValue: 'Project' }), projects, selectedProjectIds, onProjectsChange)}
-      {renderSelect(t('tasks.priority', { defaultValue: 'Priority' }), priorities, selectedPriorityIds, onPrioritiesChange)}
+      {fields.map(({ title, options, value, onChange }) => (
+        <label key={title}>
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+            {title}
+          </Typography.Text>
+          <Select
+            mode="multiple"
+            allowClear
+            optionFilterProp="label"
+            maxTagCount="responsive"
+            style={{ width: '100%' }}
+            aria-label={title}
+            options={options}
+            value={value}
+            onChange={onChange}
+          />
+        </label>
+      ))}
       {isActive && (
         <Button
           type="link"
           size="small"
           style={{ alignSelf: 'flex-start', padding: 0 }}
-          onClick={() => {
-            onProjectsChange([]);
-            onPrioritiesChange([]);
-          }}
+          onClick={() => fields.forEach(field => field.onChange([]))}
         >
           {t('myTasksView.clearFilters', { defaultValue: 'Clear filters' })}
         </Button>

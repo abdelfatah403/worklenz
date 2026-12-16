@@ -16,6 +16,8 @@ import {
   buildTaskFilterClauses,
   buildTaskOrderClause,
   buildTabClause,
+  DUE_DAY,
+  withListFilters,
   PINNED_SELECT_COLUMNS,
 } from "../shared/home-task-query-builder";
 import { buildPinLimitReachedBody, isPinLimitReached } from "../shared/home-pins";
@@ -44,6 +46,8 @@ export default class HomePageController extends WorklenzControllerBase {
   private static readonly FILTER_OPTIONS_LIMIT = 500;
   private static readonly WEEK_TASKS_LIMIT = 300;
   private static readonly MAX_WEEK_OFFSET = 520;
+  /** Days the My Tasks strip shows one by one, today included. Past them, tasks count as later. */
+  private static readonly TASK_STRIP_DAYS = 14;
 
   // Positional param convention shared by getTasks/getUnassignedTasks and
   // everything they call: $1 team, $2 user, $3 time_zone, filters/pagination
@@ -53,6 +57,10 @@ export default class HomePageController extends WorklenzControllerBase {
   // the same $N regardless of which/how-many other filters are active.
   private static readonly TZ_PARAM_INDEX = 3;
   private static readonly BASE_PARAM_OFFSET = 3;
+
+  private static filtersOf(req: IWorkLenzRequest) {
+    return withListFilters(req.query, (req as { queryPolluted?: Record<string, unknown> }).queryPolluted);
+  }
 
   private static getAssigneeScopeClauseForUser(user: IWorkLenzRequest["user"]): string {
     // TVR-17: Owner / Admin / Team Lead / Guest skip the assignee filter; only Owner / Admin also
@@ -218,6 +226,7 @@ export default class HomePageController extends WorklenzControllerBase {
                AND NOT is_completed(t.status_id, t.project_id)) AS is_overdue,
              t.priority_id,
              tp.name AS priority_name,
+             tp.value AS priority_value,
              tp.color_code AS priority_color,
              tp.color_code_dark AS priority_color_dark,
              TRUE AS is_task,
@@ -361,7 +370,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const timeZone = (req.query.time_zone as string) || "UTC";
 
     const values: unknown[] = [];
-    const filterClause = buildTaskFilterClauses(req.query, values, this.BASE_PARAM_OFFSET, this.TZ_PARAM_INDEX);
+    const filterClause = buildTaskFilterClauses(this.filtersOf(req), values, this.BASE_PARAM_OFFSET, this.TZ_PARAM_INDEX);
     const orderClause = buildTaskOrderClause(req.query);
 
     const size = Math.max(1, +(req.query.size as string) || DEFAULT_PAGE_SIZE);
@@ -384,6 +393,55 @@ export default class HomePageController extends WorklenzControllerBase {
       no_due_date: counts.no_due_date,
       in_progress: counts.in_progress,
     }));
+  }
+
+  // The numbers around the My Tasks list: how many tasks each of its tabs holds, and how many of the
+  // open tab's are due on each of the coming days, by project. All of it follows the list's filters.
+  @HandleExceptions()
+  public static async getMyTasksOverview(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const timeZone = (req.query.time_zone as string) || "UTC";
+    const values: unknown[] = [];
+    const filterClause = buildTaskFilterClauses(this.filtersOf(req), values, this.BASE_PARAM_OFFSET, this.TZ_PARAM_INDEX);
+    const assigneeScopeClause = this.getAssigneeScopeClauseForUser(req.user);
+
+    const inGroup = (groupBy: string) =>
+      `${this.VISIBLE_TASK_BASE_WHERE} ${this.getTasksByGroupClosure(groupBy, req.user)} ${assigneeScopeClause}`;
+    const views = {
+      assigned_to_me: inGroup(this.GROUP_BY_ASSIGNED_TO_ME),
+      assigned_by_me: inGroup(this.GROUP_BY_ASSIGN_BY_ME),
+      unassigned: this.UNASSIGNED_TASKS_BASE_WHERE,
+      all: inGroup(this.GROUP_BY_ALL),
+    };
+    const view = Object.keys(views).find(name => name === req.query.view) as keyof typeof views | undefined;
+
+    const tasksIn = (name: keyof typeof views) => `
+      FROM tasks t
+             JOIN projects p ON t.project_id = p.id
+             LEFT JOIN task_statuses ts ON ts.id = t.status_id
+      WHERE ${views[name]} ${filterClause}`;
+    const today = `(NOW() AT TIME ZONE $${this.TZ_PARAM_INDEX})::DATE`;
+
+    const q = `
+      SELECT TO_CHAR(${today}, 'YYYY-MM-DD') AS today,
+             JSON_BUILD_OBJECT(${Object.keys(views)
+               .map(name => `'${name}', (SELECT COUNT(*) ${tasksIn(name as keyof typeof views)})`)
+               .join(", ")}) AS counts,
+             (SELECT COALESCE(JSON_AGG(due), '[]'::JSON)
+              FROM (SELECT CASE
+                             WHEN t.end_date IS NULL THEN 'none'
+                             WHEN ${DUE_DAY} < ${today} THEN 'late'
+                             WHEN ${DUE_DAY} >= ${today} + ${this.TASK_STRIP_DAYS} THEN 'later'
+                             ELSE TO_CHAR(${DUE_DAY}, 'YYYY-MM-DD')
+                           END AS day,
+                           p.color_code AS project_color,
+                           COUNT(*)::INT AS count
+                    ${tasksIn(view ?? "assigned_to_me")}
+                    GROUP BY 1, p.id
+                    ORDER BY 1, p.name, p.id) due) AS due`;
+
+    const result = await db.query(q, [req.user?.team_id, req.user?.id, timeZone, ...values]);
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
   }
 
   // Lightweight lookup endpoint for the My Tasks filter dropdowns. Scoped
@@ -744,7 +802,7 @@ export default class HomePageController extends WorklenzControllerBase {
       // buildTaskFilterClauses's nextParam(), producing wrong $N references
       // that collide with the LIMIT/OFFSET placeholders below.
       const values: unknown[] = [];
-      const filterClause = buildTaskFilterClauses(req.query, values, this.BASE_PARAM_OFFSET, this.TZ_PARAM_INDEX);
+      const filterClause = buildTaskFilterClauses(this.filtersOf(req), values, this.BASE_PARAM_OFFSET, this.TZ_PARAM_INDEX);
       // Pinned tasks only float to the top for callers that show pins (Today's Priorities sends
       // pin_first=true); other callers of this endpoint, like My Tasks, keep their plain order. The
       // Pinned tab is always ordered by pin.

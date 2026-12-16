@@ -12,7 +12,17 @@ export const TASK_SORT_FIELDS: Record<string, string> = {
   end_date: "t.end_date",
   priority: "tp.value",
   status: "ts.name",
+  // To do before Doing: the only part of a status that projects with statuses of their own share.
+  status_category: "stc.is_doing",
 };
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const toCalendarDay = (value: unknown): string | null =>
+  typeof value === "string" && CALENDAR_DAY.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
+
+/** The day a task is due. A deadline is a calendar day, stored as midnight UTC whoever set it. */
+export const DUE_DAY = "(t.end_date AT TIME ZONE 'UTC')::DATE";
 
 export function toArray(v: unknown): string[] {
   if (v === undefined || v === null || v === "") return [];
@@ -50,10 +60,29 @@ export interface TaskFilterQuery {
   search?: unknown;
   overdue_only?: unknown;
   no_due_only?: unknown;
+  /** First and last day (YYYY-MM-DD) a task may be due. */
+  due_from?: unknown;
+  due_to?: unknown;
+}
+
+/** The filters that may hold several values. */
+const LIST_FILTERS = ["status", "priority_ids", "project_ids", "assignee_ids"] as const;
+
+/**
+ * The filters of a request with every value they were sent with. The hpp middleware (app.ts) keeps
+ * only the last value of a repeated query param in `req.query`, and sets the full list aside in
+ * `req.queryPolluted`; without this, picking two projects would list only one.
+ */
+export function withListFilters<T extends object>(query: T, polluted?: Record<string, unknown>): T {
+  const filters = { ...query } as Record<string, unknown>;
+  for (const key of LIST_FILTERS) {
+    if (polluted?.[key] !== undefined) filters[key] = polluted[key];
+  }
+  return filters as T;
 }
 
 // Builds the WHERE clause for the "My Tasks" filter params (status/priority/
-// project/assignee/search/overdue_only/no_due_only), pushing each value onto
+// project/assignee/search/overdue_only/no_due_only/due_from/due_to), pushing each value onto
 // `values` in order. Shared by the paginated task list, its counts query, and
 // the unassigned-tasks list/count so all four can never drift out of sync.
 // `paramOffset` is the number of positional params ($1, $2, ...) the caller's
@@ -110,6 +139,17 @@ export function buildTaskFilterClauses(
     clauses.push(`t.end_date IS NULL`);
   }
 
+  const dueFrom = toCalendarDay(query.due_from);
+  if (dueFrom) {
+    values.push(dueFrom);
+    clauses.push(`${DUE_DAY} >= $${nextParam()}::DATE`);
+  }
+  const dueTo = toCalendarDay(query.due_to);
+  if (dueTo) {
+    values.push(dueTo);
+    clauses.push(`${DUE_DAY} <= $${nextParam()}::DATE`);
+  }
+
   return clauses.length ? `AND ${clauses.join(" AND ")}` : "";
 }
 
@@ -130,7 +170,7 @@ export const PINNED_SELECT_COLUMNS = `(upt.id IS NOT NULL) AS is_pinned,
 //     first), then the chosen sort. A pin only floats inside a tab it already belongs to - Overdue
 //     stays overdue-only.
 export function buildTaskOrderClause(
-  query: { sort_field?: unknown; sort_order?: unknown },
+  query: { sort_field?: unknown; sort_order?: unknown; then_sort_field?: unknown; then_sort_order?: unknown },
   tab?: string
 ): string {
   if (tab === "Pinned") {
@@ -139,11 +179,16 @@ export function buildTaskOrderClause(
 
   const field = TASK_SORT_FIELDS[(query.sort_field as string) || ""] || "t.end_date";
   const order = ((query.sort_order as string) || "").toLowerCase() === "desc" ? "DESC" : "ASC";
+  // A second sort, for the rows that share a first one (the tasks of one group on My Tasks).
+  const thenField = TASK_SORT_FIELDS[(query.then_sort_field as string) || ""];
+  const thenOrder = ((query.then_sort_order as string) || "").toLowerCase() === "desc" ? "DESC" : "ASC";
+  const thenBy = thenField && thenField !== field ? `${thenField} ${thenOrder} NULLS LAST, ` : "";
   const pinnedFirst = tab === undefined ? "" : `(upt.id IS NULL) ASC, upt.pinned_at DESC NULLS LAST, `;
   // t.id is a tiebreaker: without it, ties on `field` have no guaranteed
   // ordering across separate LIMIT/OFFSET pages, so rows can duplicate onto
   // one page and disappear from another.
-  return `ORDER BY ${pinnedFirst}${field} ${order} NULLS LAST, t.id ASC`;
+  const thenByDeadline = field === "t.end_date" || thenField === "t.end_date" ? "" : "t.end_date ASC NULLS LAST, ";
+  return `ORDER BY ${pinnedFirst}${field} ${order} NULLS LAST, ${thenBy}${thenByDeadline}t.id ASC`;
 }
 
 // Tab predicate for the server-paginated My Tasks / Overview list

@@ -903,6 +903,10 @@
   white-space: nowrap;
 }
 
+.home-task__people {
+  display: flex;
+}
+
 .home-task__status {
   display: flex;
   min-width: 0;

@@ -1,0 +1,862 @@
+/* The My Tasks page. Its colours, panels and task rows come from home-overview.css. */
+
+.my-tasks {
+  --my-tasks-dark: #1668dc;
+}
+
+/* ---- Header ---- */
+
+.my-tasks__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.my-tasks__head h1 {
+  margin-inline: 4px auto;
+}
+
+.my-tasks .my-tasks__search {
+  width: 260px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 11px;
+  background: var(--home-panel);
+  box-shadow: var(--home-shadow);
+}
+
+.my-tasks .my-tasks__search:focus-within {
+  box-shadow: 0 0 0 1.5px var(--home-accent);
+}
+
+.my-tasks__search .ant-input-prefix {
+  margin-inline-end: 9px;
+  color: var(--home-muted);
+}
+
+.my-tasks__search input::placeholder {
+  color: var(--home-muted);
+}
+
+.my-tasks__add,
+.my-tasks__search-toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.my-tasks__add {
+  padding: 0 16px 0 13px;
+  background: var(--my-tasks-dark);
+  color: #fff;
+  font-weight: 600;
+}
+
+.my-tasks__add:hover {
+  background: #0f58c2;
+}
+
+.my-tasks__search-toggle {
+  display: none;
+  background: var(--home-panel);
+  color: var(--home-text);
+}
+
+/* ---- Tabs, filters and grouping ---- */
+
+.my-tasks__title {
+  margin-inline: 4px auto;
+  min-width: 0;
+}
+
+.my-tasks__title h1 {
+  margin: 0;
+}
+
+.my-tasks__title p {
+  margin: 2px 0 0;
+  color: var(--home-muted);
+}
+
+.my-tasks__title b {
+  font-weight: 600;
+  color: var(--home-late);
+}
+
+.my-tasks__key {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid color-mix(in srgb, var(--home-muted) 30%, transparent);
+  border-radius: 6px;
+  font: 500 12px/1 inherit;
+  color: var(--home-muted);
+}
+
+.my-tasks {
+  container: my-tasks / inline-size;
+}
+
+.my-tasks__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* One choice of list: a track with the chosen tab raised out of it. */
+.my-tasks__views {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--home-track) 70%, transparent);
+  scrollbar-width: none;
+}
+
+.my-tasks__views button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--home-muted);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.my-tasks__views button:hover {
+  color: var(--home-text);
+}
+
+.my-tasks__views button:focus-visible {
+  outline-offset: -2px;
+}
+
+.my-tasks__views span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.my-tasks__views span.is-zero {
+  opacity: 0.5;
+}
+
+.my-tasks__views [aria-pressed='true'] {
+  background: var(--home-panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(23, 43, 77, 0.06);
+  color: var(--home-text);
+  font-weight: 600;
+}
+
+.my-tasks__views [aria-pressed='true'] span {
+  font-weight: 600;
+  color: var(--home-accent);
+  opacity: 1;
+}
+
+.my-tasks__divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  background: color-mix(in srgb, var(--home-muted) 25%, transparent);
+}
+
+.my-tasks__filters {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-tasks__group {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.my-tasks__group b {
+  font-weight: 600;
+  color: var(--home-text);
+}
+
+/* No room for everything on one line: the filters and grouping get a line of their own. */
+@container my-tasks (max-width: 1180px) {
+  .my-tasks__bar {
+    flex-wrap: wrap;
+    gap: 8px 4px;
+  }
+
+  /* The divider becomes the line break. */
+  .my-tasks__divider {
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .my-tasks__filters {
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* ---- Filters ---- */
+
+.filter-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-width: 240px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--home-muted);
+}
+
+.filter-chip:hover {
+  background: color-mix(in srgb, var(--home-muted) 10%, transparent);
+}
+
+.filter-chip.is-active,
+.filter-chip.is-active:hover {
+  background: var(--home-tint);
+  color: var(--home-accent);
+}
+
+.filter-chip button {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.filter-chip__open {
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+.filter-chip:not(.is-active) .filter-chip__open:hover {
+  color: var(--home-text);
+}
+
+.filter-chip__open b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.is-active .filter-chip__open {
+  padding-inline-end: 4px;
+}
+
+.filter-chip__clear {
+  flex: none;
+  justify-content: center;
+  width: 24px;
+  margin-inline-end: 3px;
+  border-radius: 7px;
+}
+
+.filter-chip__clear:hover {
+  background: color-mix(in srgb, var(--home-accent) 16%, transparent);
+}
+
+.filter-chip__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 232px;
+}
+
+.filter-chip__panel .ant-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.filter-chip__panel .ant-checkbox-wrapper {
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.filter-chip__panel .ant-checkbox-wrapper:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.filter-chip__panel p {
+  margin: 4px 6px;
+  opacity: 0.6;
+}
+
+.my-tasks__clear {
+  flex: none;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--home-muted);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.my-tasks__clear:hover {
+  color: var(--home-text);
+}
+
+/* ---- Two weeks at a glance ---- */
+
+.my-tasks__strip {
+  flex: none;
+  min-height: 178px;
+  padding: 14px 0 18px;
+}
+
+.task-strip.home-panel {
+  display: grid;
+  grid-template-columns: 1.06fr repeat(14, minmax(0, 1fr)) 1fr 1.06fr;
+  gap: 4px;
+  padding: 10px;
+}
+
+.task-strip__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  height: 126px;
+  padding: 9px 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--home-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms;
+}
+
+.task-strip__cell > span:first-child {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--home-muted);
+}
+
+.task-strip__cell strong {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-strip__cell.is-weekend {
+  background: color-mix(in srgb, var(--home-page) 60%, transparent);
+}
+
+.task-strip__cell:hover {
+  background: var(--home-hover);
+}
+
+.task-strip__cell.is-late {
+  background: color-mix(in srgb, var(--home-late) 10%, transparent);
+}
+
+.task-strip__cell.is-late:hover {
+  background: color-mix(in srgb, var(--home-late) 16%, transparent);
+}
+
+.task-strip__cell.is-late > span:first-child,
+.task-strip__cell.is-late strong {
+  color: var(--home-late);
+}
+
+.task-strip__cell.is-today,
+.task-strip__cell.is-today:hover {
+  background: #1677ff;
+}
+
+.task-strip__cell.is-today > span:first-child,
+.task-strip__cell.is-today strong {
+  color: #fff;
+}
+
+.home-page .task-strip__cell.is-selected {
+  outline: 2px solid var(--home-accent);
+  outline-offset: -2px;
+}
+
+.home-page .task-strip__cell.is-today.is-selected {
+  outline-offset: 2px;
+}
+
+/* A block per task, up to four. */
+.task-strip__blocks {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  gap: 3px;
+  width: calc(100% - 22px);
+  max-width: 44px;
+  min-height: 0;
+  padding-top: 6px;
+}
+
+.task-strip__blocks i {
+  flex: 0 1 13px;
+  min-height: 0;
+  border-radius: 4px;
+  background: var(--project);
+}
+
+.is-today .task-strip__blocks i {
+  background: #fff;
+}
+
+.home-page .task-strip__cell.is-over {
+  background: var(--home-tint);
+  outline: 2px solid var(--home-accent);
+  outline-offset: -2px;
+}
+
+.home-page .task-strip__cell.is-today.is-over {
+  background: #1677ff;
+  outline-color: #fff;
+  outline-offset: -5px;
+}
+
+.task-strip__blocks i.is-new {
+  flex-shrink: 0;
+  border: 2px dashed var(--home-accent);
+  background: none;
+}
+
+.is-today .task-strip__blocks i.is-new {
+  border-color: #fff;
+  background: none;
+}
+
+/* ---- Dragging a task ---- */
+
+.is-dragged {
+  opacity: 0.35;
+}
+
+.task-ghost {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 460px;
+  padding: 10px 15px;
+  border-radius: 12px;
+  background: var(--home-panel);
+  box-shadow: 0 10px 34px rgba(15, 35, 70, 0.28);
+  rotate: -1.5deg;
+}
+
+.task-ghost b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-ghost span {
+  flex: none;
+  color: var(--home-muted);
+}
+
+.task-ghost .is-over {
+  font-weight: 600;
+  color: var(--home-accent);
+}
+
+/* ---- The list ---- */
+
+.my-tasks .my-tasks__list {
+  flex: none;
+  padding: 8px 20px 16px;
+}
+
+.my-tasks__list[aria-busy='true'] .home-tasks__rows {
+  opacity: 0.55;
+}
+
+.my-tasks__list h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px 4px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 24px;
+  color: var(--home-text);
+}
+
+.my-tasks__list h3.is-late {
+  color: var(--home-late);
+}
+
+.my-tasks__fold {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.my-tasks__fold svg {
+  order: 1;
+  color: var(--home-muted);
+  opacity: 0;
+  transition: rotate 150ms, opacity 120ms;
+}
+
+.my-tasks__fold[aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+
+.my-tasks__fold:hover svg,
+.my-tasks__fold:focus-visible svg,
+.my-tasks__fold[aria-expanded='false'] svg {
+  opacity: 1;
+}
+
+.my-tasks__fold span {
+  font-weight: 500;
+  color: var(--home-muted);
+}
+
+.my-tasks__more {
+  margin: 8px 0 0 30px;
+  padding: 0;
+  font-weight: 550;
+}
+
+.my-tasks__list h3 .home-icon-button {
+  margin-inline-start: -4px;
+  width: 24px;
+  height: 24px;
+}
+
+.my-tasks__day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0 6px;
+}
+
+.my-tasks__day h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 24px;
+}
+
+.my-tasks__day.is-late h2 {
+  color: var(--home-late);
+}
+
+.my-tasks__day button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--home-accent);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.my-tasks .home-task {
+  grid-template-columns: 18px minmax(0, 1fr) auto 200px 78px 112px 96px 128px;
+  min-height: 44px;
+}
+
+/* ---- Column names ---- */
+
+.my-tasks .my-tasks__columns {
+  min-height: 38px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--home-track) 70%, transparent);
+  border-radius: 0;
+  background: none;
+  font-size: 12.5px;
+  color: var(--home-muted);
+  cursor: default;
+}
+
+.my-tasks .my-tasks__columns:hover,
+.my-tasks .my-tasks__columns:focus-within {
+  background: none;
+}
+
+.my-tasks__column {
+  display: flex;
+  min-width: 0;
+}
+
+.my-tasks__column button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.my-tasks__column span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-tasks__column > span {
+  font-weight: 550;
+}
+
+.my-tasks__column svg {
+  flex: none;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.my-tasks__column button:hover {
+  color: var(--home-text);
+}
+
+.my-tasks__column button:hover svg,
+.my-tasks__column button:focus-visible svg,
+.my-tasks__column.is-sorted svg {
+  opacity: 1;
+}
+
+.my-tasks__column.is-sorted {
+  color: var(--home-text);
+}
+
+.my-tasks__column.home-task__deadline {
+  justify-content: flex-end;
+}
+
+/* Rows out of sight are not drawn, which keeps a long list quick to scroll. */
+.my-tasks .home-tasks__rows [role='presentation'] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+
+.my-tasks .home-task__people {
+  min-width: 0;
+}
+
+@container (max-width: 960px) {
+  .my-tasks .home-task {
+    grid-template-columns: 18px minmax(0, 1fr) auto 24px 78px 108px 22px 122px;
+  }
+
+  .my-tasks .home-task__project span,
+  .my-tasks .home-task__priority span {
+    display: none;
+  }
+
+  /* Too narrow for their names: the column under them only holds an icon. */
+  .my-tasks__column.home-task__project,
+  .my-tasks__column.home-task__priority {
+    visibility: hidden;
+  }
+}
+
+/* Two lines: the name, then the project and the deadline. People and priority sit beside both. */
+@container (max-width: 640px) {
+  .my-tasks .home-task {
+    grid-template-columns: 20px minmax(0, 1fr) 106px auto auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    row-gap: 0;
+    min-height: 60px;
+  }
+
+  .my-tasks .home-task__main {
+    display: contents;
+  }
+
+  .my-tasks .home-ring {
+    grid-row: 1 / 3;
+  }
+
+  .my-tasks .home-task__name {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+
+  .my-tasks .home-task__sub {
+    display: block;
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .my-tasks .home-task__people {
+    grid-column: 4;
+    grid-row: 1 / 3;
+  }
+
+  .my-tasks .home-task__priority {
+    grid-column: 5;
+    grid-row: 1 / 3;
+  }
+
+  .my-tasks .home-task__deadline {
+    display: block;
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .my-tasks .home-task__deadline .ant-picker {
+    padding: 0;
+  }
+
+  .my-tasks .home-task__deadline .ant-picker input {
+    font-size: 12.5px;
+  }
+
+  .my-tasks .my-tasks__columns,
+  .my-tasks .home-task__actions,
+  .my-tasks .home-task__project,
+  .my-tasks .home-task__status {
+    display: none;
+  }
+
+  .my-tasks .home-tasks__rows [role='presentation'] {
+    contain-intrinsic-size: auto 60px;
+  }
+}
+
+/* ---- Small screens ---- */
+
+@media (max-width: 1100px) {
+  .my-tasks__strip {
+    min-height: 0;
+    padding-bottom: 14px;
+  }
+
+  /* The days are swiped through instead of squeezed. */
+  .task-strip.home-panel {
+    grid-template-columns: none;
+    grid-auto-columns: 68px;
+    grid-auto-flow: column;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 10px;
+    scrollbar-width: none;
+  }
+
+  .task-strip__cell {
+    height: 112px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 768px) {
+  .my-tasks__head {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .my-tasks__search-toggle {
+    display: flex;
+    width: 40px;
+    height: 40px;
+  }
+
+  .my-tasks__add {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .my-tasks__add span {
+    display: none;
+  }
+
+  .my-tasks .my-tasks__search {
+    display: none;
+    order: 1;
+    width: 100%;
+    height: 42px;
+  }
+
+  .my-tasks .my-tasks__search.is-open {
+    display: inline-flex;
+  }
+
+  /* Tabs on one line, then the filters and grouping on the next, each scrolling sideways. */
+  .my-tasks__bar {
+    flex-wrap: wrap;
+    gap: 8px 4px;
+  }
+
+  .my-tasks__views {
+    width: 100%;
+  }
+
+  .my-tasks__divider,
+  .my-tasks__group > span,
+  .my-tasks__key {
+    display: none;
+  }
+
+  .my-tasks__filters {
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .my-tasks .my-tasks__list {
+    padding: 4px 16px 12px;
+  }
+}

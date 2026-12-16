@@ -358,7 +358,7 @@ describe("HomePageController.getTasks with pins", () => {
 
     expect(list[0]).toMatch(/NOT is_completed\(t\.status_id, t\.project_id\)/);
     expect(list[0]).not.toMatch(/AND upt\.id IS NOT NULL/);
-    expect(list[0]).toMatch(/ORDER BY \(upt\.id IS NULL\) ASC, upt\.pinned_at DESC NULLS LAST, tp\.value ASC NULLS LAST, t\.id ASC/);
+    expect(list[0]).toMatch(/ORDER BY \(upt\.id IS NULL\) ASC, upt\.pinned_at DESC NULLS LAST, tp\.value ASC NULLS LAST, t\.end_date ASC NULLS LAST, t\.id ASC/);
     expect(counts[0]).not.toMatch(/AND upt\.id IS NOT NULL/);
     expectPlaceholdersMatchParams(list);
     expectPlaceholdersMatchParams(counts);
@@ -367,7 +367,7 @@ describe("HomePageController.getTasks with pins", () => {
   it("leaves the order alone for callers that do not show pins, such as My Tasks", async () => {
     const { list } = await run({ current_tab: "Overdue", index: "1", size: "10", sort_field: "priority" });
 
-    expect(list[0]).toMatch(/ORDER BY tp\.value ASC NULLS LAST, t\.id ASC/);
+    expect(list[0]).toMatch(/ORDER BY tp\.value ASC NULLS LAST, t\.end_date ASC NULLS LAST, t\.id ASC/);
     expect(list[0]).not.toMatch(/ORDER BY \(upt\.id IS NULL\)/);
     expectPlaceholdersMatchParams(list);
   });

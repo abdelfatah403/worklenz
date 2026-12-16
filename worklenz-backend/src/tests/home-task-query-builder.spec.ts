@@ -13,6 +13,8 @@ import {
   buildTaskOrderClause,
   buildTabClause,
   buildPinnedJoin,
+  DUE_DAY,
+  withListFilters,
   PINNED_SELECT_COLUMNS,
 } from "../shared/home-task-query-builder";
 
@@ -164,6 +166,17 @@ describe("buildTaskFilterClauses", () => {
     expect(clause).toBe("AND t.end_date IS NULL");
   });
 
+  it("limits the days a task may be due, and ignores what is not a day", () => {
+    const values: unknown[] = [];
+    const clause = buildTaskFilterClauses({ due_from: "2026-12-16", due_to: "2026-12-17" }, values, 3, 3);
+    expect(clause).toBe(`AND ${DUE_DAY} >= $4::DATE AND ${DUE_DAY} <= $5::DATE`);
+    expect(values).toEqual(["2026-12-16", "2026-12-17"]);
+
+    const none: unknown[] = [];
+    expect(buildTaskFilterClauses({ due_from: "2026-99-99", due_to: "tomorrow" }, none, 3, 3)).toBe("");
+    expect(none).toEqual([]);
+  });
+
   it("combines multiple filters in order, keeping $N and values in lockstep", () => {
     const values: unknown[] = [];
     const clause = buildTaskFilterClauses(
@@ -181,16 +194,41 @@ describe("buildTaskFilterClauses", () => {
   });
 });
 
+describe("withListFilters", () => {
+  it("takes back every value of a filter that hpp set aside, and nothing else", () => {
+    const query = { project_ids: VALID_UUID_2, search: "logo", time_zone: "UTC" };
+    const polluted = { project_ids: [VALID_UUID_1, VALID_UUID_2], time_zone: ["UTC", "Asia/Dubai"] };
+    expect(withListFilters(query, polluted)).toEqual({
+      project_ids: [VALID_UUID_1, VALID_UUID_2],
+      search: "logo",
+      time_zone: "UTC",
+    });
+    expect(withListFilters(query, undefined)).toEqual(query);
+  });
+});
+
 describe("buildTaskOrderClause", () => {
   it("defaults to end_date ASC with the t.id tiebreaker when nothing is set", () => {
     expect(buildTaskOrderClause({})).toBe("ORDER BY t.end_date ASC NULLS LAST, t.id ASC");
   });
 
   it("maps known sort fields", () => {
-    expect(buildTaskOrderClause({ sort_field: "name" })).toBe("ORDER BY t.name ASC NULLS LAST, t.id ASC");
-    expect(buildTaskOrderClause({ sort_field: "project_name" })).toBe("ORDER BY p.name ASC NULLS LAST, t.id ASC");
-    expect(buildTaskOrderClause({ sort_field: "priority" })).toBe("ORDER BY tp.value ASC NULLS LAST, t.id ASC");
-    expect(buildTaskOrderClause({ sort_field: "status" })).toBe("ORDER BY ts.name ASC NULLS LAST, t.id ASC");
+    expect(buildTaskOrderClause({ sort_field: "name" })).toBe("ORDER BY t.name ASC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC");
+    expect(buildTaskOrderClause({ sort_field: "project_name" })).toBe("ORDER BY p.name ASC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC");
+    expect(buildTaskOrderClause({ sort_field: "priority" })).toBe("ORDER BY tp.value ASC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC");
+    expect(buildTaskOrderClause({ sort_field: "status" })).toBe("ORDER BY ts.name ASC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC");
+  });
+
+  it("sorts the rows that share the first sort by a second one", () => {
+    expect(buildTaskOrderClause({ sort_field: "project_name", then_sort_field: "name", then_sort_order: "desc" })).toBe(
+      "ORDER BY p.name ASC NULLS LAST, t.name DESC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC"
+    );
+    expect(buildTaskOrderClause({ sort_field: "status_category", sort_order: "desc", then_sort_field: "end_date" })).toBe(
+      "ORDER BY stc.is_doing DESC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC"
+    );
+    expect(buildTaskOrderClause({ sort_field: "name", then_sort_field: "nonsense" })).toBe(
+      "ORDER BY t.name ASC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC"
+    );
   });
 
   it("falls back to end_date for an unknown sort field", () => {
@@ -198,7 +236,7 @@ describe("buildTaskOrderClause", () => {
   });
 
   it("respects sort_order=desc", () => {
-    expect(buildTaskOrderClause({ sort_field: "name", sort_order: "desc" })).toBe("ORDER BY t.name DESC NULLS LAST, t.id ASC");
+    expect(buildTaskOrderClause({ sort_field: "name", sort_order: "desc" })).toBe("ORDER BY t.name DESC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC");
   });
 });
 
@@ -220,7 +258,7 @@ describe("pinned tasks", () => {
   it("floats pinned tasks to the top of every other tab, then applies the chosen sort", () => {
     for (const tab of ["All", "Today", "Overdue", "Upcoming", "NoDueDate"]) {
       expect(buildTaskOrderClause({ sort_field: "priority", sort_order: "desc" }, tab)).toBe(
-        "ORDER BY (upt.id IS NULL) ASC, upt.pinned_at DESC NULLS LAST, tp.value DESC NULLS LAST, t.id ASC"
+        "ORDER BY (upt.id IS NULL) ASC, upt.pinned_at DESC NULLS LAST, tp.value DESC NULLS LAST, t.end_date ASC NULLS LAST, t.id ASC"
       );
     }
   });

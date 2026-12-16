@@ -20,8 +20,14 @@ export interface IHomeTasksConfig {
   search?: string;
   sortField?: string;
   sortOrder?: 'asc' | 'desc';
+  /** Sorts the tasks that share `sortField`, such as the tasks of one project. */
+  thenSortField?: string;
+  thenSortOrder?: 'asc' | 'desc';
   overdueOnly?: boolean;
   noDueOnly?: boolean;
+  /** First and last day (YYYY-MM-DD) a task may be due. */
+  dueFrom?: string;
+  dueTo?: string;
   /** Ask the server to put the user's pinned tasks first within the tab (Today's Priorities). */
   pinFirst?: boolean;
 }
@@ -34,6 +40,16 @@ export interface IHomeTasksModel {
   overdue: number;
   no_due_date: number;
   in_progress: number;
+}
+
+export type MyTasksViewId = 'assigned_to_me' | 'assigned_by_me' | 'unassigned' | 'all';
+
+/** The numbers around the My Tasks list. */
+export interface IMyTasksOverview {
+  today: string;
+  counts: Record<MyTasksViewId, number>;
+  /** How many tasks of a project are due on a day: a date, or 'late', 'later' or 'none'. */
+  due: { day: string; project_color: string | null; count: number }[];
 }
 
 export interface IHomeTaskFilterOptionProject {
