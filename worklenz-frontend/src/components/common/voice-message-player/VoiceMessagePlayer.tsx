@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AudioFilled, PauseOutlined, CaretRightOutlined } from '@ant-design/icons';
+import { Mic, Pause, Play } from 'lucide-react';
 
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { formatDuration } from '@/utils/voice-recording';
@@ -250,14 +250,18 @@ const VoiceMessagePlayer = ({
                 marginRight={0}
               />
               <span className="voice-player-mic" aria-hidden>
-                <AudioFilled />
+                <Mic size="1.1em" />
               </span>
             </span>
           )}
         </div>
       )}
       <button type="button" className="voice-player-toggle" aria-label={playLabel} onClick={toggle}>
-        {playing ? <PauseOutlined /> : <CaretRightOutlined />}
+        {playing ? (
+          <Pause size="1.1em" fill="currentColor" />
+        ) : (
+          <Play size="1.1em" fill="currentColor" />
+        )}
       </button>
       <div className="voice-player-body">
         <div

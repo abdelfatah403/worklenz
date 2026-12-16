@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  BoldOutlined,
-  ItalicOutlined,
-  StrikethroughOutlined,
-  CodeOutlined,
-  LinkOutlined,
-  OrderedListOutlined,
-  UnorderedListOutlined,
-  CheckSquareOutlined,
-  FontColorsOutlined,
-} from '@ant-design/icons';
+  Baseline,
+  Bold,
+  Code,
+  Italic,
+  Link as LinkIcon,
+  List,
+  ListOrdered,
+  ListTodo,
+  Strikethrough,
+} from 'lucide-react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -515,7 +515,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('bold', { defaultValue: 'Bold' }),
         active.bold,
         () => editor.chain().focus().toggleBold().run(),
-        <BoldOutlined />
+        <Bold size={16} />
       )}
 
       {/* 2. Italic */}
@@ -523,7 +523,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('italic', { defaultValue: 'Italic' }),
         active.italic,
         () => editor.chain().focus().toggleItalic().run(),
-        <ItalicOutlined />
+        <Italic size={16} />
       )}
 
       {/* 3. Strikethrough */}
@@ -531,7 +531,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('strikethrough', { defaultValue: 'Strikethrough' }),
         active.strike,
         () => editor.chain().focus().toggleStrike().run(),
-        <StrikethroughOutlined />
+        <Strikethrough size={16} />
       )}
 
       <div className="rich-comment-toolbar-divider" />
@@ -541,7 +541,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('codeBlock', { defaultValue: 'Code block' }),
         active.codeBlock,
         () => editor.chain().focus().toggleCodeBlock().run(),
-        <CodeOutlined />
+        <Code size={16} />
       )}
 
       {/* 5. Quote Block */}
@@ -565,7 +565,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('checklist', { defaultValue: 'Checklist' }),
         active.taskList,
         () => editor.chain().focus().toggleTaskList().run(),
-        <CheckSquareOutlined />
+        <ListTodo size={16} />
       )}
 
       {/* 9. Numbered List */}
@@ -573,7 +573,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('numberedList', { defaultValue: 'Numbered list' }),
         active.orderedList,
         () => editor.chain().focus().toggleOrderedList().run(),
-        <OrderedListOutlined />
+        <ListOrdered size={16} />
       )}
 
       {/* 10. Unordered List */}
@@ -581,7 +581,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
         t('unorderedList', { defaultValue: 'Bullet list' }),
         active.bulletList,
         () => editor.chain().focus().toggleBulletList().run(),
-        <UnorderedListOutlined />
+        <List size={16} />
       )}
     </div>
   );
@@ -669,7 +669,7 @@ const LinkControl = ({
           className={isActive ? 'is-active' : ''}
           aria-label={t('link', { defaultValue: 'Link' })}
           onMouseDown={e => e.preventDefault()}
-          icon={<LinkOutlined />}
+          icon={<LinkIcon size={16} />}
         />
       </Tooltip>
     </Popover>
@@ -736,11 +736,7 @@ const ColorControl = ({
           aria-label={t('textColor', { defaultValue: 'Text color' })}
           onMouseDown={e => e.preventDefault()}
           icon={
-            <FontColorsOutlined
-              style={{
-                color: currentColor || undefined,
-              }}
-            />
+            <Baseline size={16} style={{ color: currentColor || undefined }} />
           }
         />
       </Tooltip>

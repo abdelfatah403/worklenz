@@ -124,6 +124,91 @@
   margin-right: auto;
 }
 
+/* No messages yet, or still loading: centred in the whole area */
+.updates-list-container--empty {
+  display: flex;
+}
+
+.updates-list-container--empty > div {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.chat-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 72px min(96px, 12vw);
+  /* Fades the wallpaper's pattern out behind the text */
+  background: radial-gradient(closest-side, var(--chat-wallpaper) 55%, transparent);
+  color: var(--chat-text-secondary, #707070);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.chat-empty-state__avatars {
+  display: flex;
+  margin-bottom: 16px;
+}
+
+/* A ring in the wallpaper's colour parts overlapping members */
+.chat-empty-state__avatars > * {
+  box-shadow: 0 0 0 4px var(--chat-wallpaper);
+}
+
+.chat-empty-state__avatars > * + * {
+  margin-inline-start: -14px;
+}
+
+.chat-empty-state strong {
+  color: var(--chat-text, rgba(0, 0, 0, 0.88));
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.chat-empty-state p {
+  margin: 4px 0 0;
+}
+
+.chat-empty-state > svg {
+  margin-bottom: 8px;
+  opacity: 0.6;
+}
+
+/* Looks like the message it sends */
+.chat-empty-state__hello {
+  margin-top: 20px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: 18px;
+  background: var(--chat-bubble-mine, #e6f4ff);
+  box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13);
+  color: var(--chat-text, rgba(0, 0, 0, 0.88));
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.chat-empty-state__hello:hover {
+  filter: brightness(0.96);
+}
+
+.theme-dark .chat-empty-state__hello:hover {
+  filter: brightness(1.15);
+}
+
+.chat-empty-state__hello:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Composer / input area - sticky at bottom */
 .updates-input-container {
   padding: 8px 16px;

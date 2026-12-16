@@ -220,8 +220,8 @@ const LANGUAGE_SOURCE_VALUES = {
   alb: new Set(['Magenta']),
   // "Board" is the established German loanword (e.g. "Kanban-Board").
   de: new Set(['Portal', 'Portfolio', 'Link', 'Cyan', 'Orange', 'Magenta', 'Board']),
-  // "Villas" (project type) is spelled the same in Spanish.
-  es: new Set(['Portal', 'Magenta', 'Villas']),
+  // "Villas" (project type) and "Personal" (chat) are spelled the same in Spanish.
+  es: new Set(['Portal', 'Magenta', 'Villas', 'Personal']),
   pt: new Set(['Portal', 'Link', 'Magenta']),
   pl: new Set(['Link', 'Magenta', 'Portfolio']),
   // Product names, technical terms and example names also used in Italian.

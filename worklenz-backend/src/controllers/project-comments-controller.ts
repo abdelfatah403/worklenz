@@ -13,6 +13,12 @@ import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import { syncProjectCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
 import { isValidUuid } from "../shared/validation-helpers";
+import { PROJECT_ROLE_PERMISSIONS } from "../shared/organization-permissions";
+import {
+  getProjectRolePermissionsForPairs,
+  getVisibleProjectIds,
+  userProjectKey
+} from "../shared/project-role-permissions";
 import {
   uploadBase64,
   getProjectCommentAttachmentKey,
@@ -322,7 +328,9 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     // In-app notifications only: chat is too frequent for an email per message.
     for (const member of projectMembers || []) {
-      if (member.id && member.id === req.user?.id) continue;
+      // Every open device of each member, the author's other devices included.
+      IO.emitToRoom(`user:${member.id}`, SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, newCommentPayload);
+      if (member.id === req.user?.id) continue;
       NotificationsService.createNotification({
         userId: member.id,
         teamId: req.user?.team_id as string,
@@ -335,9 +343,6 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
         projectId,
         url: inboxCommentUrl
       });
-      if (member.id !== req.user?.id && member.socket_id) {
-        IO.emit(SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, member.socket_id, newCommentPayload);
-      }
     }
 
     const mentionMessage = `<b>${req.user?.name}</b> has mentioned you in a comment on <b>${data.comment.project_name}</b> (${data.comment.team_name})`;
@@ -385,10 +390,12 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     return data;
   }
 
+  /** Project members who can open the project: an access override or their role can shut a member out. */
   private static async getMembersList(projectId: string) {
     const q = `
             SELECT
                 tm.user_id AS id,
+                tm.team_id,
                 (SELECT name
                 FROM team_member_info_view
                 WHERE team_member_info_view.team_member_id = tm.id),
@@ -404,8 +411,16 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
             ORDER BY name
     `;
     const result = await db.query(q, [projectId]);
-    const members = result.rows;
-    return members;
+    if (!result.rowCount) return [];
+
+    const granted = await getProjectRolePermissionsForPairs(
+      result.rows[0].team_id,
+      result.rows.map(member => ({ userId: member.id, projectId })),
+      [PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT]
+    );
+    return result.rows
+      .filter(member => granted.get(userProjectKey(member.id, projectId))?.length)
+      .map(({ team_id, ...member }) => member);
   }
 
   @HandleExceptions()
@@ -425,7 +440,8 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
         pc.id,
         pc.content AS content,
         (SELECT COALESCE(JSON_AGG(rec), '[]'::JSON)
-        FROM (SELECT u.name  AS user_name,
+        FROM (SELECT u.id    AS user_id,
+                     u.name  AS user_name,
                      u.email AS user_email
               FROM project_comment_mentions pcm
                     LEFT JOIN users u ON pcm.informed_by = u.id
@@ -564,12 +580,10 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     const members = await this.getMembersList(data.project_id);
     for (const member of members || []) {
-      if (member.socket_id) {
-        IO.emit(SocketEvents.PROJECT_COMMENT_DELETED, member.socket_id, {
-          comment_id: data.id,
-          project_id: data.project_id
-        });
-      }
+      IO.emitToRoom(`user:${member.id}`, SocketEvents.PROJECT_COMMENT_DELETED, {
+        comment_id: data.id,
+        project_id: data.project_id
+      });
     }
 
     return res.status(200).send(new ServerResponse(true, data));
@@ -579,6 +593,10 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
   public static async getInboxConversations(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const teamId = req.user?.team_id;
     const userId = req.user?.id;
+
+    // Membership alone isn't enough: an access override or the role's permissions can shut a member
+    // out, and opening the chat would then answer 403 (verify-project-access).
+    const visibleProjectIds = await getVisibleProjectIds(userId, teamId);
 
     // One row per member project that has at least one non-deleted message:
     // latest message preview + unread count (windowed to 90 days, matching
@@ -622,10 +640,13 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
                       WHERE r.user_id = $2 AND r.project_id = p.id), '-infinity'::TIMESTAMPTZ),
             NOW() - INTERVAL '90 days')
       ) uc ON TRUE
-      WHERE p.team_id = $1 AND is_member_of_project(p.id, $2, $1)
+      WHERE p.team_id = $1
+        AND p.id = ANY($3::UUID[])
+        AND p.deleted_at IS NULL
+        AND is_member_of_project(p.id, $2, $1)
       ORDER BY lm.created_at DESC
     `;
-    const result = await db.query(q, [teamId, userId]);
+    const result = await db.query(q, [teamId, userId, visibleProjectIds]);
 
     for (const row of result.rows) {
       row.last_preview = this.toPlainPreview(row.last_content || "", row.last_mentions);
@@ -681,9 +702,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     const members = await this.getMembersList(data.project_id);
     for (const member of members || []) {
-      if (member.socket_id) {
-        IO.emit(SocketEvents.PROJECT_COMMENT_PIN_CHANGED, member.socket_id, payload);
-      }
+      IO.emitToRoom(`user:${member.id}`, SocketEvents.PROJECT_COMMENT_PIN_CHANGED, payload);
     }
 
     return res.status(200).send(new ServerResponse(true, payload));

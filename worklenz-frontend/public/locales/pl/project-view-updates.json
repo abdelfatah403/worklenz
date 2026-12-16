@@ -73,5 +73,7 @@
     "smileys": "Buźki",
     "gestures": "Gesty",
     "objects": "Obiekty"
-  }
+  },
+  "chatEmptyState": "Przywitaj się 👋",
+  "noMessagesTitle": "Nie ma jeszcze żadnych wiadomości"
 }

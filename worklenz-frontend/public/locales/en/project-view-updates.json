@@ -73,5 +73,7 @@
     "smileys": "Smileys",
     "gestures": "Gestures",
     "objects": "Objects"
-  }
+  },
+  "chatEmptyState": "Say hello 👋",
+  "noMessagesTitle": "No messages yet"
 }

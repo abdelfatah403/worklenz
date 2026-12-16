@@ -73,5 +73,7 @@
     "smileys": "Fytyra",
     "gestures": "Gjeste",
     "objects": "Objekte"
-  }
+  },
+  "chatEmptyState": "Përshëndetni 👋",
+  "noMessagesTitle": "Ende pa mesazhe"
 }

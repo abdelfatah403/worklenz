@@ -12,15 +12,29 @@ import { SocketEvents } from '@/shared/socket-events';
 import { useAuthService } from '@/hooks/useAuth';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import { ITeamChat } from '@/types/home/team-chat.types';
+import { InboxFlag, useInboxFlags } from './useInboxFlags';
+import { useTeamChats } from './useTeamChats';
 
-export type InboxCategory = 'project' | 'client';
+export type InboxCategory = 'project' | 'client' | 'direct' | 'group';
 
 export type InboxConversation = TempChatsType & {
   category: InboxCategory;
   colorCode?: string;
   lastCommentId?: string;
   authorName?: string;
+  avatarUrl?: string | null;
+  /** The last message is the signed-in user's own. */
+  isOwnLast?: boolean;
+  /** Personal and group chats only. */
+  teamChat?: ITeamChat;
+  isFavorite?: boolean;
+  isArchived?: boolean;
 };
+
+/** A client's conversation id can change from day to day; the client stays the same. */
+const flagKeyOf = (conversation: InboxConversation) =>
+  (conversation.category === 'client' && conversation.clientId) || conversation.id;
 
 const pinnedStorageKey = (userId?: string) => `worklenz.inbox.pinnedChats.${userId || 'anonymous'}`;
 
@@ -55,6 +69,38 @@ const toProjectConversation = (row: IInboxProjectConversation): InboxConversatio
   authorName: row.author_name,
 });
 
+/** The other person in a personal chat. */
+export const getChatPeer = (chat: ITeamChat, userId?: string) =>
+  chat.members.find(member => member.user_id !== userId);
+
+const toTeamConversation = (chat: ITeamChat, userId?: string): InboxConversation => {
+  const peer = chat.type === 'direct' ? getChatPeer(chat, userId) : undefined;
+  return {
+    id: chat.id,
+    category: chat.type,
+    name: chat.name || peer?.name || '?',
+    chats_data: [],
+    status: chat.unread_count > 0 ? 'unread' : 'read',
+    lastMessage: chat.last_preview || '',
+    lastMessageTime: chat.last_at || chat.created_at,
+    unreadCount: chat.unread_count,
+    participants: [],
+    lastCommentId: chat.last_message_id || undefined,
+    authorName: chat.type === 'group' ? chat.author_name || undefined : undefined,
+    avatarUrl: peer ? peer.avatar_url : chat.image_url,
+    isOwnLast: !!chat.author_id && chat.author_id === userId,
+    teamChat: chat,
+  };
+};
+
+/**
+ * A personal or project chat nobody has written in yet. It can be open, but it isn't listed until
+ * its first message. New groups are listed right away, so their members can find them.
+ */
+const isEmptyChat = (conversation: InboxConversation) =>
+  (conversation.category === 'direct' || conversation.category === 'project') &&
+  !conversation.lastCommentId;
+
 export const useInboxConversations = () => {
   const currentSession = useAuthService().getCurrentSession();
   const userId = currentSession?.id;
@@ -70,6 +116,13 @@ export const useInboxConversations = () => {
   projectRowsRef.current = projectRows;
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const {
+    chats,
+    loading: loadingChats,
+    upsertChat,
+    removeChat,
+    markRead: markChatRead,
+  } = useTeamChats(userId, selectedIdRef);
   // Projects opened via "New chat" before they have any messages; the server
   // list only returns projects WITH messages, so keep these rows locally
   // until their first message lands.
@@ -190,8 +243,9 @@ export const useInboxConversations = () => {
   // Keep the open conversation's preview in sync with the thread (covers the
   // sender's own messages — the server skips the author on socket emits).
   const updatesList = useAppSelector(state => (state as any).updatesReducer?.updatesList);
+  const threadId = useAppSelector(state => state.updatesReducer?.threadId);
   useEffect(() => {
-    const openId = selectedIdRef.current;
+    const openId = threadId;
     if (!openId || !Array.isArray(updatesList) || updatesList.length === 0) return;
     const last = [...updatesList].reverse().find((c: any) => !c.is_deleted);
     if (!last) return;
@@ -208,7 +262,7 @@ export const useInboxConversations = () => {
           : c
       )
     );
-  }, [updatesList]);
+  }, [updatesList, threadId]);
 
   const clientConversations = useMemo<InboxConversation[]>(() => {
     let chatsArray: any[] = [];
@@ -250,13 +304,14 @@ export const useInboxConversations = () => {
   const sortAndFilter = useCallback(
     (list: InboxConversation[]) => {
       const q = search.trim().toLowerCase();
+      const started = list.filter(c => !isEmptyChat(c));
       const filtered = q
-        ? list.filter(
+        ? started.filter(
             c =>
               (c.name || '').toLowerCase().includes(q) ||
               (c.lastMessage || '').toLowerCase().includes(q)
           )
-        : list;
+        : started;
       return [...filtered].sort((a, b) => {
         const aPinned = pinnedIds.includes(a.id) ? 1 : 0;
         const bPinned = pinnedIds.includes(b.id) ? 1 : 0;
@@ -269,36 +324,49 @@ export const useInboxConversations = () => {
     [search, pinnedIds]
   );
 
-  const projectConversations = useMemo(
-    () => sortAndFilter(projectRows),
-    [projectRows, sortAndFilter]
+  const teamConversations = useMemo(
+    () => chats.map(chat => toTeamConversation(chat, userId)),
+    [chats, userId]
   );
-  const filteredClientConversations = useMemo(
-    () => sortAndFilter(clientConversations),
-    [clientConversations, sortAndFilter]
+  // Not narrowed by the search box: the open conversation must stay open while searching.
+  const { flags, toggleFlag } = useInboxFlags();
+  const everyConversation = useMemo<InboxConversation[]>(
+    () =>
+      [...teamConversations, ...projectRows, ...clientConversations].map(conversation => {
+        const flag = flags[flagKeyOf(conversation)];
+        return flag
+          ? { ...conversation, isFavorite: flag.is_favorite, isArchived: flag.is_archived }
+          : conversation;
+      }),
+    [teamConversations, projectRows, clientConversations, flags]
+  );
+  const toggleConversationFlag = useCallback(
+    (conversation: InboxConversation, flag: InboxFlag) =>
+      void toggleFlag(flagKeyOf(conversation), flag),
+    [toggleFlag]
   );
   const allConversations = useMemo(
-    () => sortAndFilter([...projectRows, ...clientConversations]),
-    [projectRows, clientConversations, sortAndFilter]
-  );
-
-  const projectBadge = useMemo(
-    () => projectRows.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
-    [projectRows]
-  );
-  const clientBadge = useMemo(
-    () => clientConversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
-    [clientConversations]
+    () => sortAndFilter(everyConversation),
+    [everyConversation, sortAndFilter]
   );
 
   const selectConversation = useCallback(
     (conversation: InboxConversation) => {
       setSelectedId(conversation.id);
-      if (conversation.category === 'project' && (conversation.unreadCount || 0) > 0) {
-        markRead(conversation.id);
-      }
+      if (!conversation.unreadCount) return;
+      if (conversation.category === 'project') markRead(conversation.id);
+      else if (conversation.teamChat) markChatRead(conversation.id);
     },
-    [markRead]
+    [markRead, markChatRead]
+  );
+
+  /** Puts a personal or group chat in the list and opens it. */
+  const openTeamChat = useCallback(
+    (chat: ITeamChat) => {
+      upsertChat(chat);
+      selectConversation(toTeamConversation(chat, userId));
+    },
+    [upsertChat, selectConversation, userId]
   );
 
   // "New chat": open a project conversation, creating a local draft row when
@@ -331,15 +399,14 @@ export const useInboxConversations = () => {
   );
 
   return {
-    projectConversations,
-    clientConversations: filteredClientConversations,
     // Unfiltered by the sidebar search box - for "already has a conversation"
     // lookups (e.g. in New Chat) that must not depend on what's typed there.
     allClientConversations: clientConversations,
+    /** What the list shows before tabs: searched and sorted, archived chats included. */
     allConversations,
-    projectBadge,
-    clientBadge,
-    loading: loadingProjects || isLoadingChats,
+    everyConversation,
+    toggleConversationFlag,
+    loading: loadingProjects || isLoadingChats || loadingChats,
     search,
     setSearch,
     pinnedIds,
@@ -348,6 +415,9 @@ export const useInboxConversations = () => {
     setSelectedId,
     selectConversation,
     openProjectConversation,
+    openTeamChat,
+    updateTeamChat: upsertChat,
+    removeTeamChat: removeChat,
     markRead,
     refetchProjects: fetchProjectConversations,
     refetchClients,

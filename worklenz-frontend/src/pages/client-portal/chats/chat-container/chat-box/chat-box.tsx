@@ -11,7 +11,7 @@ import {
 } from '@/shared/antd-imports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { ArrowLeftOutlined, CheckSquareOutlined, PaperClipOutlined, ReloadOutlined, RollbackOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { ArrowLeft, ChevronDown, ListTodo, Paperclip, RefreshCw, Reply, Video, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TempChatsType } from './chat-box-wrapper';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -369,7 +369,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
           <Button
             type="text"
             shape="circle"
-            icon={<ArrowLeftOutlined />}
+            icon={<ArrowLeft size={18} />}
             onClick={onBack}
             style={{ flexShrink: 0 }}
           />
@@ -394,11 +394,10 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
         <Tooltip title={t('refresh')}>
           <Button
             type="text"
-            icon={<ReloadOutlined
+            icon={<RefreshCw size={18}
               style={{
                 animation: isRefreshing ? 'spin 1s linear infinite' : 'none',
-              }}
-            />
+              }} />
             }
             onClick={async () => {
               setIsRefreshing(true);
@@ -520,7 +519,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
                                 inputRef.current?.focus();
                               }}
                             >
-                              <RollbackOutlined style={{ fontSize: 12 }} />
+                              <Reply size={14} />
                             </button>
                           </Tooltip>
                           <Tooltip
@@ -539,6 +538,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
                               content={
                                 <Flex vertical gap={8} style={{ width: 220 }}>
                                   <Select
+                                    suffixIcon={<ChevronDown size={14} />}
                                     size="small"
                                     value={pickerProjectId}
                                     onChange={setPickerProjectId}
@@ -567,7 +567,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
                                 disabled={clientProjects.length === 0}
                                 onClick={() => handleConvertToTask(chatMessage)}
                               >
-                                <CheckSquareOutlined style={{ fontSize: 12 }} />
+                                <ListTodo size={14} />
                               </button>
                             </Popover>
                           </Tooltip>
@@ -644,9 +644,9 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
                 className="chat-pending-audio"
               />
             ) : isVideoAttachment(pendingFile.type, pendingFile.name) ? (
-              <VideoCameraOutlined style={{ color: token.colorPrimary, fontSize: 16 }} />
+              <Video size={18} style={{ color: token.colorPrimary }} />
             ) : (
-              <PaperClipOutlined />
+              <Paperclip size={18} />
             )}
             {!isAudioAttachment(pendingFile.type, pendingFile.name) && (
               <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
@@ -667,7 +667,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
               }}
               style={{ fontSize: 11, height: 20, padding: '0 4px' }}
             >
-              ✕
+              <X size={14} />
             </Button>
           </Flex>
         )}
@@ -689,7 +689,7 @@ const ChatBox = ({ openedChat, onBack, subtitle }: ChatBoxProps) => {
               disabled={isUploading}
               style={{ flexShrink: 0 }}
             >
-              <PaperClipOutlined style={{ fontSize: 18 }} />
+              <Paperclip size={20} />
             </button>
           </Tooltip>
           <VoiceRecorderButton onRecorded={attachFile} disabled={isSending || isUploading} />

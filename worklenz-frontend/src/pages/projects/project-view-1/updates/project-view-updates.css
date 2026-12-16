@@ -6,6 +6,16 @@
   margin: 0;
 }
 
+/* Opens the chat with that person */
+.mentions--link {
+  cursor: pointer;
+}
+
+.mentions--link:hover,
+.mentions--link:focus-visible {
+  text-decoration: underline;
+}
+
 /* The inner highlight (same look as the input) is the only visible box */
 .mentions .mention-highlight-light,
 .mentions .mention-highlight-dark {

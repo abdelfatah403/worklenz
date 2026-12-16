@@ -20,6 +20,8 @@ export interface IReceiver {
   comment_id?: string;
   /** Optional in-app deep link. When set it replaces the default project link. */
   url?: string;
+  /** What repeated browser notifications collapse by, when there is no task or project (a chat). */
+  tag?: string;
 }
 
 export interface ICreateNotificationRequest {

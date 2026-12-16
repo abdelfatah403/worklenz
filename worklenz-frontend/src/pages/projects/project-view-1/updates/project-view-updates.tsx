@@ -1,6 +1,5 @@
 import {
   Button,
-  Empty,
   Flex,
   Modal,
   Space,
@@ -13,15 +12,17 @@ import {
   Popover,
 } from '@/shared/antd-imports';
 import {
-  RollbackOutlined,
-  PushpinFilled,
-  CloseOutlined,
-  PaperClipOutlined,
-  VideoCameraOutlined,
-  SendOutlined,
-} from '@ant-design/icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+  CircleAlert,
+  MessageCircle,
+  Paperclip,
+  Pin,
+  Reply,
+  SendHorizontal,
+  Video,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +33,8 @@ import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import {
   getProjectComments,
+  loadOlderChatMessages,
+  addCommentFromSocket,
   createProjectComment,
   deleteProjectComment,
   addReactionToComment,
@@ -50,7 +53,13 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
-import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
+import {
+  ChatThreadKind,
+  getChatThreadApi,
+  getChatThreadEvents,
+} from '@/api/team-chats/chat-thread-api';
+import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
+import { ITeamChat } from '@/types/home/team-chat.types';
 import { useAuthService } from '@/hooks/useAuth';
 import {
   ChatMediaAttachment,
@@ -76,6 +85,7 @@ import {
 } from '@/utils/chat-attachment-upload';
 import { themeWiseColor } from '@utils/themeWiseColor';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
+import ChatEmptyState from './ChatEmptyState';
 import CustomMentionsInput from './CustomMentionsInput';
 import ChatEmojiPicker from '@/components/common/chat-emoji-picker/ChatEmojiPicker';
 import ChatMessageActions from '@/components/common/chat-message-actions/ChatMessageActions';
@@ -144,10 +154,19 @@ const autoLinkUrls = (html: string) => {
   return doc.body.innerHTML;
 };
 
+const NO_MESSAGES: IProjectUpdateCommentViewModel[] = [];
+
 interface ProjectViewUpdatesProps {
   // Overrides the route param - lets this feed be embedded outside the
   // project page (e.g. the Home > Inbox "Projects" tab).
   projectId?: string;
+  /** Shows a personal or group chat instead of a project's thread. */
+  chat?: Pick<ITeamChat, 'id' | 'type' | 'name' | 'image_url' | 'members'>;
+  /** Scrolls to a message, loading back to it when needed. Cleared through onJumped. */
+  jumpToId?: string | null;
+  onJumped?: () => void;
+  /** Opens the personal chat with someone who was mentioned. Goes to the inbox when omitted. */
+  onOpenPerson?: (userId: string) => void;
   /** Scroll to this comment and flash it once the list has loaded (notification deep link). */
   highlightCommentId?: string | null;
   // Fills the parent container instead of sizing against the viewport.
@@ -193,11 +212,18 @@ const toPendingFile = (file: File): PendingChatFile => ({
 
 const ProjectViewUpdates = ({
   projectId: projectIdProp,
+  chat,
+  onOpenPerson,
+  jumpToId,
+  onJumped,
   highlightCommentId,
   fullHeight,
 }: ProjectViewUpdatesProps = {}) => {
+  const navigate = useNavigate();
   const { projectId: routeProjectId } = useParams<{ projectId: string }>();
-  const projectId = projectIdProp || routeProjectId;
+  const kind: ChatThreadKind = chat ? 'chat' : 'project';
+  const threadId = chat ? chat.id : projectIdProp || routeProjectId;
+  const api = getChatThreadApi(kind);
   const dispatch = useAppDispatch();
   const { socket } = useSocket();
   const { t, i18n } = useTranslation('project-view-updates');
@@ -216,9 +242,29 @@ const ProjectViewUpdates = ({
   // On-screen keyboards have no Shift+Enter: Return breaks the line, the button sends.
   const isTouchScreen = useMediaQuery({ query: '(pointer: coarse)' });
 
-  const { updatesList, loading } = useAppSelector(state => state.updatesReducer);
+  const updates = useAppSelector(state => state.updatesReducer);
+  // Until this thread is requested, the store still holds the previous one's messages.
+  const isCurrentThread = updates.threadId === threadId;
+  const updatesList = isCurrentThread ? updates.updatesList : NO_MESSAGES;
+  const loading = updates.loading || !isCurrentThread;
+  const hasMore = isCurrentThread && updates.hasMore;
   const user = useAppSelector(state => state.userReducer);
   const projectMembers = useAppSelector(state => state.projectMemberReducer.currentMembersList);
+  // Who can be mentioned. In a personal chat there is nobody else to point at.
+  const chatMembers = chat?.members;
+  const chatType = chat?.type;
+  const members = useMemo(() => {
+    if (!chatType) return projectMembers;
+    if (chatType === 'direct') return [];
+    return (chatMembers || [])
+      .filter(member => member.is_active && member.user_id !== user.id)
+      .map(member => ({
+        id: member.user_id,
+        user_id: member.user_id,
+        name: member.name,
+        avatar_url: member.avatar_url || undefined,
+      }));
+  }, [chatType, chatMembers, projectMembers, user.id]);
 
   const [submitting, setSubmitting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -267,39 +313,39 @@ const ProjectViewUpdates = ({
 
   useEffect(() => {
     setPendingFiles([]);
-    if (projectId) {
-      dispatch(getProjectComments(projectId));
-      dispatch(getAllProjectMembers(projectId));
+    if (threadId) {
+      dispatch(getProjectComments({ id: threadId, kind }));
+      if (kind === 'project') dispatch(getAllProjectMembers(threadId));
       // Opening the conversation clears its unread badge (Inbox + project tab)
-      projectCommentsApiService.markConversationRead(projectId).catch(() => {});
+      getChatThreadApi(kind)
+        .markConversationRead(threadId)
+        .catch(() => {});
     }
-  }, [projectId, dispatch]);
+  }, [threadId, kind, dispatch]);
 
   useEffect(() => {
-    if (!socket || !projectId) return;
+    if (!socket || !threadId) return;
+    const events = getChatThreadEvents(kind);
+    const refetch = () => dispatch(getProjectComments({ id: threadId, kind }));
+    /** Payloads name their project or chat: skip what belongs to another one. */
+    const isOther = (payload: any) => {
+      const id = payload?.chat_id || payload?.project_id;
+      return !!id && id !== threadId;
+    };
 
     const handleNewComment = (payload: any) => {
-      if (!payload) return;
-      // Enriched payloads carry the project id — skip other projects' events
-      if (typeof payload === 'object' && payload.project_id && payload.project_id !== projectId) {
-        return;
-      }
-      dispatch(getProjectComments(projectId));
+      if (!payload || isOther(payload)) return;
+      // Chat events carry the whole message; project events only announce it.
+      if (payload.message) dispatch(addCommentFromSocket(payload.message));
+      else refetch();
       if (document.visibilityState === 'visible') {
-        projectCommentsApiService.markConversationRead(projectId).catch(() => {});
+        getChatThreadApi(kind)
+          .markConversationRead(threadId)
+          .catch(() => {});
       }
     };
 
-    const handleReactionAdded = (data: any) => {
-      dispatch(
-        addReactionToComment({
-          comment_id: data.comment_id,
-          reactions: data.reactions,
-        })
-      );
-    };
-
-    const handleReactionRemoved = (data: any) => {
+    const handleReaction = (data: any) => {
       dispatch(
         addReactionToComment({
           comment_id: data.comment_id,
@@ -313,32 +359,27 @@ const ProjectViewUpdates = ({
     };
 
     const handleCommentDeleted = (data: any) => {
-      if (data?.project_id && data.project_id !== projectId) return;
+      if (isOther(data)) return;
       if (data?.comment_id) dispatch(markCommentDeleted(data.comment_id));
     };
 
     const handlePinChanged = (data: any) => {
-      if (data?.project_id && data.project_id !== projectId) return;
+      if (isOther(data)) return;
       if (data?.comment_id) dispatch(updateCommentPinState(data));
     };
 
-    const eventName = SocketEvents.NEW_PROJECT_COMMENT_RECEIVED.toString();
-    socket.on(eventName, handleNewComment);
-    socket.on(SocketEvents.PROJECT_COMMENT_REACTION_ADDED.toString(), handleReactionAdded);
-    socket.on(SocketEvents.PROJECT_COMMENT_REACTION_REMOVED.toString(), handleReactionRemoved);
-    socket.on(SocketEvents.PROJECT_COMMENT_EDITED.toString(), handleCommentEdited);
-    socket.on(SocketEvents.PROJECT_COMMENT_DELETED.toString(), handleCommentDeleted);
-    socket.on(SocketEvents.PROJECT_COMMENT_PIN_CHANGED.toString(), handlePinChanged);
-
-    return () => {
-      socket.off(eventName, handleNewComment);
-      socket.off(SocketEvents.PROJECT_COMMENT_REACTION_ADDED.toString(), handleReactionAdded);
-      socket.off(SocketEvents.PROJECT_COMMENT_REACTION_REMOVED.toString(), handleReactionRemoved);
-      socket.off(SocketEvents.PROJECT_COMMENT_EDITED.toString(), handleCommentEdited);
-      socket.off(SocketEvents.PROJECT_COMMENT_DELETED.toString(), handleCommentDeleted);
-      socket.off(SocketEvents.PROJECT_COMMENT_PIN_CHANGED.toString(), handlePinChanged);
-    };
-  }, [socket, projectId, dispatch]);
+    const listeners: [string, (data: any) => void][] = [
+      ...events.message.map((name): [string, (data: any) => void] => [name, handleNewComment]),
+      ...events.reaction.map((name): [string, (data: any) => void] => [name, handleReaction]),
+      [events.edited, handleCommentEdited],
+      [events.deleted, handleCommentDeleted],
+      [events.pin, handlePinChanged],
+      // Phones drop the connection in the background: catch up on what was missed.
+      ['connect', refetch],
+    ];
+    listeners.forEach(([name, handler]) => socket.on(name, handler));
+    return () => listeners.forEach(([name, handler]) => socket.off(name, handler));
+  }, [socket, threadId, kind, dispatch]);
 
   // Follow the newest message: on first load, for own messages, and when already
   // reading the end. Reactions, pins and edits leave the scroll position alone.
@@ -354,6 +395,50 @@ const ProjectViewUpdates = ({
       list.scrollTop = list.scrollHeight;
     }
   }, [updatesList, user.id]);
+
+  // Older chat messages load when scrolling near the top, keeping the same message in view.
+  const isLoadingOlderRef = useRef(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const fromBottomRef = useRef(0);
+  const firstMessageId = updatesList[0]?.id;
+  const previousFirstIdRef = useRef(firstMessageId);
+
+  const rememberPosition = () => {
+    const list = listRef.current;
+    if (list) fromBottomRef.current = list.scrollHeight - list.scrollTop;
+  };
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const isFirstLoad = previousFirstIdRef.current === undefined;
+    previousFirstIdRef.current = firstMessageId;
+    if (list && !isFirstLoad) list.scrollTop = list.scrollHeight - fromBottomRef.current;
+  }, [firstMessageId]);
+  useLayoutEffect(rememberPosition);
+
+  /** Fetches one older page, or all back to `untilId`. Returns how many messages came back. */
+  const loadOlder = useCallback(
+    async (untilId?: string): Promise<number> => {
+      if (kind !== 'chat' || !threadId || isLoadingOlderRef.current) return 0;
+      isLoadingOlderRef.current = true;
+      setIsLoadingOlder(true);
+      try {
+        return (await dispatch(loadOlderChatMessages({ chatId: threadId, untilId })).unwrap())
+          .length;
+      } catch {
+        return 0; // scrolling up again retries
+      } finally {
+        isLoadingOlderRef.current = false;
+        setIsLoadingOlder(false);
+      }
+    },
+    [dispatch, kind, threadId]
+  );
+
+  const handleListScroll = () => {
+    rememberPosition();
+    if (hasMore && (listRef.current?.scrollTop ?? 0) < 120) void loadOlder();
+  };
 
   // Keep the end in view when the list shrinks (keyboard, growing composer).
   useEffect(() => {
@@ -390,13 +475,30 @@ const ProjectViewUpdates = ({
     return true;
   }, []);
 
-  const handleQuoteClick = (commentId?: string) => {
-    if (!commentId || !scrollToMessage(commentId)) {
+  /** Scrolls to a message (a quote, a search result), however far back it is. */
+  const goToMessage = async (commentId?: string) => {
+    if (!commentId) return;
+    let isFound = scrollToMessage(commentId);
+    for (let attempt = 0; !isFound && attempt < 10; attempt += 1) {
+      const count = await loadOlder(commentId);
+      if (!count && !isLoadingOlderRef.current) break; // not in this chat any more
+      // Either it needs to render, or another page was already on its way.
+      await new Promise(resolve => window.setTimeout(resolve, count ? 50 : 200));
+      isFound = scrollToMessage(commentId);
+    }
+    if (!isFound) {
       message.info(
         t('originalNotAvailable', { defaultValue: 'The original message is not available' })
       );
     }
   };
+
+  useEffect(() => {
+    if (!jumpToId) return;
+    void goToMessage(jumpToId);
+    onJumped?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per jump
+  }, [jumpToId]);
 
   // Runs after the scroll-to-bottom effect above, once the target message is in the list.
   const highlightedCommentRef = useRef<string | null>(null);
@@ -433,20 +535,20 @@ const ProjectViewUpdates = ({
 
   const mentionMemberOptions: MentionMemberOption[] = useMemo(
     () =>
-      projectMembers
+      members
         .filter(member => member.name && member.user_id)
         .map(member => ({
           id: member.user_id!,
           name: member.name!,
           avatar_url: member.avatar_url,
         })),
-    [projectMembers]
+    [members]
   );
 
   // Plain-text composer options: value is the name typed after "@"
   const mentionsOptions = useMemo(
     () =>
-      projectMembers
+      members
         .filter(member => member.name && member.user_id)
         .map(member => ({
           value: member.name!,
@@ -458,14 +560,14 @@ const ProjectViewUpdates = ({
             </Space>
           ),
         })),
-    [projectMembers]
+    [members]
   );
 
   const memberSelectHandler = useCallback(
     (member: any) => {
       if (!member?.value || !member?.key) return;
 
-      const selectedMember = projectMembers.find(m => m.user_id === member.key);
+      const selectedMember = members.find(m => m.user_id === member.key);
 
       if (!selectedMember || !selectedMember.user_id) return;
 
@@ -483,7 +585,7 @@ const ProjectViewUpdates = ({
         return [...prev, mentionObject];
       });
     },
-    [projectMembers]
+    [members]
   );
 
   const handleCommentChange = useCallback((value: string) => {
@@ -528,7 +630,7 @@ const ProjectViewUpdates = ({
   const onFinish = async (filesOverride?: PendingChatFile[]) => {
     // Called from onClick too, where the argument is a mouse event.
     const files = Array.isArray(filesOverride) ? filesOverride : pendingFiles;
-    if (!projectId || (!commentValue?.trim() && files.length === 0)) return;
+    if (!threadId || (!commentValue?.trim() && files.length === 0)) return;
     if (isSubmittingRef.current) return; // ← prevents double fire
     isSubmittingRef.current = true;
 
@@ -550,23 +652,14 @@ const ProjectViewUpdates = ({
             const uploadRes = await uploadChatAttachment({
               file: file.file,
               presign: async () => {
-                const res = await projectCommentsApiService.presignCommentAttachment(
-                  projectId,
-                  file
-                );
+                const res = await api.presignCommentAttachment(threadId, file);
                 if (!res.done || !res.body) throw new Error(res.message || 'presign failed');
                 return res.body;
               },
-              confirm: key =>
-                projectCommentsApiService.confirmCommentAttachment(
-                  projectId,
-                  key,
-                  file.name,
-                  file.type
-                ),
+              confirm: key => api.confirmCommentAttachment(threadId, key, file.name, file.type),
               legacyUpload: async () =>
-                projectCommentsApiService.uploadCommentAttachment(
-                  projectId,
+                api.uploadCommentAttachment(
+                  threadId,
                   await readFileAsDataUrl(file.file),
                   file.name,
                   file.type
@@ -594,9 +687,10 @@ const ProjectViewUpdates = ({
         }
       }
 
+      // Someone whose mention was deleted again before sending must not be notified.
       const uniqueMentions = Array.from(
         new Map(selectedMembers.map(member => [member.id, member])).values()
-      );
+      ).filter(member => !member.name || commentValue.includes(`@${member.name}`));
 
       const validMentions = uniqueMentions.filter(
         mention => mention.id && mention.user_id && mention.name
@@ -615,7 +709,8 @@ const ProjectViewUpdates = ({
 
       await dispatch(
         createProjectComment({
-          project_id: projectId,
+          kind,
+          project_id: threadId,
           content: commentValue.trim(),
           mentions: mentionsWithValidUUIDs,
           attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
@@ -657,6 +752,23 @@ const ProjectViewUpdates = ({
     }
   };
 
+  /** The empty chat's button: sends a wave and leaves whatever is in the composer alone. */
+  const sendHello = async () => {
+    if (!threadId || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await dispatch(
+        createProjectComment({ kind, project_id: threadId, content: '👋', mentions: [] })
+      ).unwrap();
+    } catch {
+      // the API client has shown the error
+    } finally {
+      setSubmitting(false);
+      isSubmittingRef.current = false;
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       if (commentValue?.trim() && !submitting) {
@@ -668,7 +780,7 @@ const ProjectViewUpdates = ({
   const handleDelete = async (commentId: string) => {
     if (!commentId) return;
     try {
-      await dispatch(deleteProjectComment(commentId)).unwrap();
+      await dispatch(deleteProjectComment({ id: commentId, kind })).unwrap();
       message.success(t('deleteSuccess', { defaultValue: 'Comment deleted successfully' }));
     } catch (error) {
       message.error(t('deleteError', { defaultValue: 'Failed to delete comment' }));
@@ -677,6 +789,12 @@ const ProjectViewUpdates = ({
 
   const confirmDelete = (commentId: string) => {
     modal.confirm({
+      // Ant lays the icon out by this class
+      icon: (
+        <span className="anticon">
+          <CircleAlert size={22} />
+        </span>
+      ),
       title: t('deleteConfirmTitle', { defaultValue: 'Delete this update?' }),
       content: t('deleteConfirmContent', {
         defaultValue: 'Are you sure you want to delete this update? This action cannot be undone.',
@@ -703,7 +821,7 @@ const ProjectViewUpdates = ({
 
   const handleReaction = async (commentId: string, emoji: string) => {
     try {
-      await projectCommentsApiService.addReaction(commentId, emoji);
+      await api.addReaction(commentId, emoji);
     } catch (error) {
       console.error('Failed to add reaction', error);
     }
@@ -711,16 +829,16 @@ const ProjectViewUpdates = ({
 
   const handleRemoveReaction = async (commentId: string, emoji: string) => {
     try {
-      await projectCommentsApiService.removeReaction(commentId, emoji);
+      await api.removeReaction(commentId, emoji);
     } catch (error) {
       console.error('Failed to remove reaction', error);
     }
   };
 
   const handlePinToggle = async (item: IProjectUpdateCommentViewModel) => {
-    if (!item.id || !projectId) return;
+    if (!item.id || !threadId) return;
     try {
-      const res = await projectCommentsApiService.setPinned(item.id, projectId, !item.pinned_at);
+      const res = await api.setPinned(item.id, threadId, !item.pinned_at);
       if (res.done && res.body) {
         dispatch(updateCommentPinState(res.body));
       }
@@ -730,7 +848,7 @@ const ProjectViewUpdates = ({
   };
 
   const handleConvertToTask = (item: IProjectUpdateCommentViewModel) => {
-    if (!socket || !projectId) return;
+    if (!socket || !threadId) return;
     const plain = toPlainText(item);
     // tasks.name is capped at 500 chars in the DB
     const name = plain.length > 500 ? `${plain.slice(0, 499)}…` : plain;
@@ -743,7 +861,7 @@ const ProjectViewUpdates = ({
 
     const newTask = {
       name,
-      project_id: projectId,
+      project_id: threadId,
       reporter_id: currentSession?.id,
       team_id: currentSession?.team_id,
     };
@@ -759,8 +877,8 @@ const ProjectViewUpdates = ({
           return;
         }
         dispatch(setSelectedTaskId(task.id));
-        dispatch(fetchTask({ taskId: task.id, projectId: task.project_id || projectId }));
-        dispatch(setProjectId(task.project_id || projectId));
+        dispatch(fetchTask({ taskId: task.id, projectId: task.project_id || threadId }));
+        dispatch(setProjectId(task.project_id || threadId));
         dispatch(setShowTaskDrawer(true));
         message.success(t('convertToTaskSuccess', { defaultValue: 'Task created from message' }));
       }
@@ -777,18 +895,27 @@ const ProjectViewUpdates = ({
     try {
       let contentToSave = editContent;
 
-      editSelectedMembers.forEach((member, index) => {
-        contentToSave = contentToSave.replace(`@${member.name}`, `{${index}}`);
-      });
-
-      const response = await projectCommentsApiService.editComment(commentId, contentToSave);
+      let response;
+      if (kind === 'chat') {
+        // "@Name" stays in the text: the server keeps who was mentioned by id.
+        const mentionIds = [...editMentionIdsRef.current, ...editSelectedMembers.map(m => m.id)];
+        response = await teamChatsApiService.editComment(commentId, contentToSave, [
+          ...new Set(mentionIds.filter(Boolean)),
+        ]);
+      } else {
+        editSelectedMembers.forEach((member, index) => {
+          contentToSave = contentToSave.replace(`@${member.name}`, `{${index}}`);
+        });
+        response = await api.editComment(commentId, contentToSave);
+      }
 
       // Optimistically update the UI immediately
       if (response.done && response.body) {
         dispatch(
           updateCommentAfterEdit({
             comment_id: commentId,
-            content: contentToSave,
+            content: response.body.content ?? contentToSave,
+            mentions: kind === 'chat' ? response.body.mentions : undefined,
             edited: true,
             edit_count: response.body.edit_count || 1,
             last_edited_at: new Date().toISOString(),
@@ -822,7 +949,10 @@ const ProjectViewUpdates = ({
     }, content);
   };
 
+  // Mentions the edited message already had: the editor only reports the ones it added.
+  const editMentionIdsRef = useRef<string[]>([]);
   const startEdit = (commentId: string, content: string, mentions?: any[]) => {
+    editMentionIdsRef.current = (mentions || []).map(mention => mention.user_id).filter(Boolean);
     setEditingCommentId(commentId);
     setEditContent(restoreMentionSpans(content || '', mentions));
 
@@ -841,32 +971,40 @@ const ProjectViewUpdates = ({
   };
 
   const processMentions = (content: string, mentions: any[]) => {
-    let processedContent = content.replace(/\n/g, '<br/>');
+    const html = content.replace(/\n/g, '<br/>');
+    const named = (mentions || []).map(mention => ({
+      name: mention.user_name || mention.name,
+      userId: mention.user_id,
+    }));
+    // Saved as {0}, {1}; older edited messages have "@User Name" as plain text. One pass, longest
+    // name first, so a name inside another one is never wrapped twice.
+    const names = named
+      .filter(mention => mention.name)
+      .map(mention => mention.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .sort((a, b) => b.length - a.length);
+    if (names.length === 0) return html;
 
-    if (!mentions || mentions.length === 0) {
-      return processedContent;
-    }
+    return html.replace(
+      new RegExp(`\\{(\\d+)\\}|@(${names.join('|')})`, 'g'),
+      (text, index, name) => {
+        const mention = index ? named[Number(index)] : named.find(item => item.name === name);
+        if (!mention?.name) return text;
+        const label = `@${escapeHtml(mention.name)}`;
+        return mention.userId && mention.userId !== user.id
+          ? `<span class="mentions mentions--link" role="button" tabindex="0" data-user-id="${escapeHtml(mention.userId)}">${label}</span>`
+          : `<span class="mentions">${label}</span>`;
+      }
+    );
+  };
 
-    mentions.forEach((mention, index) => {
-      const userName = mention.user_name || mention.name;
-      if (!userName) return;
-
-      const escapedName = escapeHtml(userName);
-
-      // Normal saved format: {0}, {1}
-      processedContent = processedContent.replace(
-        new RegExp(`\\{${index}\\}`, 'g'),
-        `<span class='mentions'>@${escapedName}</span>`
-      );
-
-      // Old edited format: @User Name saved as plain text
-      processedContent = processedContent.replace(
-        new RegExp(`@${userName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'),
-        `<span class='mentions'>@${escapedName}</span>`
-      );
-    });
-
-    return processedContent;
+  /** A mention opens the personal chat with that person. */
+  const handleMentionClick = (event: React.SyntheticEvent<HTMLElement>) => {
+    const mention = (event.target as HTMLElement).closest<HTMLElement>('.mentions--link');
+    const userId = mention?.dataset.userId;
+    if (!userId) return;
+    event.preventDefault();
+    if (onOpenPerson) onOpenPerson(userId);
+    else navigate(`/worklenz/home/inbox?person=${userId}`);
   };
 
   // spacerWidth reserves room at the end of the last line for the absolutely
@@ -878,7 +1016,16 @@ const ProjectViewUpdates = ({
       const spacer = `<span class="chat-msg-meta-spacer" style="width:${spacerWidth}px"></span>`;
       html = /<\/p>\s*$/i.test(html) ? html.replace(/<\/p>\s*$/i, `${spacer}</p>`) : html + spacer;
     }
-    return <div className="chat-msg-content" dangerouslySetInnerHTML={{ __html: html }} />;
+    return (
+      <div
+        className="chat-msg-content"
+        onClick={handleMentionClick}
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') handleMentionClick(event);
+        }}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
   };
 
   const renderTimeSeparator = (date: string) => (
@@ -901,13 +1048,15 @@ const ProjectViewUpdates = ({
   };
 
   const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
-  const visibleUpdates = hasBusinessAccess
+  // The plan's history limit is about project threads.
+  const isHistoryLimited = kind === 'project' && !hasBusinessAccess;
+  const visibleUpdates = !isHistoryLimited
     ? updatesList
     : updatesList.filter(item => {
         if (!item.created_at) return true;
         return new Date(item.created_at).getTime() >= ninetyDaysAgo;
       });
-  const lockedUpdatesCount = hasBusinessAccess ? 0 : updatesList.length - visibleUpdates.length;
+  const lockedUpdatesCount = !isHistoryLimited ? 0 : updatesList.length - visibleUpdates.length;
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
 
@@ -921,16 +1070,37 @@ const ProjectViewUpdates = ({
       }}
     >
       {modalHolder}
-      <div className="updates-list-container" ref={listRef}>
+      <div
+        className={`updates-list-container${visibleUpdates.length === 0 ? ' updates-list-container--empty' : ''}`}
+        ref={listRef}
+        onScroll={handleListScroll}
+      >
         <div style={{ width: '100%' }}>
           {loading && updatesList.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px' }}>
               <Spin size="large" />
             </div>
           ) : visibleUpdates.length === 0 ? (
-            <Empty description={t('emptyState')} />
+            chat ? (
+              <ChatEmptyState
+                chat={chat}
+                userId={currentSession?.id}
+                sending={submitting}
+                onSayHello={() => void sendHello()}
+              />
+            ) : (
+              <div className="chat-empty-state">
+                <MessageCircle size={48} strokeWidth={1.25} aria-hidden />
+                <p>{t('emptyState')}</p>
+              </div>
+            )
           ) : (
             <div>
+              {isLoadingOlder && (
+                <div style={{ textAlign: 'center', padding: 8 }}>
+                  <Spin size="small" />
+                </div>
+              )}
               {lockedUpdatesCount > 0 && (
                 <Flex
                   align="center"
@@ -1132,7 +1302,9 @@ const ProjectViewUpdates = ({
                             onReply={() => startReply(item)}
                             onPinToggle={() => handlePinToggle(item)}
                             onCopy={hasText ? () => void handleCopy(item.id!) : undefined}
-                            onConvertToTask={hasText ? () => handleConvertToTask(item) : undefined}
+                            onConvertToTask={
+                              hasText && !chat ? () => handleConvertToTask(item) : undefined
+                            }
                             onEdit={
                               isUserComment && hasText
                                 ? () => startEdit(item.id!, item.content || '', item.mentions)
@@ -1143,7 +1315,7 @@ const ProjectViewUpdates = ({
                             <div
                               className={`chat-msg-bubble ${isUserComment ? 'mine' : 'theirs'}${item.attachments?.length ? ' has-attachments' : ''}${endsWithVoice ? ' has-voice' : ''}`}
                             >
-                              {!isGrouped && !isUserComment && (
+                              {!isGrouped && !isUserComment && chatType !== 'direct' && (
                                 <div
                                   className={`chat-msg-author chat-msg-author--${authorColorIndex(item.created_by)}`}
                                   title={item.created_by}
@@ -1156,7 +1328,7 @@ const ProjectViewUpdates = ({
                               )}
                               {item.pinned_at && (
                                 <div className="chat-msg-pin-indicator">
-                                  <PushpinFilled style={{ fontSize: 11 }} />
+                                  <Pin size={13} fill="currentColor" />
                                   <span>
                                     {item.pinned_by_name
                                       ? `${t('pinnedBy', { defaultValue: 'Pinned by' })} ${item.pinned_by_name}`
@@ -1169,11 +1341,11 @@ const ProjectViewUpdates = ({
                                   className="chat-msg-reply-quote"
                                   role="button"
                                   tabIndex={0}
-                                  onClick={() => handleQuoteClick(item.reply_to!.id)}
+                                  onClick={() => void goToMessage(item.reply_to!.id)}
                                   onKeyDown={event => {
                                     if (event.key !== 'Enter' && event.key !== ' ') return;
                                     event.preventDefault();
-                                    handleQuoteClick(item.reply_to!.id);
+                                    void goToMessage(item.reply_to!.id);
                                   }}
                                 >
                                   <span className="chat-msg-reply-author">
@@ -1305,7 +1477,7 @@ const ProjectViewUpdates = ({
               borderLeft: `3px solid ${token.colorPrimary}`,
             }}
           >
-            <RollbackOutlined style={{ fontSize: 13, color: token.colorTextSecondary }} />
+            <Reply size={15} style={{ color: token.colorTextSecondary }} />
             <div style={{ flex: 1, minWidth: 0, fontSize: 12 }}>
               <div style={{ fontWeight: 600 }}>
                 {t('replyingTo', { defaultValue: 'Replying to' })} {replyTo.created_by}
@@ -1334,7 +1506,7 @@ const ProjectViewUpdates = ({
                 flexShrink: 0,
               }}
             >
-              <CloseOutlined style={{ fontSize: 12 }} />
+              <X size={14} />
             </button>
           </div>
         )}
@@ -1370,11 +1542,9 @@ const ProjectViewUpdates = ({
                     className="chat-pending-audio"
                   />
                 ) : isVideoAttachment(file.type, file.name) ? (
-                  <VideoCameraOutlined
-                    style={{ color: token.colorPrimary, flexShrink: 0, fontSize: 16 }}
-                  />
+                  <Video size={18} style={{ color: token.colorPrimary, flexShrink: 0 }} />
                 ) : (
-                  <PaperClipOutlined style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
+                  <Paperclip size={18} style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
                 )}
                 {!isAudioAttachment(file.type, file.name) && (
                   <Typography.Text style={{ fontSize: 12, flex: 1 }} ellipsis>
@@ -1401,7 +1571,7 @@ const ProjectViewUpdates = ({
                     flexShrink: 0,
                   }}
                 >
-                  <CloseOutlined style={{ fontSize: 11 }} />
+                  <X size={13} />
                 </button>
               </Flex>
             ))}
@@ -1437,7 +1607,7 @@ const ProjectViewUpdates = ({
                 aria-label={t('attachFile', { defaultValue: 'Attach a file' })}
                 style={{ flexShrink: 0 }}
               >
-                <PaperClipOutlined style={{ fontSize: 18 }} />
+                <Paperclip size={20} />
               </button>
             </Tooltip>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -1465,7 +1635,7 @@ const ProjectViewUpdates = ({
                 type="primary"
                 shape="circle"
                 size="large"
-                icon={<SendOutlined />}
+                icon={<SendHorizontal size={18} />}
                 aria-label={t('addButton', { defaultValue: 'Send' })}
                 onClick={() => void onFinish()}
                 loading={submitting || uploadingAttachment}

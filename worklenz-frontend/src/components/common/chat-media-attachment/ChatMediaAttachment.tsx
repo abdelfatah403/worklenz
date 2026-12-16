@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image } from '@/shared/antd-imports';
-import { PaperClipOutlined } from '@ant-design/icons';
+import { Paperclip } from 'lucide-react';
 import { isVoiceMessageName } from '@/utils/voice-recording';
 import VoiceMessagePlayer from '@/components/common/voice-message-player/VoiceMessagePlayer';
 
@@ -131,7 +131,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
 
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="chat-msg-attachment">
-      <PaperClipOutlined />
+      <Paperclip size={16} />
       <span className="chat-msg-attachment-name">{displayName}</span>
     </a>
   );

@@ -73,5 +73,7 @@
     "smileys": "Caritas",
     "gestures": "Gestos",
     "objects": "Objetos"
-  }
+  },
+  "chatEmptyState": "Saluda 👋",
+  "noMessagesTitle": "Aún no hay mensajes"
 }

@@ -73,5 +73,7 @@
     "smileys": "Carinhas",
     "gestures": "Gestos",
     "objects": "Objetos"
-  }
+  },
+  "chatEmptyState": "Diga olá 👋",
+  "noMessagesTitle": "Ainda não há mensagens"
 }

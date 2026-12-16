@@ -2,8 +2,10 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import { formatDate } from '@/utils/dateUtils';
-import { PushpinFilled, PushpinOutlined } from '@ant-design/icons';
-import { InboxConversation } from '../hooks/useInboxConversations';
+import { Dropdown } from '@/shared/antd-imports';
+import { ChevronDown, Pin, Users } from 'lucide-react';
+import type { ChatMenuItems } from '../hooks/useChatActions';
+import type { InboxCategory, InboxConversation } from '../hooks/useInboxConversations';
 import { AvatarNamesMap } from '@/shared/constants';
 
 export const formatTime = (
@@ -21,11 +23,37 @@ export const formatTime = (
   return formatDate(date, 'DD/MM/YYYY', language);
 };
 
-/** Round avatar: the project's colour, or a name-derived colour for client chats. */
+/** A person's photo, or their initial on a colour derived from it. */
+export const PersonAvatar: React.FC<{
+  name?: string;
+  avatarUrl?: string | null;
+  size?: number;
+}> = ({ name, avatarUrl, size = 48 }) => {
+  const initial = (name || '').trim().charAt(0).toUpperCase();
+  return (
+    <span
+      className="wl-conv__avatar"
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.38),
+        background: avatarUrl ? 'transparent' : AvatarNamesMap[initial] || '#8c8c8c',
+      }}
+      aria-hidden
+    >
+      {avatarUrl ? <img src={avatarUrl} alt="" /> : initial}
+    </span>
+  );
+};
+
+/** Round avatar: a person, a group, the project's colour, or a name-derived one for clients. */
 export const ConversationAvatar: React.FC<{
-  conversation: Pick<InboxConversation, 'name' | 'colorCode' | 'category'>;
+  conversation: Pick<InboxConversation, 'name' | 'colorCode' | 'category' | 'avatarUrl'>;
   size?: number;
 }> = ({ conversation, size = 48 }) => {
+  if (conversation.category === 'direct' || conversation.avatarUrl) {
+    return <PersonAvatar name={conversation.name} avatarUrl={conversation.avatarUrl} size={size} />;
+  }
   const initial = (conversation.name || '').trim().charAt(0).toUpperCase();
   const background =
     conversation.category === 'project'
@@ -37,7 +65,7 @@ export const ConversationAvatar: React.FC<{
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38), background }}
       aria-hidden
     >
-      {initial}
+      {conversation.category === 'group' ? <Users size="1.25em" /> : initial}
     </span>
   );
 };
@@ -47,8 +75,9 @@ interface ConversationListItemProps {
   isActive: boolean;
   isPinned: boolean;
   showCategoryTag?: boolean;
+  /** Actions for this chat: behind the arrow, and on right-click or long-press. */
+  menuItems: ChatMenuItems;
   onClick: () => void;
-  onTogglePin: () => void;
 }
 
 const ConversationListItem: React.FC<ConversationListItemProps> = ({
@@ -56,85 +85,90 @@ const ConversationListItem: React.FC<ConversationListItemProps> = ({
   isActive,
   isPinned,
   showCategoryTag,
+  menuItems,
   onClick,
-  onTogglePin,
 }) => {
   const { t, i18n } = useTranslation('home-inbox');
   const unread = !!conversation.unreadCount;
-  const author = conversation.category === 'project' ? conversation.authorName : undefined;
+  const author = conversation.isOwnLast
+    ? t('you', { defaultValue: 'You' })
+    : conversation.authorName;
+  const categoryLabels: Record<InboxCategory, string> = {
+    direct: t('categoryPersonal', { defaultValue: 'Personal' }),
+    group: t('categoryGroup', { defaultValue: 'Group' }),
+    project: t('categoryProject', { defaultValue: 'Project' }),
+    client: t('categoryClient', { defaultValue: 'Client' }),
+  };
+  // The server sends a lone microphone for a voice message, so it can be worded here.
   const preview =
-    conversation.lastMessage ||
+    (conversation.lastMessage === '🎤'
+      ? `🎤 ${t('voiceMessage', { defaultValue: 'Voice message' })}`
+      : conversation.lastMessage) ||
     (conversation.category === 'project'
       ? t('noUpdatesYet', { defaultValue: 'No updates yet' })
       : t('noMessagesYet', { defaultValue: 'No messages yet' }));
 
+  const menuLabel = t('chatMenu', { defaultValue: 'Chat options' });
+
   return (
-    <div
-      className={['wl-conv', isActive ? 'wl-conv--active' : '', unread ? 'wl-conv--unread' : '']
-        .filter(Boolean)
-        .join(' ')}
-      role="button"
-      tabIndex={0}
-      onClick={onClick}
-      onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-    >
-      <ConversationAvatar conversation={conversation} />
-      <div className="wl-conv__body">
-        <div className="wl-conv__top">
-          <span className="wl-conv__name">{conversation.name}</span>
-          <span className="wl-conv__time">
-            {formatTime(
-              conversation.lastMessageTime,
-              t('yesterday', { defaultValue: 'Yesterday' }),
-              i18n.language
-            )}
-          </span>
-        </div>
-        <div className="wl-conv__bottom">
-          <span className="wl-conv__preview">
-            {author && conversation.lastMessage && (
-              <span className="wl-conv__author">{author}:</span>
-            )}
-            <span>{preview}</span>
-          </span>
-          <span className="wl-conv__badges">
-            {showCategoryTag && (
-              <span className="wl-conv__tag">
-                {conversation.category === 'project'
-                  ? t('categoryProject', { defaultValue: 'Project' })
-                  : t('categoryClient', { defaultValue: 'Client' })}
+    <Dropdown menu={{ items: menuItems }} trigger={['contextMenu']}>
+      <div
+        className={['wl-conv', isActive ? 'wl-conv--active' : '', unread ? 'wl-conv--unread' : '']
+          .filter(Boolean)
+          .join(' ')}
+        role="button"
+        tabIndex={0}
+        onClick={onClick}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+      >
+        <ConversationAvatar conversation={conversation} />
+        <div className="wl-conv__body">
+          <div className="wl-conv__top">
+            <span className="wl-conv__name">{conversation.name}</span>
+            <span className="wl-conv__time">
+              {formatTime(
+                conversation.lastMessageTime,
+                t('yesterday', { defaultValue: 'Yesterday' }),
+                i18n.language
+              )}
+            </span>
+          </div>
+          <div className="wl-conv__bottom">
+            <span className="wl-conv__preview">
+              {author && conversation.lastMessage && (
+                <span className="wl-conv__author">{author}:</span>
+              )}
+              <span>{preview}</span>
+            </span>
+            <span className="wl-conv__badges">
+              {showCategoryTag && (
+                <span className="wl-conv__tag">{categoryLabels[conversation.category]}</span>
+              )}
+              {isPinned && <Pin size={14} fill="currentColor" className="wl-conv__pin" />}
+              {unread && <span className="wl-conv__unread">{conversation.unreadCount}</span>}
+              {/* The menu is a React child of the row: its clicks must not open the chat. */}
+              <span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="bottomRight">
+                  <button
+                    type="button"
+                    className="wl-conv__menu"
+                    aria-label={menuLabel}
+                    title={menuLabel}
+                  >
+                    <ChevronDown size={16} />
+                  </button>
+                </Dropdown>
               </span>
-            )}
-            <button
-              type="button"
-              className={`wl-conv__pin${isPinned ? ' wl-conv__pin--pinned' : ''}`}
-              onClick={e => {
-                e.stopPropagation();
-                onTogglePin();
-              }}
-              aria-label={
-                isPinned
-                  ? t('unpinChat', { defaultValue: 'Unpin chat' })
-                  : t('pinChat', { defaultValue: 'Pin chat' })
-              }
-              title={
-                isPinned
-                  ? t('unpinChat', { defaultValue: 'Unpin chat' })
-                  : t('pinChat', { defaultValue: 'Pin chat' })
-              }
-            >
-              {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
-            </button>
-            {unread && <span className="wl-conv__unread">{conversation.unreadCount}</span>}
-          </span>
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </Dropdown>
   );
 };
 

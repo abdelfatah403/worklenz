@@ -1,147 +1,93 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import dayjs from 'dayjs';
 import { formatDate } from '@/utils/dateUtils';
-import { Flex, Spin, Tooltip, Typography } from '@/shared/antd-imports';
-import { CloseOutlined, PushpinFilled } from '@ant-design/icons';
-import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
-import {
-  IPinnedProjectComment,
-  IProjectCommentPinChangedSocketPayload,
-} from '@/types/home/inbox.types';
-import SingleAvatar from '@/components/common/single-avatar/single-avatar';
-import { useSocket } from '@/socket/socketContext';
-import { SocketEvents } from '@/shared/socket-events';
-import { useAppSelector } from '@/hooks/useAppSelector';
-import { themeWiseColor } from '@utils/themeWiseColor';
+import { Spin, Tooltip } from '@/shared/antd-imports';
+import { Pin, PinOff, X } from 'lucide-react';
+import { ChatThreadKind } from '@/api/team-chats/chat-thread-api';
+import { useInboxVars } from '../hooks/useInboxVars';
+import { usePinnedMessages } from '../hooks/usePinnedMessages';
+import { PersonAvatar } from './ConversationListItem';
 
 interface PinnedMessagesPanelProps {
-  projectId: string;
+  /** Project id, or the id of a personal/group chat. */
+  threadId: string;
+  kind: ChatThreadKind;
+  onOpenMessage: (messageId: string) => void;
   onClose: () => void;
 }
 
-const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({ projectId, onClose }) => {
+/** The open chat's pinned messages. Picking one scrolls the thread to it. */
+const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
+  threadId,
+  kind,
+  onOpenMessage,
+  onClose,
+}) => {
   const { t, i18n } = useTranslation('home-inbox');
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const { socket } = useSocket();
-
-  const [pinned, setPinned] = useState<IPinnedProjectComment[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const border = themeWiseColor('#e8e8e8', '#303030', themeMode);
-  const textSec = themeWiseColor('rgba(0,0,0,.45)', 'rgba(255,255,255,.45)', themeMode);
-
-  const fetchPinned = useCallback(async () => {
-    try {
-      const res = await projectCommentsApiService.getPinnedByProjectId(projectId);
-      if (res.done) setPinned(res.body || []);
-    } catch {
-      // keep previous state
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
-  useEffect(() => {
-    setLoading(true);
-    void fetchPinned();
-  }, [fetchPinned]);
-
-  useEffect(() => {
-    if (!socket) return;
-    const onPinChanged = (payload: IProjectCommentPinChangedSocketPayload) => {
-      if (payload?.project_id === projectId) void fetchPinned();
-    };
-    socket.on(SocketEvents.PROJECT_COMMENT_PIN_CHANGED.toString(), onPinChanged);
-    return () => {
-      socket.off(SocketEvents.PROJECT_COMMENT_PIN_CHANGED.toString(), onPinChanged);
-    };
-  }, [socket, projectId, fetchPinned]);
-
-  const unpin = async (commentId: string) => {
-    try {
-      await projectCommentsApiService.setPinned(commentId, projectId, false);
-      setPinned(prev => prev.filter(p => p.id !== commentId));
-    } catch {
-      // socket refetch will reconcile
-    }
-  };
+  const inboxVars = useInboxVars();
+  const { pinned, loading, unpin } = usePinnedMessages(threadId, kind);
+  const unpinLabel = t('unpinMessage', { defaultValue: 'Unpin' });
 
   return (
-    <div
-      style={{
-        borderLeft: `1px solid ${border}`,
-        display: 'flex',
-        flexDirection: 'column',
-        minWidth: 0,
-        height: '100%',
-      }}
-    >
-      <Flex
-        align="center"
-        justify="space-between"
-        style={{ padding: '12px 14px', borderBottom: `1px solid ${border}` }}
-      >
-        <Typography.Text strong style={{ fontSize: 13 }}>
-          <PushpinFilled style={{ marginRight: 6, color: '#1677ff' }} />
-          {t('pinnedMessages', { defaultValue: 'Pinned messages' })}
-        </Typography.Text>
+    <div className="wl-search" style={inboxVars}>
+      <div className="wl-chat__header">
         <button
+          type="button"
+          className="wl-chat__icon-btn"
           onClick={onClose}
-          style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: textSec }}
+          aria-label={t('close', { defaultValue: 'Close' })}
         >
-          <CloseOutlined />
+          <X size={18} />
         </button>
-      </Flex>
+        <div className="wl-chat__name">
+          {t('pinnedMessages', { defaultValue: 'Pinned messages' })}
+        </div>
+      </div>
 
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      <div className="wl-search__results">
         {loading ? (
-          <Flex align="center" justify="center" style={{ padding: 24 }}>
+          <div className="wl-search__note">
             <Spin />
-          </Flex>
+          </div>
         ) : pinned.length === 0 ? (
-          <Flex align="center" justify="center" style={{ padding: 24 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 12, textAlign: 'center' }}>
-              {t('noPinnedMessages', { defaultValue: 'No pinned messages yet' })}
-            </Typography.Text>
-          </Flex>
+          <div className="wl-search__note wl-search__note--empty">
+            <Pin size={40} strokeWidth={1.25} aria-hidden />
+            {t('noPinnedMessages', { defaultValue: 'No pinned messages yet' })}
+          </div>
         ) : (
           pinned.map(item => (
-            <div
-              key={item.id}
-              style={{ padding: '10px 12px', borderBottom: `1px solid ${border}` }}
-            >
-              <Flex align="center" justify="space-between" gap={6}>
-                <Flex align="center" gap={2} style={{ minWidth: 0 }}>
-                  <SingleAvatar name={item.created_by} avatarUrl={item.avatar_url} />
-                  <Typography.Text strong style={{ fontSize: 12 }} ellipsis>
-                    {item.created_by}
-                  </Typography.Text>
-                </Flex>
-                <Tooltip title={t('unpinMessage', { defaultValue: 'Unpin' })}>
-                  <button
-                    onClick={() => unpin(item.id)}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      cursor: 'pointer',
-                      color: textSec,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <CloseOutlined style={{ fontSize: 11 }} />
-                  </button>
-                </Tooltip>
-              </Flex>
-              <div style={{ fontSize: 12, marginTop: 4, wordBreak: 'break-word' }}>
-                {item.content_preview}
-              </div>
-              <div style={{ fontSize: 11, color: textSec, marginTop: 4 }}>
-                {item.created_at ? formatDate(item.created_at, 'MMM D, YYYY h:mm A', i18n.language) : ''}
-                {item.pinned_by_name
-                  ? ` · ${t('pinnedBy', { defaultValue: 'Pinned by' })} ${item.pinned_by_name}`
-                  : ''}
-              </div>
+            <div key={item.id} className="wl-pinned">
+              <button
+                type="button"
+                className="wl-search__result"
+                onClick={() => onOpenMessage(item.id)}
+              >
+                <PersonAvatar name={item.created_by} avatarUrl={item.avatar_url} size={32} />
+                <span className="wl-search__result-body">
+                  <span className="wl-people__name wl-pinned__author">{item.created_by}</span>
+                  <span className="wl-search__text wl-pinned__text">
+                    {item.content_preview || '📎'}
+                  </span>
+                  <span className="wl-pinned__meta">
+                    {item.created_at
+                      ? formatDate(item.created_at, 'MMM D, YYYY h:mm A', i18n.language)
+                      : ''}
+                    {item.pinned_by_name
+                      ? ` · ${t('pinnedBy', { defaultValue: 'Pinned by' })} ${item.pinned_by_name}`
+                      : ''}
+                  </span>
+                </span>
+              </button>
+              <Tooltip title={unpinLabel}>
+                <button
+                  type="button"
+                  className="wl-chat__icon-btn wl-pinned__unpin"
+                  aria-label={unpinLabel}
+                  onClick={() => void unpin(item.id)}
+                >
+                  <PinOff size={16} />
+                </button>
+              </Tooltip>
             </div>
           ))
         )}

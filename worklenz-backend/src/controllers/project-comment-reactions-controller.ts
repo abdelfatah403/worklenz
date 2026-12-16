@@ -30,12 +30,11 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
 
     // Get project members and emit to each
     const membersQuery = `
-      SELECT DISTINCT u.socket_id
+      SELECT DISTINCT tm.user_id
       FROM project_members pm
       INNER JOIN team_members tm ON pm.team_member_id = tm.id
-      INNER JOIN users u ON tm.user_id = u.id
       WHERE pm.project_id = (SELECT project_id FROM project_comments WHERE id = $1)
-      AND u.socket_id IS NOT NULL
+      AND tm.user_id IS NOT NULL
     `;
     const membersResult = await db.query(membersQuery, [comment_id]);
     
@@ -49,7 +48,7 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
 
     // Emit to all project members
     for (const member of membersResult.rows) {
-      IO.emit(SocketEvents.PROJECT_COMMENT_REACTION_ADDED, member.socket_id, eventData);
+      IO.emitToRoom(`user:${member.user_id}`, SocketEvents.PROJECT_COMMENT_REACTION_ADDED, eventData);
     }
 
     return res.status(200).send(new ServerResponse(true, data.reactions));
@@ -70,12 +69,11 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
 
     // Get project members and emit to each
     const membersQuery = `
-      SELECT DISTINCT u.socket_id
+      SELECT DISTINCT tm.user_id
       FROM project_members pm
       INNER JOIN team_members tm ON pm.team_member_id = tm.id
-      INNER JOIN users u ON tm.user_id = u.id
       WHERE pm.project_id = (SELECT project_id FROM project_comments WHERE id = $1)
-      AND u.socket_id IS NOT NULL
+      AND tm.user_id IS NOT NULL
     `;
     const membersResult = await db.query(membersQuery, [comment_id]);
     
@@ -88,7 +86,7 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
 
     // Emit to all project members
     for (const member of membersResult.rows) {
-      IO.emit(SocketEvents.PROJECT_COMMENT_REACTION_REMOVED, member.socket_id, eventData);
+      IO.emitToRoom(`user:${member.user_id}`, SocketEvents.PROJECT_COMMENT_REACTION_REMOVED, eventData);
     }
 
     return res.status(200).send(new ServerResponse(true, data.reactions));
@@ -129,12 +127,11 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
 
       // Get project members and emit to each
       const membersQuery = `
-        SELECT DISTINCT u.socket_id
+        SELECT DISTINCT tm.user_id
         FROM project_members pm
         INNER JOIN team_members tm ON pm.team_member_id = tm.id
-        INNER JOIN users u ON tm.user_id = u.id
         WHERE pm.project_id = (SELECT project_id FROM project_comments WHERE id = $1)
-        AND u.socket_id IS NOT NULL
+        AND tm.user_id IS NOT NULL
       `;
       const membersResult = await db.query(membersQuery, [comment_id]);
       
@@ -148,7 +145,7 @@ export default class ProjectCommentReactionsController extends WorklenzControlle
 
       // Emit to all project members
       for (const member of membersResult.rows) {
-        IO.emit(SocketEvents.PROJECT_COMMENT_EDITED, member.socket_id, eventData);
+        IO.emitToRoom(`user:${member.user_id}`, SocketEvents.PROJECT_COMMENT_EDITED, eventData);
       }
 
       return res.status(200).send(new ServerResponse(true, data.result));

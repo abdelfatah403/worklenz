@@ -81,6 +81,12 @@ const resolveNotificationUrl = (notification: IWorklenzNotification): string | n
 };
 
 
+/** Private chat alerts are not stored in the bell, and the inbox itself already shows the message. */
+const INBOX_PATH = '/worklenz/home/inbox';
+const isTeamChatAlert = (url?: string | null) => !!url?.includes(`${INBOX_PATH}?chat=`);
+const isShownInOpenInbox = (url?: string | null) =>
+  isTeamChatAlert(url) && window.location.pathname.startsWith(INBOX_PATH);
+
 const HTML_TAG_REGEXP = /<[^>]*>/g;
 
 type NotificationTypeFilter = 'all' | 'mention' | 'comment' | 'task' | 'project' | 'client';
@@ -205,6 +211,7 @@ const NotificationDrawer = () => {
   const showForegroundAlert = (notification: IWorklenzNotification, alertKey: string) => {
     if (notificationsSettingsRef.current.popup_notifications_enabled === false) return;
     if (document.visibilityState !== 'visible') return;
+    if (isShownInOpenInbox(notification.url)) return;
     if (!isFirstAlertFor(alertKey)) return;
 
     showNotification(notification);
@@ -220,9 +227,11 @@ const NotificationDrawer = () => {
   };
 
   const handleNotificationsUpdate = async (notification: IWorklenzNotification) => {
-    dispatch(fetchNotifications(notificationType));
-    dispatch(fetchInvitations());
-    dispatch(fetchUnreadCount()); // Fetch updated unread count
+    if (!isTeamChatAlert(notification.url)) {
+      dispatch(fetchNotifications(notificationType));
+      dispatch(fetchInvitations());
+      dispatch(fetchUnreadCount()); // Fetch updated unread count
+    }
 
     if (isPushEnabled()) {
       const title = notification.team ? `${decodeHtmlEntities(notification.team)} | Worklenz` : 'Worklenz';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Popover, theme } from 'antd';
-import { SmileOutlined } from '@ant-design/icons';
+import { Smile } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './chat-emoji-picker.css';
 
@@ -198,7 +198,7 @@ const ChatEmojiPicker = ({ onSelect, disabled }: ChatEmojiPickerProps) => {
         aria-expanded={open}
         style={{ flexShrink: 0 }}
       >
-        <SmileOutlined style={{ fontSize: 18 }} />
+        <Smile size={20} />
       </button>
     </Popover>
   );

@@ -11,7 +11,7 @@ import {
   Select,
   Spin,
 } from '@/shared/antd-imports';
-import { MessageOutlined, UserOutlined } from '@ant-design/icons';
+import { ChevronDown, MessageCircle, User, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   useCreateOrganizationChatMutation,
@@ -108,9 +108,10 @@ const NewChatModal: React.FC<NewChatModalProps> = ({
 
   return (
     <Modal
+      closeIcon={<X size={18} style={{ display: 'block' }} />}
       title={
         <Space>
-          <MessageOutlined style={{ fontSize: '18px', color: '#1890ff' }} />
+          <MessageCircle size={20} style={{ color: '#1890ff' }} />
           <Typography.Text strong style={{ fontSize: '16px' }}>
             {t('newChat') || 'New Chat'}
           </Typography.Text>
@@ -155,6 +156,7 @@ const NewChatModal: React.FC<NewChatModalProps> = ({
             rules={[{ required: true, message: t('clientRequired') || 'Please select a client' }]}
           >
             <Select
+              suffixIcon={<ChevronDown size={16} />}
               placeholder={t('selectClientPlaceholder') || 'Select a client...'}
               size="large"
               showSearch
@@ -169,7 +171,7 @@ const NewChatModal: React.FC<NewChatModalProps> = ({
                 value: client.id,
                 label: (
                   <Space>
-                    <UserOutlined />
+                    <User size={16} />
                     <span>{decodeHtmlEntities(client.name)}</span>
                     {client.company_name && (
                       <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
@@ -255,7 +257,7 @@ const NewChatModal: React.FC<NewChatModalProps> = ({
               type="primary"
               htmlType="submit"
               loading={isSubmitting}
-              icon={<MessageOutlined />}
+              icon={<MessageCircle size={16} />}
               size="large"
               style={{
                 minWidth: '140px',

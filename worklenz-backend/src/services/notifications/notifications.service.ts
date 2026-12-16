@@ -201,7 +201,7 @@ export class NotificationsService {
 
     const team = receiver.team ? sanitizePlainText(receiver.team) : "";
     const body = htmlToPlainText(receiver.message).slice(0, 300);
-    const tagSource = receiver.task_id || receiver.project_id || "";
+    const tagSource = receiver.tag || receiver.task_id || receiver.project_id || "";
     const tag = receiver.notification_type_key
       ? [receiver.notification_type_key, tagSource].filter(Boolean).join(":")
       : undefined;

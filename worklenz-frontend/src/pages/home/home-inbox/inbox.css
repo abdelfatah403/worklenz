@@ -57,17 +57,19 @@
   padding: 8px 12px 6px;
 }
 
+/* Embla carousel: the outer element is its viewport, the track moves inside it */
 .wl-inbox__filters {
-  display: flex;
   flex-shrink: 0;
-  gap: 6px;
-  padding: 2px 12px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  margin: 0 12px;
+  padding: 2px 0 8px;
+  overflow: hidden;
 }
 
-.wl-inbox__filters::-webkit-scrollbar {
-  display: none;
+.wl-inbox__filters-track {
+  display: flex;
+  gap: 6px;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
 
 .wl-inbox__chip {
@@ -122,19 +124,90 @@
   overflow-y: auto;
 }
 
+/* Opens the archived chats */
+.wl-inbox__archived {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px 0 30px;
+  border: none;
+  background: transparent;
+  color: var(--inbox-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-inbox__archived:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-inbox__archived > span:first-of-type {
+  flex: 1;
+}
+
+.wl-inbox__header.wl-inbox__header--archived {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
 .wl-inbox__empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 32px 24px;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 320px;
+  padding: 24px 32px 15%;
   text-align: center;
 }
 
-.wl-inbox__skeleton {
-  display: flex;
-  gap: 12px;
-  padding: 12px 14px;
+/* Below the 48px row that opens the archive */
+.wl-inbox__archived + .wl-inbox__empty {
+  height: calc(100% - 48px);
+}
+
+.wl-inbox__empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--inbox-accent-bg);
+  color: var(--inbox-accent);
+}
+
+.wl-inbox__empty-icon svg {
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.5;
+}
+
+.wl-inbox__empty h3 {
+  margin: 0;
+  color: var(--inbox-text);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.wl-inbox__empty p {
+  max-width: 270px;
+  margin: 0;
+  color: var(--inbox-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.wl-inbox__empty .ant-btn {
+  margin-top: 14px;
 }
 
 /* Conversation row */
@@ -170,6 +243,13 @@
   font-weight: 600;
 }
 
+.wl-conv__avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .wl-conv__body {
   flex: 1;
   min-width: 0;
@@ -189,7 +269,9 @@
   gap: 8px;
 }
 
+/* As tall as its tallest badge, so a badge or the menu arrow never changes the row's height */
 .wl-conv__bottom {
+  height: 20px;
   margin-top: 3px;
 }
 
@@ -232,6 +314,10 @@
   opacity: 0.85;
 }
 
+.wl-conv__badges > span:last-child {
+  display: inline-flex;
+}
+
 .wl-conv__badges {
   display: flex;
   align-items: center;
@@ -265,24 +351,83 @@
 }
 
 .wl-conv__pin {
-  padding: 0;
-  border: none;
-  background: transparent;
   color: var(--inbox-text-secondary);
   font-size: 13px;
-  line-height: 1;
+}
+
+/* Takes no room until the row is hovered; always there where nothing can hover */
+.wl-conv__menu {
+  position: relative;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--inbox-text-secondary);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease;
 }
 
-.wl-conv:hover .wl-conv__pin,
-.wl-conv__pin--pinned {
-  opacity: 1;
+/* Easier to hit than it looks */
+.wl-conv__menu::after {
+  position: absolute;
+  inset: -8px;
+  content: "";
 }
 
-.wl-conv__pin--pinned {
-  color: var(--inbox-accent);
+.wl-conv__menu:hover {
+  color: var(--inbox-text);
+}
+
+.wl-conv:hover .wl-conv__menu,
+.wl-conv:focus-within .wl-conv__menu,
+.wl-conv__menu.ant-dropdown-open {
+  display: inline-flex;
+}
+
+@media (hover: none) {
+  .wl-conv__menu {
+    display: inline-flex;
+  }
+}
+
+/* Row shown while the chats load */
+.wl-conv--skeleton {
+  pointer-events: none;
+}
+
+.wl-conv--skeleton .wl-conv__name,
+.wl-conv--skeleton .wl-conv__preview {
+  flex: 1;
+}
+
+.wl-conv--skeleton i {
+  display: inline-block;
+  height: 11px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+.wl-conv--skeleton i,
+.wl-conv--skeleton .wl-conv__avatar {
+  background: var(--inbox-active);
+  animation: wl-conv-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes wl-conv-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-conv--skeleton i,
+  .wl-conv--skeleton .wl-conv__avatar {
+    animation: none;
+  }
 }
 
 /* Thread pane */
@@ -320,7 +465,25 @@
   white-space: nowrap;
 }
 
+/* A group's avatar and name open its info */
+.wl-chat__header-btn {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .wl-chat__subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--inbox-text-secondary);
   font-size: 12px;
 }
@@ -347,6 +510,81 @@
   color: var(--inbox-accent);
 }
 
+/* Pinned messages, between the header and the thread */
+.wl-pinbar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--inbox-border);
+  background: var(--inbox-panel);
+}
+
+.wl-pinbar__message {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  border: none;
+  background: transparent;
+  color: var(--inbox-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-pinbar__message:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-pinbar__message > svg {
+  flex-shrink: 0;
+}
+
+/* Last pinned at the bottom, like the thread */
+.wl-pinbar__marks {
+  display: flex;
+  flex-direction: column-reverse;
+  flex-shrink: 0;
+  gap: 2px;
+  width: 3px;
+  height: 30px;
+}
+
+.wl-pinbar__marks > span {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--inbox-active);
+}
+
+.wl-pinbar__marks > .wl-pinbar__mark--active {
+  background: var(--inbox-accent);
+}
+
+.wl-pinbar__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--inbox-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-pinbar__text strong {
+  font-weight: 600;
+}
+
+.wl-pinbar__count {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .wl-chat__thread {
   display: flex;
   flex-direction: column;
@@ -354,17 +592,520 @@
   min-height: 0;
 }
 
-.wl-chat__empty {
+/* Nothing open yet: a greeting and the ways to start, on the thread's wallpaper */
+.wl-welcome {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.wl-welcome__content {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 680px;
+  margin: auto;
+  text-align: center;
+}
+
+/* A little conversation, drawn with the thread's own bubbles */
+.wl-welcome__art {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 260px;
+  margin-bottom: 16px;
+}
+
+.wl-welcome__bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 12px 14px;
+  border-radius: 4px 16px 16px;
+  background: var(--chat-bubble-theirs);
+  box-shadow: 0 4px 14px rgba(17, 27, 33, 0.08);
+}
+
+.wl-welcome__bubble--mine {
+  align-self: flex-end;
+  border-radius: 16px 4px 16px 16px;
+  background: var(--chat-accent);
+}
+
+.wl-welcome__bubble i {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--chat-text-secondary);
+  opacity: 0.28;
+}
+
+.wl-welcome__bubble--mine i {
+  background: #fff;
+  opacity: 0.75;
+}
+
+.wl-welcome__bubble--emoji {
+  padding: 8px 12px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.wl-welcome__text {
+  max-width: 100%;
+  margin-bottom: 4px;
+  padding: 12px 40px 24px;
+  /* Fades the wallpaper's pattern out behind the text */
+  background: radial-gradient(closest-side, var(--chat-wallpaper) 60%, transparent);
+}
+
+.wl-welcome h2 {
+  margin: 0;
+  color: var(--chat-text);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.wl-welcome__text p {
+  margin: 8px 0 0;
+  color: var(--chat-text-secondary);
+  font-size: 15px;
+}
+
+.wl-welcome__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.wl-welcome__actions button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--chat-bubble-theirs);
+  box-shadow: 0 1px 2px rgba(17, 27, 33, 0.08);
+  color: var(--chat-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.wl-welcome__actions button:hover {
+  border-color: var(--chat-accent);
+  box-shadow: 0 4px 14px rgba(17, 27, 33, 0.1);
+}
+
+.wl-welcome__actions svg {
+  margin-bottom: 8px;
+  color: var(--chat-accent);
+}
+
+.wl-welcome__actions strong {
+  color: var(--chat-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Search and pinned messages in a chat: a third column on desktop, a full-screen drawer on phones */
+.wl-search {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 340px;
+  height: 100%;
+  min-height: 0;
+  border-left: 1px solid var(--inbox-border);
+  background: var(--inbox-panel);
+}
+
+.ant-drawer .wl-search {
+  width: 100%;
+  border-left: none;
+}
+
+.wl-search__input {
+  padding: 10px 12px;
+}
+
+.wl-search__results {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wl-search__note {
+  padding: 24px;
+  color: var(--inbox-text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.wl-search__result {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid var(--inbox-border);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-search__result:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-search__result-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wl-search__result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wl-search__text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--inbox-text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.wl-search__text mark {
+  padding: 0;
+  background: transparent;
+  color: var(--inbox-accent);
+  font-weight: 600;
+}
+
+.wl-search__note--empty {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 32px;
-  border-bottom: 6px solid var(--inbox-accent);
+  gap: 12px;
+  height: 100%;
+}
+
+.wl-search__note--empty svg {
+  opacity: 0.45;
+}
+
+.wl-pinned {
+  position: relative;
+}
+
+/* Room for the unpin button */
+.wl-pinned__author {
+  display: block;
+  padding-inline-end: 32px;
+}
+
+.wl-pinned__text {
+  margin-top: 2px;
+  color: var(--inbox-text);
+}
+
+.wl-pinned__meta {
+  display: block;
+  margin-top: 4px;
+  color: var(--inbox-text-secondary);
+  font-size: 12px;
+}
+
+.wl-pinned__unpin {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 8px;
+}
+
+/* People: new chat, new group, group members */
+.wl-people {
+  max-height: min(360px, 50vh);
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.wl-people__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-people__row:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-people__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wl-people__name,
+.wl-people__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-people__name {
+  color: var(--inbox-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.wl-people__detail {
+  color: var(--inbox-text-secondary);
+  font-size: 12px;
+}
+
+.wl-people__action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--inbox-accent);
+  color: #fff;
+  font-size: 17px;
+}
+
+/* Group info drawer: cards on the page background */
+.wl-group {
+  min-height: 100%;
+  padding-bottom: 12px;
   background: var(--inbox-bg);
-  text-align: center;
+}
+
+.wl-group > .wl-chat__header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--inbox-panel);
+}
+
+.wl-group__card {
+  margin: 12px 12px 0;
+  padding: 8px;
+  border: 1px solid var(--inbox-border);
+  border-radius: 12px;
+  background: var(--inbox-panel);
+}
+
+.wl-group__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 16px;
+}
+
+.wl-group-image {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.wl-group-image__btn {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wl-group-image__badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--inbox-panel);
+  border-radius: 50%;
+  background: var(--inbox-accent);
+  color: #fff;
+  font-size: 13px;
+}
+
+.wl-group-image__badge .ant-spin-dot-item {
+  background-color: #fff;
+}
+
+.wl-group__name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 32px;
+  color: var(--inbox-text);
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wl-group__hero > .wl-group-image {
+  margin-bottom: 14px;
+}
+
+.wl-group__created {
+  margin-top: 2px;
+  color: var(--inbox-text-secondary);
+  font-size: 13px;
+}
+
+.wl-group__actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+}
+
+.wl-group__actions button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 4px;
+  border: 1px solid var(--inbox-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--inbox-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.wl-group__actions button:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-group__actions svg {
+  color: var(--inbox-accent);
+}
+
+.wl-group__section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 8px;
+  color: var(--inbox-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wl-group__count {
+  color: var(--inbox-text-secondary);
+  font-weight: 400;
+}
+
+.wl-group__member {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.wl-group__member:hover {
+  background: var(--inbox-hover);
+}
+
+.wl-group__member--inactive .wl-conv__avatar,
+.wl-group__member--inactive .wl-people__body {
+  opacity: 0.55;
+}
+
+.wl-group__role {
+  flex-shrink: 0;
+  max-width: 45%;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--inbox-accent-bg);
+  color: var(--inbox-accent);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-group__danger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--inbox-danger);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-group__danger:hover {
+  background: var(--inbox-danger-bg);
+}
+
+.wl-group__add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.wl-group__add .wl-people {
+  max-height: calc(100dvh - 190px);
 }
 
 /* Phones: one pane at a time (HomeInboxView), tighter spacing */
@@ -379,7 +1120,8 @@
   }
 
   .wl-inbox__filters {
-    padding: 4px 10px 8px;
+    margin: 0 10px;
+    padding: 4px 0 8px;
   }
 
   .wl-conv {

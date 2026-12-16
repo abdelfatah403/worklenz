@@ -4,30 +4,42 @@ import {
   IProjectUpdateComment,
   IProjectCommentReplyPreview,
 } from '@/types/project/project.types';
-import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
+import {
+  CHAT_PAGE_SIZE,
+  ChatThreadKind,
+  ChatThreadRef,
+  getChatThreadApi,
+} from '@/api/team-chats/chat-thread-api';
+import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
 import { IProjectCommentsCreateRequest } from '@/types/project/projectComments.types';
 import { IProjectCommentPinChangedSocketPayload } from '@/types/home/inbox.types';
 
 interface UpdatesState {
+  /** The project or chat the list belongs to: late answers for another one are dropped. */
+  threadId: string | null;
   updatesList: IProjectUpdateCommentViewModel[];
   loading: boolean;
   error: string | null;
   count: number;
+  /** Personal/group chats load in pages: true while there are older messages to fetch. */
+  hasMore: boolean;
 }
 
 const initialState: UpdatesState = {
+  threadId: null,
   updatesList: [],
   loading: false,
   error: null,
   count: 0,
+  hasMore: false,
 };
 
 // Async Thunks
 export const getProjectComments = createAsyncThunk(
   'updates/getProjectComments',
-  async (projectId: string, { rejectWithValue }) => {
+  async ({ id, kind }: ChatThreadRef, { rejectWithValue }) => {
     try {
-      const response = await projectCommentsApiService.getByProjectId(projectId);
+      const response = await getChatThreadApi(kind).getByProjectId(id);
       if (response.done) {
         return response.body;
       }
@@ -38,17 +50,43 @@ export const getProjectComments = createAsyncThunk(
   }
 );
 
+/**
+ * The page of chat messages before the oldest one loaded, or everything back to `untilId`.
+ * Resolves to [] when there are no more.
+ */
+export const loadOlderChatMessages = createAsyncThunk(
+  'updates/loadOlderChatMessages',
+  async (
+    { chatId, untilId }: { chatId: string; untilId?: string },
+    { getState, rejectWithValue }
+  ) => {
+    const { updatesList, threadId, hasMore } = (getState() as { updatesReducer: UpdatesState })
+      .updatesReducer;
+    const oldestId = updatesList[0]?.id;
+    if (threadId !== chatId || !hasMore || !oldestId) return [];
+    try {
+      const response = await teamChatsApiService.getByProjectId(chatId, false, oldestId, untilId);
+      return response.done ? response.body || [] : rejectWithValue(response.message);
+    } catch (error: any) {
+      return rejectWithValue(error.message || 'Failed to fetch messages');
+    }
+  }
+);
+
 export const createProjectComment = createAsyncThunk(
   'updates/createProjectComment',
   async (
-    data: IProjectCommentsCreateRequest & { reply_to_preview?: IProjectCommentReplyPreview },
+    data: IProjectCommentsCreateRequest & {
+      kind: ChatThreadKind;
+      reply_to_preview?: IProjectCommentReplyPreview;
+    },
     { rejectWithValue, getState }
   ) => {
     try {
       // reply_to_preview is client-only (parent snippet for the optimistic
       // render); the API only needs reply_to_id.
-      const { reply_to_preview, ...payload } = data;
-      const response = await projectCommentsApiService.createProjectComment(payload);
+      const { reply_to_preview, kind, ...payload } = data;
+      const response = await getChatThreadApi(kind).createProjectComment(payload);
       if (response.done) {
         // The API returns { comment: { ... } } in response.body
         const commentData = (response.body as any).comment;
@@ -91,11 +129,11 @@ export const createProjectComment = createAsyncThunk(
 
 export const deleteProjectComment = createAsyncThunk(
   'updates/deleteProjectComment',
-  async (commentId: string, { rejectWithValue }) => {
+  async ({ id, kind }: ChatThreadRef, { rejectWithValue }) => {
     try {
-      const response = await projectCommentsApiService.deleteComment(commentId);
+      const response = await getChatThreadApi(kind).deleteComment(id);
       if (response.done) {
-        return commentId;
+        return id;
       }
       return rejectWithValue(response.message);
     } catch (error: any) {
@@ -118,6 +156,7 @@ const updatesSlice = createSlice({
     clearUpdates: state => {
       state.updatesList = [];
       state.count = 0;
+      state.hasMore = false;
     },
     addReactionToComment: (
       state,
@@ -132,6 +171,7 @@ const updatesSlice = createSlice({
       const comment = state.updatesList.find(c => c.id === action.payload.comment_id);
       if (comment) {
         comment.content = action.payload.content;
+        if (action.payload.mentions) comment.mentions = action.payload.mentions;
         comment.edited = action.payload.edited;
         comment.edit_count = action.payload.edit_count;
         comment.last_edited_at = action.payload.last_edited_at;
@@ -172,18 +212,38 @@ const updatesSlice = createSlice({
   },
   extraReducers: builder => {
     // Get Comments
-    builder.addCase(getProjectComments.pending, state => {
+    builder.addCase(getProjectComments.pending, (state, action) => {
+      // Never show one conversation's messages under another one's name.
+      if (state.threadId !== action.meta.arg.id) {
+        state.threadId = action.meta.arg.id;
+        state.updatesList = [];
+        state.count = 0;
+        state.hasMore = false;
+      }
       state.loading = true;
       state.error = null;
     });
     builder.addCase(getProjectComments.fulfilled, (state, action) => {
+      const { id, kind } = action.meta.arg;
+      if (state.threadId !== id) return;
       state.loading = false;
       state.updatesList = action.payload || [];
       state.count = action.payload?.length || 0;
+      state.hasMore = kind === 'chat' && state.count >= CHAT_PAGE_SIZE;
     });
     builder.addCase(getProjectComments.rejected, (state, action) => {
+      if (state.threadId !== action.meta.arg.id) return;
       state.loading = false;
       state.error = action.payload as string;
+    });
+
+    builder.addCase(loadOlderChatMessages.fulfilled, (state, action) => {
+      const { chatId, untilId } = action.meta.arg;
+      if (state.threadId !== chatId) return;
+      const known = new Set(state.updatesList.map(c => c.id));
+      state.updatesList.unshift(...action.payload.filter(c => !known.has(c.id)));
+      // A jump says nothing about what is older still, unless its target wasn't there.
+      if (!untilId) state.hasMore = action.payload.length >= CHAT_PAGE_SIZE;
     });
 
     // Create Comment
@@ -196,6 +256,7 @@ const updatesSlice = createSlice({
       // Safest is to let socket handle it OR check duplicates.
       // But typically we want immediate feedback.
       // Let's add it if not present.
+      if (state.threadId !== action.meta.arg.project_id) return;
       if (action.payload && !state.updatesList.some(c => c.id === action.payload.id)) {
         state.updatesList.push(action.payload);
         state.count += 1;

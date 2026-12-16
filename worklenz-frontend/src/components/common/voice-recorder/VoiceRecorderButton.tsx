@@ -1,12 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AudioOutlined,
-  DeleteOutlined,
-  PauseOutlined,
-  SendOutlined,
-  CheckOutlined,
-} from '@ant-design/icons';
+import { Check, Mic, Pause, SendHorizontal, Trash2 } from 'lucide-react';
 
 import { Tooltip, message } from '@/shared/antd-imports';
 import {
@@ -121,7 +115,7 @@ export const VoiceRecorderButton: React.FC<VoiceRecorderButtonProps> = ({
             aria-label={discardLabel}
             onClick={cancel}
           >
-            <DeleteOutlined />
+            <Trash2 size={18} />
           </button>
         </Tooltip>
         {paused && previewUrl ? (
@@ -161,7 +155,7 @@ export const VoiceRecorderButton: React.FC<VoiceRecorderButtonProps> = ({
             aria-label={pauseLabel}
             onClick={paused ? resume : pause}
           >
-            {paused ? <AudioOutlined /> : <PauseOutlined />}
+            {paused ? <Mic size={18} /> : <Pause size={18} fill="currentColor" />}
           </button>
         </Tooltip>
         <Tooltip title={doneLabel}>
@@ -171,7 +165,7 @@ export const VoiceRecorderButton: React.FC<VoiceRecorderButtonProps> = ({
             aria-label={doneLabel}
             onClick={finish}
           >
-            {onSend ? <SendOutlined /> : <CheckOutlined />}
+            {onSend ? <SendHorizontal size={18} /> : <Check size={18} />}
           </button>
         </Tooltip>
       </div>
@@ -189,7 +183,7 @@ export const VoiceRecorderButton: React.FC<VoiceRecorderButtonProps> = ({
         aria-label={recordLabel}
         style={{ flexShrink: 0 }}
       >
-        <AudioOutlined style={{ fontSize: 18 }} />
+        <Mic size={20} />
       </button>
     </Tooltip>
   );

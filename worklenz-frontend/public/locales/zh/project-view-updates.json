@@ -73,5 +73,7 @@
     "smileys": "笑脸",
     "gestures": "手势",
     "objects": "物品"
-  }
+  },
+  "chatEmptyState": "打个招呼吧 👋",
+  "noMessagesTitle": "暂无消息"
 }

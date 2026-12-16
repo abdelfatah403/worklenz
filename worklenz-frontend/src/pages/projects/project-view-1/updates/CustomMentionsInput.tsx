@@ -294,6 +294,95 @@ const CustomMentionsInput = ({
     return false;
   };
 
+  const isBlankText = (node: Node | null): node is Text =>
+    node?.nodeType === Node.TEXT_NODE && !(node.textContent || '').replace(/\u200B/g, '');
+
+  /** The mention the caret is inside or right after, ignoring empty text nodes in between. */
+  const getMentionBeforeCaret = (): HTMLElement | null => {
+    const range = getSafeRange();
+    const editable = editableRef.current;
+    if (!range?.collapsed || !editable?.contains(range.startContainer)) return null;
+
+    const { startContainer, startOffset } = range;
+    const isText = startContainer.nodeType === Node.TEXT_NODE;
+    const host = isText ? startContainer.parentElement : (startContainer as Element);
+    const around = host?.closest<HTMLElement>('[data-mention="true"]');
+    if (around) return around;
+
+    if (isText && (startContainer.textContent || '').slice(0, startOffset).replace(/\u200B/g, '')) {
+      return null;
+    }
+    let node = isText ? startContainer.previousSibling : startContainer.childNodes[startOffset - 1];
+    while (isBlankText(node)) node = node.previousSibling;
+    return node instanceof HTMLElement && node.getAttribute('data-mention') === 'true'
+      ? node
+      : null;
+  };
+
+  const removeMention = (mention: HTMLElement) => {
+    const editable = editableRef.current;
+    const selection = window.getSelection();
+    if (!editable || !selection) return;
+
+    // "hi @Sara bye" must not become "hi  bye".
+    const before = mention.previousSibling;
+    const after = mention.nextSibling;
+    const isAfterSpace =
+      before?.nodeType !== Node.TEXT_NODE || /(^|\s)$/.test(before.textContent || '');
+    if (after?.nodeType === Node.TEXT_NODE && isAfterSpace) {
+      after.textContent = (after.textContent || '').replace(/^\s/, '');
+    }
+
+    const caret = document.createRange();
+    caret.setStartBefore(mention);
+    caret.collapse(true);
+    mention.remove();
+
+    const plainText = extractPlainText(editable.innerHTML);
+    if (!plainText) {
+      editable.innerHTML = ''; // shows the placeholder again
+      caret.setStart(editable, 0);
+      caret.collapse(true);
+    }
+    safelyAddRange(selection, caret);
+    setIsDropdownOpen(false);
+    onChange(plainText);
+  };
+
+  /** True when the last edit deleted just the space that follows `mention`. */
+  const wasSpaceAfterDeleted = (mention: HTMLElement, plainText: string) => {
+    if ((value || '').length - plainText.length !== 1) return false;
+    const range = document.createRange();
+    range.setStart(editableRef.current!, 0);
+    range.setEndAfter(mention);
+    const holder = document.createElement('div');
+    holder.appendChild(range.cloneContents());
+    return /\s/.test(value.charAt(extractPlainText(holder.innerHTML).length));
+  };
+
+  // Phone keyboards send no usable keydown for Backspace, and Android can't delete past a
+  // non-editable mention by itself, so this listens to the edit instead of the key.
+  const handleBeforeInputRef = useRef<(e: InputEvent) => void>(() => {});
+  handleBeforeInputRef.current = (e: InputEvent) => {
+    if (e.inputType !== 'deleteContentBackward' && e.inputType !== 'deleteWordBackward') return;
+    const mention = getMentionBeforeCaret();
+    if (!mention) return;
+    if (e.cancelable) {
+      e.preventDefault();
+      removeMention(mention);
+      return;
+    }
+    setTimeout(() => {
+      if (mention.isConnected && getMentionBeforeCaret() === mention) removeMention(mention);
+    }, 0);
+  };
+  useEffect(() => {
+    const editable = editableRef.current;
+    const listener = (e: InputEvent) => handleBeforeInputRef.current(e);
+    editable?.addEventListener('beforeinput', listener);
+    return () => editable?.removeEventListener('beforeinput', listener);
+  }, []);
+
   const moveCursorAfterMentionWithSpace = () => {
     const selection = window.getSelection();
     if (!selection || !editableRef.current) return;
@@ -331,6 +420,16 @@ const CustomMentionsInput = ({
   };
 
   const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
+    // The space after a mention comes with it, so one Backspace removes both.
+    const inputType = (e.nativeEvent as InputEvent).inputType || '';
+    if (inputType.startsWith('delete') && inputType !== 'deleteContentForward') {
+      const mention = getMentionBeforeCaret();
+      if (mention && wasSpaceAfterDeleted(mention, extractPlainText(e.currentTarget.innerHTML))) {
+        removeMention(mention);
+        return;
+      }
+    }
+
     if (isComposingRef.current || isUpdatingRef.current || lineBreakJustInsertedRef.current) return;
 
     const currentHTML = e.currentTarget.innerHTML;
@@ -490,37 +589,14 @@ const CustomMentionsInput = ({
       return;
     }
 
-    if (e.key === 'Backspace' || e.key === 'Delete') {
+    if (e.key === 'Delete') {
       const selection = window.getSelection();
       if (!selection || selection.rangeCount === 0) return;
 
       const range = getSafeRange();
       if (!range) return;
 
-      if (e.key === 'Backspace' && range.collapsed) {
-        const previousNode = range.startContainer.childNodes[range.startOffset - 1];
-        if (
-          previousNode?.nodeType === Node.ELEMENT_NODE &&
-          (previousNode as Element).getAttribute('data-mention') === 'true'
-        ) {
-          e.preventDefault();
-          previousNode.remove();
-
-          const nextNode = previousNode.nextSibling;
-          if (nextNode?.nodeType === Node.TEXT_NODE && nextNode.textContent?.startsWith(' ')) {
-            if (nextNode.textContent.length === 1) {
-              nextNode.remove();
-            } else {
-              nextNode.textContent = nextNode.textContent.substring(1);
-            }
-          }
-
-          setTimeout(dispatchInputEvent, 0);
-          return;
-        }
-      }
-
-      if (e.key === 'Delete' && range.collapsed) {
+      if (range.collapsed) {
         const nextNode = range.startContainer.childNodes[range.startOffset];
         if (
           nextNode?.nodeType === Node.ELEMENT_NODE &&
