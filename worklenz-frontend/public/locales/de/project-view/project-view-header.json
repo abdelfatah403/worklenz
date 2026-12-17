@@ -36,6 +36,6 @@
   "softwareProjectTooltip": "Softwareprojekt – Probleme, Rückstand und Sprints",
   "softwareProjectTag": "Software",
   "settingsDisabledForGuest": "Die Projekteinstellungen sind für Gastbenutzer nicht zugänglich",
-  "openWhatsappGroup": "WhatsApp-Gruppe öffnen",
-  "openInteractiveTour": "Interaktive Tour öffnen"
+  "interactiveTourButton": "Interaktive Tour",
+  "whatsappGroupButton": "WhatsApp-Gruppe des Kunden"
 }

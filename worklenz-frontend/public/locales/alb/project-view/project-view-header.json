@@ -36,6 +36,6 @@
   "softwareProjectTooltip": "Projekt softuerësh - probleme, prapambetje dhe sprinte",
   "softwareProjectTag": "Softuer",
   "settingsDisabledForGuest": "Cilësimet e projektit nuk janë të aksesueshme për përdoruesit e ftuar",
-  "openWhatsappGroup": "Hap grupin WhatsApp",
-  "openInteractiveTour": "Hap turin interaktiv"
+  "interactiveTourButton": "Turi interaktiv",
+  "whatsappGroupButton": "Grupi WhatsApp i klientit"
 }

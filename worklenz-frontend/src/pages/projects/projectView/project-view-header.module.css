@@ -270,22 +270,8 @@
   }
 }
 
-/* Project links (WhatsApp group, interactive tour) next to the project attributes */
-.projectLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border-radius: 6px;
-  color: inherit;
-  transition: color 150ms ease;
-}
-
-.projectLink:hover {
-  color: var(--ant-color-primary, #1890ff);
-}
-
-.projectLink:focus-visible {
-  outline: 2px solid var(--ant-color-primary, #1890ff);
-  outline-offset: 1px;
+/* Project link buttons (interactive tour, WhatsApp group) next to the project title */
+.projectLinks {
+  margin-inline-start: 12px;
+  flex-shrink: 0;
 }
