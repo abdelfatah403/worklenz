@@ -3,6 +3,98 @@
 ## 🎯 Project Overview
 Worklenz is a full-stack project management application with React frontend, Node.js/Express backend, and PostgreSQL database. This document provides cursor rules for AI assistants working on this codebase.
 
+## 🧭 How We Work Here (read first)
+
+These rules come from the team and override anything general further down when they disagree.
+
+### Working with the user
+- **Mockup first, then build.** For any new design, draw it as a static HTML page, render it (light, dark and phone) and show the pictures. Build only after "Build it".
+- **Don't test by clicking through the app in a browser** unless asked. Check with type check, lint, tests and the locale scripts, then give a short "what to check" list. The user tests in their own app.
+- **Don't "fix" things that look designed on purpose.** Ask first.
+- **Explain in plain words.** Short answers, no jargon. Say what is not done or not verified.
+
+### Git
+- **Never commit or push until the user says so.** Finish the work, leave it uncommitted, offer the commit.
+- **Commit messages are one short lowercase line** (e.g. `redesigned my tasks page`), no body, no `Co-Authored-By` or any other footer.
+- **Never commit demo or test images** or other binary test files. Throwaway files (render harnesses, probes) live outside the repo or are deleted before committing.
+- **The folder may be shared with other sessions:** commit only files you changed; never stash, reset or switch branches.
+- **Keep each file's line endings** (the repo mixes CRLF and LF).
+- **Test in Docker before every push.** Run the full build (`docker compose build backend frontend`, then `docker compose up -d --force-recreate backend frontend`), check that https://localhost and the API (`/csrf-token`) answer, and that the backend tests pass. Push only if all of that works; the dev servers alone are not enough, because the real build also runs the type check and the locale checks.
+
+### Data
+- **The local database holds real chats and tasks.** Never delete data you didn't create. Query it read-only (`BEGIN READ ONLY; ... COMMIT;`) when investigating.
+
+### Design taste
+- Polished and bold rather than plain. No generic white cards with an icon in a circle.
+- Blue accent (`#1677ff` / `#1668dc` for solid buttons), not green. Icons from `lucide-react`.
+- Home and My Tasks share one look: `worklenz-frontend/src/pages/home/home-overview.css` (`--home-*` colours, 16px panels on a `#f2f5fa` page; dark variants under `.home-page--dark`). Reuse it for related pages.
+- Every screen must work in light, dark and on a phone.
+- Simple defaults: e.g. the Add task window picks no project and nobody by default.
+
+### Text and translations
+- All new text goes into **all 9 locales**: `en, de, es, fr, it, pl, pt, zh, alb` (`worklenz-frontend/public/locales/<lang>/*.json`). German uses the formal "Sie".
+- Plurals use i18next suffixes: `_one/_other`; `es`, `fr`, `pt` also `_many`; `pl` uses `_one/_few/_many/_other`.
+- Before finishing, all of these must pass (from `worklenz-frontend`):
+  `npm run -s locales:validate`, `locales:usage`, `locales:compare -- --strict`, `locales:untranslated -- --strict`, `locales:interpolation -- --strict`, `locales:test`.
+
+### Checks before saying "done"
+- Frontend: `npx tsc --noEmit -p .` (the project already has ~83 old type errors; make sure none are new), `npx oxlint <changed files>`, `npx vitest run <changed areas>`.
+- Backend: the Jest specs in `worklenz-backend/src/tests` (see "Run tests" below). The repo's Jest config uses `automock: true`, so `jest.unmock(...)` what must run for real.
+- Known flaky tests (time out when the machine is busy, pass alone): `CustomizeHomeModal.test.tsx` (tab and sorting cases), `useTaskTimer.test.tsx` "starts, ticks, and stops", `resolveNavState.test.ts` client portal order, overnight cases in `LogTimeModal.test.tsx` and `EditTimeEntryModal.form.test.tsx`.
+
+### Backend gotchas
+- **Repeated query params:** the `hpp` middleware keeps only the last value in `req.query`; the full list is in `req.queryPolluted`. Use `withListFilters` (`src/shared/home-task-query-builder.ts`) for multi-value filters.
+- **Deadlines are calendar days stored as midnight UTC.** Compare days with `DUE_DAY` from the same file, not `AT TIME ZONE <user tz>`.
+- **Socket events are numbers:** always `SocketEvents.X.toString()`.
+
+## 🛠️ Run the App Locally (dev)
+
+Everything runs in Docker Desktop on Windows. If `docker` isn't on the PATH, use `"C:\Program Files\Docker\Docker\resources\bin\docker.exe"`. Run commands from the repo root unless noted.
+
+### First start
+1. Start Docker Desktop.
+2. Make sure the root `.env` has `VITE_API_URL=https://localhost`, `VITE_SOCKET_URL=wss://localhost`, `FRONTEND_URL` and `SOCKET_IO_CORS` set to `https://localhost`, and `S3_PUBLIC_URL=https://localhost/worklenz-bucket`. `BACKEND_HOST_PORT` sets the backend's port on this machine (3001 here; 3000 if unset).
+3. `docker compose up -d` → the app is at **https://localhost** (self-signed certificate; accept it once).
+
+### Fast backend: live reload (seconds, not minutes)
+The backend container runs from source; a saved `.ts` file is compiled by esbuild (`worklenz-backend/scripts/dev-watch.js`) and the server restarts in about 6 seconds.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --no-deps backend
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f backend
+```
+
+- esbuild doesn't check types: run the tests or `npx tsc --noEmit -p tsconfig.json` in `worklenz-backend` for that.
+- Rebuild (`--build`) only when `worklenz-backend/package.json` changes.
+- Back to the normal backend: `docker compose up -d --force-recreate backend`.
+
+### Fast frontend: instant updates
+```powershell
+cd worklenz-frontend
+npm ci --legacy-peer-deps   # first time only
+npm run dev:docker
+```
+Open **http://localhost:5173**. It talks to the Docker backend (on `BACKEND_HOST_PORT`), so login and live updates work. https://localhost keeps showing the built image until it's rebuilt.
+
+### Run tests
+```powershell
+# Backend (inside the dev backend, ~7 seconds)
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend npx jest home- --coverage=false
+
+# Frontend (from worklenz-frontend; vitest also needs @testing-library/dom: npm i --no-save @testing-library/dom)
+npx vitest run src/pages/home
+```
+
+### Full build (required before every push)
+```powershell
+docker compose build backend frontend
+docker compose up -d --force-recreate backend frontend
+```
+This replaces the dev backend with the normal one; start the dev backend again afterwards if you keep working.
+
+### Seeded test accounts
+Five members exist for testing: `sara@`, `omar@`, `lina@`, `youssef@` and `mariam@seed.worklenz.test` (team "Osama Safwat", projects Website Redesign, Mobile App, Q1 Marketing Campaign, Office Relocation). Ask the team for their password.
+
 ## 📋 General Development Rules
 
 ### 🎨 UI/UX Guidelines
