@@ -645,5 +645,17 @@
   "deleteSavedView": "Elimina scheda",
   "deleteSavedViewTitle": "Eliminare \"{{name}}\"?",
   "deleteSavedViewContent": "Questa scheda verrà rimossa per tutti nel progetto. Le attività non sono interessate.",
-  "deleteSavedViewOk": "Elimina"
+  "deleteSavedViewOk": "Elimina",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Bacheca roadmap di Waymark",
+  "waymarkAccessButton": "Chi può usare Waymark",
+  "waymarkAccessTitle": "Chi può usare Waymark",
+  "waymarkAccessHelp": "Solo queste persone vedono la scheda Waymark in ogni progetto. Appartenere a un altro team o reparto non conta.",
+  "waymarkAccessSave": "Salva",
+  "waymarkAccessCancel": "Annulla",
+  "waymarkAccessSaved": "Accesso a Waymark salvato",
+  "waymarkAccessFailed": "Impossibile salvare l'accesso a Waymark",
+  "waymarkAccessLoadFailed": "Impossibile caricare l'elenco",
+  "waymarkAccessPlaceholder": "Scegli le persone",
+  "waymarkRetry": "Riprova"
 }

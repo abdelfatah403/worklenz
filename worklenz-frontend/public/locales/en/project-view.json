@@ -645,5 +645,17 @@
   "deleteSavedView": "Delete tab",
   "deleteSavedViewTitle": "Delete \"{{name}}\"?",
   "deleteSavedViewContent": "This tab will be removed for everyone in the project. Tasks are not affected.",
-  "deleteSavedViewOk": "Delete"
+  "deleteSavedViewOk": "Delete",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Waymark roadmap board",
+  "waymarkAccessButton": "Who can use Waymark",
+  "waymarkAccessTitle": "Who can use Waymark",
+  "waymarkAccessHelp": "Only these people see the Waymark tab in every project. Being in another team or department does not matter.",
+  "waymarkAccessSave": "Save",
+  "waymarkAccessCancel": "Cancel",
+  "waymarkAccessSaved": "Waymark access saved",
+  "waymarkAccessFailed": "Could not save Waymark access",
+  "waymarkAccessLoadFailed": "Could not load the list",
+  "waymarkAccessPlaceholder": "Choose people",
+  "waymarkRetry": "Retry"
 }

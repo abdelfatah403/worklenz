@@ -645,5 +645,17 @@
   "deleteSavedView": "Usuń kartę",
   "deleteSavedViewTitle": "Usunąć „{{name}}”?",
   "deleteSavedViewContent": "Ta karta zostanie usunięta dla wszystkich w projekcie. Zadania nie zostaną zmienione.",
-  "deleteSavedViewOk": "Usuń"
+  "deleteSavedViewOk": "Usuń",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Tablica planu działań Waymark",
+  "waymarkAccessButton": "Kto może korzystać z Waymark",
+  "waymarkAccessTitle": "Kto może korzystać z Waymark",
+  "waymarkAccessHelp": "Tylko te osoby widzą kartę Waymark w każdym projekcie. Przynależność do innego zespołu lub działu nie ma znaczenia.",
+  "waymarkAccessSave": "Zapisz",
+  "waymarkAccessCancel": "Anuluj",
+  "waymarkAccessSaved": "Zapisano dostęp do Waymark",
+  "waymarkAccessFailed": "Nie udało się zapisać dostępu do Waymark",
+  "waymarkAccessLoadFailed": "Nie udało się wczytać listy",
+  "waymarkAccessPlaceholder": "Wybierz osoby",
+  "waymarkRetry": "Spróbuj ponownie"
 }

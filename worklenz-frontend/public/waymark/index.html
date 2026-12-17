@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15141a">
+  <title>Waymark · Roadmap canvas</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="graph.js" defer></script>
+  <script src="projects.js" defer></script>
+  <script src="panorama.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="spelling.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M7 12h3a3 3 0 0 0 3-3V7m-3 5a3 3 0 0 1 3 3v2h4M13 7h4"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M6 6h12M12 6v12m-3 0h6"/></symbol>
+    <symbol id="i-start" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c4-4 8 4 14 0v10c-6 4-10-4-14 0"/></symbol>
+    <symbol id="i-limitations" viewBox="0 0 24 24"><path d="m10.5 4.8-7.2 12.5A1.8 1.8 0 0 0 4.9 20h14.2a1.8 1.8 0 0 0 1.6-2.7L13.5 4.8a1.7 1.7 0 0 0-3 0ZM12 9.5v4.3m0 3.1h.01"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 24 24"><path d="m12 3 2.35 6.65L21 12l-6.65 2.35L12 21l-2.35-6.65L3 12l6.65-2.35L12 3Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 6-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 6 5 5-5 5m5-5H10a5 5 0 0 0-5 5v2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 6 4 4M5 19l4-.8L20 7l-4-4L5 14l0 5Z"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.8-2.4l-4-5.2a1.6 1.6 0 0 1 2.5-2L8 13Z"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01m3.3 0h.01m3.3 0h.01m3.3 0h.01M7 14h.01m3.3 0h6.6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16m-11 0v11"/></symbol>
+    <symbol id="i-projects" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v4a3.5 3.5 0 0 0 3.5 3.5h4"/></symbol>
+    <symbol id="i-web" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M4 9h16m-12 4 2 2-2 2m5 0h3"/></symbol>
+    <symbol id="i-panorama" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="4.5" ry="8.5"/><path d="M3.5 12h17"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 16 4-3.5 3 2.5 4.5-5 5 5.5"/></symbol>
+    <symbol id="i-arrange" viewBox="0 0 24 24"><path d="M4 5h16M4 12h12M4 19h7"/><circle cx="4" cy="5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="19" r="1"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="i-review" viewBox="0 0 24 24"><path d="m4 7 1.5 1.5L8 6m-4 6 1.5 1.5L8 11m-4 6 1.5 1.5L8 16m3-9h9m-9 5h9m-9 5h9"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6l-5.4 8.1A2 2 0 0 0 6.3 20h11.4a2 2 0 0 0 1.7-2.9L14 9V3M8 14h8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 5.5 1.7c-1 1.3-2.5 1.5-2.5 3.3m0 4h.01"/></symbol>
+  </svg>
+  <header class="app-header">
+    <div class="identity">
+      <span class="brand-icon"><img src="logo.svg" alt="" width="36" height="36"></span>
+      <span class="brand-name">Waymark</span>
+      <a class="button workspace-link" id="workspace-link" href="?view=projects" title="Projects canvas"><svg class="icon"><use href="#i-projects"/></svg><span>Projects</span></a>
+      <div class="project-switcher">
+        <div class="project-picker"><svg class="icon project-icon"><use href="#i-board"/></svg><select id="project-picker" aria-label="Switch project" disabled><option>Loading projects…</option></select><svg class="icon project-chevron"><use href="#i-chevron"/></svg></div>
+        <button class="icon-button" id="add-project" type="button" title="New project" aria-label="New project"><svg class="icon"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="save-status" class="save-status" type="button" aria-disabled="true" tabindex="-1"><span class="save-dot"></span><span id="save-label" role="status">Loading projects…</span></button>
+      <div class="header-divider"></div>
+      <button class="button quiet file-action" id="import-board" type="button" title="Import a roadmap JSON file"><svg class="icon"><use href="#i-import"/></svg><span>Import</span></button>
+      <button class="button quiet file-action" id="export-board" type="button" title="Export roadmap as JSON"><svg class="icon"><use href="#i-export"/></svg><span>Export</span></button>
+      <button class="button primary" id="add-node" type="button" aria-label="New node"><svg class="icon"><use href="#i-plus"/></svg><span>New node</span></button>
+      <input id="import-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <main class="workspace" inert>
+    <aside class="sidebar" aria-label="Node library and board outline">
+      <section class="library">
+        <h2>Node library</h2>
+        <p>Drag onto the canvas to add.</p>
+        <div class="library-list" id="node-library"></div>
+      </section>
+      <section class="outline">
+        <div class="outline-heading"><h2 id="outline-heading">On this board</h2><button class="icon-button" id="sidebar-search" type="button" title="Find nodes (/)" aria-label="Find nodes"><svg class="icon"><use href="#i-search"/></svg></button></div>
+        <div class="outline-list" id="outline-list"></div>
+      </section>
+      <section class="shortcuts" aria-label="Keyboard shortcuts">
+        <h2><svg class="icon"><use href="#i-keyboard"/></svg> Quick controls</h2>
+        <div><span>Pan canvas</span><kbd>Space</kbd></div>
+        <div><span>Toggle selection</span><kbd>Ctrl+click</kbd></div>
+        <div><span>Box-select</span><kbd>Ctrl+drag</kbd></div>
+        <div class="roadmap-shortcut"><span>Duplicate by dragging</span><kbd>Shift+drag</kbd></div>
+        <div class="roadmap-shortcut"><span>Copy nodes</span><kbd>Ctrl+C</kbd></div>
+        <div class="roadmap-shortcut"><span>Paste nodes</span><kbd>Ctrl+V</kbd></div>
+        <div><span id="shortcut-add">Add a text node</span><kbd>N</kbd></div>
+        <div><span>Delete selection</span><kbd>Del</kbd></div>
+      </section>
+    </aside>
+
+    <section class="board" id="board" aria-label="Roadmap canvas">
+      <div class="board-top panel-layer">
+        <div class="board-heading">
+          <div class="board-name">
+            <button class="board-title" id="board-title" type="button" title="Rename project"></button>
+            <h1 class="board-title portfolio-title" id="portfolio-title" hidden>Projects</h1>
+            <details class="board-menu" id="board-menu">
+              <summary aria-label="Board options" title="Board options" class="icon-button"><svg class="icon"><use href="#i-more"/></svg></summary>
+              <div class="menu-panel"><button type="button" id="rename-board">Rename project</button><button type="button" id="duplicate-board">Duplicate project</button><button type="button" id="restore-draft" hidden>Recover unsaved draft</button></div>
+            </details>
+          </div>
+          <div class="board-summary"><span id="board-count" class="board-count"></span><span id="selection-count" class="selection-count" role="status"></span></div>
+          <div id="dependency-hint" class="dependency-hint" hidden>Right-click a project for actions. Drag from prerequisite to dependent. <span id="dependency-warning" hidden>Amber links show lower-priority prerequisites.</span></div>
+        </div>
+        <div class="board-actions">
+          <button class="button review-button" id="review-work" type="button" title="Review upcoming work or research results" aria-label="Review"><svg class="icon"><use href="#i-review"/></svg><span>Review</span></button>
+          <button class="button review-button" id="add-to-group" type="button" title="Add selected projects to a group" hidden><svg class="icon"><use href="#i-board"/></svg><span>Add to group</span></button>
+          <button class="button review-button" id="add-group" type="button" title="New group" aria-label="New group" hidden><svg class="icon"><use href="#i-plus"/></svg><span>New group</span></button>
+          <button class="button review-button" id="arrange-projects" type="button" title="Arrange projects by priority" aria-label="Arrange by priority" hidden><svg class="icon"><use href="#i-arrange"/></svg><span>Arrange by priority</span></button>
+          <div class="segment history" aria-label="Board actions">
+          <button class="icon-button canvas-search" id="canvas-search" type="button" title="Find nodes (/)" aria-label="Find nodes"><svg class="icon"><use href="#i-search"/></svg></button>
+          <button class="icon-button" id="delete-selection" type="button" title="Delete selection (Del)" aria-label="Delete selection" disabled><svg class="icon"><use href="#i-trash"/></svg></button>
+          <span class="segment-divider"></span>
+          <button class="icon-button" id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="icon"><use href="#i-undo"/></svg></button>
+          <button class="icon-button" id="redo" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="icon"><use href="#i-redo"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="viewport" id="viewport" tabindex="0" aria-label="Interactive board. Press N to add a node.">
+        <div class="world" id="world">
+          <div id="route-groups" aria-hidden="true"></div>
+          <svg class="wires" id="wires" xmlns="http://www.w3.org/2000/svg" aria-label="Connections"></svg>
+          <div id="cards"></div>
+        </div>
+        <div id="selection-box" class="selection-box" aria-hidden="true" hidden></div>
+      </div>
+      <div class="empty-state" id="empty-state" hidden>
+        <span class="empty-icon"><svg class="icon"><use href="#i-start"/></svg></span>
+        <h2>Start your roadmap</h2>
+        <button class="button primary" id="first-node" type="button"><svg class="icon"><use href="#i-plus"/></svg>Add Start node</button>
+      </div>
+
+      <div class="board-bottom panel-layer">
+        <div class="segment view-tools" aria-label="Canvas controls">
+          <button class="icon-button" id="pan" type="button" title="Pan tool (hold Space)" aria-label="Pan tool" aria-pressed="false"><svg class="icon"><use href="#i-hand"/></svg></button>
+          <span class="segment-divider"></span>
+          <button class="icon-button" id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
+          <button class="zoom-level" id="zoom-level" type="button" title="Reset zoom to 100%"></button>
+          <button class="icon-button" id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <span class="segment-divider"></span>
+          <button class="icon-button" id="fit" type="button" title="Fit all nodes" aria-label="Fit all nodes"><svg class="icon"><use href="#i-fit"/></svg></button>
+        </div>
+        <div class="minimap" aria-label="Canvas overview">
+          <span><svg class="icon"><use href="#i-map"/></svg> Overview</span>
+          <svg id="minimap" viewBox="0 0 164 78" role="img" aria-label="Map of node positions"></svg>
+        </div>
+      </div>
+      <p class="toast" id="toast" role="status" hidden></p>
+    </section>
+  </main>
+
+  <div id="project-context-menu" class="menu-panel project-context-menu" role="menu" aria-label="Project actions" hidden>
+    <button type="button" role="menuitem" data-action="rename"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>Rename project</button>
+    <button type="button" role="menuitem" data-action="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete project</button>
+  </div>
+
+  <dialog id="node-editor" aria-labelledby="editor-heading">
+    <form id="node-form">
+      <div class="dialog-top"><h2 id="editor-heading">Edit node</h2><button type="button" class="icon-button close-dialog" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <label for="node-title">Title</label><input id="node-title" name="title" maxlength="150" spellcheck="true" required placeholder="Give this node a title">
+      <div class="editor-tabs" id="node-tabs" role="tablist" aria-label="Node editor sections">
+        <button type="button" id="tab-details" role="tab" data-panel="details" aria-controls="panel-details" aria-selected="true">Details</button>
+        <button type="button" id="tab-research" role="tab" data-panel="research" aria-controls="panel-research" aria-selected="false" tabindex="-1"><svg class="icon"><use href="#i-flask"/></svg> Research</button>
+      </div>
+      <div id="panel-details" role="tabpanel" aria-labelledby="tab-details">
+        <label for="node-type">Type</label><select id="node-type" name="type"></select>
+        <fieldset class="testing-field" id="editor-testing-field"><legend>Testing status</legend><div id="editor-testing" class="testing-buttons"></div></fieldset>
+        <label for="node-body">Notes</label><textarea id="node-body" name="body" rows="3" maxlength="12000" spellcheck="true" placeholder="Write down the details…"></textarea>
+        <label id="node-card-note-label" for="node-card-note">Card note</label><textarea id="node-card-note" name="cardNote" rows="3" spellcheck="true" placeholder="Add a note to show on the card…"></textarea>
+        <div id="showcase-fields" hidden>
+          <label for="showcase-source">Website link</label><input id="showcase-source" placeholder="https://example.com or a local HTML path" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="showcase-hint showcase-message">
+          <p class="showcase-hint" id="showcase-hint">Web links open live inside the node.</p>
+          <p class="showcase-hint" id="showcase-message" role="status" hidden></p>
+        </div>
+        <div id="panorama-fields" hidden>
+          <label for="panorama-format">Image format</label><select id="panorama-format"><option value="auto">Detect automatically</option><option value="image">Regular image</option><option value="equirectangular">360° panorama</option><option value="atlas">Cubemap · standard strip or cross</option><option value="homestyler">Cubemap · Homestyler/Corona strip</option><option value="cube">Cubemap · six faces</option></select>
+          <div id="panorama-single"><label for="panorama-image">Image or file</label><input id="panorama-image" type="file"></div>
+          <div id="panorama-faces" class="form-columns panorama-faces" hidden></div>
+          <p class="showcase-hint" id="panorama-import-hint" role="status">Waymark detects the format when you choose a file.</p>
+          <p class="showcase-hint" id="panorama-message" role="status" hidden></p>
+        </div>
+      </div>
+      <div id="panel-research" role="tabpanel" aria-labelledby="tab-research" hidden>
+        <div class="form-columns">
+          <div><label for="research-hypothesis">Research question or hypothesis</label><textarea id="research-hypothesis" name="hypothesis" rows="2" spellcheck="true" placeholder="What are you testing?"></textarea></div>
+          <div><label for="research-criteria">Success criteria</label><textarea id="research-criteria" name="criteria" rows="2" spellcheck="true" placeholder="What would count as success?"></textarea></div>
+        </div>
+        <label for="research-outcome">Outcome</label><select id="research-outcome" name="outcome"></select>
+        <label for="research-reason">Reason for the outcome</label><textarea id="research-reason" name="reason" rows="2" spellcheck="true" placeholder="What drove the result?"></textarea>
+        <label for="research-evidence">Evidence and observations</label><textarea id="research-evidence" name="evidence" rows="2" spellcheck="true" placeholder="Measurements, observations, or reference links"></textarea>
+        <label for="research-nextStep">Next step</label><textarea id="research-nextStep" name="nextStep" rows="2" spellcheck="true" placeholder="What should change or be tested next?"></textarea>
+      </div>
+      <div class="dialog-actions"><button type="button" class="button quiet close-dialog">Cancel</button><button type="submit" class="button primary" id="save-node">Save node</button></div>
+    </form>
+  </dialog>
+  <dialog id="panorama-view" class="media-dialog" aria-labelledby="panorama-title">
+    <div class="showcase-top"><span class="showcase-window-icon"><svg class="icon"><use href="#i-image"/></svg></span><h2 id="panorama-title">Image</h2><button type="button" class="button quiet" id="panorama-reset" hidden>Reset view</button><button type="button" class="icon-button close-dialog" aria-label="Close image"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="panorama-stage"><img id="panorama-photo" alt="" draggable="false" hidden><canvas id="panorama-canvas" tabindex="0" aria-label="Interactive panorama. Use arrow keys to look around." hidden></canvas><p id="panorama-loading" role="status" hidden></p></div>
+    <div class="panorama-controls" id="panorama-controls" hidden>Drag to look around · Scroll to zoom</div>
+  </dialog>
+  <dialog id="board-editor" aria-labelledby="board-editor-heading">
+    <form id="board-form">
+      <div class="dialog-top"><h2 id="board-editor-heading">Rename project</h2><button type="button" class="icon-button close-dialog" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <label for="board-title-input">Project name</label><input id="board-title-input" name="title" maxlength="90" spellcheck="true" required>
+      <div class="dialog-actions"><button type="button" class="button quiet close-dialog">Cancel</button><button type="submit" class="button primary" id="save-board-name">Save name</button></div>
+    </form>
+  </dialog>
+  <dialog id="group-editor" aria-labelledby="group-editor-heading">
+    <form id="group-form">
+      <div class="dialog-top"><h2 id="group-editor-heading">New group</h2><button type="button" class="icon-button close-dialog" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <label for="group-title-input">Group name</label><input id="group-title-input" name="title" maxlength="90" spellcheck="true" autofocus required>
+      <p id="group-selection-summary" hidden></p>
+      <fieldset class="group-members" id="group-members-field"><legend>Projects in this group</legend><div id="group-members-list"></div></fieldset>
+      <div class="dialog-actions group-actions"><button type="button" class="button danger" id="remove-group" hidden>Remove group</button><button type="button" class="button quiet close-dialog">Cancel</button><button type="submit" class="button primary" id="save-group">Create group</button></div>
+    </form>
+  </dialog>
+  <dialog id="assign-group-editor" aria-labelledby="assign-group-heading">
+    <form id="assign-group-form">
+      <div class="dialog-top"><h2 id="assign-group-heading">Add to group</h2><button type="button" class="icon-button close-dialog" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <p id="assign-group-summary"></p>
+      <label for="assign-group-target">Group</label><select id="assign-group-target" required autofocus></select>
+      <div class="dialog-actions"><button type="button" class="button quiet close-dialog">Cancel</button><button type="submit" class="button primary">Add to group</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-project-editor" aria-labelledby="delete-project-heading" aria-describedby="delete-project-description">
+    <form id="delete-project-form">
+      <div class="dialog-top"><h2 id="delete-project-heading">Delete project?</h2></div>
+      <p id="delete-project-description" role="status"></p>
+      <div class="dialog-actions"><button type="button" class="button quiet close-dialog" autofocus>Cancel</button><button class="button danger" type="submit" id="confirm-delete-project" disabled>Delete project</button></div>
+    </form>
+  </dialog>
+  <dialog id="find-editor" class="catalog-dialog" aria-labelledby="find-heading">
+    <div class="dialog-top"><h2 id="find-heading">Find nodes</h2><button type="button" class="icon-button close-dialog" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="review-modes" id="review-modes" role="group" aria-label="Review view" hidden>
+      <button type="button" id="review-upcoming" aria-pressed="true">Upcoming work</button>
+      <button type="button" id="review-results" aria-pressed="false">Results</button>
+    </div>
+    <label for="find-input">Search nodes</label><input id="find-input" type="search" placeholder="Search titles, notes, or evidence…" maxlength="180" autocomplete="off">
+    <div class="form-columns catalog-controls" id="catalog-controls">
+      <div><label for="find-scope">Scope</label><select id="find-scope"><option value="all">All projects</option><option value="current">Current project</option></select></div>
+      <div><label for="find-filter">Status</label><select id="find-filter"><option value="all">All statuses</option><option value="active">Next and in progress</option><option value="unplanned">Unplanned</option><option value="next">Next</option><option value="in-progress">In progress</option><option value="done">Done</option></select></div>
+      <div><label for="find-outcome">Outcome</label><select id="find-outcome"><option value="all">All outcomes</option><option value="evaluated">Recorded outcomes</option></select></div>
+    </div>
+    <div id="find-count" class="find-count" role="status"></div>
+    <div id="find-results" class="find-results" aria-label="Search results"></div>
+  </dialog>
+  <dialog id="draft-editor" aria-labelledby="draft-heading">
+    <div class="dialog-top"><h2 id="draft-heading">Recover unsaved draft</h2><button type="button" class="icon-button close-dialog" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <p>Each draft opens as a separate project.</p>
+    <div id="draft-results" class="find-results" aria-label="Unsaved drafts"></div>
+  </dialog>
+</body>
+</html>

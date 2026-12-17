@@ -48,6 +48,9 @@ const ProjectViewReports = React.lazy(
 const ProjectViewReference = React.lazy(
   () => import('@/pages/projects/projectView/reference/ProjectViewReference')
 );
+const ProjectViewWaymark = React.lazy(
+  () => import('@/pages/projects/projectView/waymark/ProjectViewWaymark')
+);
 const ProjectViewSoftwareList = React.lazy(
   () => import('@/pages/projects/projectView/software-list/ProjectViewSoftwareList')
 );
@@ -86,6 +89,7 @@ const getTabLabel = (key: string): string => {
         workload: 'Workload',
         finance: 'Finance',
         reference: 'Reference',
+        waymark: 'Waymark',
       };
       return fallbacks[key] || key;
     }
@@ -105,6 +109,7 @@ const getTabLabel = (key: string): string => {
       docs: 'Docs',
       finance: 'Finance',
       reference: 'Reference',
+      waymark: 'Waymark',
     };
     return fallbacks[key] || key;
   }
@@ -220,6 +225,17 @@ export const tabItems: TabItems[] = [
     ),
   },
   {
+    index: 14,
+    key: 'waymark',
+    defaultLabel: 'Waymark',
+    label: getTabLabel('waymark'),
+    element: React.createElement(
+      Suspense,
+      { fallback: React.createElement(InlineSuspenseFallback) },
+      React.createElement(ProjectViewWaymark)
+    ),
+  },
+  {
     index: 12,
     key: 'releases',
     defaultLabel: 'Releases',
@@ -284,6 +300,9 @@ export const updateTabLabels = () => {
         case 'reference':
           item.label = getTabLabel('reference');
           break;
+        case 'waymark':
+          item.label = getTabLabel('waymark');
+          break;
         case 'releases':
           item.label = getTabLabel('releases');
           break;
@@ -309,6 +328,7 @@ const GUEST_RESTRICTED_VIEWS = [
   'reports',
   'docs',
   'reference',
+  'waymark',
 ];
 
 /**
@@ -371,6 +391,11 @@ export const getFilteredTabItems = (
       }
 
       if (isSoftware && SOFTWARE_HIDDEN_VIEWS.includes(item.key)) {
+        return null;
+      }
+
+      // Waymark is for the people on the Waymark list only (the server sets the flag).
+      if (item.key === 'waymark' && currentProject?.waymark_access !== true) {
         return null;
       }
 

@@ -645,5 +645,17 @@
   "deleteSavedView": "Supprimer l’onglet",
   "deleteSavedViewTitle": "Supprimer « {{name}} » ?",
   "deleteSavedViewContent": "Cet onglet sera supprimé pour tous les membres du projet. Les tâches ne sont pas affectées.",
-  "deleteSavedViewOk": "Supprimer"
+  "deleteSavedViewOk": "Supprimer",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Tableau de feuille de route Waymark",
+  "waymarkAccessButton": "Qui peut utiliser Waymark",
+  "waymarkAccessTitle": "Qui peut utiliser Waymark",
+  "waymarkAccessHelp": "Seules ces personnes voient l'onglet Waymark dans chaque projet. Appartenir à une autre équipe ou à un autre service n'a aucune incidence.",
+  "waymarkAccessSave": "Enregistrer",
+  "waymarkAccessCancel": "Annuler",
+  "waymarkAccessSaved": "Accès à Waymark enregistré",
+  "waymarkAccessFailed": "Impossible d'enregistrer l'accès à Waymark",
+  "waymarkAccessLoadFailed": "Impossible de charger la liste",
+  "waymarkAccessPlaceholder": "Choisir des personnes",
+  "waymarkRetry": "Réessayer"
 }

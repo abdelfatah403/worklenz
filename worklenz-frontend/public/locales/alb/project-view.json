@@ -645,5 +645,17 @@
   "deleteSavedView": "Fshi skedën",
   "deleteSavedViewTitle": "Të fshihet \"{{name}}\"?",
   "deleteSavedViewContent": "Kjo skedë do të hiqet për të gjithë në projekt. Detyrat nuk preken.",
-  "deleteSavedViewOk": "Fshi"
+  "deleteSavedViewOk": "Fshi",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Tabela e planit të rrugës Waymark",
+  "waymarkAccessButton": "Kush mund ta përdorë Waymark",
+  "waymarkAccessTitle": "Kush mund ta përdorë Waymark",
+  "waymarkAccessHelp": "Vetëm këta persona e shohin skedën Waymark në çdo projekt. Përkatësia në një ekip ose departament tjetër nuk ka rëndësi.",
+  "waymarkAccessSave": "Ruaj",
+  "waymarkAccessCancel": "Anulo",
+  "waymarkAccessSaved": "Qasja në Waymark u ruajt",
+  "waymarkAccessFailed": "Qasja në Waymark nuk u ruajt dot",
+  "waymarkAccessLoadFailed": "Lista nuk u ngarkua dot",
+  "waymarkAccessPlaceholder": "Zgjidh personat",
+  "waymarkRetry": "Provo përsëri"
 }

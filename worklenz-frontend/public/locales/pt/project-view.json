@@ -645,5 +645,17 @@
   "deleteSavedView": "Excluir aba",
   "deleteSavedViewTitle": "Excluir \"{{name}}\"?",
   "deleteSavedViewContent": "Esta aba será removida para todos no projeto. As tarefas não são afetadas.",
-  "deleteSavedViewOk": "Excluir"
+  "deleteSavedViewOk": "Excluir",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Quadro de roteiro do Waymark",
+  "waymarkAccessButton": "Quem pode usar o Waymark",
+  "waymarkAccessTitle": "Quem pode usar o Waymark",
+  "waymarkAccessHelp": "Apenas estas pessoas veem a aba Waymark em cada projeto. Pertencer a outra equipe ou departamento não importa.",
+  "waymarkAccessSave": "Salvar",
+  "waymarkAccessCancel": "Cancelar",
+  "waymarkAccessSaved": "Acesso ao Waymark salvo",
+  "waymarkAccessFailed": "Não foi possível salvar o acesso ao Waymark",
+  "waymarkAccessLoadFailed": "Não foi possível carregar a lista",
+  "waymarkAccessPlaceholder": "Escolher pessoas",
+  "waymarkRetry": "Tentar novamente"
 }
