@@ -172,7 +172,8 @@
       "custom_columns": "Kolumny niestandardowe i ich wartości",
       "members": "Członkowie projektu",
       "phase_assignees": "Osoby przypisane do faz",
-      "reference_board": "Tablica referencji"
+      "reference_board": "Tablica referencji",
+      "waymark": "Tablice Waymark"
     },
     "notCopied": "Nigdy nie są kopiowane: komentarze, wpisy czasu, historia aktywności, pliki z karty Pliki, finanse i stawki. Przypisania zostają tylko wtedy, gdy kopiowani są też członkowie projektu.",
     "done": "Utworzono projekt „{{name}}”",

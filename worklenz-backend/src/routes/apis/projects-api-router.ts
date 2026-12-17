@@ -15,6 +15,7 @@ import verifyProjectAccess from "../../middlewares/verify-project-access";
 import projectFilesApiRouter from "./project-files-api-router";
 import projectLinksApiRouter from "./project-links-api-router";
 import projectReferenceBoardApiRouter from "./project-reference-board-api-router";
+import projectWaymarkApiRouter from "./project-waymark-api-router";
 import projectSavedViewsApiRouter from "./project-saved-views-api-router";
 import taskExportApiRouter from "./task-export-api-router";
 
@@ -173,6 +174,7 @@ projectsApiRouter.get(
 projectsApiRouter.use("/:projectId/files", projectFilesApiRouter);
 projectsApiRouter.use("/:projectId/links", projectLinksApiRouter);
 projectsApiRouter.use("/:projectId/reference-board", projectReferenceBoardApiRouter);
+projectsApiRouter.use("/:projectId/waymark", projectWaymarkApiRouter);
 projectsApiRouter.use("/:projectId/saved-views", projectSavedViewsApiRouter);
 projectsApiRouter.use("/:projectId/task-exports", taskExportApiRouter);
 

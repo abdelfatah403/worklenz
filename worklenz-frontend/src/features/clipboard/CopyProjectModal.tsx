@@ -16,6 +16,7 @@ export const DEFAULT_COPY_OPTIONS: ICopyProjectOptions = {
   members: true,
   phase_assignees: true,
   reference_board: false,
+  waymark: true,
 };
 
 /** "<name> (copy)", shortened so the result still fits a project name. */
@@ -41,6 +42,7 @@ const OPTION_KEYS: Array<keyof ICopyProjectOptions> = [
   'members',
   'phase_assignees',
   'reference_board',
+  'waymark',
 ];
 
 const OPTION_DEFAULTS: Record<keyof ICopyProjectOptions, string> = {
@@ -52,6 +54,7 @@ const OPTION_DEFAULTS: Record<keyof ICopyProjectOptions, string> = {
   members: 'Project members',
   phase_assignees: 'Phase assignees',
   reference_board: 'Reference board',
+  waymark: 'Waymark boards',
 };
 
 /** "Copy project": new name and what to bring along. The copy is made by the server in one go. */

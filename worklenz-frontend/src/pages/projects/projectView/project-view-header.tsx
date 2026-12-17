@@ -10,7 +10,8 @@ import {
   BellFilled,
   BellOutlined,
   CalendarOutlined,
-  CompassOutlined,
+  ExportOutlined,
+  GlobalOutlined,
   DownOutlined,
   EditOutlined,
   ImportOutlined,
@@ -487,43 +488,6 @@ const ProjectViewHeader = memo(() => {
       );
     }
 
-    // The API returns the WhatsApp link only to Owner/Admin and this project's PMs.
-    const whatsappGroupUrl = toSafeExternalUrl(selectedProject.whatsapp_group_url);
-    if (whatsappGroupUrl) {
-      const label = t('openWhatsappGroup', { defaultValue: 'Open WhatsApp group' });
-      elements.push(
-        <Tooltip key="whatsapp-group" title={label}>
-          <a
-            href={whatsappGroupUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={label}
-            className={styles.projectLink}
-          >
-            <WhatsAppOutlined style={{ fontSize: 16 }} />
-          </a>
-        </Tooltip>
-      );
-    }
-
-    const interactiveTourUrl = toSafeExternalUrl(selectedProject.interactive_tour_url);
-    if (interactiveTourUrl) {
-      const label = t('openInteractiveTour', { defaultValue: 'Open interactive tour' });
-      elements.push(
-        <Tooltip key="interactive-tour" title={label}>
-          <a
-            href={interactiveTourUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={label}
-            className={styles.projectLink}
-          >
-            <CompassOutlined style={{ fontSize: 16 }} />
-          </a>
-        </Tooltip>
-      );
-    }
-
     return (
       <Flex gap={4} align="center">
         {elements}
@@ -783,6 +747,42 @@ const ProjectViewHeader = memo(() => {
     createTaskTooltip,
   ]);
 
+  // Header buttons for the project links. The API returns the WhatsApp link only to Owner/Admin and
+  // this project's PMs, so the button simply does not render for anyone else.
+  const projectLinkButtons = useMemo(() => {
+    const interactiveTourUrl = toSafeExternalUrl(selectedProject?.interactive_tour_url);
+    const whatsappGroupUrl = toSafeExternalUrl(selectedProject?.whatsapp_group_url);
+    if (!interactiveTourUrl && !whatsappGroupUrl) return null;
+
+    return (
+      <div className={styles.projectLinks}>
+        {interactiveTourUrl ? (
+          <a
+            href={interactiveTourUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${styles.linkButton} ${styles.linkButtonBlue}`}
+          >
+            <GlobalOutlined className={styles.linkButtonIcon} aria-hidden />
+            {t('interactiveTourButton', { defaultValue: 'Live project' })}
+            <ExportOutlined className={styles.linkButtonArrow} aria-hidden />
+          </a>
+        ) : null}
+        {whatsappGroupUrl ? (
+          <a
+            href={whatsappGroupUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${styles.linkButton} ${styles.linkButtonGreen}`}
+          >
+            <WhatsAppOutlined className={styles.linkButtonIcon} aria-hidden />
+            {t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
+          </a>
+        ) : null}
+      </div>
+    );
+  }, [selectedProject?.interactive_tour_url, selectedProject?.whatsapp_group_url, t]);
+
   const pageHeaderTitle = useMemo(
     () => (
       <Flex gap={4} align="center" wrap="nowrap" className={styles.titleContainer}>
@@ -809,10 +809,18 @@ const ProjectViewHeader = memo(() => {
             {decodeHtmlEntities(selectedProject?.name)}
           </Typography.Title>
         </Tooltip>
+        {projectLinkButtons}
         <div className={styles.projectAttributes}>{projectAttributes}</div>
       </Flex>
     ),
-    [handleNavigateToProjects, selectedProject?.name, projectAttributes, t, isBackButtonHovered]
+    [
+      handleNavigateToProjects,
+      selectedProject?.name,
+      projectAttributes,
+      projectLinkButtons,
+      t,
+      isBackButtonHovered,
+    ]
   );
 
   useEffect(() => {

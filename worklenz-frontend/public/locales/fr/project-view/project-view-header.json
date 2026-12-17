@@ -36,6 +36,6 @@
   "softwareProjectTooltip": "Projet logiciel – problèmes, backlog et sprints",
   "softwareProjectTag": "Logiciel",
   "settingsDisabledForGuest": "Les paramètres du projet ne sont pas accessibles aux utilisateurs invités",
-  "openWhatsappGroup": "Ouvrir le groupe WhatsApp",
-  "openInteractiveTour": "Ouvrir la visite interactive"
+  "interactiveTourButton": "Projet en direct",
+  "whatsappGroupButton": "Groupe WhatsApp du client"
 }

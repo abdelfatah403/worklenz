@@ -26,7 +26,7 @@
     "copy:assets": "npx cpx2 \"src/public/**\" build/public",
     "copy:views": "npx cpx2 \"src/views/**\" build/views",
     "copy:config": "npx cpx2 \".env\" build && npx cpx2 \"package.json\" build",
-    "copy:shared": "npx cpx2 \"src/shared/postgresql-error-codes.json\" build/shared && npx cpx2 \"src/shared/sample-data.json\" build/shared && npx cpx2 \"src/shared/templates/**\" build/shared/templates",
+    "copy:shared": "npx cpx2 \"src/shared/postgresql-error-codes.json\" build/shared && npx cpx2 \"src/shared/sample-data.json\" build/shared && npx cpx2 \"src/shared/templates/**\" build/shared/templates && npx cpx2 \"src/shared/waymark/*.js\" build/shared/waymark",
     "copy:templates": "npx cpx2 \"worklenz-email-templates/**\" build/worklenz-email-templates",
     "copy:release-notes": "npx cpx2 \"release-notes/**\" build/release-notes",
     "copy:docs": "npx cpx2 \"src/docs/**\" build/docs",

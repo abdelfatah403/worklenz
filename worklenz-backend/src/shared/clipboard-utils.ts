@@ -44,6 +44,8 @@ export interface ICopyProjectOptions {
   members: boolean;
   phase_assignees: boolean;
   reference_board: boolean;
+  /** Waymark boards with their images, files and website copies. */
+  waymark: boolean;
 }
 
 export interface ICopyProjectPayload {
@@ -60,6 +62,7 @@ export const DEFAULT_COPY_PROJECT_OPTIONS: ICopyProjectOptions = {
   members: true,
   phase_assignees: true,
   reference_board: false,
+  waymark: true,
 };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; message: string };

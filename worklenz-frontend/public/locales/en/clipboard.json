@@ -124,7 +124,8 @@
       "custom_columns": "Custom columns and their values",
       "members": "Project members",
       "phase_assignees": "Phase assignees",
-      "reference_board": "Reference board"
+      "reference_board": "Reference board",
+      "waymark": "Waymark boards"
     },
     "notCopied": "Never copied: comments, time logs, activity history, files of the Files tab, finance and rate cards. Assignees are kept only when project members are copied too.",
     "done": "Project \"{{name}}\" created",

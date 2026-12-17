@@ -124,7 +124,8 @@
       "custom_columns": "Colunas personalizadas e os seus valores",
       "members": "Membros do projeto",
       "phase_assignees": "Responsáveis de fase",
-      "reference_board": "Quadro de referências"
+      "reference_board": "Quadro de referências",
+      "waymark": "Quadros do Waymark"
     },
     "notCopied": "Nunca são copiados: comentários, registos de tempo, histórico de atividade, ficheiros do separador Ficheiros, finanças e tabelas de preços. Os responsáveis só são mantidos se os membros do projeto também forem copiados.",
     "done": "Projeto \"{{name}}\" criado",

@@ -28,7 +28,8 @@
       "/fonts/*",
       "/file-types/*",
       "/scheduler-data/*",
-      "/js/*"
+      "/js/*",
+      "/waymark/*"
     ]
   }
 }

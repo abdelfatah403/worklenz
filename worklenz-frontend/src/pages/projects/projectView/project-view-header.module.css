@@ -49,8 +49,8 @@
 }
 
 .projectTitle {
-  flex: 1 1 0;
-  width: 0;
+  /* Natural width (shrinks with an ellipsis when tight) so the link buttons and attributes sit right after the name. */
+  flex: 0 1 auto;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -60,6 +60,9 @@
 }
 
 .projectAttributes {
+  /* Pushed to the end of the title area, with at least 24px from the link buttons. */
+  margin-inline-start: auto;
+  padding-inline-start: 24px;
   display: flex;
   gap: 4px;
   align-items: center;
@@ -270,22 +273,64 @@
   }
 }
 
-/* Project links (WhatsApp group, interactive tour) next to the project attributes */
-.projectLink {
+/* Project link buttons (Live project, WhatsApp group), right after the project name.
+   The container has a 4px gap, so an 8px start margin here makes 12px in total. */
+.projectLinks {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: 8px;
+  flex-shrink: 0;
+}
+
+.linkButton {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border-radius: 6px;
-  color: inherit;
-  transition: color 150ms ease;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  border: 1px solid;
+  border-radius: 8px;
+  transition: filter 150ms ease;
 }
 
-.projectLink:hover {
-  color: var(--ant-color-primary, #1890ff);
+.linkButton:hover,
+.linkButton:focus-visible {
+  text-decoration: none;
+  filter: brightness(1.15);
 }
 
-.projectLink:focus-visible {
-  outline: 2px solid var(--ant-color-primary, #1890ff);
-  outline-offset: 1px;
+.linkButton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.linkButtonBlue,
+.linkButtonBlue:hover,
+.linkButtonBlue:focus-visible {
+  background: #0c447c;
+  border-color: #378add;
+  color: #e6f1fb;
+}
+
+.linkButtonGreen,
+.linkButtonGreen:hover,
+.linkButtonGreen:focus-visible {
+  background: #085041;
+  border-color: #1d9e75;
+  color: #e1f5ee;
+}
+
+.linkButtonIcon {
+  font-size: 17px;
+}
+
+.linkButtonArrow {
+  font-size: 14px;
 }

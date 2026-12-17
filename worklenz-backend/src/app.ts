@@ -28,6 +28,7 @@ import viewAsMiddleware from "./middlewares/view-as-middleware";
 import { mcpBearerAuth, skipForMcp } from "./middlewares/mcp-bearer-auth";
 import mcpOAuthRouter from "./mcp/oauth/oauth-router";
 import mcpRouter from "./mcp/mcp-router";
+import waymarkSitesRouter from "./routes/waymark-sites-router";
 import { isMcpEnabled, isMcpLoopbackRequest } from "./mcp/config";
 import safeControllerFunction from "./shared/safe-controller-function";
 import AwsSesController from "./controllers/aws-ses-controller";
@@ -58,7 +59,8 @@ const globalRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   // MCP tool calls come back in over loopback and are limited per token instead, not per IP.
-  skip: (req) => isMcpEnabled() && isMcpLoopbackRequest(req.headers),
+  // A copied website in Waymark asks for many small files at once (tiles of a 360 tour, scripts).
+  skip: (req) => (isMcpEnabled() && isMcpLoopbackRequest(req.headers)) || req.path.startsWith("/api/waymark-sites/"),
 });
 
 export const startBackgroundWorkers = (): void => {
@@ -185,6 +187,9 @@ allowedOrigins.push(
   ...parseCsvOrigins(process.env.SERVER_CORS),
   ...parseCsvOrigins(process.env.FRONTEND_URL)
 );
+
+// Copies of websites in Waymark nodes: public by token, sandboxed, mounted before CORS and the session.
+app.use("/api/waymark-sites", waymarkSitesRouter);
 
 if (isMcpEnabled()) {
   // MCP OAuth endpoints are public and cookie-less: mounted before the global CORS, session and CSRF.

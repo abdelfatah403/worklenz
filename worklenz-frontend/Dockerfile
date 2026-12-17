@@ -13,6 +13,11 @@ RUN echo "window.VITE_API_URL='${VITE_API_URL:-http://backend:3000}';" > ./publi
     echo "window.VITE_SOCKET_URL='${VITE_SOCKET_URL:-ws://backend:3000}';" >> ./public/env-config.js && \
     echo "window.VITE_APP_VERSION='${VITE_APP_VERSION:-}';" >> ./public/env-config.js
 
+# Build-time switches (Vite reads them while building, not at run time).
+# VITE_ENABLE_MCP=true shows the AI assistants (MCP) pages; the backend needs ENABLE_MCP=true too.
+ARG VITE_ENABLE_MCP=false
+ENV VITE_ENABLE_MCP=$VITE_ENABLE_MCP
+
 RUN NODE_OPTIONS="--max-old-space-size=4096" npm run build
 
 FROM node:22-alpine AS production

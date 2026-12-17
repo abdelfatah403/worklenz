@@ -147,6 +147,10 @@ export interface IProjectViewModel extends IProject {
   /** Current user's project-scoped permissions (from GET project). Key UI by project id. */
   permissions?: IProjectPermissions | null;
   is_project_manager?: boolean;
+  /** True when the user is on the Waymark list (the Waymark tab is shown only to them). */
+  waymark_access?: boolean;
+  /** Owner or Admin: sees the Waymark tab to choose who may use it, even when not on the list. */
+  waymark_can_manage?: boolean;
   /**
    * Link to the project's WhatsApp group. Returned only to the team Owner/Admin and the project's
    * Project Managers; absent for everyone else.

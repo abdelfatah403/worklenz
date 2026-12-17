@@ -645,5 +645,19 @@
   "deleteSavedView": "Eliminar pestaña",
   "deleteSavedViewTitle": "¿Eliminar \"{{name}}\"?",
   "deleteSavedViewContent": "Esta pestaña se eliminará para todos en el proyecto. Las tareas no se verán afectadas.",
-  "deleteSavedViewOk": "Eliminar"
+  "deleteSavedViewOk": "Eliminar",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Tablero de hoja de ruta de Waymark",
+  "waymarkAccessButton": "Quién puede usar Waymark",
+  "waymarkAccessTitle": "Quién puede usar Waymark",
+  "waymarkAccessHelp": "Solo estas personas ven la pestaña Waymark en cada proyecto. Pertenecer a otro equipo o departamento no influye.",
+  "waymarkAccessSave": "Guardar",
+  "waymarkAccessCancel": "Cancelar",
+  "waymarkAccessSaved": "Acceso a Waymark guardado",
+  "waymarkAccessFailed": "No se pudo guardar el acceso a Waymark",
+  "waymarkAccessLoadFailed": "No se pudo cargar la lista",
+  "waymarkAccessPlaceholder": "Elegir personas",
+  "waymarkRetry": "Reintentar",
+  "waymarkSetupTitle": "Elige quién usa Waymark",
+  "waymarkSetupHelp": "Los tableros de Waymark solo están abiertos a las personas de su lista, en cada proyecto. Añádelas aquí; añádete tú también para usar los tableros."
 }

@@ -36,6 +36,6 @@
   "softwareProjectTooltip": "软件项目——问题、待办事项和冲刺",
   "softwareProjectTag": "软件",
   "settingsDisabledForGuest": "访客用户无法访问项目设置",
-  "openWhatsappGroup": "打开 WhatsApp 群组",
-  "openInteractiveTour": "打开互动导览"
+  "interactiveTourButton": "在线项目",
+  "whatsappGroupButton": "客户 WhatsApp 群组"
 }

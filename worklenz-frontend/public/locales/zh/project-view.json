@@ -645,5 +645,19 @@
   "deleteSavedView": "删除标签页",
   "deleteSavedViewTitle": "删除“{{name}}”？",
   "deleteSavedViewContent": "此标签页将从项目中所有人处移除。任务不会受到影响。",
-  "deleteSavedViewOk": "删除"
+  "deleteSavedViewOk": "删除",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Waymark 路线图看板",
+  "waymarkAccessButton": "谁可以使用 Waymark",
+  "waymarkAccessTitle": "谁可以使用 Waymark",
+  "waymarkAccessHelp": "只有这些人能在每个项目中看到 Waymark 标签页。所在团队或部门不受影响。",
+  "waymarkAccessSave": "保存",
+  "waymarkAccessCancel": "取消",
+  "waymarkAccessSaved": "已保存 Waymark 访问权限",
+  "waymarkAccessFailed": "无法保存 Waymark 访问权限",
+  "waymarkAccessLoadFailed": "无法加载列表",
+  "waymarkAccessPlaceholder": "选择人员",
+  "waymarkRetry": "重试",
+  "waymarkSetupTitle": "选择谁可以使用 Waymark",
+  "waymarkSetupHelp": "Waymark 看板在每个项目中只对名单上的人开放。在这里添加他们；也添加你自己才能使用看板。"
 }

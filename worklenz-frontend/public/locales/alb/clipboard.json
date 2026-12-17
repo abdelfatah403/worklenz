@@ -124,7 +124,8 @@
       "custom_columns": "Kolonat e personalizuara dhe vlerat e tyre",
       "members": "Anëtarët e projektit",
       "phase_assignees": "Të caktuarit e fazave",
-      "reference_board": "Tabela e referencave"
+      "reference_board": "Tabela e referencave",
+      "waymark": "Tabelat e Waymark"
     },
     "notCopied": "Nuk kopjohen kurrë: komentet, regjistrimet e kohës, historiku i aktivitetit, skedarët e skedës Skedarët, financat dhe tarifat. Të caktuarit ruhen vetëm kur kopjohen edhe anëtarët e projektit.",
     "done": "Projekti \"{{name}}\" u krijua",

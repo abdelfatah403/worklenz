@@ -124,7 +124,8 @@
       "custom_columns": "Benutzerdefinierte Spalten und ihre Werte",
       "members": "Projektmitglieder",
       "phase_assignees": "Phasenverantwortliche",
-      "reference_board": "Referenz-Board"
+      "reference_board": "Referenz-Board",
+      "waymark": "Waymark-Boards"
     },
     "notCopied": "Nie kopiert werden: Kommentare, Zeiteinträge, Aktivitätsverlauf, Dateien des Tabs „Dateien“, Finanzen und Stundensätze. Zuweisungen bleiben nur erhalten, wenn auch die Projektmitglieder kopiert werden.",
     "done": "Projekt „{{name}}“ erstellt",

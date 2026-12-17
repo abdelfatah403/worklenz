@@ -124,7 +124,8 @@
       "custom_columns": "Colonne personalizzate e relativi valori",
       "members": "Membri del progetto",
       "phase_assignees": "Assegnatari di fase",
-      "reference_board": "Bacheca di riferimento"
+      "reference_board": "Bacheca di riferimento",
+      "waymark": "Bacheche Waymark"
     },
     "notCopied": "Mai copiati: commenti, registrazioni del tempo, cronologia delle attività, file della scheda File, finanze e tariffari. Gli assegnatari restano solo se vengono copiati anche i membri del progetto.",
     "done": "Progetto \"{{name}}\" creato",

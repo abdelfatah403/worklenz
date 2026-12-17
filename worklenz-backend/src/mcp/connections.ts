@@ -24,6 +24,7 @@ export const listUserConnections = async (userId: string, teamId: string): Promi
       WHERE c.user_id = $1
         AND c.team_id = $2
         AND c.revoked_at IS NULL
+        AND cl.client_id <> 'worklenz-in-app-assistant'
         AND c.refresh_token_expires_at > NOW()
       ORDER BY c.last_used_at DESC NULLS LAST, c.created_at DESC`,
     [userId, teamId]
@@ -43,6 +44,7 @@ export const listWorkspaceConnections = async (teamId: string, currentUserId: st
        JOIN team_members tm ON tm.user_id = c.user_id AND tm.team_id = c.team_id AND tm.active IS TRUE
       WHERE c.team_id = $1
         AND c.revoked_at IS NULL
+        AND cl.client_id <> 'worklenz-in-app-assistant'
         AND c.refresh_token_expires_at > NOW()
       ORDER BY c.last_used_at DESC NULLS LAST, c.created_at DESC`,
     [teamId, currentUserId]

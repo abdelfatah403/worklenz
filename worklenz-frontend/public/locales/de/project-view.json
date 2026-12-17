@@ -645,5 +645,19 @@
   "deleteSavedView": "Tab löschen",
   "deleteSavedViewTitle": "\"{{name}}\" löschen?",
   "deleteSavedViewContent": "Dieser Tab wird für alle im Projekt entfernt. Aufgaben sind nicht betroffen.",
-  "deleteSavedViewOk": "Löschen"
+  "deleteSavedViewOk": "Löschen",
+  "waymark": "Waymark",
+  "waymarkFrameTitle": "Waymark-Roadmap-Board",
+  "waymarkAccessButton": "Wer Waymark nutzen darf",
+  "waymarkAccessTitle": "Wer Waymark nutzen darf",
+  "waymarkAccessHelp": "Nur diese Personen sehen den Waymark-Tab in jedem Projekt. Die Zugehörigkeit zu einem anderen Team oder einer anderen Abteilung spielt keine Rolle.",
+  "waymarkAccessSave": "Speichern",
+  "waymarkAccessCancel": "Abbrechen",
+  "waymarkAccessSaved": "Waymark-Zugriff gespeichert",
+  "waymarkAccessFailed": "Waymark-Zugriff konnte nicht gespeichert werden",
+  "waymarkAccessLoadFailed": "Die Liste konnte nicht geladen werden",
+  "waymarkAccessPlaceholder": "Personen auswählen",
+  "waymarkRetry": "Erneut versuchen",
+  "waymarkSetupTitle": "Wähle, wer Waymark nutzt",
+  "waymarkSetupHelp": "Waymark-Boards sind in jedem Projekt nur für die Personen auf der Liste offen. Füge sie hier hinzu; füge dich selbst hinzu, um die Boards auch zu nutzen."
 }

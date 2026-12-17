@@ -56,6 +56,7 @@ export interface ICopyProjectOptions {
   members: boolean;
   phase_assignees: boolean;
   reference_board: boolean;
+  waymark: boolean;
 }
 
 export interface ICopyProjectResult {
@@ -67,6 +68,7 @@ export interface ICopyProjectResult {
   custom_columns_copied: number;
   members_copied: number;
   reference_items_copied: number;
+  waymark_boards_copied?: number;
   skipped: IPasteSkipped;
 }
 
