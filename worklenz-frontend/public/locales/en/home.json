@@ -497,7 +497,8 @@
     "dropHere": "Drop a widget here",
     "state": {
       "error": "Couldn't load this widget.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "loading": "Loading…"
     },
     "empty": {
       "title": "Drag and drop new widgets",

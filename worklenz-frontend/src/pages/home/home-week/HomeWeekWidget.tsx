@@ -118,7 +118,7 @@ const HomeWeekWidget: React.FC = () => {
       subtitle={week && formatDateRange(dayjs(week.start), dayjs(week.end))}
       extra={weekNav}
     >
-      {!week && !isError && <WidgetLoading />}
+      {!week && !isError && <WidgetLoading shape="days" />}
       {!week && isError && <WidgetError onRetry={refetch} />}
       {week && (
         <div {...{ [WIDGET_DATA_ATTRIBUTE]: '' }} aria-busy={isFetching}>

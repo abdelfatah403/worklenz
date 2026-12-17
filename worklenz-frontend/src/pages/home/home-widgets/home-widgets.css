@@ -118,3 +118,116 @@ body.home-widget-dragging * {
     animation: none;
   }
 }
+
+/* ---- Loading skeletons: grey outlines of what is coming, with a soft shimmer ---- */
+
+.home-skel-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+
+.home-skel {
+  display: inline-block;
+  flex: none;
+  background: linear-gradient(
+    90deg,
+    rgba(128, 128, 128, 0.16) 25%,
+    rgba(128, 128, 128, 0.28) 37%,
+    rgba(128, 128, 128, 0.16) 63%
+  );
+  background-size: 400% 100%;
+  animation: home-skel-shimmer 1.4s ease infinite;
+}
+
+@keyframes home-skel-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+
+  to {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-skel {
+    animation: none;
+  }
+}
+
+.home-skel-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 2px;
+}
+
+.home-skel-rows.is-table .home-skel-row {
+  min-height: 42px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.12);
+}
+
+.home-skel-rows.is-table .home-skel-row.is-head {
+  min-height: 34px;
+}
+
+.home-skel-rows.is-people .home-skel-row {
+  min-height: 50px;
+}
+
+.home-skel-rows.is-checklist .home-skel-row {
+  min-height: 38px;
+}
+
+.home-skel-rows.is-more .home-skel-row {
+  min-height: 40px;
+}
+
+.home-skel-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.home-skel-end {
+  margin-inline-start: auto;
+}
+
+.home-skel-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.home-skel-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px 12px;
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.home-skel-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 120px;
+  padding: 10px 4px 0;
+}
+
+.home-skel-bar {
+  flex: 1;
+}

@@ -497,7 +497,8 @@
     "dropHere": "Rilascia un widget qui",
     "state": {
       "error": "Impossibile caricare questo widget.",
-      "retry": "Riprova"
+      "retry": "Riprova",
+      "loading": "Caricamento…"
     },
     "empty": {
       "title": "Trascina e rilascia nuovi widget",

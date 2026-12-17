@@ -497,7 +497,8 @@
     "dropHere": "Widget hier ablegen",
     "state": {
       "error": "Dieses Widget konnte nicht geladen werden.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "loading": "Wird geladen …"
     },
     "empty": {
       "title": "Neue Widgets per Drag & Drop hinzufügen",

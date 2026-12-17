@@ -497,7 +497,8 @@
     "dropHere": "将小组件拖放到此处",
     "state": {
       "error": "无法加载此小组件。",
-      "retry": "重试"
+      "retry": "重试",
+      "loading": "加载中…"
     },
     "empty": {
       "title": "拖放新的小组件",

@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import AddFavouriteProjectButton from './add-favourite-project-button';
-import { WorklenzLogoLoader } from '@/components/worklenz-loader/worklenz-loader';
+import { WidgetLoading } from '../home-widgets/HomeWidgetCard';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
 import { useGetProjectsQuery } from '@/api/home-page/home-page.api.service';
 import { useNavigate } from 'react-router-dom';
@@ -147,16 +147,7 @@ const RecentAndFavouriteProjectList = () => {
 
       <div style={{ maxHeight: 420, overflow: 'auto' }}>
         {!projectsData ? (
-          <div
-            style={{
-              minHeight: 200,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <WorklenzLogoLoader />
-          </div>
+          <WidgetLoading shape="list" rows={5} />
         ) : projectsData?.body?.length === 0 ? (
           <Empty
             image="https://s3.us-west-2.amazonaws.com/worklenz.com/assets/empty-box.webp"
@@ -190,12 +181,10 @@ const RecentAndFavouriteProjectList = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   background: token.colorBgContainer,
-                  opacity: 0.85,
+                  opacity: 0.5,
                   zIndex: 5,
                 }}
-              >
-                <WorklenzLogoLoader />
-              </div>
+              />
             )}
           </div>
         )}

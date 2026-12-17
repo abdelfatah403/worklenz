@@ -502,7 +502,8 @@
     "dropHere": "Solte um widget aqui",
     "state": {
       "error": "Não foi possível carregar este widget.",
-      "retry": "Tentar novamente"
+      "retry": "Tentar novamente",
+      "loading": "Carregando…"
     },
     "empty": {
       "title": "Arraste e solte novos widgets",

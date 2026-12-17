@@ -1,6 +1,5 @@
 import React from 'react';
 import { Button, theme, type MenuProps } from '@/shared/antd-imports';
-import { WorklenzLogoLoader } from '@/components/worklenz-loader/worklenz-loader';
 import { useTranslation } from 'react-i18next';
 import { HomeWidgetMenuButton } from './HomeWidgetMenuButton';
 import './home-widgets.css';
@@ -47,12 +46,91 @@ export const HomeWidgetCard: React.FC<HomeWidgetCardProps> = ({
   </section>
 );
 
-/** The Worklenz logo loader, the same one Today's Priorities shows while its data loads. */
-export const WidgetLoading: React.FC = () => (
-  <div data-widget-data style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: LOADING_MIN_HEIGHT }}>
-    <WorklenzLogoLoader />
-  </div>
+export type WidgetLoadingShape = 'list' | 'people' | 'checklist' | 'days' | 'bars' | 'table' | 'more';
+
+const Bone: React.FC<{ w: number | string; h?: number; r?: number; className?: string }> = ({ w, h = 10, r = 5, className }) => (
+  <span className={`home-skel${className ? ` ${className}` : ''}`} style={{ width: w, height: h, borderRadius: r }} />
 );
+
+/** Widths that vary a little row to row, so the skeleton doesn't look like a barcode. */
+const ROW_WIDTHS = ['72%', '58%', '66%', '48%', '62%', '54%', '70%', '44%'];
+
+/**
+ * A grey outline of what the widget is about to show (rows, people, day columns…) with a soft
+ * shimmer, in the room the data will take, so nothing jumps when it arrives.
+ */
+export const WidgetLoading: React.FC<{ shape?: WidgetLoadingShape; rows?: number }> = ({ shape = 'list', rows }) => {
+  const { t } = useTranslation('home');
+  const label = t('widgets.state.loading', { defaultValue: 'Loading…' });
+  const count = rows ?? (shape === 'table' ? 8 : shape === 'more' ? 2 : 4);
+  const lines = Array.from({ length: count }, (_, index) => ROW_WIDTHS[index % ROW_WIDTHS.length]);
+
+  let body: React.ReactNode;
+  if (shape === 'days') {
+    body = (
+      <div className="home-skel-days">
+        {Array.from({ length: 7 }, (_, index) => (
+          <div key={index} className="home-skel-day">
+            <Bone w={22} h={8} />
+            <Bone w={16} h={14} />
+            <Bone w="80%" h={6} r={3} />
+            {index % 3 !== 1 && <Bone w="80%" h={6} r={3} />}
+          </div>
+        ))}
+      </div>
+    );
+  } else if (shape === 'bars') {
+    body = (
+      <div className="home-skel-bars">
+        {[46, 70, 38, 84, 58, 26, 64].map((height, index) => (
+          <Bone key={index} w="100%" h={height} r={6} className="home-skel-bar" />
+        ))}
+      </div>
+    );
+  } else {
+    body = (
+      <div className={`home-skel-rows is-${shape}`}>
+        {shape === 'table' && (
+          <div className="home-skel-row is-head">
+            <Bone w={60} h={8} />
+            <Bone w={50} h={8} className="home-skel-end" />
+            <Bone w={50} h={8} />
+          </div>
+        )}
+        {lines.map((width, index) => (
+          <div key={index} className="home-skel-row">
+            {shape === 'checklist' ? (
+              <Bone w={16} h={16} r={5} />
+            ) : shape === 'people' ? (
+              <Bone w={30} h={30} r={15} />
+            ) : (
+              <Bone w={18} h={18} r={9} />
+            )}
+            <span className="home-skel-text">
+              <Bone w={width} h={11} />
+              {(shape === 'list' || shape === 'people') && <Bone w="34%" h={8} />}
+            </span>
+            {shape === 'table' && <Bone w={70} h={9} className="home-skel-end" />}
+            {shape !== 'checklist' && <Bone w={44} h={9} className={shape === 'table' ? undefined : 'home-skel-end'} />}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-widget-data
+      className="home-skel-wrap"
+      role="status"
+      aria-busy="true"
+      aria-label={label}
+      style={{ minHeight: shape === 'more' ? undefined : LOADING_MIN_HEIGHT }}
+    >
+      {body}
+    </div>
+  );
+};
 
 interface WidgetMessageProps {
   text: string;

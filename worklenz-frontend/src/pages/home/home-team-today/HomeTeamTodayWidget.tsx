@@ -46,7 +46,7 @@ const HomeTeamTodayWidget: React.FC = () => {
         )
       }
     >
-      {!data && !isError && <WidgetLoading />}
+      {!data && !isError && <WidgetLoading shape="people" />}
       {!data && isError && <WidgetError onRetry={refetch} />}
       {people?.length === 0 && (
         <WidgetEmpty text={t('teamToday.empty', { defaultValue: 'No one else works with you on a project yet.' })} />

@@ -33,7 +33,7 @@ const HomeWaitingWidget: React.FC = () => {
         </Button>
       }
     >
-      {!data && !isError && <WidgetLoading />}
+      {!data && !isError && <WidgetLoading shape="list" />}
       {!data && isError && <WidgetError onRetry={refetch} />}
       {tasks?.length === 0 && (
         <WidgetEmpty text={t('waiting.empty', { defaultValue: 'You are not waiting for anyone.' })} />

@@ -49,7 +49,7 @@ const HomeTimeWidget: React.FC = () => {
         </Button>
       }
     >
-      {!week && !isError && <WidgetLoading />}
+      {!week && !isError && <WidgetLoading shape="bars" />}
       {!week && isError && <WidgetError onRetry={refetch} />}
       {week && (
         <div className="home-time" {...{ [WIDGET_DATA_ATTRIBUTE]: '' }}>

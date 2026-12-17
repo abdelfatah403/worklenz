@@ -502,7 +502,8 @@
     "dropHere": "Déposez un widget ici",
     "state": {
       "error": "Impossible de charger ce widget.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "loading": "Chargement…"
     },
     "empty": {
       "title": "Glissez-déposez de nouveaux widgets",

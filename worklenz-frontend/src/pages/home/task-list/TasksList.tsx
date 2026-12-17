@@ -169,7 +169,7 @@ const TasksList: React.FC = React.memo(() => {
   );
 
   const renderBody = () => {
-    if (!data?.body || isLoading) return <WidgetLoading />;
+    if (!data?.body || isLoading) return <WidgetLoading shape="table" rows={6} />;
 
     // While a new tab is loading, the last tab's rows stay rather than flashing the empty state.
     if (totalCount === 0 && !homeTasksFetching) {

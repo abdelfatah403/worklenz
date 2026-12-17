@@ -507,7 +507,8 @@
     "dropHere": "Upuść widżet tutaj",
     "state": {
       "error": "Nie można załadować tego widżetu.",
-      "retry": "Spróbuj ponownie"
+      "retry": "Spróbuj ponownie",
+      "loading": "Wczytywanie…"
     },
     "empty": {
       "title": "Przeciągnij i upuść nowe widżety",

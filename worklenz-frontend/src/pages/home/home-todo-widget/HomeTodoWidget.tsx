@@ -90,7 +90,7 @@ export const HomeTodoWidget: React.FC = () => {
         )
       }
     >
-      {isLoading && <WidgetLoading />}
+      {isLoading && <WidgetLoading shape="checklist" />}
       {isError && !data && <WidgetError onRetry={refetch} />}
       {data && total === 0 && (
         <WidgetEmpty text={t('todoWidget.empty', { defaultValue: "You're all caught up." })} />

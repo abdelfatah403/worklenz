@@ -39,7 +39,7 @@ const HomeNeedsYouWidget: React.FC = () => {
       title={t('needsYou.title', { defaultValue: 'Needs you' })}
       extra={items && items.length > 0 && <span className="home-needs__count">{items.length}</span>}
     >
-      {!items && !isError && <WidgetLoading />}
+      {!items && !isError && <WidgetLoading shape="list" />}
       {!items && isError && <WidgetError onRetry={refetch} />}
       {items?.length === 0 && (
         <WidgetEmpty text={t('needsYou.empty', { defaultValue: 'No unread comments or messages.' })} />

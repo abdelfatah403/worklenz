@@ -212,7 +212,7 @@ const LoadMore: React.FC<{ scrollerRef: RefObject<HTMLElement | null>; onVisible
 
   return (
     <div ref={ref}>
-      <WidgetLoading />
+      <WidgetLoading shape="more" />
     </div>
   );
 };

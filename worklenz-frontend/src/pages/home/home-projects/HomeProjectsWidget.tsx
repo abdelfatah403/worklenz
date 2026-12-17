@@ -32,7 +32,7 @@ const HomeProjectsWidget: React.FC = () => {
         </Button>
       }
     >
-      {!data && !isError && <WidgetLoading />}
+      {!data && !isError && <WidgetLoading shape="list" />}
       {!data && isError && <WidgetError onRetry={refetch} />}
       {projects?.length === 0 && (
         <WidgetEmpty text={t('projectsWidget.empty', { defaultValue: 'You have no running projects.' })} />

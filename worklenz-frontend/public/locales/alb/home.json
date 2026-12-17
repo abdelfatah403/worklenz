@@ -497,7 +497,8 @@
     "dropHere": "Lëshoni një widget këtu",
     "state": {
       "error": "Ky widget nuk u ngarkua.",
-      "retry": "Provo përsëri"
+      "retry": "Provo përsëri",
+      "loading": "Duke u ngarkuar…"
     },
     "empty": {
       "title": "Tërhiqni dhe lëshoni widget-e të reja",

@@ -860,3 +860,50 @@
     padding: 4px 16px 12px;
   }
 }
+
+/* ---- Loading skeletons ---- */
+
+.my-tasks__summary-skel {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+.my-tasks__views span.my-tasks__count-skel {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  padding: 0;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.my-tasks-skel-strip .task-strip__cell {
+  gap: 6px;
+  cursor: default;
+}
+
+.my-tasks-skel-strip .task-strip__cell:hover {
+  background: none;
+}
+
+.my-tasks-skel-strip .task-strip__cell > .home-skel:first-child {
+  margin: 5px 0 3px;
+}
+
+.my-tasks .my-tasks-skel-row {
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--home-track) 50%, transparent);
+  cursor: default;
+}
+
+.my-tasks .my-tasks-skel-row:hover {
+  background: none;
+}
+
+.my-tasks-skel-row > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}

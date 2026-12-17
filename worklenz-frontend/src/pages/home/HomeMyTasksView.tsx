@@ -25,7 +25,8 @@ import { Button, Dropdown, Input } from '@/shared/antd-imports';
 import type { MyTasksViewId } from '@/types/home/home-page.types';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { getUserSession } from '@/utils/session-helper';
-import { WidgetError, WidgetLoading } from './home-widgets/HomeWidgetCard';
+import { WidgetError } from './home-widgets/HomeWidgetCard';
+import { MyTasksListSkeleton, TaskStripSkeleton } from './my-tasks/MyTasksSkeleton';
 import { formatWeekdayDate } from './home-widgets/homeDates';
 import { FilterChip } from './my-tasks/FilterChip';
 import { MyTaskList } from './my-tasks/MyTaskList';
@@ -223,7 +224,7 @@ const HomeMyTasksView: React.FC = () => {
   const loadMore = useCallback(() => setSize(current => current + PAGE_SIZE), []);
 
   const renderBody = () => {
-    if (!tasks) return isError ? <WidgetError onRetry={refetch} /> : <WidgetLoading />;
+    if (!tasks) return isError ? <WidgetError onRetry={refetch} /> : <MyTasksListSkeleton />;
     if (tasks.length === 0 && !isStale) {
       return (
         <div className="home-tasks__empty">
@@ -271,6 +272,11 @@ const HomeMyTasksView: React.FC = () => {
         <header className="my-tasks__head">
           <div className="my-tasks__title">
             <h1 className="home-header__hello">{t('myTasksView.title', { defaultValue: 'My Tasks' })}</h1>
+            {!summary && (
+              <p className="my-tasks__summary-skel" aria-hidden>
+                <span className="home-skel" style={{ width: 170, height: 12, borderRadius: 6 }} />
+              </p>
+            )}
             {summary && (
               <p>
                 {summary.late > 0 && (
@@ -335,7 +341,11 @@ const HomeMyTasksView: React.FC = () => {
                 }}
               >
                 {label}
-                {overview && <span className={overview.counts[id] === 0 ? 'is-zero' : undefined}>{overview.counts[id]}</span>}
+                {overview ? (
+                  <span className={overview.counts[id] === 0 ? 'is-zero' : undefined}>{overview.counts[id]}</span>
+                ) : (
+                  <span className="home-skel my-tasks__count-skel" aria-hidden />
+                )}
               </button>
             ))}
           </div>
@@ -371,7 +381,11 @@ const HomeMyTasksView: React.FC = () => {
         </div>
 
         <div className="my-tasks__strip">
-          {overview && <TaskStrip overview={overview} selected={stripKey} onSelect={selectStripKey} />}
+          {overview ? (
+            <TaskStrip overview={overview} selected={stripKey} onSelect={selectStripKey} />
+          ) : (
+            <TaskStripSkeleton />
+          )}
         </div>
 
         <section className="home-panel home-tasks my-tasks__list" aria-busy={isStale && size === PAGE_SIZE}>
