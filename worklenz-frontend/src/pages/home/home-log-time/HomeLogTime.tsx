@@ -3,20 +3,20 @@ import {
   Alert,
   Select,
   DatePicker,
-  TimePicker,
-  Segmented,
   Input,
-  InputNumber,
   Button,
+  Dropdown,
+  Modal,
+  Skeleton,
+  Tooltip,
   theme,
   notification,
-  Table,
-  TableProps,
-  Badge,
-  Pagination,
-  Tag,
-  ClockCircleOutlined,
 } from '@/shared/antd-imports';
+import type { InputRef } from 'antd';
+import isoWeek from 'dayjs/plugin/isoWeek';
+import { ArrowRight, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { HomeTimerButton } from '../home-widgets/HomeTimerButton';
+import '../home-overview.css';
 import dayjs, { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -48,14 +48,15 @@ import { SocketEvents } from '@/shared/socket-events';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { toSolidTagColor } from '@/utils/colorUtils';
 import { computeTimeRangeSplits } from '@/utils/timeUtils';
-import { useResponsive } from '@/hooks/useResponsive';
 import { store } from '@/app/store';
 import { ITaskListStatusChangeResponse } from '@/types/tasks/task-list-status.types';
 import { ITaskListPriorityChangeResponse } from '@/types/tasks/task-list-priority.types';
 import { ITaskPriority } from '@/types/tasks/taskPriority.types';
 import { ITaskStatus } from '@/types/tasks/taskStatus.types';
-import { TruncatedColoredTag } from '@/components/common/truncated-colored-tag/TruncatedColoredTag';
 import './home-log-time.css';
+import { parseTimeText } from './parseTimeText';
+
+dayjs.extend(isoWeek);
 
 const patchRecentLogsForTask = (
   setRecentLogs: React.Dispatch<React.SetStateAction<IRecentTimeLog[]>>,
@@ -106,21 +107,16 @@ const resolvePriorityFields = (
   };
 };
 // Lower rank = higher priority. Unknown/missing priorities sort last.
-const PRIORITY_RANK: Record<string, number> = {
-  critical: 0,
-  high: 1,
-  medium: 2,
-  low: 3,
-};
+/** The working day and week the bars and totals are measured against. */
+const DAY_TARGET_SECONDS = 8 * 3600;
+const WEEK_TARGET_SECONDS = 40 * 3600;
 
-const getPriorityRank = (name?: string): number =>
-  PRIORITY_RANK[(name || '').trim().toLowerCase()] ?? Number.MAX_SAFE_INTEGER;
-
-const formatSeconds = (seconds: number): string => {
-  const total = Math.max(0, Math.round(seconds || 0));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  return `${h}:${String(m).padStart(2, '0')}`;
+/** "1h 30m", "45m", "2h". */
+const formatMinutes = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest}m`;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
 };
 
 const HomeLogTime: React.FC = () => {
@@ -129,39 +125,11 @@ const HomeLogTime: React.FC = () => {
     '--rc-virtual-list-scrollbar-bg': token.colorTextSecondary,
   } as React.CSSProperties;
   const navigate = useNavigate();
-  const { t } = useTranslation('home');
+  const { t, i18n } = useTranslation('home');
+  const locale = i18n?.language;
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const dispatch = useAppDispatch();
   const { socket } = useSocket();
-  const { isDesktop } = useResponsive();
-
-  const formatLogDate = (createdAt: string): string => {
-    const date = dayjs(createdAt);
-    if (date.isSame(dayjs(), 'day')) return t('logTime.today', { defaultValue: 'Today' });
-    if (date.isSame(dayjs().subtract(1, 'day'), 'day')) return t('logTime.yesterday', { defaultValue: 'Yesterday' });
-    return date.format('MMM D');
-  };
-
-  const STAT_DEFS = useMemo(() => [
-    { key: 'today_total' as const, label: t('logTime.todayTotal', { defaultValue: 'Today Total' }), color: '#1677ff' },
-    { key: 'today_billable' as const, label: t('logTime.todayBillable', { defaultValue: 'Today Billable' }), color: '#52c41a' },
-    { key: 'today_non_billable' as const, label: t('logTime.todayNonBillable', { defaultValue: 'Today Non-Billable' }), color: '#ff4d4f' },
-    { key: 'week_total' as const, label: t('logTime.weekTotal', { defaultValue: 'Week Total' }), color: '#1677ff' },
-    { key: 'week_billable' as const, label: t('logTime.weekBillable', { defaultValue: 'Week Billable' }), color: '#52c41a' },
-    { key: 'week_non_billable' as const, label: t('logTime.weekNonBillable', { defaultValue: 'Week Non-Billable' }), color: '#ff4d4f' },
-  ], [t]);
-
-  const WEEKDAY_LABELS = useMemo(() => [
-    t('logTime.weekdayMon', { defaultValue: 'Mon' }),
-    t('logTime.weekdayTue', { defaultValue: 'Tue' }),
-    t('logTime.weekdayWed', { defaultValue: 'Wed' }),
-    t('logTime.weekdayThu', { defaultValue: 'Thu' }),
-    t('logTime.weekdayFri', { defaultValue: 'Fri' }),
-    t('logTime.weekdaySat', { defaultValue: 'Sat' }),
-    t('logTime.weekdaySun', { defaultValue: 'Sun' }),
-  ], [t]);
-
-  type LogSortField = 'project_name' | 'task_name' | 'priority_name' | 'time_spent' | 'created_at' | null;
 
   const { data: projectListData } = useGetProjectsByTeamQuery();
   const projects = useMemo(() => projectListData?.body || [], [projectListData]);
@@ -223,15 +191,6 @@ const HomeLogTime: React.FC = () => {
   const [recentLogs, setRecentLogs] = useState<IRecentTimeLog[]>([]);
   const [recentLogsLoading, setRecentLogsLoading] = useState(false);
 
-  // Recently Logged table — sort/filter/pagination state
-  const [logSortField, setLogSortField] = useState<LogSortField>(null);
-  const [logSortOrder, setLogSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [logCurrentPage, setLogCurrentPage] = useState(1);
-  const logPageSize = 10;
-  const [selectedLogProjectIds, setSelectedLogProjectIds] = useState<React.Key[]>([]);
-  const [selectedLogStatusNames, setSelectedLogStatusNames] = useState<React.Key[]>([]);
-  const [selectedLogPriorityNames, setSelectedLogPriorityNames] = useState<React.Key[]>([]);
-  const [selectedLogBillable, setSelectedLogBillable] = useState<React.Key[]>([]);
 
   // Store original task names to restore if drawer closes without saving
   const originalTaskNamesRef = useRef<Map<string, string>>(new Map());
@@ -493,22 +452,6 @@ const HomeLogTime: React.FC = () => {
     return overnightSplitInfo ? overnightSplitInfo.totalSeconds : 0;
   }, [inputMode, timeHours, timeMinutes, startTime, endTime, date, overnightSplitInfo]);
 
-  const handleModeChange = (nextMode: 'Duration' | 'Time Range') => {
-    if (nextMode === inputMode) return;
-    if (nextMode === 'Duration') {
-      const totalMins = Math.floor(loggedSeconds / 60);
-      setTimeHours(Math.floor(totalMins / 60));
-      setTimeMinutes(totalMins % 60);
-    } else {
-      const totalMins = Math.max(0, timeHours * 60 + timeMinutes);
-      const safeStart = startTime || dayjs().second(0).millisecond(0);
-      const safeEnd = safeStart.add(totalMins, 'minute');
-      setStartTime(safeStart);
-      setEndTime(safeEnd);
-    }
-    setInputMode(nextMode);
-  };
-
   const isFormValid = useMemo(() => {
     if (!selProjectId || !selTaskId || !date || loggedSeconds <= 0) return false;
     if (selectedProject?.start_date && date.isBefore(dayjs(selectedProject.start_date).startOf('day'), 'day')) return false;
@@ -599,127 +542,10 @@ const HomeLogTime: React.FC = () => {
     }
   };
 
-  // Recently Logged — filter option lists derived from the currently loaded batch,
-  // same approach as the Overview page's priority table (TasksList.tsx).
-  const logProjectFilterOptions = useMemo(() => {
-    const seen = new Map<string, string>();
-    recentLogs.forEach(l => {
-      if (l.project_id && l.project_name && !seen.has(l.project_id)) seen.set(l.project_id, l.project_name);
-    });
-    return Array.from(seen.entries()).map(([value, text]) => ({
-      text: decodeHtmlEntities(text),
-      value,
-    }));
-  }, [recentLogs]);
-
-  const logStatusFilterOptions = useMemo(() => {
-    const seen = new Set<string>();
-    recentLogs.forEach(l => { if (l.status_name) seen.add(l.status_name); });
-    return Array.from(seen).map(name => ({ text: name, value: name }));
-  }, [recentLogs]);
-
-  const logPriorityFilterOptions = useMemo(() => {
-    const seen = new Set<string>();
-    recentLogs.forEach(l => { if (l.priority_name) seen.add(l.priority_name); });
-    return Array.from(seen).map(name => ({ text: name, value: name }));
-  }, [recentLogs]);
-
-  const logBillableFilterOptions = [
-    { text: t('logTime.yes', { defaultValue: 'Yes' }), value: 'yes' },
-    { text: t('logTime.no', { defaultValue: 'No' }), value: 'no' },
-  ];
-
-  const getLogSortProps = useCallback(
-    (field: Exclude<LogSortField, null>) => ({
-      dataIndex: field,
-      sorter: true,
-      sortOrder:
-        logSortField === field
-          ? logSortOrder === 'asc'
-            ? ('ascend' as const)
-            : ('descend' as const)
-          : null,
-    }),
-    [logSortField, logSortOrder]
-  );
-
-  const handleLogTableChange: NonNullable<
-    TableProps<IRecentTimeLog>['onChange']
-  > = (_pagination, filters, sorter, extra) => {
-    setLogCurrentPage(1);
-
-    setSelectedLogProjectIds(
-      (filters.project as React.Key[]) || []
-    );
-    setSelectedLogStatusNames(
-      (filters.status as React.Key[]) || []
-    );
-    setSelectedLogPriorityNames(
-      (filters.priority as React.Key[]) || []
-    );
-    setSelectedLogBillable(
-      (filters.billable as React.Key[]) || []
-    );
-
-    if (extra.action !== 'sort') return;
-
-    const activeSorter = Array.isArray(sorter) ? sorter[0] : sorter;
-
-    if (activeSorter?.order) {
-      setLogSortField(activeSorter.field as LogSortField);
-      setLogSortOrder(
-        activeSorter.order === 'ascend' ? 'asc' : 'desc'
-      );
-    } else {
-      // Third click: remove the active sort.
-      setLogSortField(null);
-      setLogSortOrder('asc');
-    }
-
-    void refreshRecentLogs();
-  };
-
-  const filteredSortedLogs = useMemo(() => {
-    let logs = recentLogs;
-    if (selectedLogProjectIds.length) {
-      logs = logs.filter(l => selectedLogProjectIds.includes(l.project_id || ''));
-    }
-    if (selectedLogStatusNames.length) {
-      logs = logs.filter(l => selectedLogStatusNames.includes(l.status_name || ''));
-    }
-    if (selectedLogPriorityNames.length) {
-      logs = logs.filter(l => selectedLogPriorityNames.includes(l.priority_name || ''));
-    }
-    if (selectedLogBillable.length) {
-      logs = logs.filter(l => selectedLogBillable.includes(l.billable ? 'yes' : 'no'));
-    }
-    if (!logSortField) {
-      return [...logs].sort(
-        (a, b) =>
-          new Date(b.created_at).getTime() -
-          new Date(a.created_at).getTime()
-      );
-    }
-
-    const dir = logSortOrder === 'asc' ? 1 : -1;
-    return [...logs].sort((a, b) => {
-      if (logSortField === 'time_spent') return ((a.time_spent || 0) - (b.time_spent || 0)) * dir;
-      if (logSortField === 'created_at') {
-        return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir;
-      }
-      if (logSortField === 'priority_name') {
-        return (getPriorityRank(a.priority_name) - getPriorityRank(b.priority_name)) * dir;
-      }
-      const av = (a[logSortField] || '').toString().toLowerCase();
-      const bv = (b[logSortField] || '').toString().toLowerCase();
-      return av.localeCompare(bv) * dir;
-    });
-  }, [recentLogs, logSortField, logSortOrder, selectedLogProjectIds, selectedLogStatusNames, selectedLogPriorityNames, selectedLogBillable]);
-
   const handleOpenTask = useCallback(
     (record: IRecentTimeLog) => {
       if (!record.task_id) return;
-      const allTaskIds = Array.from(new Set(filteredSortedLogs.map(l => l.task_id).filter(Boolean)));
+      const allTaskIds = Array.from(new Set(recentLogs.map(l => l.task_id).filter(Boolean)));
       const currentIndex = allTaskIds.indexOf(record.task_id);
 
       // Pre-populate Redux with available task data to prevent loading flash
@@ -744,571 +570,453 @@ const HomeLogTime: React.FC = () => {
       dispatch(setTargetDrawerTab('timeLog'));
       dispatch(setShowTaskDrawer(true));
     },
-    [dispatch, filteredSortedLogs]
+    [dispatch, recentLogs]
   );
 
-  const logColumns: TableProps<IRecentTimeLog>['columns'] = useMemo(
-    () => [
-      {
-        key: 'task',
-        title: t('logTime.taskColumn', { defaultValue: 'Task' }),...getLogSortProps('task_name'),
-        width: '20%',
-        render: (_, record) => (
-          <span
-            style={{ cursor: 'pointer' }}
-            onClick={() => handleOpenTask(record)}
-            onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline'; }}
-            onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none'; }}
-          >
-            {decodeHtmlEntities(record.task_name)}
-          </span>
-        ),
-      },
-      {
-        key: 'project',
-        title: t('logTime.projectColumn', { defaultValue: 'Project' }),...getLogSortProps('project_name'),
-        width: '18%',
-        filters: logProjectFilterOptions,
-        filteredValue: selectedLogProjectIds,
-        onFilter: (value, record) => record.project_id === value,
-        render: (_, record) => (
-          <span
-            style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-            onClick={() => record.project_id && navigate(`/worklenz/projects/${record.project_id}?tab=tasks-list&pinned_tab=tasks-list`)}
-          >
-            <Badge color={record.project_color || token.colorPrimary} />
-            <span style={{ fontWeight: 500 }}>{decodeHtmlEntities(record.project_name)}</span>
-          </span>
-        ),
-      },
-      {
-        key: 'status',
-        title: t('logTime.statusColumn', { defaultValue: 'Status' }),
-        width: '12%',
-        ellipsis: true,
-        filters: logStatusFilterOptions,
-        filteredValue: selectedLogStatusNames,
-        onFilter: (value, record) => record.status_name === value,
-        render: (_, record) =>
-          record.status_name ? (
-            <TruncatedColoredTag
-              label={record.status_name}
-              color={themeMode === 'dark' ? record.status_color_dark : record.status_color}
-            />
-          ) : null,
-      },
-      {
-        key: 'priority',
-        title: t('logTime.priorityColumn', { defaultValue: 'Priority' }),...getLogSortProps('priority_name'),
-        width: '12%',
-        ellipsis: true,
-        filters: logPriorityFilterOptions,
-        filteredValue: selectedLogPriorityNames,
-        onFilter: (value, record) => record.priority_name === value,
-        render: (_, record) =>
-          record.priority_name ? (
-            <Tag
-              color={themeMode === 'dark' ? record.priority_color_dark : record.priority_color}
-              style={{ margin: 0, fontSize: 11 }}
-            >
-              {record.priority_name}
-            </Tag>
-          ) : null,
-      },
-            {
-        key: 'billable',
-        title: t('logTime.billableColumn', { defaultValue: 'Billable' }),
-        width: '10%',
-        ellipsis: true,
-        onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        filters: logBillableFilterOptions,
-        filteredValue: selectedLogBillable,
-        onFilter: (value, record) => (record.billable ? 'yes' : 'no') === value,
-        render: (_, record) => (
-          <Tag
-            color={record.billable ? '#52c41a' : undefined}
-            style={{ margin: 0, fontSize: 11 }}
-          >
-            {record.billable ? t('logTime.yes', { defaultValue: 'Yes' }) : t('logTime.no', { defaultValue: 'No' })}
-          </Tag>
-        ),
-      },
-      {
-        key: 'time',
-        title: t('logTime.timeColumn', { defaultValue: 'Time' }),...getLogSortProps('time_spent'),
-        width: '10%',
-        render: (_, record) => (
-          <Tag color="#1677ff" style={{ margin: 0, fontSize: 11 }}>
-            {formatSeconds(record.time_spent || 0)}
-          </Tag>
-        ),
-      },
-      {
-        key: 'date',
-        title: t('logTime.dateColumn', { defaultValue: 'Date' }),...getLogSortProps('created_at'),
-        width: '10%',
-        ellipsis: true,
-        render: (_, record) => <span style={{ opacity: 0.5, fontSize: 11 }}>{formatLogDate(record.created_at)}</span>,
-      },
-      {
-        key: 'createdTime',
-        title: t('logTime.createdTimeColumn', { defaultValue: 'Created Time' }),
-        width: '10%',
-         ellipsis: true,
-        render: (_, record) => {
-          if (!record.created_at) {
-            return <span style={{ opacity: 0.5, fontSize: 11 }}>-</span>;
-          }
-          return (
-            <span style={{ fontSize: 11, opacity: 0.75 }}>
-              {dayjs(record.created_at).format('HH:mm')}
-            </span>
-          );
-        },
-      },
-    ],
-    [
-      getLogSortProps,
-      t,
-      logProjectFilterOptions,
-      logStatusFilterOptions,
-      logPriorityFilterOptions,
-      selectedLogProjectIds,
-      selectedLogStatusNames,
-      selectedLogPriorityNames,
-      selectedLogBillable,
-      themeMode,
-      token,
-      navigate,
-      handleOpenTask,
-    ]
-  );
+  // ---- The one time box: "1h30", "90m", "1.5", "1:30" (a length) or "9:00-10:30" (a range) ----
+  const [timeText, setTimeText] = useState('30m');
+  const timeInputRef = useRef<InputRef>(null);
 
-  const fldLbl: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 5, color: token.colorTextSecondary };
-  const cardStyle: React.CSSProperties = {
-    borderRadius: token.borderRadiusLG,
-    border: `1px solid ${token.colorBorderSecondary}`,
-    background: token.colorBgContainer,
-    padding: 16,
+  const applyTimeText = (text: string) => {
+    setTimeText(text);
+    const parsed = parseTimeText(text);
+    if (!parsed) return;
+    if (parsed.kind === 'range') {
+      setInputMode('Time Range');
+      setStartTime(date.hour(parsed.start[0]).minute(parsed.start[1]).second(0).millisecond(0));
+      setEndTime(date.hour(parsed.end[0]).minute(parsed.end[1]).second(0).millisecond(0));
+    } else {
+      setInputMode('Duration');
+      setTimeHours(Math.floor(parsed.minutes / 60));
+      setTimeMinutes(parsed.minutes % 60);
+    }
   };
 
-  const weekMax = Math.max(
-    1,
-    ...weekly.map(d => (Number(d.billable) + Number(d.non_billable)) / 3600),
+  /** +15m / +30m / +1h: adds to what is there now (a range becomes its length). */
+  const addMinutes = (minutes: number) => {
+    const total = Math.floor(loggedSeconds / 60) + minutes;
+    setInputMode('Duration');
+    setTimeHours(Math.floor(total / 60));
+    setTimeMinutes(total % 60);
+    setTimeText(formatMinutes(total));
+  };
+
+  const timeHint = (() => {
+    if (!timeText.trim()) return null;
+    if (!parseTimeText(timeText)) return t('logTime.timeNotUnderstood', { defaultValue: 'Try 1h30, 90m or 9:00-10:30' });
+    if (inputMode === 'Time Range' && startTime && endTime) {
+      return `${startTime.format('HH:mm')} – ${endTime.format('HH:mm')} · ${formatMinutes(Math.floor(loggedSeconds / 60))}`;
+    }
+    return null;
+  })();
+
+  /** ▶ on an entry: the same task again, ready for a new time. */
+  const logAgain = (log: IRecentTimeLog) => {
+    setSelProjectId(log.project_id);
+    setSelTaskId(log.task_id);
+    setTaskSearch('');
+    quickEntryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    requestAnimationFrame(() => timeInputRef.current?.focus({ cursor: 'all' }));
+  };
+
+  const [modal, modalContextHolder] = Modal.useModal();
+  const deleteLog = (log: IRecentTimeLog) =>
+    modal.confirm({
+      title: t('logTime.deleteEntry', { defaultValue: 'Delete this time entry?' }),
+      okText: t('logTime.delete', { defaultValue: 'Delete' }),
+      okButtonProps: { danger: true },
+      cancelText: t('logTime.cancel', { defaultValue: 'Cancel' }),
+      onOk: async () => {
+        await taskTimeLogsApiService.delete(log.id, log.task_id);
+        refreshData();
+      },
+    });
+
+  // ---- Entries: this week, last week or all, grouped by day ----
+  const [entryRange, setEntryRange] = useState<'week' | 'last' | 'all'>('week');
+  const weekStart = dayjs().startOf('isoWeek');
+  const entryDays = useMemo(() => {
+    const from = entryRange === 'week' ? weekStart : entryRange === 'last' ? weekStart.subtract(1, 'week') : null;
+    const to = entryRange === 'last' ? weekStart : null;
+    const groups: { key: string; logs: IRecentTimeLog[]; seconds: number }[] = [];
+    recentLogs.forEach(log => {
+      const when = dayjs(log.created_at);
+      if (from && when.isBefore(from)) return;
+      if (to && !when.isBefore(to)) return;
+      const key = when.format('YYYY-MM-DD');
+      let group = groups.find(item => item.key === key);
+      if (!group) {
+        group = { key, logs: [], seconds: 0 };
+        groups.push(group);
+      }
+      group.logs.push(log);
+      group.seconds += Number(log.time_spent || 0);
+    });
+    return groups.sort((a, b) => (a.key < b.key ? 1 : -1));
+    // weekStart is today's week; it only changes at midnight on Monday.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recentLogs, entryRange]);
+
+  const dayLabel = (key: string) => {
+    const day = dayjs(key);
+    if (day.isSame(dayjs(), 'day')) return t('logTime.today', { defaultValue: 'Today' });
+    if (day.isSame(dayjs().subtract(1, 'day'), 'day')) return t('logTime.yesterday', { defaultValue: 'Yesterday' });
+    return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(day.toDate());
+  };
+
+  // ---- The week strip: Monday to Sunday, from the weekly breakdown ----
+  const weekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const day = weekStart.add(index, 'day');
+        const found =
+          weekly.find(item => dayjs(item.day).isValid() && dayjs(item.day).isSame(day, 'day')) ??
+          (weekly.length === 7 && !dayjs(weekly[index]?.day).isValid() ? weekly[index] : undefined);
+        return {
+          day,
+          billable: Number(found?.billable || 0),
+          nonBillable: Number(found?.non_billable || 0),
+        };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [weekly]
   );
+  const barMax = Math.max(DAY_TARGET_SECONDS * 1.25, ...weekDays.map(day => day.billable + day.nonBillable));
+
+  const jumpToDay = (key: string) => {
+    if (entryRange === 'last' || entryRange === 'all') setEntryRange('week');
+    requestAnimationFrame(() =>
+      document.getElementById(`log-day-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    );
+  };
+
+  const projectStartsLater =
+    selectedProject?.start_date && dayjs(selectedProject.start_date).isAfter(dayjs(), 'day');
+  const todaySeconds = Number(summary?.today_total || 0);
+  const weekSeconds = Number(summary?.week_total || 0);
+  const weekBillable = Number(summary?.week_billable || 0);
+  const weekNonBillable = Number(summary?.week_non_billable || 0);
+  const pct = (part: number, whole: number) => `${Math.min(100, (part / whole) * 100)}%`;
 
   return (
-    <div
-      style={{
-        padding: 24,
-        width: '100%',
-        maxWidth: '100%',
-        minWidth: 0,
-        height: '100%',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <div style={{ marginBottom: 20, flexShrink: 0 }}>
-         <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{t('logTime.pageTitle', { defaultValue: 'Log Time' })}</h1>
-         <p style={{ opacity: 0.5, fontSize: 13, margin: '4px 0 0' }}>{t('logTime.pageSubtitle', { defaultValue: 'Track time spent on your tasks.' })}</p>
-      </div>
+    <div className={`home-page log-time${themeMode === 'dark' ? ' home-page--dark' : ''}`}>
+      {modalContextHolder}
+      <header className="log-time__head">
+        <div>
+          <h1 className="home-header__hello">{t('logTime.pageTitle', { defaultValue: 'Log Time' })}</h1>
+          <p className="log-time__sub">
+            {t('logTime.thisWeekSummary', { defaultValue: 'This week' })}{' '}
+            <b>{formatMinutes(Math.floor(weekSeconds / 60))}</b>{' '}
+            {t('logTime.ofTarget', { defaultValue: 'of {{target}}', target: formatMinutes(WEEK_TARGET_SECONDS / 60) })}
+            {weekBillable > 0 &&
+              ` · ${t('logTime.billableAmount', { defaultValue: '{{amount}} billable', amount: formatMinutes(Math.floor(weekBillable / 60)) })}`}
+          </p>
+        </div>
+        <button type="button" className="log-time__btn" onClick={() => navigate('/worklenz/time-entries')}>
+          {t('logTime.allEntries', { defaultValue: 'All time entries' })}
+          <ArrowRight size={15} aria-hidden />
+        </button>
+      </header>
 
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: isDesktop ? 'row' : 'column',
-          gap: isDesktop ? 24 : 16,
-          alignItems: isDesktop ? 'stretch' : undefined,
-          flex: 1,
-          minHeight: 0,
-          minWidth: 0,
-        }}
-      >
-        {/* Quick Time Entry */}
-        <div
-          ref={quickEntryRef}
-          style={{
-            ...cardStyle,
-            flex: isDesktop ? '0 0 360px' : '1 1 auto',
-            width: isDesktop ? 360 : '100%',
-            minWidth: 0,
-            maxWidth: '100%',
-            boxSizing: 'border-box',
-            alignSelf: isDesktop ? 'flex-start' : 'stretch',
-          }}
-        >
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>{t('logTime.quickEntryTitle', { defaultValue: 'Quick Time Entry' })}</div>
-
-          {selectedProject?.start_date && dayjs(selectedProject.start_date).isAfter(dayjs(), 'day') && (
-            <Alert
-              type="warning"
-              showIcon
-              message={t('logTime.projectNotStartedWarningTitle', {
-                defaultValue: 'Project has not started yet',
-              })}
-              description={t('logTime.projectNotStartedWarningDesc', {
-                date: dayjs(selectedProject.start_date).format('MMM DD, YYYY'),
-                defaultValue:
-                  'This project is scheduled to start on {{date}}. Time cannot be logged before the project start date.',
-              })}
-              style={{ marginBottom: 10 }}
-            />
-          )}
-
-          <div style={{ marginBottom: 10 }}>
-            <label style={fldLbl}>{t('logTime.projectLabel', { defaultValue: 'Project' })}</label>
-            <Select
-              className="quick-entry-name-select"
-              classNames={{ popup: { root: 'quick-entry-dropdown' } }}
-              styles={{ popup: { root: quickEntryDropdownStyle } }}
-              showSearch
-              style={{ width: '100%' }}
-              placeholder={t('logTime.projectPlaceholder', { defaultValue: 'Select project' })}
-              optionFilterProp="label"
-              options={projectOptions}
-              value={selProjectId}
-              onChange={handleProjectChange}
-            />
-          </div>
-
-          <div style={{ marginBottom: 10 }}>
-            <label style={fldLbl}>{t('logTime.taskLabel', { defaultValue: 'Task' })}</label>
-            <Select
-              className="quick-entry-name-select"
-              showSearch
-              styles={{
-                popup: {
-                  root: quickEntryDropdownStyle,
-                },
-              }}
-              style={{ width: '100%' }}
-              placeholder={selProjectId ? t('logTime.taskPlaceholder', { defaultValue: 'Select task' }) : t('logTime.taskDisabledPlaceholder', { defaultValue: 'Select a project first' })}
-              disabled={!selProjectId}
-              loading={tasksLoading}
-              filterOption={false}
-              onSearch={setTaskSearch}
-              options={taskOptions}
-              value={selTaskId}
-              onChange={setSelTaskId}
-              notFoundContent={tasksLoading ? t('logTime.taskSearching', { defaultValue: 'Searching...' }) : t('logTime.noTasksFound', { defaultValue: 'No tasks found' })}
-              popupRender={menu => (
-                <>
-                  {menu}
-                  <div
-                    style={{ borderTop: `1px solid ${token.colorBorderSecondary}`, padding: '6px 8px' }}
+      {/* ---- The entry bar ---- */}
+      <section ref={quickEntryRef} className="home-panel log-time__entry" aria-label={t('logTime.quickEntryTitle', { defaultValue: 'Quick Time Entry' })}>
+        <div className="log-time__pick">
+          <Select
+            className="log-time__project"
+            classNames={{ popup: { root: 'quick-entry-dropdown' } }}
+            styles={{ popup: { root: quickEntryDropdownStyle } }}
+            showSearch
+            variant="borderless"
+            popupMatchSelectWidth={260}
+            placeholder={t('logTime.projectPlaceholder', { defaultValue: 'Select project' })}
+            optionFilterProp="label"
+            options={projectOptions}
+            value={selProjectId}
+            onChange={handleProjectChange}
+            suffixIcon={null}
+          />
+          <Select
+            className="log-time__task"
+            showSearch
+            variant="borderless"
+            styles={{ popup: { root: quickEntryDropdownStyle } }}
+            popupMatchSelectWidth={340}
+            placeholder={
+              selProjectId
+                ? t('logTime.taskPlaceholder', { defaultValue: 'Select task' })
+                : t('logTime.taskDisabledPlaceholder', { defaultValue: 'Select a project first' })
+            }
+            disabled={!selProjectId}
+            loading={tasksLoading}
+            filterOption={false}
+            onSearch={setTaskSearch}
+            options={taskOptions}
+            value={selTaskId}
+            onChange={setSelTaskId}
+            notFoundContent={
+              tasksLoading
+                ? t('logTime.taskSearching', { defaultValue: 'Searching...' })
+                : t('logTime.noTasksFound', { defaultValue: 'No tasks found' })
+            }
+            popupRender={menu => (
+              <>
+                {menu}
+                <div style={{ borderTop: `1px solid ${token.colorBorderSecondary}`, padding: '6px 8px' }}>
+                  <Button
+                    type="link"
+                    size="small"
+                    disabled={!selProjectId}
+                    onClick={() => setAddTaskOpen(true)}
+                    style={{ padding: 0 }}
                   >
-                    <Button
-                      type="link"
-                      size="small"
-                      disabled={!selProjectId}
-                      onClick={() => setAddTaskOpen(true)}
-                      style={{ padding: 0 }}
-                    >
-                       {t('logTime.addNewTask', { defaultValue: '+ Add New Task' })}
-                    </Button>
-                  </div>
-                </>
-              )}
-            />
-          </div>
-
-          <div style={{ marginBottom: 10 }}>
-            <label style={fldLbl}>{t('logTime.inputModeLabel', { defaultValue: 'Input Mode' })}</label>
-            <Segmented
-              block
-              value={inputMode}
-              onChange={v => handleModeChange(v as 'Duration' | 'Time Range')}
-              options={[
-                { value: 'Duration', label: t('logTime.durationMode', { defaultValue: 'Duration' }) },
-                { value: 'Time Range', label: t('logTime.timeRangeMode', { defaultValue: 'Time Range' }) },
-              ]}
-            />
-          </div>
-
-          {inputMode === 'Duration' ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-               <div style={{ flex: 1.4, minWidth: 160 }}>
-                 <label style={fldLbl}>{t('logTime.dateLabel', { defaultValue: 'Date' })}</label>
-                 <DatePicker
-                  style={{ width: '100%' }}
-                  value={date}
-                  onChange={d => d && setDate(d)}
-                  disabledDate={isDateDisabled}
-                />
-                {selectedProject?.start_date && (
-                  <div style={{ fontSize: 11, color: token.colorTextDescription, marginTop: 4 }}>
-                    {t('logTime.projectStartDateHint', {
-                      date: dayjs(selectedProject.start_date).format('MMM DD, YYYY'),
-                      defaultValue: 'Project start date: {{date}}',
-                    })}
-                  </div>
-                )}
-              </div>
-              <div style={{ flex: 1, minWidth: 72 }}>
-                 <label style={fldLbl}>{t('logTime.hoursLabel', { defaultValue: 'Hours' })}</label>
-                 <InputNumber
-                   min={0}
-                   precision={0}
-                   placeholder={t('logTime.hoursPlaceholder', { defaultValue: '0' })}
-                  value={timeHours}
-                  onChange={v => {
-                    const next = Math.max(0, Number(v) || 0);
-                    // Only auto-clear if minutes is still at its untouched default —
-                    // otherwise this would stomp a minutes value the user already
-                    // entered themselves (e.g. entering "45" then "1" to mean 1h45m).
-                    if (!minutesAutoClearedRef.current && next > 0 && timeMinutes === 30) {
-                      minutesAutoClearedRef.current = true;
-                      setTimeMinutes(0);
-                    }
-                    setTimeHours(next);
-                  }}
-                  style={{ width: '100%' }}
-                />
-              </div>
-              <div style={{ flex: 1, minWidth: 72 }}>
-                 <label style={fldLbl}>{t('logTime.minutesLabel', { defaultValue: 'Minutes' })}</label>
-                 <InputNumber
-                   min={0}
-                   max={59}
-                   precision={0}
-                   placeholder={t('logTime.minutesPlaceholder', { defaultValue: '0' })}
-                  value={timeMinutes}
-                  onChange={v => setTimeMinutes(Math.min(59, Math.max(0, Number(v) || 0)))}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            </div>
-          ) : (
-            <>
-              <div style={{ marginBottom: 10 }}>
-                <label style={fldLbl}><span style={{ color: token.colorError }}>*</span> {t('logTime.dateLabel', { defaultValue: 'Date' })}</label>
-                <DatePicker
-                  style={{ width: '100%' }}
-                  value={date}
-                  onChange={d => d && setDate(d)}
-                  disabledDate={isDateDisabled}
-                />
-                {selectedProject?.start_date && (
-                  <div style={{ fontSize: 11, color: token.colorTextDescription, marginTop: 4 }}>
-                    {t('logTime.projectStartDateHint', {
-                      date: dayjs(selectedProject.start_date).format('MMM DD, YYYY'),
-                      defaultValue: 'Project start date: {{date}}',
-                    })}
-                  </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-                <div style={{ flex: 1, minWidth: 140 }}>
-                  <label style={fldLbl}><span style={{ color: token.colorError }}>*</span> {t('logTime.requiredStartTime', { defaultValue: 'Start Time' })}</label>
-                  <TimePicker
-                    style={{ width: '100%' }}
-                    format="HH:mm"
-                    value={startTime}
-                    onChange={setStartTime}
-                  />
+                    {t('logTime.addNewTask', { defaultValue: '+ Add New Task' })}
+                  </Button>
                 </div>
-                <div style={{ flex: 1, minWidth: 140 }}>
-                  <label style={fldLbl}><span style={{ color: token.colorError }}>*</span> {t('logTime.requiredEndTime', { defaultValue: 'End Time' })}</label>
-                  <TimePicker
-                    style={{ width: '100%' }}
-                    format="HH:mm"
-                    value={endTime}
-                    onChange={setEndTime}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          <div style={{ marginBottom: 12 }}>
-            <label style={fldLbl}>{t('logTime.workDescriptionLabel', { defaultValue: 'Description' })}</label>
-            <Input
-              placeholder={t('logTime.workDescriptionPlaceholder', { defaultValue: 'What did you work on?' })}
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-            />
-          </div>
-
-          {loggedSeconds > 0 && (
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Tag color="blue" icon={<ClockCircleOutlined />}>
-                  {t('logTime.totalDurationBadge', {
-                    duration: `${Math.floor(loggedSeconds / 3600)}h ${Math.floor((loggedSeconds % 3600) / 60)}m`,
-                    defaultValue: `Total: ${Math.floor(loggedSeconds / 3600)}h ${Math.floor((loggedSeconds % 3600) / 60)}m`,
-                  })}
-                </Tag>
-              </div>
-            </div>
-          )}
-
-          <Button
-            type="primary"
-            loading={submitting}
-            disabled={!isFormValid}
-            onClick={handleSubmit}
-          >
-            {t('logTime.submitButton', { defaultValue: 'Log Time' })}
-          </Button>
+              </>
+            )}
+          />
         </div>
 
-        {/* Right column */}
-        <div style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0, gap: 16 }}>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: isDesktop ? '1fr 220px' : '1fr',
-              gap: 12,
-              alignItems: 'stretch',
-              flexShrink: 0,
-            }}
-          >
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: isDesktop ? 'repeat(3, 1fr)' : 'repeat(auto-fit, minmax(120px, 1fr))',
-                gap: 12,
-              }}
-            >
-              {STAT_DEFS.map(stat => (
-                <div key={stat.key} style={cardStyle}>
-                  <div style={{ fontSize: 11, color: token.colorTextSecondary, marginBottom: 4 }}>{stat.label}</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: stat.color }}>
-                    {formatSeconds((summary?.[stat.key] as number) || 0)}
-                  </div>
+        <Input
+          className="log-time__note"
+          variant="borderless"
+          placeholder={t('logTime.workDescriptionPlaceholder', { defaultValue: 'What did you work on?' })}
+          value={notes}
+          onChange={event => setNotes(event.target.value)}
+          onPressEnter={() => isFormValid && handleSubmit()}
+          aria-label={t('logTime.workDescriptionLabel', { defaultValue: 'Description' })}
+        />
+
+        <span className="log-time__sep" aria-hidden />
+
+        <DatePicker
+          className="log-time__date"
+          variant="borderless"
+          value={date}
+          onChange={value => value && setDate(value)}
+          disabledDate={isDateDisabled}
+          allowClear={false}
+          suffixIcon={null}
+          format={value => (value.isSame(dayjs(), 'day') ? t('logTime.today', { defaultValue: 'Today' }) : value.format('ddd, MMM D'))}
+          aria-label={t('logTime.dateLabel', { defaultValue: 'Date' })}
+        />
+
+        <span className="log-time__sep" aria-hidden />
+
+        <div className="log-time__time">
+          <Input
+            ref={timeInputRef}
+            className="log-time__time-input"
+            variant="borderless"
+            value={timeText}
+            onChange={event => applyTimeText(event.target.value)}
+            onPressEnter={() => isFormValid && handleSubmit()}
+            placeholder="1h30"
+            aria-label={t('logTime.timeLabel', { defaultValue: 'Time (length or range)' })}
+          />
+          <div className="log-time__quick">
+            {[15, 30, 60].map(minutes => (
+              <button key={minutes} type="button" onClick={() => addMinutes(minutes)}>
+                +{formatMinutes(minutes)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Button className="log-time__submit" type="primary" loading={submitting} disabled={!isFormValid} onClick={handleSubmit}>
+          {t('logTime.submitButton', { defaultValue: 'Log Time' })}
+        </Button>
+        {socket && selTaskId && <HomeTimerButton taskId={selTaskId} variant="row" />}
+      </section>
+
+      <p className={`log-time__hint${timeHint && !parseTimeText(timeText) ? ' is-error' : ''}`}>
+        {timeHint ??
+          t('logTime.timeHint', {
+            defaultValue: 'Type a length (1h30, 90m) or a range (9:00-10:30). Enter logs it.',
+          })}
+      </p>
+
+      {projectStartsLater && (
+        <Alert
+          type="warning"
+          showIcon
+          className="log-time__alert"
+          message={t('logTime.projectNotStartedWarningTitle', { defaultValue: 'Project has not started yet' })}
+          description={t('logTime.projectNotStartedWarningDesc', {
+            date: dayjs(selectedProject?.start_date).format('MMM DD, YYYY'),
+            defaultValue:
+              'This project is scheduled to start on {{date}}. Time cannot be logged before the project start date.',
+          })}
+        />
+      )}
+
+      {/* ---- This week ---- */}
+      <div className="log-time__top">
+        <section className="home-panel log-time__week" aria-label={t('logTime.thisWeek', { defaultValue: 'This Week' })}>
+          {weekDays.map(({ day, billable, nonBillable }) => {
+            const total = billable + nonBillable;
+            const key = day.format('YYYY-MM-DD');
+            const isToday = day.isSame(dayjs(), 'day');
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`log-time__day${isToday ? ' is-today' : ''}${day.isAfter(dayjs(), 'day') ? ' is-future' : ''}`}
+                onClick={() => jumpToDay(key)}
+                disabled={!total}
+                aria-label={`${new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(day.toDate())}: ${formatMinutes(Math.floor(total / 60))}`}
+              >
+                <span>
+                  {isToday
+                    ? t('logTime.today', { defaultValue: 'Today' })
+                    : new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(day.toDate())}
+                </span>
+                <span className="log-time__bar" aria-hidden>
+                  <i className="log-time__goal" style={{ bottom: pct(DAY_TARGET_SECONDS, barMax) }} />
+                  <i className="is-billable" style={{ height: pct(billable, barMax) }} />
+                  <i className="is-other" style={{ height: pct(nonBillable, barMax) }} />
+                </span>
+                <b>{total ? formatMinutes(Math.floor(total / 60)) : '—'}</b>
+              </button>
+            );
+          })}
+        </section>
+
+        <section className="home-panel log-time__stats">
+          <div>
+            <small>{t('logTime.today', { defaultValue: 'Today' })}</small>
+            <b>
+              {formatMinutes(Math.floor(todaySeconds / 60))}
+              <em>{t('logTime.ofTarget', { defaultValue: 'of {{target}}', target: formatMinutes(DAY_TARGET_SECONDS / 60) })}</em>
+            </b>
+            <span className="log-time__track">
+              <i className="is-billable" style={{ width: pct(todaySeconds, DAY_TARGET_SECONDS) }} />
+            </span>
+          </div>
+          <div>
+            <small>{t('logTime.thisWeek', { defaultValue: 'This Week' })}</small>
+            <b>
+              {formatMinutes(Math.floor(weekSeconds / 60))}
+              <em>{t('logTime.ofTarget', { defaultValue: 'of {{target}}', target: formatMinutes(WEEK_TARGET_SECONDS / 60) })}</em>
+            </b>
+            <span className="log-time__track">
+              <i className="is-billable" style={{ width: pct(weekBillable, WEEK_TARGET_SECONDS) }} />
+              <i className="is-other" style={{ width: pct(weekNonBillable, WEEK_TARGET_SECONDS) }} />
+            </span>
+            <span className="log-time__legend">
+              <span>
+                <i className="is-billable" />
+                {t('logTime.billableLegend', { defaultValue: 'Billable' })} {formatMinutes(Math.floor(weekBillable / 60))}
+              </span>
+              <span>
+                <i className="is-other" />
+                {t('logTime.nonBillableLegend', { defaultValue: 'Non-Billable' })} {formatMinutes(Math.floor(weekNonBillable / 60))}
+              </span>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      {/* ---- Entries, by day ---- */}
+      <section className="home-panel log-time__entries">
+        <div className="log-time__entries-head">
+          <h2>{t('logTime.entries', { defaultValue: 'Entries' })}</h2>
+          <div className="log-time__range" role="group">
+            {(['week', 'last', 'all'] as const).map(range => (
+              <button key={range} type="button" aria-pressed={entryRange === range} onClick={() => setEntryRange(range)}>
+                {range === 'week'
+                  ? t('logTime.rangeThisWeek', { defaultValue: 'This week' })
+                  : range === 'last'
+                    ? t('logTime.rangeLastWeek', { defaultValue: 'Last week' })
+                    : t('logTime.rangeAll', { defaultValue: 'All' })}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {recentLogsLoading && recentLogs.length === 0 ? (
+          <Skeleton active paragraph={{ rows: 4 }} title={false} />
+        ) : entryDays.length === 0 ? (
+          <div className="log-time__empty">
+            <b>{t('logTime.emptyTitle', { defaultValue: 'No time logged yet' })}</b>
+            <span>{t('logTime.emptyHint', { defaultValue: 'Log your first entry in the bar above.' })}</span>
+          </div>
+        ) : (
+          entryDays.map(group => (
+            <div key={group.key} id={`log-day-${group.key}`} className="log-time__group">
+              <div className="log-time__day-head">
+                <span>{dayLabel(group.key)}</span>
+                <b>{formatMinutes(Math.floor(group.seconds / 60))}</b>
+              </div>
+              {group.logs.map(log => (
+                <div key={log.id} className="log-time__row">
+                  <Tooltip title={log.status_name}>
+                    <span
+                      className={`log-time__status${log.is_done ? ' is-done' : ''}`}
+                      style={{ '--status': (themeMode === 'dark' ? log.status_color_dark : log.status_color) || undefined } as React.CSSProperties}
+                      aria-label={log.status_name}
+                    />
+                  </Tooltip>
+                  <button type="button" className="log-time__what" onClick={() => handleOpenTask(log)}>
+                    <b>{decodeHtmlEntities(log.task_name)}</b>
+                    {log.description && <span>{log.description}</span>}
+                  </button>
+                  <span className="log-time__project-name">
+                    <i style={{ background: log.project_color || 'var(--home-accent)' }} />
+                    {decodeHtmlEntities(log.project_name)}
+                  </span>
+                  <span className="log-time__at">{dayjs(log.created_at).format('HH:mm')}</span>
+                  <span className={`log-time__bill${log.billable ? '' : ' is-no'}`}>
+                    {log.billable
+                      ? t('logTime.billableLegend', { defaultValue: 'Billable' })
+                      : t('logTime.notBillable', { defaultValue: 'Not billable' })}
+                  </span>
+                  <span className="log-time__dur">{formatMinutes(Math.floor(Number(log.time_spent || 0) / 60))}</span>
+                  <span className="log-time__acts">
+                    <Tooltip title={t('logTime.logAgain', { defaultValue: 'Log this task again' })}>
+                      <button type="button" onClick={() => logAgain(log)} aria-label={t('logTime.logAgain', { defaultValue: 'Log this task again' })}>
+                        <RotateCcw size={14} aria-hidden />
+                      </button>
+                    </Tooltip>
+                    <Dropdown
+                      trigger={['click']}
+                      placement="bottomRight"
+                      menu={{
+                        items: [
+                          {
+                            key: 'open',
+                            icon: <Pencil size={14} aria-hidden />,
+                            label: t('logTime.editInTask', { defaultValue: 'Edit in task' }),
+                            onClick: () => handleOpenTask(log),
+                          },
+                          { type: 'divider' as const },
+                          {
+                            key: 'delete',
+                            danger: true,
+                            icon: <Trash2 size={14} aria-hidden />,
+                            label: t('logTime.delete', { defaultValue: 'Delete' }),
+                            onClick: () => deleteLog(log),
+                          },
+                        ],
+                      }}
+                    >
+                      <button type="button" aria-label={t('logTime.moreActions', { defaultValue: 'More actions' })}>
+                        <MoreHorizontal size={15} aria-hidden />
+                      </button>
+                    </Dropdown>
+                  </span>
                 </div>
               ))}
             </div>
-
-             <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column' }}>
-               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{t('logTime.thisWeek', { defaultValue: 'This Week' })}</div>
-               <div style={{ display: 'flex', gap: 10, marginBottom: 8, fontSize: 10 }}>
-                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                   <span style={{ width: 8, height: 8, borderRadius: 2, background: '#52c41a', display: 'inline-block' }} />{t('logTime.billableLegend', { defaultValue: 'Billable' })}
-                 </span>
-                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                   <span style={{ width: 8, height: 8, borderRadius: 2, background: '#ff7875', display: 'inline-block' }} />{t('logTime.nonBillableLegend', { defaultValue: 'Non-Billable' })}
-                 </span>
-               </div>
-              <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', flex: 1, paddingBottom: 4 }}>
-                 {weekly.length === 0 && (
-                    <div style={{ width: '100%', textAlign: 'center', fontSize: 11, opacity: 0.45 }}>{t('logTime.noDataYet', { defaultValue: 'No data yet' })}</div>
-                  )}
-                {weekly.map((d, i) => {
-                  const billHrs = Number(d.billable) / 3600;
-                  const nonHrs = Number(d.non_billable) / 3600;
-                  const total = billHrs + nonHrs;
-                  const billPct = (billHrs / weekMax) * 100;
-                  const nonPct = (nonHrs / weekMax) * 100;
-                  return (
-                    <div key={d.day} style={{ textAlign: 'center', flex: 1 }}>
-                      <div style={{ height: 80, background: token.colorFillTertiary, borderRadius: 4, position: 'relative', overflow: 'hidden', marginBottom: 4, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                        <div style={{ width: '100%', height: `${nonPct}%`, background: '#ff7875' }} />
-                        <div style={{ width: '100%', height: `${billPct}%`, background: '#52c41a' }} />
-                      </div>
-                      <div style={{ fontSize: 9, opacity: 0.55 }}>{WEEKDAY_LABELS[i] || dayjs(d.day).format('ddd')}</div>
-                      <div style={{ fontSize: 10, fontWeight: 600 }}>{total.toFixed(1)}h</div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Recently Logged — fills the remaining vertical space down to the
-              bottom of the screen; only the table body scrolls internally,
-              same pattern as the Overview page's priority table. */}
-          <div
-            className="recent-logs-card"
-            style={
-              {
-                ...cardStyle,
-                flex: isDesktop ? 1 : 'initial',
-                minHeight: isDesktop ? 0 : 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                '--sticky-header-bg': token.colorBgContainer,
-              } as React.CSSProperties
-            }
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexShrink: 0 }}>
-               <span style={{ fontSize: 13, fontWeight: 600 }}>{t('logTime.recentlyLogged', { defaultValue: 'Recently Logged' })}</span>
-               <span
-                 style={{ fontSize: 12, color: token.colorPrimary, cursor: 'pointer' }}
-                 onClick={() => navigate('/worklenz/time-entries')}
-               >
-                  {t('logTime.viewAll', { defaultValue: 'View All' })}
-               </span>
-            </div>
-
-            <div
-              className="recent-logs-scroll"
-              style={{
-                flex: isDesktop ? 1 : 'initial',
-                minHeight: isDesktop ? 0 : 'auto',
-                overflowY: isDesktop ? 'auto' : 'visible',
-                position: 'relative',
-              }}
-            >
-              <Table<IRecentTimeLog>
-                dataSource={filteredSortedLogs.slice(
-                  (logCurrentPage - 1) * logPageSize,
-                  logCurrentPage * logPageSize
-                )}
-                rowKey={record => record.id}
-                columns={logColumns}
-                size="middle"
-                pagination={false}
-                tableLayout="fixed"
-                loading={recentLogsLoading}
-                sortDirections={['ascend', 'descend']}
-                showSorterTooltip={{ target: 'full-header' }}
-                locale={{
-                   emptyText: (
-                     <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-                       <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{t('logTime.emptyTitle', { defaultValue: 'No time logged yet' })}</div>
-                       <p style={{ opacity: 0.6, fontSize: 12, margin: '0 0 16px' }}>
-                         {t('logTime.emptySubtitle', { defaultValue: 'Start logging time on your tasks to see your activity here.' })}
-                       </p>
-                       <Button
-                         type="primary"
-                         size="small"
-                         onClick={() =>
-                           quickEntryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                         }
-                       >
-                         {t('logTime.logTimeButton', { defaultValue: 'Log Time' })}
-                       </Button>
-                     </div>
-                   ),
-                }}
-                onChange={handleLogTableChange}
-              />
-            </div>
-
-            {filteredSortedLogs.length > logPageSize && (
-              <div style={{ flexShrink: 0, marginTop: 12, textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
-                <Pagination
-                  current={logCurrentPage}
-                  pageSize={logPageSize}
-                  total={filteredSortedLogs.length}
-                  onChange={setLogCurrentPage}
-                  showSizeChanger={false}
-                  size="small"
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+          ))
+        )}
+      </section>
 
       <HomeAddTaskModal
         open={addTaskOpen}
         defaultDate={null}
         defaultProjectId={selProjectId}
-        onTaskCreated={(task) => {
+        onTaskCreated={task => {
           if (task.project_id) handleProjectChange(task.project_id);
           if (task.id) setSelTaskId(task.id);
           setTaskSearch('');
