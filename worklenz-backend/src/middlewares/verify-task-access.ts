@@ -351,9 +351,14 @@ export function verifyNonGuestTaskAccess(
       if (result.rowCount && result.rowCount > 0 && (await checkTaskRolePermission(userId, taskId, permission)).allowed) return next();
 
       // A task that is already deleted is not a permission problem: say so instead of "Access Denied".
-      const deleted = await db.query("SELECT 1 FROM tasks WHERE id = $1 AND deleted_at IS NOT NULL LIMIT 1;", [taskId]);
-      if (deleted.rowCount) {
-        return res.status(404).send(new ServerResponse(false, null, "This task has already been deleted."));
+      // Best effort only: if this lookup fails, the answer stays the 403 below.
+      try {
+        const deleted = await db.query("SELECT 1 FROM tasks WHERE id = $1 AND deleted_at IS NOT NULL LIMIT 1;", [taskId]);
+        if (deleted?.rowCount) {
+          return res.status(404).send(new ServerResponse(false, null, "This task has already been deleted."));
+        }
+      } catch (lookupError) {
+        log_error(lookupError);
       }
 
       return res.status(403).send(
