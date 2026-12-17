@@ -60,7 +60,9 @@
 }
 
 .projectAttributes {
-  margin-inline-start: 8px;
+  /* Pushed to the end of the title area, with at least 24px from the link buttons. */
+  margin-inline-start: auto;
+  padding-inline-start: 24px;
   display: flex;
   gap: 4px;
   align-items: center;
@@ -271,7 +273,7 @@
   }
 }
 
-/* Project link buttons (Live project, WhatsApp group), after the project name and its attributes.
+/* Project link buttons (Live project, WhatsApp group), right after the project name.
    The container has a 4px gap, so an 8px start margin here makes 12px in total. */
 .projectLinks {
   display: flex;
