@@ -1,35 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  Col,
-  Empty,
-  Flex,
-  Popconfirm,
-  Result,
-  Row,
-  Skeleton,
-  Space,
-  Tag,
-  Tooltip,
-  Typography,
-  ClockCircleOutlined,
-  CrownOutlined,
-  DeleteOutlined,
-  LinkOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  TeamOutlined,
-  UserOutlined,
-  message,
-  theme,
-} from '@/shared/antd-imports';
-import { VideoCameraOutlined } from '@ant-design/icons';
+import { Alert, Avatar, Popconfirm, Skeleton, Tooltip, message } from '@/shared/antd-imports';
+import { Hand, Hourglass, Link2, LogIn, Play, Power, RefreshCw, Users, Video } from 'lucide-react';
 import { useSocket } from '@/socket/socketContext';
 import {
   useCancelJoinRequestMutation,
@@ -50,18 +23,21 @@ import {
 } from '@/types/meetings/meetings.types';
 import { ActiveMeetingRoom } from './ActiveMeetingRoom';
 import { AdminJoinRequestsDrawer } from './AdminJoinRequestsDrawer';
-import { CreateMeetingModal } from './CreateMeetingModal';
+import { useAppSelector } from '@/hooks/useAppSelector';
+import '../home-overview.css';
+import './meetings.css';
 import { useMeetingCountdown } from './meetingTimeUtils';
 import { WaitingApprovalCard } from './WaitingApprovalCard';
 
 export const HomeMeetingsView: React.FC = () => {
   const { t } = useTranslation('meetings');
-  const { token } = theme.useToken();
+  const themeMode = useAppSelector(state => state.themeReducer.mode);
   const navigate = useNavigate();
   const { meetingId: routeMeetingId } = useParams<{ meetingId?: string }>();
   const { socket } = useSocket();
 
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [roomName, setRoomName] = useState('');
+  const [roomMinutes, setRoomMinutes] = useState(60);
   const [activeTokenData, setActiveTokenData] = useState<IMeetingTokenResponse | null>(null);
   const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
   const [activeMeetingSnapshot, setActiveMeetingSnapshot] = useState<IMeetingSummary | null>(null);
@@ -311,7 +287,7 @@ export const HomeMeetingsView: React.FC = () => {
         );
         return;
       }
-      setCreateModalOpen(false);
+      setRoomName('');
       message.success(t('roomCreatedToast', { defaultValue: 'Meeting room created' }));
       if (livekitConfigured) {
         await enterMeetingWithToken(res.body);
@@ -406,53 +382,43 @@ export const HomeMeetingsView: React.FC = () => {
   }
 
   // 3. Rooms Directory View
-  return (
-    <div style={{ padding: 24, height: '100%', boxSizing: 'border-box', overflowY: 'auto' }}>
-      <Flex
-        justify="space-between"
-        align="flex-start"
-        wrap="wrap"
-        gap={16}
-        style={{ marginBottom: 24 }}
-      >
-        <div>
-          <Space size={10} align="center">
-            <VideoCameraOutlined style={{ fontSize: 22, color: token.colorPrimary }} />
-            <Typography.Title level={3} style={{ margin: 0 }}>
-              {t('pageTitle', { defaultValue: 'Meetings' })}
-            </Typography.Title>
-          </Space>
-          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
-            {t('pageSubtitle', {
-              defaultValue:
-                'Create LiveKit meeting rooms with admin approval and automatic expiration.',
-            })}
-          </Typography.Text>
-        </div>
+  const startRoom = async () => {
+    const title = roomName.replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!title || isCreating) return;
+    await handleCreateMeeting({ title, durationMinutes: roomMinutes });
+  };
 
-        <Space size={8}>
-          <Button
-            icon={<ReloadOutlined spin={isFetching && !isLoading} />}
-            onClick={() => void refetch()}
-            aria-label={t('refreshButton', { defaultValue: 'Refresh' })}
-          >
-            {t('refreshButton', { defaultValue: 'Refresh' })}
-          </Button>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setCreateModalOpen(true)}
-          >
-            {t('createRoomButton', { defaultValue: 'Create Room' })}
-          </Button>
-        </Space>
-      </Flex>
+  return (
+    <div className={`home-page meet${themeMode === 'dark' ? ' home-page--dark' : ''}`}>
+      <header className="meet__head">
+        <div>
+          <h1 className="meet__title">{t('pageTitle', { defaultValue: 'Meetings' })}</h1>
+          <p className="meet__sub">
+            {meetings.length ? (
+              <span className="meet__live">
+                <i /> {t('liveCount', { count: meetings.length })}
+              </span>
+            ) : null}
+            {meetings.length ? ' · ' : ''}
+            {t('autoCloseNote')}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="meet__btn"
+          onClick={() => void refetch()}
+          aria-label={t('refreshButton', { defaultValue: 'Refresh' })}
+        >
+          <RefreshCw size={15} className={isFetching && !isLoading ? 'is-spinning' : ''} />
+          {t('refreshButton', { defaultValue: 'Refresh' })}
+        </button>
+      </header>
 
       {!livekitConfigured && !isLoading && (
         <Alert
           type="warning"
           showIcon
-          style={{ marginBottom: 20 }}
+          className="meet__alert"
           message={t('livekitConfigBannerTitle', {
             defaultValue: 'LiveKit credentials are not configured yet',
           })}
@@ -463,84 +429,105 @@ export const HomeMeetingsView: React.FC = () => {
         />
       )}
 
-      {isLoading ? (
-        <Row gutter={[16, 16]}>
-          {[1, 2, 3].map(placeholder => (
-            <Col xs={24} md={12} xl={8} key={placeholder}>
-              <Card>
-                <Skeleton active avatar paragraph={{ rows: 3 }} />
-              </Card>
-            </Col>
-          ))}
-        </Row>
-      ) : isError ? (
-        <Result
-          status="error"
-          title={t('loadErrorTitle', { defaultValue: 'Could not load meeting rooms' })}
-          subTitle={t('loadErrorBody', {
-            defaultValue: 'Please check your connection and try again.',
-          })}
-          extra={
-            <Button type="primary" icon={<ReloadOutlined />} onClick={() => void refetch()}>
-              {t('retryAction', { defaultValue: 'Try Again' })}
-            </Button>
-          }
+      <form
+        className="home-panel meet__start"
+        onSubmit={e => {
+          e.preventDefault();
+          void startRoom();
+        }}
+      >
+        <span className="meet__start-icon" aria-hidden>
+          <Video size={18} />
+        </span>
+        <input
+          className="meet__start-input"
+          value={roomName}
+          maxLength={120}
+          placeholder={t('startPlaceholder')}
+          aria-label={t('roomTitleLabel', { defaultValue: 'Room Name' })}
+          onChange={e => setRoomName(e.target.value)}
         />
-      ) : meetings.length === 0 ? (
-        <Card
-          style={{
-            borderRadius: token.borderRadiusLG,
-            border: `1px dashed ${token.colorBorder}`,
-            padding: '32px 16px',
-          }}
-        >
-          <Empty
-            description={
-              <Flex vertical gap={4}>
-                <Typography.Text strong>
-                  {t('emptyStateTitle', { defaultValue: 'No active meeting rooms' })}
-                </Typography.Text>
-                <Typography.Text type="secondary">
-                  {t('emptyStateBody', {
-                    defaultValue:
-                      'Create a room, choose its duration, and approve teammates when they ask to join.',
-                  })}
-                </Typography.Text>
-              </Flex>
-            }
-          >
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateModalOpen(true)}
+        <div className="meet__durations" role="radiogroup" aria-label={t('durationLabel', { defaultValue: 'Room Duration (Auto-Delete)' })}>
+          {ROOM_LENGTHS.map(len => (
+            <button
+              key={len.minutes}
+              type="button"
+              role="radio"
+              aria-checked={roomMinutes === len.minutes}
+              className={roomMinutes === len.minutes ? 'is-on' : ''}
+              onClick={() => setRoomMinutes(len.minutes)}
             >
-              {t('createRoomButton', { defaultValue: 'Create Room' })}
-            </Button>
-          </Empty>
-        </Card>
-      ) : (
-        <Row gutter={[16, 16]}>
-          {meetings.map(room => (
-            <Col xs={24} md={12} xl={8} key={room.id}>
-              <MeetingRoomCard
-                meeting={room}
-                isJoining={joiningId === room.id}
-                onJoin={() => void handleJoinAction(room)}
-                onCopyLink={() => void handleCopyRoomLink(room.id)}
-                onOpenRequests={() => setDrawerMeeting(room)}
-                onDelete={() => void handleDeleteRoom(room.id)}
-              />
-            </Col>
+              {t(len.labelKey, { defaultValue: len.fallback })}
+            </button>
           ))}
-        </Row>
-      )}
+        </div>
+        <button type="submit" className="meet__go" disabled={!roomName.trim() || isCreating}>
+          <Play size={14} fill="currentColor" /> {t('startRoomButton')}
+        </button>
+      </form>
 
-      <CreateMeetingModal
-        open={createModalOpen}
-        isSubmitting={isCreating}
-        onCancel={() => setCreateModalOpen(false)}
-        onSubmit={handleCreateMeeting}
-      />
+      {isLoading ? (
+        <div className="meet__grid">
+          {[1, 2, 3].map(placeholder => (
+            <div key={placeholder} className="home-panel meet__room">
+              <Skeleton active avatar paragraph={{ rows: 3 }} />
+            </div>
+          ))}
+        </div>
+      ) : isError ? (
+        <div className="home-panel meet__empty">
+          <h2>{t('loadErrorTitle', { defaultValue: 'Could not load meeting rooms' })}</h2>
+          <p>{t('loadErrorBody', { defaultValue: 'Please check your connection and try again.' })}</p>
+          <button type="button" className="meet__btn" onClick={() => void refetch()}>
+            <RefreshCw size={15} /> {t('retryAction', { defaultValue: 'Try Again' })}
+          </button>
+        </div>
+      ) : meetings.length === 0 ? (
+        <>
+          <div className="home-panel meet__empty">
+            <span className="meet__empty-icon">
+              <Video size={28} />
+            </span>
+            <h2>{t('emptyStateTitle', { defaultValue: 'No active meeting rooms' })}</h2>
+            <p>{t('emptyHint')}</p>
+          </div>
+          <div className="meet__how">
+            <div className="home-panel">
+              <b>{t('howStartTitle')}</b>
+              {t('howStartBody')}
+            </div>
+            <div className="home-panel">
+              <b>{t('howWhoTitle')}</b>
+              {t('howWhoBody')}
+            </div>
+            <div className="home-panel">
+              <b>{t('howCleanTitle')}</b>
+              {t('howCleanBody')}
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="meet__section">
+            <i /> {t('liveNow')} <em>{meetings.length}</em>
+          </div>
+          <div className="meet__grid">
+            {[...meetings]
+              .sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || a.expires_at.localeCompare(b.expires_at))
+              .map(room => (
+                <MeetingRoomCard
+                  key={room.id}
+                  meeting={room}
+                  isJoining={joiningId === room.id}
+                  onJoin={() => void handleJoinAction(room)}
+                  onCopyLink={() => void handleCopyRoomLink(room.id)}
+                  onOpenRequests={() => setDrawerMeeting(room)}
+                  onDelete={() => void handleDeleteRoom(room.id)}
+                />
+              ))}
+          </div>
+        </>
+      )}
 
       <AdminJoinRequestsDrawer
         open={Boolean(drawerMeeting)}
@@ -553,6 +540,23 @@ export const HomeMeetingsView: React.FC = () => {
       />
     </div>
   );
+};
+
+const ROOM_LENGTHS = [
+  { minutes: 30, labelKey: 'preset30Min', fallback: '30 min' },
+  { minutes: 60, labelKey: 'preset1Hour', fallback: '1 hour' },
+  { minutes: 120, labelKey: 'preset2Hours', fallback: '2 hours' },
+  { minutes: 180, labelKey: 'preset3Hours', fallback: '3 hours' },
+  { minutes: 240, labelKey: 'preset4Hours', fallback: '4 hours' },
+] as const;
+
+const ROOM_COLORS = ['#1677ff', '#13a8a8', '#722ed1', '#fa8c16', '#eb2f96', '#2f54eb'];
+
+/** A steady colour per room, from its id. */
+const roomColor = (id: string) => {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  return ROOM_COLORS[Math.abs(hash) % ROOM_COLORS.length];
 };
 
 interface MeetingRoomCardProps {
@@ -573,162 +577,136 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
   onDelete,
 }) => {
   const { t } = useTranslation('meetings');
-  const { token } = theme.useToken();
   const countdown = useMeetingCountdown(meeting.expires_at);
+  const totalSeconds = Math.max(1, (meeting.duration_minutes || 60) * 60);
+  const leftShare = Math.min(1, countdown.remainingSeconds / totalSeconds);
+  const late = leftShare <= 0.25;
+  const firstName = (meeting.admin_name || '').split(' ')[0];
+  const status = meeting.is_admin ? 'admin' : meeting.my_join_status;
+  const lengthLabel =
+    meeting.duration_minutes % 60 === 0
+      ? t('roomLengthHours', { count: meeting.duration_minutes / 60 })
+      : t('roomLengthMinutes', { count: meeting.duration_minutes });
 
-  const renderActionLabel = () => {
-    if (meeting.is_admin || meeting.my_join_status === 'approved') {
-      return t('enterRoomButton', { defaultValue: 'Enter Room' });
-    }
-    if (meeting.my_join_status === 'pending') {
-      return t('viewWaitingStatusButton', { defaultValue: 'Waiting Approval...' });
-    }
-    return t('requestToJoinButton', { defaultValue: 'Request to Join' });
-  };
+  let action: React.ReactNode;
+  if (status === 'admin' || status === 'approved') {
+    action = (
+      <button type="button" className="meet__join" disabled={isJoining || countdown.isExpired} onClick={onJoin}>
+        <LogIn size={16} /> {t('enterRoomButton', { defaultValue: 'Enter Room' })}
+      </button>
+    );
+  } else if (status === 'pending') {
+    action = (
+      <button type="button" className="meet__join is-waiting" onClick={onJoin}>
+        <Hourglass size={15} /> {t('waitingForHost', { name: firstName })}
+      </button>
+    );
+  } else if (status === 'rejected') {
+    action = (
+      <button type="button" className="meet__join is-declined" onClick={onJoin}>
+        {t('declinedAskAgain')}
+      </button>
+    );
+  } else {
+    action = (
+      <button type="button" className="meet__join is-ask" disabled={isJoining || countdown.isExpired} onClick={onJoin}>
+        <Hand size={15} /> {t('askToJoin')}
+      </button>
+    );
+  }
 
   return (
-    <Card
-      hoverable
-      style={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        borderRadius: token.borderRadiusLG,
-        border: `1px solid ${token.colorBorderSecondary}`,
-      }}
-      styles={{
-        body: {
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          flex: 1,
-          gap: 16,
-        },
-      }}
-    >
-      <div>
-        <Flex justify="space-between" align="flex-start" gap={8}>
-          <Typography.Title level={5} ellipsis={{ rows: 1 }} style={{ margin: 0, flex: 1 }}>
+    <div className={`home-panel meet__room${meeting.is_admin ? ' is-mine' : ''}`}>
+      <div className="meet__room-top">
+        <span className="meet__room-icon" style={{ background: roomColor(meeting.id) }} aria-hidden>
+          <Video size={18} />
+        </span>
+        <div className="meet__room-what">
+          <div className="meet__room-title" title={meeting.title}>
             {meeting.title}
-          </Typography.Title>
-
-          {meeting.is_admin ? (
-            <Tag color="gold" icon={<CrownOutlined />} style={{ marginRight: 0 }}>
-              {t('roomAdminBadge', { defaultValue: 'Room Admin' })}
-            </Tag>
-          ) : meeting.my_join_status === 'approved' ? (
-            <Tag color="success" style={{ marginRight: 0 }}>
-              {t('statusApproved', { defaultValue: 'Approved' })}
-            </Tag>
-          ) : meeting.my_join_status === 'pending' ? (
-            <Tag color="processing" style={{ marginRight: 0 }}>
-              {t('statusPending', { defaultValue: 'Pending' })}
-            </Tag>
-          ) : null}
-        </Flex>
-
-        {meeting.description && (
-          <Typography.Paragraph
-            type="secondary"
-            ellipsis={{ rows: 2 }}
-            style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}
-          >
-            {meeting.description}
-          </Typography.Paragraph>
-        )}
-
-        <Flex wrap="wrap" gap={8} align="center" style={{ marginTop: 14 }}>
-          <Space size={6}>
-            <Avatar
-              size="small"
-              src={meeting.admin_avatar_url || undefined}
-              icon={<UserOutlined />}
-            />
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {meeting.admin_name}
-            </Typography.Text>
-          </Space>
-
-          <Tag
-            icon={<ClockCircleOutlined />}
-            color={countdown.isEndingSoon ? 'error' : 'default'}
-            style={{ marginRight: 0 }}
-          >
-            {t('expiresInBadge', {
-              time: countdown.formatted,
-              defaultValue: 'Ends in {{time}}',
-            })}
-          </Tag>
-
-          <Tag icon={<TeamOutlined />} style={{ marginRight: 0 }}>
-            {t('approvedCountBadge', {
-              count: meeting.approved_count,
-              defaultValue: '{{count}} approved',
-            })}
-          </Tag>
-        </Flex>
+          </div>
+          {meeting.description ? <div className="meet__room-desc">{meeting.description}</div> : null}
+        </div>
+        {meeting.is_admin ? (
+          <span className="meet__badge is-mine">{t('yourRoom')}</span>
+        ) : status === 'pending' ? (
+          <span className="meet__badge is-waiting">{t('statusPending', { defaultValue: 'Pending' })}</span>
+        ) : status === 'approved' ? (
+          <span className="meet__badge is-in">{t('statusApproved', { defaultValue: 'Approved' })}</span>
+        ) : null}
       </div>
 
-      <Flex justify="space-between" align="center" gap={8} wrap="wrap">
-        <Button
-          type="primary"
-          icon={<VideoCameraOutlined />}
-          loading={isJoining}
-          disabled={countdown.isExpired}
-          onClick={onJoin}
+      <div className="meet__host">
+        <Avatar size={24} src={meeting.admin_avatar_url || undefined}>
+          {(meeting.admin_name || '?').charAt(0).toUpperCase()}
+        </Avatar>
+        <span>
+          {meeting.is_admin ? t('hostedByYou') : t('hostedBy', { name: meeting.admin_name })}
+          {' · '}
+          {t('letInCount', { count: meeting.approved_count })}
+        </span>
+      </div>
+
+      <div className="meet__time">
+        <div className="meet__time-row">
+          <span>
+            {t('endsIn')} <b>{countdown.formatted}</b>
+          </span>
+          <span>{lengthLabel}</span>
+        </div>
+        <div
+          className="meet__track"
+          role="progressbar"
+          aria-label={t('timeLeft')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(leftShare * 100)}
         >
-          {renderActionLabel()}
-        </Button>
+          <i className={late ? 'is-late' : ''} style={{ width: `${leftShare * 100}%` }} />
+        </div>
+      </div>
 
-        <Space size={6}>
-          {meeting.is_admin && (
-            <Badge count={meeting.pending_count} size="small">
-              <Tooltip
-                title={t('manageRequestsTooltip', { defaultValue: 'Approve or decline join requests' })}
-              >
-                <Button
-                  size="small"
-                  type={meeting.pending_count > 0 ? 'primary' : 'default'}
-                  ghost={meeting.pending_count > 0}
-                  icon={<TeamOutlined />}
-                  onClick={onOpenRequests}
-                  aria-label={t('joinRequestsButton', { defaultValue: 'Join Requests' })}
-                />
-              </Tooltip>
-            </Badge>
-          )}
-
-          <Tooltip title={t('copyInviteLinkTooltip', { defaultValue: 'Copy room link' })}>
-            <Button
-              size="small"
-              icon={<LinkOutlined />}
-              onClick={onCopyLink}
-              aria-label={t('copyLinkButton', { defaultValue: 'Copy Link' })}
-            />
-          </Tooltip>
-
-          {meeting.is_admin && (
-            <Popconfirm
-              title={t('endRoomConfirmTitle', { defaultValue: 'End and delete this room?' })}
-              description={t('endRoomConfirmBody', {
-                defaultValue: 'Everyone will be disconnected immediately.',
-              })}
-              okText={t('endRoomConfirmOk', { defaultValue: 'End Room' })}
-              cancelText={t('cancelButton', { defaultValue: 'Cancel' })}
-              okButtonProps={{ danger: true }}
-              onConfirm={onDelete}
+      <div className="meet__acts">
+        {action}
+        {meeting.is_admin ? (
+          <Tooltip title={t('manageRequestsTooltip', { defaultValue: 'Approve or decline join requests' })}>
+            <button
+              type="button"
+              className={`meet__sq${meeting.pending_count ? ' has-requests' : ''}`}
+              onClick={onOpenRequests}
+              aria-label={t('joinRequestsButton', { defaultValue: 'Join Requests' })}
             >
-              <Button
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={t('endRoomButton', { defaultValue: 'End Room' })}
-              />
-            </Popconfirm>
-          )}
-        </Space>
-      </Flex>
-    </Card>
+              <Users size={16} />
+              {meeting.pending_count ? <span className="meet__count">{meeting.pending_count}</span> : null}
+            </button>
+          </Tooltip>
+        ) : null}
+        <Tooltip title={t('copyInviteLinkTooltip', { defaultValue: 'Copy room link' })}>
+          <button
+            type="button"
+            className="meet__sq"
+            onClick={onCopyLink}
+            aria-label={t('copyLinkButton', { defaultValue: 'Copy Link' })}
+          >
+            <Link2 size={16} />
+          </button>
+        </Tooltip>
+        {meeting.is_admin ? (
+          <Popconfirm
+            title={t('endRoomConfirmTitle', { defaultValue: 'End and delete this room?' })}
+            description={t('endRoomConfirmBody', { defaultValue: 'Everyone will be disconnected immediately.' })}
+            okText={t('endRoomConfirmOk', { defaultValue: 'End Room' })}
+            cancelText={t('cancelButton', { defaultValue: 'Cancel' })}
+            okButtonProps={{ danger: true }}
+            onConfirm={onDelete}
+          >
+            <button type="button" className="meet__sq is-danger" aria-label={t('endRoomButton', { defaultValue: 'End Room' })}>
+              <Power size={16} />
+            </button>
+          </Popconfirm>
+        ) : null}
+      </div>
+    </div>
   );
 };
 
