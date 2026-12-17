@@ -124,7 +124,8 @@
       "custom_columns": "自定义列及其值",
       "members": "项目成员",
       "phase_assignees": "阶段负责人",
-      "reference_board": "参考看板"
+      "reference_board": "参考看板",
+      "waymark": "Waymark 看板"
     },
     "notCopied": "不会复制：评论、工时记录、活动历史、“文件”标签页中的文件、财务和费率卡。只有同时复制项目成员时才会保留负责人。",
     "done": "已创建项目“{{name}}”",

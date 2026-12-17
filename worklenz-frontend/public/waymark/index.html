@@ -174,8 +174,11 @@
         <label for="node-body">Notes</label><textarea id="node-body" name="body" rows="3" maxlength="12000" spellcheck="true" placeholder="Write down the details…"></textarea>
         <label id="node-card-note-label" for="node-card-note">Card note</label><textarea id="node-card-note" name="cardNote" rows="3" spellcheck="true" placeholder="Add a note to show on the card…"></textarea>
         <div id="showcase-fields" hidden>
-          <label for="showcase-source">Website link</label><input id="showcase-source" placeholder="https://example.com or a local HTML path" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="showcase-hint showcase-message">
+          <label for="showcase-source">Website link</label><input id="showcase-source" placeholder="https://example.com" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="showcase-hint showcase-message">
           <p class="showcase-hint" id="showcase-hint">Web links open live inside the node.</p>
+          <label for="showcase-folder">Or copy a website from this computer</label>
+          <div class="form-columns"><input id="showcase-folder" type="file" webkitdirectory multiple aria-describedby="showcase-folder-hint"><input id="showcase-page" type="file" accept=".html,.htm,text/html" aria-label="Or one HTML page"></div>
+          <p class="showcase-hint" id="showcase-folder-hint">Choose the website's folder (first box) or a single HTML page (second box). Up to 3 GB.</p>
           <p class="showcase-hint" id="showcase-message" role="status" hidden></p>
         </div>
         <div id="panorama-fields" hidden>

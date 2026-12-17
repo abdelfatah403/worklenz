@@ -13,11 +13,55 @@ export interface IWaymarkBoard {
   edges: Array<Record<string, unknown>>;
 }
 
+/** Who added a node and who changed it last (names as they were then, to show on the card). */
+export interface IWaymarkNodeAuthor {
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedBy?: string | null;
+  updatedAt?: string;
+}
+
+export type IWaymarkNodeAuthors = Record<string, IWaymarkNodeAuthor>;
+
 export interface IWaymarkRecord {
   id: string;
   revision: number;
   updatedAt: string;
   board: IWaymarkBoard;
+  authors: IWaymarkNodeAuthors;
+}
+
+/** What makes a node "changed": anything but where it sits or how large it is drawn. */
+function nodeContent(node: Record<string, unknown>): string {
+  const { x: _x, y: _y, width: _width, height: _height, ...content } = node;
+  return JSON.stringify(content);
+}
+
+/**
+ * Authors after a save: a new node is added by the person saving, a node whose content changed is
+ * changed by them, and nodes that are gone are forgotten.
+ */
+export function nextNodeAuthors(
+  previous: IWaymarkBoard | null,
+  next: IWaymarkBoard,
+  authors: IWaymarkNodeAuthors,
+  userName: string | null,
+  now = new Date().toISOString()
+): IWaymarkNodeAuthors {
+  const before = new Map((previous?.nodes ?? []).map(node => [String(node.id), nodeContent(node)]));
+  const result: IWaymarkNodeAuthors = {};
+  for (const node of next.nodes) {
+    const id = String(node.id);
+    const known = authors[id];
+    if (!before.has(id)) {
+      result[id] = known?.createdAt ? known : { createdBy: userName, createdAt: now };
+    } else if (before.get(id) !== nodeContent(node)) {
+      result[id] = { ...known, updatedBy: userName, updatedAt: now };
+    } else if (known) {
+      result[id] = known;
+    }
+  }
+  return result;
 }
 
 interface IWaymarkGraph {
@@ -52,12 +96,14 @@ export function toRecord(row: {
   revision: number;
   updated_at: Date | string;
   board: IWaymarkBoard;
+  node_authors?: IWaymarkNodeAuthors | null;
 }): IWaymarkRecord {
   return {
     id: row.id,
     revision: row.revision,
     updatedAt: new Date(row.updated_at).toISOString(),
     board: row.board,
+    authors: row.node_authors ?? {},
   };
 }
 

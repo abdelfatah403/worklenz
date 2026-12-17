@@ -22,7 +22,17 @@ export interface IWaymarkBridge {
   /** Address of a file of this project's Waymark (an image), loaded directly by the browser. */
   mediaUrl: (path: string) => string;
   /** Stores the image(s) of a node and returns the id of the stored panorama. */
-  createPanorama: (mode: string, images: Blob[], signal?: AbortSignal, names?: string[]) => Promise<{ id: string }>;
+  createPanorama: (
+    mode: string,
+    images: Blob[],
+    signal?: AbortSignal,
+    names?: string[],
+    onProgress?: (fraction: number) => void
+  ) => Promise<{ id: string }>;
+  /** Copies a website from the user's computer (a folder or one HTML page). */
+  createSite: (files: File[], paths: string[], onProgress?: (fraction: number) => void) => Promise<{ id: string }>;
+  /** Address of a saved website copy, from the path the server gives. */
+  siteUrl: (path: string) => string;
 }
 
 declare global {
@@ -60,8 +70,11 @@ export const ProjectViewWaymark = () => {
       request: (method, path, body, signal) =>
         projectWaymarkApiService.request(projectId, method, path, body, signal),
       mediaUrl: path => projectWaymarkApiService.mediaUrl(projectId, path),
-      createPanorama: (mode, images, signal, names) =>
-        projectWaymarkApiService.createPanorama(projectId, mode, images, signal, names),
+      createPanorama: (mode, images, signal, names, onProgress) =>
+        projectWaymarkApiService.createPanorama(projectId, mode, images, signal, names, onProgress),
+      createSite: (files, paths, onProgress) =>
+        projectWaymarkApiService.createSite(projectId, files, paths, onProgress),
+      siteUrl: path => projectWaymarkApiService.siteUrl(path),
     };
     window.__waymarkBridge = bridge;
     setIsBridgeReady(true);

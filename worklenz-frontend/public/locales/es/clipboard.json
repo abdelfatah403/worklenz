@@ -124,7 +124,8 @@
       "custom_columns": "Columnas personalizadas y sus valores",
       "members": "Miembros del proyecto",
       "phase_assignees": "Responsables de fase",
-      "reference_board": "Tablero de referencias"
+      "reference_board": "Tablero de referencias",
+      "waymark": "Tableros de Waymark"
     },
     "notCopied": "Nunca se copian: comentarios, registros de tiempo, historial de actividad, archivos de la pestaña Archivos, finanzas y tarifas. Los asignados solo se conservan si también se copian los miembros del proyecto.",
     "done": "Proyecto «{{name}}» creado",

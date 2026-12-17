@@ -31,6 +31,7 @@ const svgNS = "http://www.w3.org/2000/svg";
 const past = [];
 const future = [];
 const cardViews = new Map();
+let nodeAuthors = {};
 const edgeViews = new Map();
 const wireCurves = new WeakMap();
 const outlineViews = new Map();
@@ -172,7 +173,7 @@ async function drainSaves() {
         portfolioBase = snapshot;
         portfolioNeedsRefresh = JSON.stringify(saved.board) !== JSON.stringify(snapshot);
         activeProject.catalog = saved.catalog;
-      } else rememberProject(saved);
+      } else { rememberProject(saved); showAuthors(saved.authors); }
       if (savePending) journalBoard(savePending);
       else projectStore.forgetDraft();
     } catch (error) {
@@ -243,6 +244,7 @@ function showProject(record, { fit = true, preserveSelection = false } = {}) {
     }
   }
   board = record.board;
+  nodeAuthors = record.authors ?? {};
   clearHistory();
   cancelPort();
   if (preserveSelection) pruneSelection();
@@ -487,7 +489,7 @@ function makeCard(node, incoming, outgoing, previous) {
   card.setAttribute("aria-label", node.title);
   card.innerHTML = `
     <div class="node-head"><span class="node-icon">${icon(type.icon)}</span><span class="node-kind">${type.label}</span>${action ? `<button type="button" class="node-result outcome-mark" data-action="${action.name}" title="${actionLabel}" aria-label="${actionLabel}">${icon(action.icon)}<span>${action.label}</span></button>` : ""}<button type="button" class="icon-button node-edit" data-action="edit" title="Edit node" aria-label="Edit node">${icon("edit")}</button></div>
-    <div class="node-content"><div class="node-title-row"><h3 class="node-title"></h3><button type="button" class="branch" data-action="branch" title="Create a connected node">${icon("plus")}Branch</button></div><p class="node-notes"></p><textarea class="card-note" aria-label="${isLimitations ? type.label : "Card note"}" maxlength="${cardNoteLimit}" rows="1" spellcheck="true" placeholder="${isLimitations ? limitationsPlaceholder : "Add a note…"}"></textarea></div>
+    <div class="node-content"><div class="node-title-row"><h3 class="node-title"></h3><button type="button" class="branch" data-action="branch" title="Create a connected node">${icon("plus")}Branch</button></div><p class="node-notes"></p><p class="node-author"></p><textarea class="card-note" aria-label="${isLimitations ? type.label : "Card note"}" maxlength="${cardNoteLimit}" rows="1" spellcheck="true" placeholder="${isLimitations ? limitationsPlaceholder : "Add a note…"}"></textarea></div>
     ${hasWebsite ? `<div class="node-website"><div class="website-status"><p role="status">Loading website…</p><button type="button" class="button quiet" data-action="retry-showcase" hidden>Retry</button></div></div>` : ""}
     ${hasPanorama ? `<div class="node-panorama"><img alt="" draggable="false" hidden><canvas tabindex="0" aria-label="Interactive panorama. Use arrow keys to look around." hidden></canvas><div class="panorama-placeholder"><p role="status">Loading image…</p><button type="button" class="button quiet" data-action="retry-inline-panorama" hidden>Retry</button></div></div>` : ""}
     ${node.type === "start" ? "" : `<button type="button" class="port port-in${incoming ? " has-wire" : ""}" data-port="in" title="Input" aria-label="Input port"></button>`}
@@ -498,6 +500,7 @@ function makeCard(node, incoming, outgoing, previous) {
   notes.textContent = node.body || node.research?.reason || node.research?.hypothesis || "";
   if (notes.textContent) notes.tabIndex = 0;
   card.querySelector("textarea").value = node.cardNote ?? "";
+  card.querySelector(".node-author").textContent = authorText(node.id);
   if (isLiveWebsite) card.querySelector("[data-open-website]").href = node.showcaseUrl;
   if (hasWebsite || hasPanorama) {
     const mediaKey = isLiveWebsite ? "showcaseUrl" : hasWebsite ? "showcaseId" : "panoramaId";
@@ -526,6 +529,23 @@ function makeCard(node, incoming, outgoing, previous) {
   }
   positionCard(card, node);
   return card;
+}
+
+function authorText(id) {
+  const author = nodeAuthors[id];
+  if (!author) return "";
+  const added = author.createdBy ? `Added by ${authorLine(author.createdBy, author.createdAt)}` : "";
+  const changed = author.updatedBy && author.updatedBy !== author.createdBy ? `changed by ${authorLine(author.updatedBy, author.updatedAt)}` : "";
+  return [added, changed].filter(Boolean).join(" · ").replace(/^changed/, "Changed");
+}
+
+function showAuthors(authors) {
+  if (!authors) return;
+  nodeAuthors = authors;
+  for (const [id, card] of cardViews) {
+    const line = card.querySelector(".node-author");
+    if (line) line.textContent = authorText(id);
+  }
 }
 
 function positionCard(card, node) {
@@ -957,43 +977,67 @@ function base64Blob({ type, data }) {
   return new Blob([bytes], { type });
 }
 
-// Images are kept on the Worklenz server, through the project's Waymark tab. Copies of local
-// websites need a program running next to the files, which Worklenz does not offer.
-async function requestMedia(path, data, signal) {
-  if (path.startsWith("/api/showcases")) {
-    throw new Error("Copies of local websites are not available in Worklenz. Use the live website link.");
-  }
+// Files of the nodes are kept on the Worklenz server, through the project's Waymark tab.
+const maxUploadBytes = 3 * 1024 * 1024 * 1024;
+
+function uploadProgress(feedback, label) {
+  return (fraction) => mediaStatus(feedback, `${label} ${Math.round(fraction * 100)}%`);
+}
+
+async function requestMedia(path, data, signal, onProgress) {
   if (data) {
-    return projectStore.createPanorama(data.mode, data.blobs ?? data.images.map(base64Blob), AbortSignal.timeout(600000), data.names);
+    return projectStore.createPanorama(data.mode, data.blobs ?? data.images.map(base64Blob), undefined, data.names, onProgress);
   }
   const timeout = AbortSignal.timeout(12000);
-  const response = await fetch(path, { credentials: "same-origin", signal: signal ? AbortSignal.any([timeout, signal]) : timeout });
+  const response = await fetch(path, { credentials: "include", signal: signal ? AbortSignal.any([timeout, signal]) : timeout });
   const content = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(content.message || "Waymark could not read this media.");
   return content.body;
 }
 
+function authorLine(name, when) {
+  if (!name) return "";
+  const date = when ? new Date(when) : null;
+  return date && !Number.isNaN(date.getTime()) ? `${name} · ${date.toLocaleDateString()}` : name;
+}
+
+function showUploader(stage, archive) {
+  stage.querySelector(".media-uploader")?.remove();
+  const text = authorLine(archive?.uploadedBy, archive?.uploadedAt);
+  if (!text) return;
+  const label = document.createElement("span");
+  label.className = "media-uploader";
+  label.textContent = `Uploaded by ${text}`;
+  stage.append(label);
+}
+
 async function importNodeMedia(type, existing) {
   const website = type === "showcase" ? $("showcase-source").value.trim() : "";
+  const siteFiles = type === "showcase" ? [...$("showcase-folder").files, ...$("showcase-page").files] : [];
   const mode = $("panorama-format").value;
   const photos = type === "panorama"
     ? mode === "cube" ? [...$("panorama-faces").querySelectorAll("input")].map((input) => input.files[0]) : [$("panorama-image").files[0]]
     : [];
   const addingImage = photos.some(Boolean);
   const formatChanged = !addingImage && type === "panorama" && existing?.panoramaId && mode !== (existing.imageFormat ?? "auto");
-  if (!website && !addingImage && !formatChanged) return {};
-  const feedback = $(website ? "showcase-message" : "panorama-message");
+  if (!website && !siteFiles.length && !addingImage && !formatChanged) return {};
+  const feedback = $(website || siteFiles.length ? "showcase-message" : "panorama-message");
   const controls = [...nodeEditor.querySelectorAll("button, textarea, select, input")].filter((item) => !item.disabled);
   mediaStatus(feedback, website ? "" : "Saving image…");
   importingMedia = true;
   for (const control of controls) control.disabled = true;
   try {
+    if (siteFiles.length) {
+      if (siteFiles.reduce((size, file) => size + file.size, 0) > maxUploadBytes) throw new Error("A website copy must be 3 GB or less.");
+      const paths = siteFiles.map((file) => file.webkitRelativePath || file.name);
+      mediaStatus(feedback, "Copying the website…");
+      const { id } = await projectStore.createSite(siteFiles, paths, uploadProgress(feedback, "Copying the website…"));
+      return { showcaseId: id };
+    }
     if (website) {
       const url = liveShowcaseUrl(website);
       if (url) return url === existing?.showcaseUrl ? {} : { showcaseUrl: url };
-      mediaStatus(feedback, "Copying the local website…");
-      const { id, skipped } = await requestMedia("/api/showcases", { source: website });
-      return { showcaseId: id, skipped };
+      throw new Error("Worklenz cannot open an address on your computer. Choose the website's folder below to copy it.");
     }
     if (formatChanged) {
       if (mode === "auto") return { imageFormat: null };
@@ -1009,8 +1053,9 @@ async function importNodeMedia(type, existing) {
     const [single] = photos;
     // Anything that is not a picture the viewer can open is kept as a file to download.
     const asFile = mode !== "cube" && single && !imageFileTypes.has(single.type);
+    if (asFile && single.size > maxUploadBytes) throw new Error("A file must be 3 GB or less.");
     const upload = asFile ? { mode: "file", blobs: [single], names: [single.name] } : await panoramas.prepare(mode, photos);
-    const { id } = await requestMedia("/panoramas", upload);
+    const { id } = await requestMedia("/panoramas", upload, undefined, uploadProgress(feedback, asFile ? "Uploading file…" : "Saving image…"));
     return { panoramaId: id, ...(asFile ? { imageFormat: null } : {}) };
   } catch (error) {
     mediaStatus(feedback, error.message);
@@ -1031,11 +1076,14 @@ async function loadShowcase(stage) {
   const liveUrl = card.dataset.showcaseUrl;
   message.textContent = liveUrl ? "Loading live website…" : "Loading saved website…";
   try {
-    const url = liveUrl ?? (await requestMedia(`/api/showcases/${encodeURIComponent(card.dataset.showcaseId)}/view`)).url;
+    const saved = liveUrl ? null : await requestMedia(projectStore.mediaUrl(`/sites/${encodeURIComponent(card.dataset.showcaseId)}`));
+    const url = liveUrl ?? projectStore.siteUrl(saved.url);
     if (!stage.isConnected) return;
     const frame = document.createElement("iframe");
     frame.title = card.getAttribute("aria-label");
-    frame.setAttribute("sandbox", liveUrl ? "allow-scripts allow-same-origin allow-forms" : "allow-scripts allow-same-origin allow-forms allow-downloads");
+    // A saved copy runs without the same origin: its scripts can never act as the signed-in user.
+    frame.setAttribute("sandbox", liveUrl ? "allow-scripts allow-same-origin allow-forms" : "allow-scripts allow-forms allow-downloads allow-popups allow-pointer-lock allow-modals");
+    if (saved) showUploader(stage, saved);
     frame.referrerPolicy = "no-referrer";
     frame.allowFullscreen = true;
     frame.addEventListener("load", () => {
@@ -1075,6 +1123,7 @@ function closeInlinePanorama(stage) {
   photo.hidden = true;
   photo.removeAttribute("src");
   stage.querySelector(".file-attachment")?.remove();
+  stage.querySelector(".media-uploader")?.remove();
   if (renderer) {
     inlinePanoramaViews.set(stage, renderer.getView());
     renderer.dispose({ releaseContext: true });
@@ -1092,6 +1141,7 @@ async function displayImage(canvas, photo, id, format, signal, view) {
   const path = imageArchivePath(id);
   const archive = await requestMedia(path, null, signal);
   signal.throwIfAborted();
+  showUploader(photo.parentElement, archive);
   if (archive.mode === "file") {
     showFile(photo, archive, path);
     return null;
@@ -1182,6 +1232,8 @@ function editNode({ node, type = "text", point, parent, connection, keepPosition
   $("node-body").value = node?.body ?? "";
   $("node-card-note").value = node?.cardNote ?? "";
   $("showcase-source").value = node?.showcaseUrl ?? "";
+  $("showcase-folder").value = "";
+  $("showcase-page").value = "";
   $("panorama-image").value = "";
   for (const input of $("panorama-faces").querySelectorAll("input")) input.value = "";
   $("panorama-format").value = node?.imageFormat ?? "auto";

@@ -403,3 +403,7 @@ dialog input:focus, dialog select:focus, dialog textarea:focus { border-color: #
 .file-attachment strong { max-width: 100%; overflow-wrap: anywhere; font-size: .9rem; }
 .file-attachment span { color: var(--muted, #a6a2b8); font-size: .8rem; }
 .file-attachment a { text-decoration: none; }
+
+.node-author { margin: 2px 0 0; color: var(--muted, #a6a2b8); font-size: .68rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node-author:empty { display: none; }
+.media-uploader { position: absolute; left: 6px; bottom: 6px; z-index: 2; max-width: calc(100% - 12px); padding: 2px 7px; border-radius: 999px; background: rgba(16, 14, 23, .78); color: #e8e4f0; font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }

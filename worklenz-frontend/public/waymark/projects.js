@@ -198,13 +198,25 @@
     return bridge.mediaUrl(path);
   }
 
-  async function createPanorama(mode, blobs, signal, names) {
+  async function createPanorama(mode, blobs, signal, names, onProgress) {
     if (!bridge?.createPanorama) throw new Error("Open Waymark from the Waymark tab of a project.");
-    return bridge.createPanorama(mode, blobs, signal, names);
+    return bridge.createPanorama(mode, blobs, signal, names, onProgress);
+  }
+
+  // A copy of a website from the user's computer: its files and their paths inside the folder.
+  async function createSite(files, paths, onProgress) {
+    if (!bridge?.createSite) throw new Error("Open Waymark from the Waymark tab of a project.");
+    return bridge.createSite(files, paths, onProgress);
+  }
+
+  // Address of a saved website copy (the server gives its path).
+  function siteUrl(path) {
+    if (!bridge?.siteUrl) throw new Error("Open Waymark from the Waymark tab of a project.");
+    return bridge.siteUrl(path);
   }
 
   globalThis.WaymarkProjects = {
-    mediaUrl, createPanorama, shared, list, get, create, save, remove, portfolio, migrate, active, view, search, rememberDraft, forgetDraft,
+    mediaUrl, createPanorama, createSite, siteUrl, shared, list, get, create, save, remove, portfolio, migrate, active, view, search, rememberDraft, forgetDraft,
     recoverableDraft, previousDraftKey, otherDrafts,
   };
 })();

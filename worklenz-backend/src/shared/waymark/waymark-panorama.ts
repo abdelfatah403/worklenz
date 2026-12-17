@@ -19,7 +19,8 @@ const SINGLE_IMAGE_MODES = new Set(["image", "equirectangular", "atlas", "homest
 
 /** The app's cap for one node: all its files together. */
 export const MAX_PANORAMA_TOTAL_BYTES = 72 * 1024 * 1024;
-export const MAX_PANORAMA_FILE_BYTES = 72 * 1024 * 1024;
+/** A node of mode "file" may hold one file of up to 3 GB (the same cap as videos on the Reference board). */
+export const MAX_FILE_BYTES = 3 * 1024 * 1024 * 1024;
 export const GENERIC_FILE_TYPE = "application/octet-stream";
 
 /** A file name that is safe to store and to put in a download header. */

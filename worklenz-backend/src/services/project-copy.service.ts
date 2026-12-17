@@ -12,6 +12,7 @@ import { getEffectiveTeamRole, TEAM_ROLE_NAMES } from "../shared/team-permission
 import { log_error } from "../shared/utils";
 import { generateProjectKey } from "../utils/generate-project-key";
 import { ActivityLoggingService } from "./activity-logging.service";
+import { copyWaymarkBoards } from "./waymark-copy.service";
 import TaskClipboardService, {
   ClipboardError,
   IClipboardServiceResponse,
@@ -26,7 +27,7 @@ import TaskClipboardService, {
  *
  * The project row comes from create_project (the function every new project goes through), then the
  * chosen parts are copied: statuses, phases, custom columns, members, phase assignees, the reference
- * board, and the tasks (with the same engine as pasting copied tasks). Never copied: comments, time
+ * board, the Waymark boards, and the tasks (with the same engine as pasting copied tasks). Never copied: comments, time
  * logs, activity, files of the Files tab, finance / rate cards, client portal settings.
  */
 
@@ -39,6 +40,7 @@ export interface ICopyProjectResult {
   custom_columns_copied: number;
   members_copied: number;
   reference_items_copied: number;
+  waymark_boards_copied: number;
   skipped: IPasteSkipped;
 }
 
@@ -130,7 +132,7 @@ export default class ProjectCopyService {
         };
         const out: ICopyProjectResult = {
           id: newId, name: payload.name, tasks_copied: 0, phases_copied: 0, statuses_copied: 0,
-          custom_columns_copied: 0, members_copied: 0, reference_items_copied: 0,
+          custom_columns_copied: 0, members_copied: 0, reference_items_copied: 0, waymark_boards_copied: 0,
           skipped: { assignees_removed: 0, custom_columns_skipped: 0, dependencies_removed: 0, statuses_reset: 0 },
         };
 
@@ -150,6 +152,10 @@ export default class ProjectCopyService {
           );
         }
         if (payload.options.reference_board) out.reference_items_copied = await this.copyReferenceBoard(client, sourceProject, newId, user.id as string, fileJobs);
+
+        if (payload.options.waymark) {
+          out.waymark_boards_copied = await copyWaymarkBoards(client, sourceProject.id, newId, user.id as string, fileJobs);
+        }
 
         if (payload.options.tasks) {
           const roots = await client.query(

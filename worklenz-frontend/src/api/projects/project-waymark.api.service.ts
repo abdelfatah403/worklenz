@@ -1,5 +1,6 @@
 import apiClient from '@api/api-client';
 import { API_BASE_URL } from '@/shared/constants';
+import config from '@/config/env';
 import { IServerResponse } from '@/types/common.types';
 
 export interface IWaymarkAccessMember {
@@ -37,7 +38,8 @@ const projectWaymarkApiService = {
     method: string,
     path: string,
     body?: unknown,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    onProgress?: (fraction: number) => void
   ): Promise<unknown> => {
     try {
       const response = await apiClient.request<IServerResponse<unknown>>({
@@ -46,7 +48,16 @@ const projectWaymarkApiService = {
         data: body,
         signal,
         // A file upload is multipart; the API client's default (JSON) would turn the form into JSON.
-        ...(body instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {}),
+        // Uploads may be large (up to 3 GB): no time limit, and the progress is reported.
+        ...(body instanceof FormData
+          ? {
+              headers: { 'Content-Type': 'multipart/form-data' },
+              timeout: 0,
+              onUploadProgress: (event: { loaded: number; total?: number }) => {
+                if (onProgress && event.total) onProgress(event.loaded / event.total);
+              },
+            }
+          : {}),
       });
       return response.data.body;
     } catch (error) {
@@ -62,7 +73,10 @@ const projectWaymarkApiService = {
   },
 
   /** Address of a Waymark file (an image) of the project, for the browser to load directly. */
-  mediaUrl: (projectId: string, path: string): string => `${boardsRoot(projectId)}${path}`,
+  mediaUrl: (projectId: string, path: string): string => `${config.apiUrl}${boardsRoot(projectId)}${path}`,
+
+  /** Address of a saved website copy, from the path the server gives. */
+  siteUrl: (path: string): string => `${config.apiUrl}${path}`,
 
   /** Stores the image(s) of a node: one image or the six faces of a cube, in order. */
   createPanorama: async (
@@ -70,13 +84,31 @@ const projectWaymarkApiService = {
     mode: string,
     images: Blob[],
     signal?: AbortSignal,
-    names?: string[]
+    names?: string[],
+    onProgress?: (fraction: number) => void
   ): Promise<{ id: string }> => {
     const form = new FormData();
     form.append('mode', mode);
     if (names) form.append('names', JSON.stringify(names));
     images.forEach((image, index) => form.append('images', image, `file-${index}`));
-    return (await projectWaymarkApiService.request(projectId, 'POST', '/panoramas', form, signal)) as { id: string };
+    return (await projectWaymarkApiService.request(projectId, 'POST', '/panoramas', form, signal, onProgress)) as {
+      id: string;
+    };
+  },
+
+  /** Copies a website from the user's computer: its files and their paths inside the folder. */
+  createSite: async (
+    projectId: string,
+    files: File[],
+    paths: string[],
+    onProgress?: (fraction: number) => void
+  ): Promise<{ id: string }> => {
+    const form = new FormData();
+    form.append('paths', JSON.stringify(paths));
+    files.forEach((file, index) => form.append('files', file, `file-${index}`));
+    return (await projectWaymarkApiService.request(projectId, 'POST', '/sites', form, undefined, onProgress)) as {
+      id: string;
+    };
   },
 
   getAccess: async (): Promise<IServerResponse<IWaymarkAccess>> => {

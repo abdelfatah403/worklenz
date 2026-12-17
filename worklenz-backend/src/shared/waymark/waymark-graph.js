@@ -12,7 +12,7 @@
     start: { label: "Start", detail: "Roadmap starting point", icon: "start" },
     experiment: { label: "Experiment", detail: "Tests and findings", icon: "flask" },
     limitations: { label: "Limitations", detail: "Constraints and known limits", icon: "limitations" },
-    showcase: { label: "Web Showcase", detail: "Live website links", icon: "web" },
+    showcase: { label: "Web Showcase", detail: "Live links and website copies", icon: "web" },
     panorama: { label: "Image", detail: "Photos, panoramas and cubemaps", icon: "image" },
     text: { label: "Text node", detail: "Notes and details", icon: "text" },
     milestone: { label: "Milestone", detail: "Phases and goals", icon: "flag" },

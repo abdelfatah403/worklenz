@@ -7,13 +7,14 @@ import WorklenzControllerBase from "./worklenz-controller-base";
 import {
   IWaymarkRecord,
   WAYMARK_ID_RE,
+  nextNodeAuthors,
   readWaymarkBoard,
   toRecord,
   toSummary,
   waymarkGraph,
 } from "../shared/waymark/waymark-board";
 
-const BOARD_COLUMNS = "id, revision, updated_at, board";
+const BOARD_COLUMNS = "id, revision, updated_at, board, node_authors";
 const MAX_BOARDS_PER_PROJECT = 200;
 
 const fail = (res: IWorkLenzResponse, status: number, message: string) =>
@@ -89,11 +90,17 @@ export default class ProjectWaymarkController extends WorklenzControllerBase {
     const newId = id ?? (await db.query("SELECT uuid_generate_v4() AS id")).rows[0].id;
     // The same id sent twice (a retry) answers with the existing board; an id of another project is refused.
     const inserted = await db.query(
-      `INSERT INTO waymark_boards (id, project_id, board, created_by, updated_by)
-       VALUES ($1, $2, $3::jsonb, $4, $4)
+      `INSERT INTO waymark_boards (id, project_id, board, node_authors, created_by, updated_by)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $5)
        ON CONFLICT (id) DO NOTHING
        RETURNING ${BOARD_COLUMNS}`,
-      [newId, projectId, JSON.stringify(parsed.board), req.user?.id]
+      [
+        newId,
+        projectId,
+        JSON.stringify(parsed.board),
+        JSON.stringify(nextNodeAuthors(null, parsed.board, {}, req.user?.name ?? null)),
+        req.user?.id,
+      ]
     );
     if (inserted.rows[0]) return res.status(201).send(new ServerResponse(true, toRecord(inserted.rows[0])));
 
@@ -132,10 +139,18 @@ export default class ProjectWaymarkController extends WorklenzControllerBase {
     // The revision is checked again inside the UPDATE, so two saves at once cannot both win.
     const updated = await db.query(
       `UPDATE waymark_boards
-          SET board = $1::jsonb, revision = revision + 1, updated_by = $2, updated_at = CURRENT_TIMESTAMP
+          SET board = $1::jsonb, node_authors = $6::jsonb, revision = revision + 1, updated_by = $2,
+              updated_at = CURRENT_TIMESTAMP
         WHERE id = $3 AND project_id = $4 AND revision = $5
         RETURNING ${BOARD_COLUMNS}`,
-      [JSON.stringify(parsed.board), req.user?.id, boardId, projectId, row.revision]
+      [
+        JSON.stringify(parsed.board),
+        req.user?.id,
+        boardId,
+        projectId,
+        row.revision,
+        JSON.stringify(nextNodeAuthors(row.board, parsed.board, row.node_authors ?? {}, req.user?.name ?? null)),
+      ]
     );
     if (!updated.rows[0]) return fail(res, 409, "This project has a newer revision.");
     return res.status(200).send(new ServerResponse(true, toRecord(updated.rows[0])));
