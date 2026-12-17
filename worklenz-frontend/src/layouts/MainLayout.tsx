@@ -4,6 +4,7 @@ import { memo, useMemo } from 'react';
 
 import GlobalUpgradeModal from '@/components/upgrade/GlobalUpgradeModal';
 import { UploadProgressPanel } from '@/components/files/UploadProgressPanel';
+import TodoQuickCapture from '@/pages/home/todo-list/TodoQuickCapture';
 import { PROJECTS_RAIL_SUB_ROUTES, FINANCE_RAIL_SUB_ROUTES } from '@/features/navigation/nav-registry';
 import { useHomeDashboardSocketSync } from '@/hooks/useHomeDashboardSocketSync';
 import { useScheduleSocketHandlers } from '@/hooks/useScheduleSocketHandlers';
@@ -105,6 +106,7 @@ const MainLayout = memo(() => {
 
       <GlobalUpgradeModal />
       <UploadProgressPanel />
+      <TodoQuickCapture />
     </>
   );
 });

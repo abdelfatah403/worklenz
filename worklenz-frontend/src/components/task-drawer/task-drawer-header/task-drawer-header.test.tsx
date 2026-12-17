@@ -72,6 +72,10 @@ vi.mock('@/api/home-page/home-page.api.service', () => ({
   default: { util: { invalidateTags: action('homePageApi/invalidateTags') } },
 }));
 
+vi.mock('@/api/home-page/personal-todos.api.service', () => ({
+  useCreatePersonalTodoMutation: () => [vi.fn()],
+}));
+
 vi.mock('@/features/task-drawer/task-drawer.slice', () => ({
   setSelectedTaskId: action('taskDrawer/setSelectedTaskId'),
   setShowTaskDrawer: action('taskDrawer/setShowTaskDrawer'),

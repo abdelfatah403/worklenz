@@ -39,6 +39,8 @@ interface HomeAddTaskModalProps {
   /** The deadline to start with; today when null. */
   defaultDate: Dayjs | null;
   defaultProjectId?: string;
+  /** The name to start with (Todo List's "Make it a task"). */
+  defaultName?: string;
   onClose: () => void;
   /** Fired with each task created or assigned, once its people are set. */
   onTaskCreated?: (task: IMyTask) => void;
@@ -54,7 +56,7 @@ const MEDIUM = 'medium';
  * project and people are otherwise left for the user to pick. "Create more" keeps the window open for the
  * next one. An existing unassigned task can be given a deadline and people instead.
  */
-const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, onClose, onTaskCreated }: HomeAddTaskModalProps) => {
+const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, defaultName, onClose, onTaskCreated }: HomeAddTaskModalProps) => {
   const { t } = useTranslation('home');
   const { token } = theme.useToken();
   const dispatch = useAppDispatch();
@@ -128,7 +130,7 @@ const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, onClose, onTask
   useEffect(() => {
     if (!open) return;
     setMode('new');
-    setName('');
+    setName(defaultName ?? '');
     setProjectId(defaultProjectId);
     setDeadline(defaultDate || dayjs());
     setPriorityId(mediumId);
@@ -136,7 +138,7 @@ const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, onClose, onTask
     setChosenUnassigned(null);
     setTaskSearch('');
     setUnassignedTasks([]);
-  }, [open, defaultDate, defaultProjectId]);
+  }, [open, defaultDate, defaultProjectId, defaultName]);
 
   // Priorities may arrive after opening: fill the default in, unless one was picked already.
   useEffect(() => {

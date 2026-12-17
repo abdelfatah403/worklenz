@@ -71,7 +71,8 @@
     "client": "Cliente",
     "addExpense": "Adicionar Despesa",
     "addGuest": "Adicionar Convidado",
-    "inviteMember": "Convidar Membro"
+    "inviteMember": "Convidar Membro",
+    "todo": "Tarefa pessoal"
   },
   "billing": "Faturamento",
   "account": "Conta",

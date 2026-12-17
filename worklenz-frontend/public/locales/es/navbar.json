@@ -71,7 +71,8 @@
     "client": "Cliente",
     "addExpense": "Agregar gasto",
     "addGuest": "Agregar invitado",
-    "inviteMember": "Invitar miembro"
+    "inviteMember": "Invitar miembro",
+    "todo": "Tarea personal"
   },
   "billing": "Facturación",
   "account": "Cuenta",

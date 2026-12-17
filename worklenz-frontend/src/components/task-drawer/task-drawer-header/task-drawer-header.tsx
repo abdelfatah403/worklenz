@@ -58,6 +58,8 @@ import CopyTaskToProjectModal from '@/components/task-list-v2/components/CopyTas
 import { duplicateTask } from '@/features/task-management/task-management.slice';
 import taskDuplicateApiService from '@/api/tasks/task-duplicate.api.service';
 import { StickyTaskName } from './sticky-task-name';
+import { ListPlus } from 'lucide-react';
+import { useCreatePersonalTodoMutation } from '@/api/home-page/personal-todos.api.service';
 
 type TaskDrawerHeaderProps = {
   t: TFunction;
@@ -70,6 +72,8 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { t: tDuplicate } = useTranslation('task-duplicate');
+  const { t: tHome } = useTranslation('home');
+  const [createTodo] = useCreatePersonalTodoMutation();
   const { socket } = useSocket();
   const { clearTaskFromUrl } = useTaskDrawerUrlSync();
   const isDeleting = useRef(false);
@@ -123,6 +127,24 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
       notification.error({
         message: t('Failed to copy task link') || 'Failed to copy task link',
       });
+    }
+  };
+
+  // A personal reminder about this task on the Todo List page; the task itself does not change.
+  const handleAddToTodos = async () => {
+    const task = taskFormViewModel?.task;
+    if (!selectedTaskId || !task?.name) return;
+    try {
+      const res = await createTodo({
+        name: String(task.name).slice(0, 100),
+        task_id: selectedTaskId,
+        due_date: task.end_date ? String(task.end_date).slice(0, 10) : null,
+      }).unwrap();
+      if (!res?.done) throw new Error(res?.message || 'failed');
+      notification.success({ message: tHome('todoPage.addedToTodos') });
+    } catch (error) {
+      logger.error('Error adding task to to-dos:', error);
+      notification.error({ message: tHome('todoPage.addFailed') });
     }
   };
 
@@ -209,6 +231,18 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
         >
           <CopyOutlined />
           {t('Copy link to task') || 'Copy link to task'}
+        </div>
+
+        {/* Add to my to-dos */}
+        <div
+          className="task-drawer-dropdown-item task-drawer-dropdown-item--default"
+          onClick={() => {
+            void handleAddToTodos();
+            setDropdownOpen(false);
+          }}
+        >
+          <ListPlus size={14} />
+          {tHome('todoPage.addToMyTodos')}
         </div>
 
         {canCreateTask && !isGuest && sourceProjectId && selectedTaskId && (

@@ -71,7 +71,8 @@
     "client": "Cliente",
     "addExpense": "Aggiungi spesa",
     "addGuest": "Aggiungi ospite",
-    "inviteMember": "Invita membro"
+    "inviteMember": "Invita membro",
+    "todo": "Promemoria"
   },
   "billing": "Fatturazione",
   "account": "Account",

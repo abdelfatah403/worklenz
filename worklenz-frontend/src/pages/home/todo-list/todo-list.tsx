@@ -1,602 +1,670 @@
-import { CheckCircleOutlined, CheckOutlined, DownOutlined, RightOutlined, theme } from '@/shared/antd-imports';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Form from 'antd/es/form';
-import Input, { InputRef } from 'antd/es/input';
-import Flex from 'antd/es/flex';
-import Collapse from 'antd/es/collapse';
-import ConfigProvider from 'antd/es/config-provider';
-import Table, { TableProps } from 'antd/es/table';
-import Tooltip from 'antd/es/tooltip';
-import Typography from 'antd/es/typography';
-import Button from 'antd/es/button';
-import Alert from 'antd/es/alert';
-
-import EmptyListPlaceholder from '@components/EmptyListPlaceholder';
-import { IMyTask } from '@/types/home/my-tasks.types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { colors } from '@/styles/colors';
+import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import {
-  useGetPersonalTasksQuery,
-  useMarkPersonalTaskAsDoneMutation,
-  useCreatePersonalTaskMutation,
-} from '@/api/home-page/home-page.api.service';
-import { useResponsive } from '@/hooks/useResponsive';
-import { decodeHtmlEntities } from '@/utils/html-entities';
+  DndContext,
+  DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { ArrowUpLeft, ChevronDown, ChevronRight, ListChecks, MoreHorizontal, Plus, Search, Sparkles, Star, Sun, X } from 'lucide-react';
 
-// Mirrors the left "Views" filter rail on the My Tasks page (HomeMyTasksView)
-// so Todo List's period switcher lives in the same place visually.
-const TODO_VIEW_FILTERS: Array<'today' | 'week' | 'month' | 'year'> = ['today', 'week', 'month', 'year'];
+import { Dropdown, Input, Popover, Skeleton, Modal } from '@/shared/antd-imports';
+import type { InputRef, MenuProps } from 'antd';
+import { useAppSelector } from '@/hooks/useAppSelector';
+import { useAppDispatch } from '@/hooks/useAppDispatch';
+import {
+  useCreateTodoListMutation,
+  useDeletePersonalTodoMutation,
+  useDeleteTodoListMutation,
+  useGetPersonalTodosQuery,
+  useMovePersonalTodosMutation,
+  useRestorePersonalTodoMutation,
+  useUpdatePersonalTodoMutation,
+  useUpdateTodoListMutation,
+} from '@/api/home-page/personal-todos.api.service';
+import type { IPersonalTodo, ITodoList, ITodoPatch } from '@/types/home/personal-todos.types';
+import type { IMyTask } from '@/types/home/my-tasks.types';
+import { fetchTask, setSelectedTaskId, setShowTaskDrawer } from '@/features/task-drawer/task-drawer.slice';
+import { setProjectId } from '@/features/project/project.slice';
+import HomeAddTaskModal from '../task-list/HomeAddTaskModal';
+import TodoAddBox, { TodoAddBoxHandle } from './TodoAddBox';
+import TodoRow, { TodoRowActions } from './TodoRow';
+import TodoSide from './TodoSide';
+import {
+  comingUp,
+  doneThisWeek,
+  fmtDay,
+  groupOf,
+  groupTodos,
+  leftFromLastWeek,
+  orderBetween,
+  planCandidates,
+  streakDays,
+  TodoGroupKey,
+} from './todo-groups';
+import { TODO_LIST_COLORS } from './todo-format';
+import '../home-overview.css';
+import './todo-list.css';
 
-const TodoList = () => {
-  const { token } = theme.useToken();
-  const [isAlertShowing, setIsAlertShowing] = useState(false);
-  const [viewFilter, setViewFilter] = useState<'today' | 'week' | 'month' | 'year'>('week');
-  const [form] = Form.useForm();
+type Filter = 'all' | 'important' | string;
+
+interface Toast {
+  id: number;
+  text: string;
+  undo?: () => void;
+}
+
+const TICK_MS = 420;
+
+const TodoList: React.FC = () => {
   const { t } = useTranslation('home');
-  const { isDesktop } = useResponsive();
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const themeMode = useAppSelector(state => state.themeReducer.mode);
 
-  const currentYear = dayjs().year();
+  const { data, isLoading, isError, refetch } = useGetPersonalTodosQuery();
+  const [updateTodo] = useUpdatePersonalTodoMutation();
+  const [deleteTodo] = useDeletePersonalTodoMutation();
+  const [restoreTodo] = useRestorePersonalTodoMutation();
+  const [moveTodos] = useMovePersonalTodosMutation();
+  const [createList] = useCreateTodoListMutation();
+  const [updateList] = useUpdateTodoListMutation();
+  const [deleteList] = useDeleteTodoListMutation();
+  const [modal, modalHolder] = Modal.useModal();
 
-  const [createPersonalTask, { isLoading: isCreatingPersonalTask }] =
-    useCreatePersonalTaskMutation();
-  const [markPersonalTaskAsDone, { isLoading: isMarkingPersonalTaskAsDone }] =
-    useMarkPersonalTaskAsDoneMutation();
+  const todos = useMemo(() => data?.body?.todos ?? [], [data]);
+  const lists = useMemo(() => data?.body?.lists ?? [], [data]);
+  const dueTasksToday = data?.body?.due_tasks_today ?? 0;
 
-  const queryParams = useMemo(() => ({
-    filter: viewFilter,
-    year: viewFilter === 'year' ? currentYear.toString() : undefined
-  }), [viewFilter, currentYear]);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [ticking, setTicking] = useState<Set<string>>(new Set());
+  const [showSomeday, setShowSomeday] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [makeTaskFor, setMakeTaskFor] = useState<IPersonalTodo | null>(null);
+  const [flashPlan, setFlashPlan] = useState(false);
+  const [newListOpen, setNewListOpen] = useState(false);
+  const [newListName, setNewListName] = useState('');
+  const [newListColor, setNewListColor] = useState(TODO_LIST_COLORS[0]);
+  const [renameList, setRenameList] = useState<ITodoList | null>(null);
 
-  const { data, isFetching, refetch } = useGetPersonalTasksQuery(queryParams);
+  const addRef = useRef<TodoAddBoxHandle>(null);
+  const searchRef = useRef<InputRef>(null);
+  const planRef = useRef<HTMLDivElement>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+  const now = dayjs();
+  const today = fmtDay(now);
 
-  // The date range for "today"/"week"/"month" is computed once when the query fires
-  // (see home-page.api.service.ts) and won't update on its own as time passes, so
-  // periodically re-issue the same query to catch day/week/month rollovers while the
-  // page stays open. A plain refetch() (rather than juggling queryParams identity,
-  // which RTK Query's serialized cache key wouldn't treat as a new query anyway).
+  // If the selected list is deleted, go back to All.
   useEffect(() => {
-    const timer = setInterval(() => refetch(), 60_000);
-    return () => clearInterval(timer);
-  }, [refetch]);
+    if (filter !== 'all' && filter !== 'important' && lists.length && !lists.some(l => l.id === filter)) setFilter('all');
+  }, [filter, lists]);
 
-  const todoInputRef = useRef<InputRef | null>(null);
-
-  const handleTodoSubmit = async (values: any) => {
-    if (!values.name || values.name.trim() === '') return;
-    if (isCreatingPersonalTask) return;
-
-    const newTodo: IMyTask = {
-      name: values.name,
-      done: false,
-      is_task: false,
-      color_code: '#000',
-      manual_progress: false,
+  // "/" searches, "n" goes to the add box (when not typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        setSearchOpen(true);
+        window.setTimeout(() => searchRef.current?.focus(), 0);
+      } else if (e.key === 'n') {
+        e.preventDefault();
+        addRef.current?.focus();
+      }
     };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-    const res = await createPersonalTask(newTodo);
-    if (res.data?.done) {
-      refetch();
-    }
+  const showToast = useCallback((text: string, undo?: () => void) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), text, undo });
+    toastTimer.current = window.setTimeout(() => setToast(null), 5000);
+  }, []);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
-    setIsAlertShowing(false);
-    form.resetFields();
-    // Deferred a tick: the refetch() above re-renders the list right around
-    // now, which can steal focus back before the browser applies it.
-    setTimeout(() => todoInputRef.current?.focus(), 0);
-  };
-
-  const handleCompleteTodo = async (id: string | undefined) => {
-    if (!id) return;
-    const res = await markPersonalTaskAsDone(id);
-    if (res.data?.done) {
-      refetch();
-    }
-  };
-
-  const formatDate = (dateString: string | null | undefined): string => {
-    if (!dateString) return '';
-    return dayjs(dateString).format('MMM D, YYYY');
-  };
-
-  // Single-line item content shared by every view (today/week/month/year):
-  // bold title, italic dates sitting right next to it (not pushed to the
-  // far right of the row).
-  const renderTodoLine = (task: IMyTask) => (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, fontSize: 12, minWidth: 0, width: '100%' }}>
-      <span
-        style={{
-          fontWeight: 700,
-          textDecoration: task.done ? 'line-through' : 'none',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          flex: '0 1 auto',
-          minWidth: 0,
-        }}
-      >
-        {decodeHtmlEntities(task.name)}
-      </span>
-      <span style={{ fontStyle: 'italic', color: colors.lightGray, whiteSpace: 'nowrap', textDecoration: task.done ? 'line-through' : 'none', flexShrink: 0 }}>
-        {t('home:todoList.created')}: {formatDate(task.created_at)}
-        {task.done &&
-          ` | ${t('home:todoList.finished')}: ${formatDate(task.updated_at || task.created_at)}`}
-      </span>
-    </div>
+  const matches = useCallback(
+    (todo: IPersonalTodo) => {
+      if (filter === 'important' && !todo.important) return false;
+      if (filter !== 'all' && filter !== 'important' && todo.list_id !== filter) return false;
+      const q = search.trim().toLowerCase();
+      if (q) {
+        const hay = `${todo.name} ${todo.notes ?? ''} ${(todo.steps || []).map(s => s.name).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    },
+    [filter, search]
   );
 
-  const groupTasksByMonth = useMemo(() => {
-    if (!data?.body || viewFilter !== 'year') return [];
+  const visible = useMemo(() => todos.filter(matches), [todos, matches]);
+  // A to-do being ticked stays in its group until the tick has played.
+  const groups = useMemo(
+    () => groupTodos(visible.map(td => (ticking.has(td.id) ? { ...td, done: false } : td)), now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visible, ticking, today]
+  );
+  const doneList = useMemo(() => doneThisWeek(visible, now).filter(td => !ticking.has(td.id)), [visible, ticking, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const groups: Record<string, IMyTask[]> = {};
+  const open = todos.filter(td => !td.done);
+  const overdueAll = open.filter(td => td.due_date && td.due_date < today);
+  const doneWeekAll = doneThisWeek(todos, now);
+  const counts = {
+    all: open.length,
+    important: open.filter(td => td.important).length,
+    byList: (id: string) => open.filter(td => td.list_id === id).length,
+  };
 
-    data.body.forEach(task => {
-      // Use updated_at for completed tasks, created_at for pending tasks
-      const date = task.done ? dayjs(task.updated_at) : dayjs(task.created_at);
-      const monthKey = date.format('YYYY-MM');
+  const plan = useMemo(() => planCandidates(todos, now), [todos, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upcoming = useMemo(() => comingUp(todos, now), [todos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const streak = useMemo(() => streakDays(todos, now), [todos, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leftovers = useMemo(() => leftFromLastWeek(todos, now), [todos, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      if (!groups[monthKey]) {
-        groups[monthKey] = [];
+  /* ---- actions ---- */
+
+  const patch = useCallback(
+    (todo: IPersonalTodo, p: ITodoPatch) => {
+      void updateTodo({ id: todo.id, patch: p });
+    },
+    [updateTodo]
+  );
+
+  const toggleDone = useCallback(
+    (todo: IPersonalTodo) => {
+      if (todo.done) {
+        patch(todo, { done: false });
+        return;
       }
-      groups[monthKey].push(task);
-    });
-
-    return Object.entries(groups)
-      .map(([monthKey, tasks]) => ({
-        monthKey,
-        monthName: dayjs(monthKey).format('MMMM YYYY'),
-        tasks
-      }))
-      .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
-  }, [data?.body, viewFilter]);
-
-  const columns: TableProps<IMyTask>['columns'] = [
-    {
-      key: 'completeBtn',
-      width: 32,
-      render: (record: IMyTask) => (
-        <ConfigProvider wave={{ disabled: true }}>
-          <Tooltip title={t('home:todoList.markAsDone')}>
-            <Button
-              type="text"
-              className="borderless-icon-btn"
-              style={{ backgroundColor: colors.transparent }}
-              shape="circle"
-              icon={
-                record.done ? (
-                  <CheckOutlined style={{ color: colors.skyBlue, fontSize: 20 }} />
-                ) : (
-                  <CheckCircleOutlined style={{ color: colors.lightGray, fontSize: 20 }} />
-                )
-              }
-              onClick={() => handleCompleteTodo(record.id)}
-            />
-          </Tooltip>
-        </ConfigProvider>
-      ),
+      if (ticking.has(todo.id)) return;
+      setTicking(prev => new Set(prev).add(todo.id));
+      if (openId === todo.id) setOpenId(null);
+      window.setTimeout(() => {
+        void updateTodo({ id: todo.id, patch: { done: true } }).finally(() =>
+          setTicking(prev => {
+            const next = new Set(prev);
+            next.delete(todo.id);
+            return next;
+          })
+        );
+        showToast(
+          todo.repeat ? t('todoPage.doneToastRepeat', { name: todo.name }) : t('todoPage.doneToast', { name: todo.name }),
+          () => void updateTodo({ id: todo.id, patch: { done: false } })
+        );
+      }, TICK_MS);
     },
-    {
-      key: 'name',
-      render: (record: IMyTask) => renderTodoLine(record),
+    [openId, patch, showToast, t, ticking, updateTodo]
+  );
+
+  const remove = useCallback(
+    (todo: IPersonalTodo) => {
+      if (openId === todo.id) setOpenId(null);
+      void deleteTodo(todo.id);
+      showToast(t('todoPage.deletedToast', { name: todo.name }), () => void restoreTodo(todo.id));
     },
-  ];
+    [deleteTodo, openId, restoreTodo, showToast, t]
+  );
 
-  const renderYearView = () => {
-    if (viewFilter !== 'year') return null;
+  const openTask = useCallback(
+    (todo: IPersonalTodo) => {
+      if (!todo.task) return;
+      dispatch(setSelectedTaskId(todo.task.id));
+      dispatch(fetchTask({ taskId: todo.task.id, projectId: todo.task.project_id }));
+      dispatch(setProjectId(todo.task.project_id));
+      dispatch(setShowTaskDrawer(true));
+    },
+    [dispatch]
+  );
 
-    if (groupTasksByMonth.length === 0) {
-      return (
-        <div style={{ flex: 1, overflow: 'auto' }}>
-          <EmptyListPlaceholder
-            imageSrc="https://s3.us-west-2.amazonaws.com/worklenz.com/assets/empty-box.webp"
-            text={t('home:todoList.noTasks')}
-          />
-        </div>
-      );
+  const actions: TodoRowActions = useMemo(
+    () => ({
+      onToggleDone: toggleDone,
+      onPatch: patch,
+      onDelete: remove,
+      onMakeTask: (todo: IPersonalTodo) => setMakeTaskFor(todo),
+      onOpenTask: openTask,
+    }),
+    [openTask, patch, remove, toggleDone]
+  );
+
+  const onTaskCreated = (task: IMyTask) => {
+    if (makeTaskFor && task?.id) {
+      patch(makeTaskFor, { task_id: task.id });
+      // The cache learns the task's name and project on the next read.
+      window.setTimeout(() => void refetch(), 300);
     }
+    setMakeTaskFor(null);
+  };
 
-    const currentMonthKey = dayjs().format('YYYY-MM');
+  const moveToToday = (items: IPersonalTodo[]) => {
+    if (!items.length) return;
+    void moveTodos({ ids: items.map(i => i.id), due_date: today });
+  };
 
-    return (
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        <Collapse
-          defaultActiveKey={[currentMonthKey]}
-          accordion
-          ghost
-          size="small"
-          expandIcon={({ isActive }) => (isActive ? <DownOutlined /> : <RightOutlined />)}
-          items={groupTasksByMonth.map(({ monthKey, monthName, tasks }) => ({
-            key: monthKey,
-            label: (
-              <Flex style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <Typography.Text strong>{monthName}</Typography.Text>
-                <Typography.Text type="secondary">{tasks.length} {t('home:todoList.tasks')}</Typography.Text>
-              </Flex>
-            ),
-            children: (
-              <div style={{ padding: '0 0 8px 0' }}>
-                {renderTasksWithWeekGrouping(tasks)}
-              </div>
-            ),
-          }))}
+  const openFromSide = (todo: IPersonalTodo) => {
+    if (filter !== 'all' && !matches(todo)) setFilter('all');
+    setSearch('');
+    if (!todo.due_date && !todo.pinned) setShowSomeday(true);
+    setOpenId(todo.id);
+    window.setTimeout(() => {
+      document.querySelector(`[data-todo-id="${todo.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 50);
+  };
+
+  const goToPlan = () => {
+    planRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setFlashPlan(true);
+    window.setTimeout(() => setFlashPlan(false), 1200);
+  };
+
+  /* ---- drag and drop ---- */
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const moving = todos.find(td => td.id === active.id);
+    const target = todos.find(td => td.id === over.id);
+    if (!moving || !target) return;
+    const targetGroup = groupOf(target, now);
+    const group = groups.find(g => g.key === targetGroup);
+    if (!group) return;
+
+    const ids = group.todos.map(td => td.id).filter(id => id !== moving.id);
+    const overIndex = ids.indexOf(target.id);
+    const fromSameGroup = groupOf(moving, now) === targetGroup;
+    const oldIndex = group.todos.findIndex(td => td.id === moving.id);
+    // Dropping lower in the same list lands after the target; otherwise before it.
+    const insertAt = fromSameGroup && oldIndex < group.todos.findIndex(td => td.id === target.id) ? overIndex + 1 : overIndex;
+    const before = group.todos.find(td => td.id === ids[insertAt - 1]);
+    const after = group.todos.find(td => td.id === ids[insertAt]);
+
+    const p: ITodoPatch = { sort_order: orderBetween(before?.sort_order, after?.sort_order) };
+    if (!fromSameGroup) {
+      if (targetGroup === 'pinned') p.pinned = true;
+      else {
+        if (moving.pinned) p.pinned = false;
+        // Dropped into another day's list: take that day (overdue keeps its own date).
+        if (targetGroup !== 'overdue') p.due_date = target.due_date;
+      }
+    }
+    patch(moving, p);
+  };
+
+  /* ---- lists ---- */
+
+  const addList = async () => {
+    const name = newListName.trim();
+    if (!name) return;
+    const res = await createList({ name, color_code: newListColor }).unwrap().catch(() => null);
+    setNewListOpen(false);
+    setNewListName('');
+    if (res?.body?.id) setFilter(res.body.id);
+  };
+
+  const listMenu = (list: ITodoList): MenuProps => ({
+    items: [
+      { key: 'rename', label: t('todoPage.renameList') },
+      {
+        key: 'color',
+        label: t('todoPage.listColor'),
+        children: TODO_LIST_COLORS.map(c => ({
+          key: `color:${c}`,
+          label: <span className="todo-chip__swatch" style={{ background: c }} aria-label={c} />,
+        })),
+      },
+      { type: 'divider' },
+      { key: 'delete', label: t('todoPage.deleteList'), danger: true },
+    ],
+    onClick: ({ key }) => {
+      if (key === 'rename') setRenameList(list);
+      else if (key.startsWith('color:')) void updateList({ id: list.id, color_code: key.slice(6) });
+      else if (key === 'delete') {
+        modal.confirm({
+          title: t('todoPage.deleteListTitle', { name: list.name }),
+          content: t('todoPage.deleteListBody'),
+          okText: t('todoPage.deleteList'),
+          okButtonProps: { danger: true },
+          cancelText: t('todoPage.cancel'),
+          onOk: () => deleteList(list.id).unwrap(),
+        });
+      }
+    },
+  });
+
+  /* ---- render ---- */
+
+  const groupTitle = (key: TodoGroupKey) => t(`todoPage.groups.${key}`);
+  const showDateIn = (key: TodoGroupKey) => key !== 'today' && key !== 'tomorrow' && key !== 'someday';
+
+  const renderRows = (items: IPersonalTodo[], key: TodoGroupKey | 'done') => (
+    <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
+      {items.map(todo => (
+        <TodoRow
+          key={todo.id}
+          todo={todo}
+          lists={lists}
+          open={openId === todo.id}
+          onOpenChange={isOpen => setOpenId(isOpen ? todo.id : null)}
+          showDate={key === 'done' || showDateIn(key as TodoGroupKey)}
+          ticking={ticking.has(todo.id)}
+          draggable={key !== 'done' && !search}
+          {...actions}
         />
+      ))}
+    </SortableContext>
+  );
+
+  const filterName =
+    filter === 'all' ? '' : filter === 'important' ? t('todoPage.important') : lists.find(l => l.id === filter)?.name ?? '';
+  const selectedList = filter !== 'all' && filter !== 'important' ? lists.find(l => l.id === filter) : undefined;
+  const hasAny = groups.length > 0 || doneList.length > 0;
+
+  return (
+    <div className={`home-page todo-page${themeMode === 'dark' ? ' home-page--dark' : ''}`}>
+      {modalHolder}
+      <header className="todo-page__head">
+        <div>
+          <h1 className="todo-page__title">{t('todoPage.title')}</h1>
+          <p className="todo-page__sub">
+            <b>{open.length}</b> {t('todoPage.toDoCount', { count: open.length })}
+            {overdueAll.length ? (
+              <>
+                {' · '}
+                <span className="is-late">{t('todoPage.overdueCount', { count: overdueAll.length })}</span>
+              </>
+            ) : null}
+            {' · '}
+            {t('todoPage.doneThisWeekCount', { count: doneWeekAll.length })}
+          </p>
+        </div>
+        <div className="todo-page__head-actions">
+          {searchOpen || search ? (
+            <Input
+              ref={searchRef}
+              className="todo-page__search"
+              size="middle"
+              allowClear
+              value={search}
+              prefix={<Search size={14} />}
+              placeholder={t('todoPage.searchPlaceholder')}
+              aria-label={t('todoPage.search')}
+              onChange={e => setSearch(e.target.value)}
+              onBlur={() => !search && setSearchOpen(false)}
+              onKeyDown={e => {
+                if (e.key === 'Escape') {
+                  setSearch('');
+                  setSearchOpen(false);
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="todo-page__btn"
+              onClick={() => {
+                setSearchOpen(true);
+                window.setTimeout(() => searchRef.current?.focus(), 0);
+              }}
+            >
+              <Search size={15} /> {t('todoPage.search')} <kbd>/</kbd>
+            </button>
+          )}
+          <button type="button" className="todo-page__btn" onClick={goToPlan}>
+            <Sun size={15} /> {t('todoPage.planMyDay')}
+          </button>
+        </div>
+      </header>
+
+      <div className="todo-chips" role="tablist" aria-label={t('todoPage.lists')}>
+        <button type="button" role="tab" aria-selected={filter === 'all'} className={`todo-chip${filter === 'all' ? ' is-on' : ''}`} onClick={() => setFilter('all')}>
+          {t('todoPage.all')} <em>{counts.all}</em>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'important'}
+          className={`todo-chip${filter === 'important' ? ' is-on' : ''}`}
+          onClick={() => setFilter('important')}
+        >
+          <Star size={13} className="todo-chip__star" fill="currentColor" /> {t('todoPage.important')} <em>{counts.important}</em>
+        </button>
+        {lists.map(list => (
+          <Dropdown key={list.id} menu={listMenu(list)} trigger={['contextMenu']}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === list.id}
+              className={`todo-chip${filter === list.id ? ' is-on' : ''}`}
+              onClick={() => setFilter(list.id)}
+            >
+              <i className="todo-chip__dot" style={{ background: list.color_code }} />
+              {list.name} <em>{counts.byList(list.id)}</em>
+            </button>
+          </Dropdown>
+        ))}
+        {selectedList ? (
+          <Dropdown menu={listMenu(selectedList)} trigger={['click']}>
+            <button type="button" className="todo-chip todo-chip--icon" aria-label={t('todoPage.listOptions')}>
+              <MoreHorizontal size={15} />
+            </button>
+          </Dropdown>
+        ) : null}
+        <Popover
+          open={newListOpen}
+          onOpenChange={setNewListOpen}
+          trigger="click"
+          placement="bottomLeft"
+          content={
+            <div className="todo-newlist">
+              <Input
+                autoFocus
+                value={newListName}
+                maxLength={50}
+                placeholder={t('todoPage.listNamePlaceholder')}
+                aria-label={t('todoPage.listName')}
+                onChange={e => setNewListName(e.target.value)}
+                onPressEnter={() => void addList()}
+              />
+              <div className="todo-newlist__colors">
+                {TODO_LIST_COLORS.map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`todo-newlist__color${c === newListColor ? ' is-on' : ''}`}
+                    style={{ background: c }}
+                    aria-label={c}
+                    aria-pressed={c === newListColor}
+                    onClick={() => setNewListColor(c)}
+                  />
+                ))}
+              </div>
+              <button type="button" className="todo-newlist__add" disabled={!newListName.trim()} onClick={() => void addList()}>
+                {t('todoPage.createList')}
+              </button>
+            </div>
+          }
+        >
+          <button type="button" className="todo-chip todo-chip--add">
+            <Plus size={13} /> {t('todoPage.list')}
+          </button>
+        </Popover>
       </div>
-    );
-};
-  
-  const renderWeekView = () => {
-    if (viewFilter !== 'week' || !data?.body) return null;
 
-    const groups: Record<string, IMyTask[]> = {};
-
-    data.body.forEach(task => {
-      // Use updated_at for completed tasks, created_at for pending tasks
-      const date = task.done ? dayjs(task.updated_at) : dayjs(task.created_at);
-      const dayKey = date.format('YYYY-MM-DD');
-      if (!groups[dayKey]) {
-        groups[dayKey] = [];
-      }
-      groups[dayKey].push(task);
-    });
-
-    const todayStr = dayjs().format('YYYY-MM-DD');
-    const days = Object.keys(groups);
-    
-    // Custom sort: today first, then future days ascending, then past days ascending (oldest first)
-    const sortedDays = days.sort((a, b) => {
-      const aToday = a === todayStr;
-      const bToday = b === todayStr;
-      
-      if (aToday && !bToday) return -1;  // a is today, comes first
-      if (!aToday && bToday) return 1;   // b is today, comes first
-      
-      const aDate = dayjs(a);
-      const bDate = dayjs(b);
-      const today = dayjs(todayStr);
-      
-      const aOffset = aDate.diff(today, 'day');
-      const bOffset = bDate.diff(today, 'day');
-      
-      // Future days (positive offset)
-      if (aOffset > 0 && bOffset > 0) return aOffset - bOffset;  // ascending: sooner future first
-      
-      // Past days (negative offset)
-      if (aOffset < 0 && bOffset < 0) {
-        // For past days, we want oldest first (more negative offset first)
-        // So -3 (3 days ago) comes before -1 (1 day ago)
-        return aOffset - bOffset;  // -3 - (-1) = -2 < 0, so a comes before b if a is older
-      }
-      
-      // One is future, one is past: future comes before past
-      if (aOffset > 0 && bOffset < 0) return -1;  // a is future, b is past -> a first
-      if (aOffset < 0 && bOffset > 0) return 1;   // a is past, b is future -> b first
-      
-      // One is today (handled above) or both zero (shouldn't happen)
-      return 0;
-    });
-
-    return (
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        {sortedDays.length === 0 ? (
-          <EmptyListPlaceholder
-            imageSrc="https://s3.us-west-2.amazonaws.com/worklenz.com/assets/empty-box.webp"
-            text={t('home:todoList.noTasks')}
+      <div className="todo-page__layout">
+        <div className="todo-page__main">
+          <TodoAddBox
+            ref={addRef}
+            lists={lists}
+            defaultListId={selectedList?.id}
+            defaultImportant={filter === 'important'}
+            autoFocus
           />
-        ) : (
-          sortedDays.map(dayKey => {
-            const dayTasks = groups[dayKey];
 
-            return (
-              <div key={dayKey}>
-                {dayTasks.map(task => (
-                  <div
-                    key={task.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '4px 0',
-                    }}
-                  >
-                    <ConfigProvider wave={{ disabled: true }}>
-                      <Tooltip title={t('home:todoList.markAsDone')}>
-                        <Button
-                          type="text"
-                          className="borderless-icon-btn"
-                          style={{ backgroundColor: colors.transparent, flexShrink: 0 }}
-                          shape="circle"
-                          icon={
-                            task.done ? (
-                              <CheckOutlined style={{ color: colors.skyBlue, fontSize: 20 }} />
-                            ) : (
-                              <CheckCircleOutlined style={{ color: colors.lightGray, fontSize: 20 }} />
-                            )
-                          }
-                          onClick={() => handleCompleteTodo(task.id)}
-                        />
-                      </Tooltip>
-                    </ConfigProvider>
-                    <div style={{ flex: 1, minWidth: 0 }}>{renderTodoLine(task)}</div>
+          <section className="home-panel todo-list" aria-label={filterName || t('todoPage.title')}>
+            {isLoading ? (
+              <div className="todo-list__loading">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="todo-list__skeleton">
+                    <Skeleton.Avatar active size={20} shape="circle" />
+                    <Skeleton.Input active size="small" block />
                   </div>
                 ))}
               </div>
-            );
-          })
-        )}
-      </div>
-    );
-};
-  
-  const renderTasksWithWeekGrouping = (tasks: IMyTask[]) => {
-    if (!tasks || tasks.length === 0) return null;
-
-    // Group by ISO week
-    const weekGroups: Record<string, IMyTask[]> = {};
-
-    tasks.forEach(task => {
-      // Use updated_at for completed tasks, created_at for pending tasks
-      const date = task.done ? dayjs(task.updated_at) : dayjs(task.created_at);
-      const isoYear = date.isoWeekYear();
-      const isoWeek = date.isoWeek();
-      const weekKey = `${isoYear}-W${isoWeek.toString().padStart(2, '0')}`;
-
-      if (!weekGroups[weekKey]) {
-        weekGroups[weekKey] = [];
-      }
-      weekGroups[weekKey].push(task);
-    });
-
-    // Sort weeks chronologically
-    const sortedWeeks = Object.keys(weekGroups).sort((a, b) => {
-      // Parse "YYYY-W##" to compare
-      const [aYear, aWeek] = a.split('-W');
-      const [bYear, bWeek] = b.split('-W');
-      const aNum = parseInt(aYear) * 100 + parseInt(aWeek);
-      const bNum = parseInt(bYear) * 100 + parseInt(bWeek);
-      return aNum - bNum;
-    });
-
-    return (
-      <>
-        {sortedWeeks.map(weekKey => {
-          const weekTasks = weekGroups[weekKey];
-          // Get a date from the first task to calculate week range
-          const sampleDate = dayjs(weekTasks[0].created_at);
-          const startOfWeek = sampleDate.startOf('isoWeek').format('MMM D');
-          const endOfWeek = sampleDate.endOf('isoWeek').format('MMM D');
-          const weekNumber = sampleDate.isoWeek();
-
-          return (
-            <React.Fragment key={weekKey}>
-              <div 
-                style={{ 
-                  borderTop: '1px solid rgba(0,0,0,0.1)', 
-                  paddingTop: '8px', 
-                  marginTop: '8px' 
-                }}
-              >
-                <div style={{ fontSize: 11, color: colors.lightGray }}>
-                  Week {weekNumber}: {startOfWeek} - {endOfWeek}
+            ) : isError ? (
+              <div className="todo-list__empty">
+                <p>{t('todoPage.loadFailed')}</p>
+                <button type="button" className="todo-page__btn" onClick={() => void refetch()}>
+                  {t('todoPage.retry')}
+                </button>
+              </div>
+            ) : !todos.length && !search && filter === 'all' ? (
+              <div className="todo-start">
+                <span className="todo-start__icon">
+                  <Sparkles size={22} />
+                </span>
+                <h2 className="todo-start__title">{t('todoPage.startTitle')}</h2>
+                <p className="todo-start__lead">{t('todoPage.startLead')}</p>
+                <div className="todo-start__examples">
+                  {(['example1', 'example2', 'example3', 'example4'] as const).map(key => (
+                    <button key={key} type="button" className="todo-start__example" onClick={() => addRef.current?.fill(t(`todoPage.${key}`))}>
+                      <span>{t(`todoPage.${key}`)}</span>
+                      <ArrowUpLeft size={14} />
+                    </button>
+                  ))}
                 </div>
               </div>
-              {weekTasks.map(task => (
-                <div
-                  key={task.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '4px 0'
-                  }}
-                >
-                  <ConfigProvider wave={{ disabled: true }}>
-                    <Tooltip title={t('home:todoList.markAsDone')}>
-                      <Button
-                        type="text"
-                        className="borderless-icon-btn"
-                        style={{ backgroundColor: colors.transparent, flexShrink: 0 }}
-                        shape="circle"
-                        icon={
-                          task.done ? (
-                            <CheckOutlined style={{ color: colors.skyBlue, fontSize: 20 }} />
-                          ) : (
-                            <CheckCircleOutlined style={{ color: colors.lightGray, fontSize: 20 }} />
-                          )
-                        }
-                        onClick={() => handleCompleteTodo(task.id)}
-                      />
-                    </Tooltip>
-                  </ConfigProvider>
-                  <div style={{ flex: 1, minWidth: 0 }}>{renderTodoLine(task)}</div>
-                </div>
-              ))}
-            </React.Fragment>
-          );
-        })}
-      </>
-    );
-  };
-  
-  const renderMonthView = () => {
-    if (viewFilter !== 'month') return null;
-    
-    if (!data || !data.body) {
-      return (
-        <div style={{ textAlign: 'center', padding: '20px', color: colors.lightGray }}>
-          {t('home:todoList.loading')}
+            ) : !hasAny ? (
+              <div className="todo-list__empty">
+                <ListChecks size={28} />
+                <p className="todo-list__empty-title">
+                  {search ? t('todoPage.noMatches') : filterName ? t('todoPage.emptyFiltered', { name: filterName }) : t('todoPage.emptyTitle')}
+                </p>
+                {!search ? <p>{t('todoPage.emptyHint')}</p> : null}
+              </div>
+            ) : (
+              <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
+                {groups.map(group => {
+                  const collapsed = group.key === 'someday' && !showSomeday && !search;
+                  return (
+                    <div key={group.key} className={`todo-group todo-group--${group.key}`}>
+                      <div className="todo-group__head">
+                        {group.key === 'someday' ? (
+                          <button type="button" className="todo-group__toggle" aria-expanded={!collapsed} onClick={() => setShowSomeday(v => !v)}>
+                            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                            {groupTitle(group.key)} <em>{group.todos.length}</em>
+                          </button>
+                        ) : (
+                          <span>
+                            {groupTitle(group.key)} <em>{group.todos.length}</em>
+                          </span>
+                        )}
+                        {group.key === 'overdue' ? (
+                          <button type="button" className="todo-group__act" onClick={() => moveToToday(group.todos)}>
+                            {t('todoPage.moveAllToToday')}
+                          </button>
+                        ) : null}
+                      </div>
+                      {collapsed ? null : renderRows(group.todos, group.key)}
+                    </div>
+                  );
+                })}
+                {doneList.length ? (
+                  <div className="todo-group todo-group--done">
+                    <div className="todo-group__head">
+                      <button type="button" className="todo-group__toggle" aria-expanded={showDone} onClick={() => setShowDone(v => !v)}>
+                        {showDone ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        {t('todoPage.doneThisWeek')} <em>{doneList.length}</em>
+                      </button>
+                    </div>
+                    {showDone ? renderRows(doneList, 'done') : null}
+                  </div>
+                ) : null}
+              </DndContext>
+            )}
+          </section>
         </div>
-      );
-    }
-    
-    if (data.body.length === 0) {
-      return (
-        <EmptyListPlaceholder
-          imageSrc="https://s3.us-west-2.amazonaws.com/worklenz.com/assets/empty-box.webp"
-          text={t('home:todoList.noTasks')}
+
+        <TodoSide
+          ref={planRef}
+          plan={plan}
+          dueTasksToday={dueTasksToday}
+          upcoming={upcoming}
+          doneCount={doneWeekAll.length}
+          openCount={open.length}
+          overdueCount={overdueAll.length}
+          streak={streak}
+          leftovers={leftovers}
+          flash={flashPlan}
+          onAddToToday={todo => moveToToday([todo])}
+          onShowTasks={() => navigate('/worklenz/home/my-tasks')}
+          onMoveLeftovers={() => moveToToday(leftovers)}
+          onOpen={openFromSide}
+          isEmpty={!isLoading && !todos.length}
         />
-      );
-    }
-    
-    return (
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        {renderTasksWithWeekGrouping(data.body)}
-      </div>
-    );
-  };
-  
-  const renderListView = () => {
-    if (viewFilter === 'year') return null;
-
-    // Sort tasks by created_at descending (most recent first) for today view
-    const sortedTasks = [...(data?.body || [])].sort((a, b) => 
-      dayjs(b.created_at).diff(dayjs(a.created_at))
-    );
-
-    return (
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        {sortedTasks.length === 0 ? (
-          <EmptyListPlaceholder
-            imageSrc="https://s3.us-west-2.amazonaws.com/worklenz.com/assets/empty-box.webp"
-            text={t('home:todoList.noTasks')}
-          />
-        ) : (
-          <Table
-            rowKey={record => record.id || ''}
-            dataSource={sortedTasks}
-            columns={columns}
-            showHeader={false}
-            pagination={false}
-            size="small"
-            loading={isFetching}
-          />
-        )}
-      </div>
-    );
-  };
-
-  return (
-    <div className="w-full" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* ── Page header — spans the full width, above both columns below.
-          Matches the Home > Log Time page's title/subtitle styling. ── */}
-      <div style={{ padding: '24px 24px 12px', flexShrink: 0 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>
-          {t('home:todoList.myTodoListTitle')}
-        </h1>
-        <p style={{ opacity: 0.5, fontSize: 13, margin: '4px 0 0' }}>
-          {t('home:todoList.subtitle')}
-        </p>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: isDesktop ? 'row' : 'column' }}>
-        {/* ── Left period-filter panel — mirrors the My Tasks "Views" rail; a
-            horizontally-scrolling pill strip on narrow screens instead of a
-            fixed-width vertical column. ── */}
-        <div
-          style={{
-            width: isDesktop ? 160 : '100%',
-            flexShrink: 0,
-            borderRight: isDesktop ? `1px solid ${token.colorBorderSecondary}` : 'none',
-            borderBottom: isDesktop ? 'none' : `1px solid ${token.colorBorderSecondary}`,
-            padding: isDesktop ? '4px 0' : '4px 12px',
-            display: 'flex',
-            flexDirection: isDesktop ? 'column' : 'row',
-            gap: isDesktop ? 0 : 6,
-            overflowX: isDesktop ? 'visible' : 'auto',
-          }}
-        >
-          {TODO_VIEW_FILTERS.map(filterKey => {
-            const active = viewFilter === filterKey;
-            return (
-              <button
-                key={filterKey}
-                onClick={() => setViewFilter(filterKey)}
-                style={{
-                  display: 'block',
-                  width: isDesktop ? '100%' : 'auto',
-                  flexShrink: isDesktop ? undefined : 0,
-                  whiteSpace: isDesktop ? undefined : 'nowrap',
-                  padding: isDesktop ? '8px 16px' : '7px 12px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  borderRadius: isDesktop ? 0 : 6,
-                  fontSize: 13,
-                  textAlign: 'left',
-                  background: active ? token.colorPrimaryBg : 'transparent',
-                  color: active ? token.colorPrimary : token.colorText,
-                  fontWeight: active ? 600 : 400,
-                  transition: 'background .1s',
-                }}
-                onMouseEnter={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = token.colorBgTextHover; }}
-                onMouseLeave={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
-              >
-                {t(`home:todoList.${filterKey}`)}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── Todo list content ── */}
-        <div style={{ flex: 1, minWidth: 0, minHeight: 0, padding: isDesktop ? '4px 24px 16px' : '4px 12px 16px', display: 'flex', flexDirection: 'column' }}>
-          <Flex vertical style={{ width: '100%', flex: 1, minHeight: 0 }} gap="small">
-            <Form form={form} onFinish={handleTodoSubmit}>
-              <Form.Item name="name">
-                <Flex vertical>
-                  <Input
-                    ref={todoInputRef}
-                    placeholder={t('home:todoList.addTask')}
-                    style={{ width: isDesktop ? '25%' : '100%' }}
-                    disabled={isCreatingPersonalTask}
-                    onChange={e => {
-                      const inputValue = e.currentTarget.value;
-
-                      if (inputValue.length >= 1) setIsAlertShowing(true);
-                      else if (inputValue === '') setIsAlertShowing(false);
-                    }}
-                  />
-                  {isAlertShowing && (
-                    <Alert
-                      message={
-                        <Typography.Text style={{ fontSize: 11 }}>
-                          {t('home:todoList.pressEnter')} <strong>Enter</strong>{' '}
-                          {t('home:todoList.toCreate')}
-                        </Typography.Text>
-                      }
-                      type="info"
-                      style={{
-                        width: 'fit-content',
-                        borderRadius: 2,
-                        padding: '0 6px',
-                      }}
-                    />
-                  )}
-                </Flex>
-              </Form.Item>
-            </Form>
-
-            <div
-              style={{
-                flex: 1,
-                minHeight: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                border: `1px solid ${token.colorBorderSecondary}`,
-                borderRadius: 10,
-                background: token.colorBgContainer,
-                overflow: 'hidden',
-                padding: '8px 16px',
+      {toast ? (
+        <div key={toast.id} className="todo-toast" role="status">
+          <span className="todo-toast__text">{toast.text}</span>
+          {toast.undo ? (
+            <button
+              type="button"
+              className="todo-toast__undo"
+              onClick={() => {
+                toast.undo?.();
+                setToast(null);
               }}
             >
-              {viewFilter === 'year'
-                 ? renderYearView()
-                 : viewFilter === 'week'
-                   ? renderWeekView()
-                   : viewFilter === 'month'
-                     ? renderMonthView()
-                     : renderListView()}
-            </div>
-          </Flex>
+              {t('todoPage.undo')}
+            </button>
+          ) : null}
+          <button type="button" className="todo-toast__close" aria-label={t('todoPage.close')} onClick={() => setToast(null)}>
+            <X size={14} />
+          </button>
         </div>
-      </div>
+      ) : null}
+
+      <Modal
+        open={!!renameList}
+        title={t('todoPage.renameList')}
+        okText={t('todoPage.save')}
+        cancelText={t('todoPage.cancel')}
+        destroyOnHidden
+        onCancel={() => setRenameList(null)}
+        onOk={() => {
+          const input = document.getElementById('todo-rename-list') as HTMLInputElement | null;
+          const name = input?.value.trim();
+          if (renameList && name) void updateList({ id: renameList.id, name });
+          setRenameList(null);
+        }}
+      >
+        <Input id="todo-rename-list" defaultValue={renameList?.name} maxLength={50} autoFocus aria-label={t('todoPage.listName')} />
+      </Modal>
+
+      <HomeAddTaskModal
+        open={!!makeTaskFor}
+        defaultDate={makeTaskFor?.due_date ? dayjs(makeTaskFor.due_date) : null}
+        defaultName={makeTaskFor?.name}
+        onClose={() => setMakeTaskFor(null)}
+        onTaskCreated={onTaskCreated}
+      />
     </div>
   );
 };

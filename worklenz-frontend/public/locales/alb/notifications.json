@@ -26,5 +26,6 @@
   "taskSubtasksOpen": "Përfundoni fillimisht të gjitha nëndetyrat ({{open}} nga {{total}} ende të hapura)",
   "taskApprovalForbidden": "Nuk mund ta ndryshoni miratimin e kësaj detyre",
   "taskCreateOutsidePhases": "Mund të krijoni detyra vetëm në fazat ku jeni caktuar",
-  "taskAssigneeOutsideTeam": "Mund t'u caktoni detyra vetëm anëtarëve të ekipit tuaj"
+  "taskAssigneeOutsideTeam": "Mund t'u caktoni detyra vetëm anëtarëve të ekipit tuaj",
+  "todoReminder": "Kujtesë: <b>{{todo}}</b>"
 }

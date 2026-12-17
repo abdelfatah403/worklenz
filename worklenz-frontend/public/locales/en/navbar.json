@@ -71,7 +71,8 @@
     "client": "Client",
     "addExpense": "Add Expense",
     "addGuest": "Add Guest",
-    "inviteMember": "Invite Member"
+    "inviteMember": "Invite Member",
+    "todo": "To-do"
   },
   "billing": "Billing",
   "account": "Account",

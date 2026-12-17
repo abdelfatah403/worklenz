@@ -7,6 +7,7 @@ import {startClientPurgeJob} from "./client-purge-job";
 import {startTrashPurgeJob} from "./trash-purge-job";
 import {startTeamLoggerSyncJob} from "./teamlogger-sync-job";
 import {startDeadlineNotificationsJob} from "./deadline-notifications-job";
+import {startPersonalTodoRemindersJob} from "./personal-todo-reminders-job";
 
 export function startCronJobs() {
   startNotificationsJob();
@@ -28,4 +29,7 @@ export function startCronJobs() {
 
   // Task deadline reminders: approaching, due today, passed (off when DEADLINE_NOTIFICATIONS_ENABLED=false)
   startDeadlineNotificationsJob();
+
+  // Reminders people set on their own to-dos (off when TODO_REMINDERS_ENABLED=false)
+  startPersonalTodoRemindersJob();
 }

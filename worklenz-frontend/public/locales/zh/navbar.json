@@ -71,7 +71,8 @@
     "client": "客户",
     "addExpense": "添加费用",
     "addGuest": "添加访客",
-    "inviteMember": "邀请成员"
+    "inviteMember": "邀请成员",
+    "todo": "待办"
   },
   "billing": "账单",
   "account": "账户",

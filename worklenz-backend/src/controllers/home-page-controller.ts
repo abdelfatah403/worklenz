@@ -27,6 +27,7 @@ import {
   isAssigneeScopeSessionExempt,
 } from "../shared/assignee-task-scope";
 import { hasTeamAdminPrivileges, isTeamLeadFromSession } from "../shared/team-permissions";
+import PersonalTodosController from "./personal-todos-controller";
 
 export default class HomePageController extends WorklenzControllerBase {
 
@@ -1155,7 +1156,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const user_id = req.user?.id;
     const { filter = "all", year, startDate, endDate } = req.query;
 
-    const conditions: string[] = [`user_id = $1`];
+    const conditions: string[] = [`user_id = $1`, `deleted_at IS NULL`];
     const params: unknown[] = [user_id];
     let paramCount = 1;
 
@@ -1316,12 +1317,17 @@ export default class HomePageController extends WorklenzControllerBase {
     const q = `
       UPDATE personal_todo_list
       SET done = TRUE,
+          done_at = COALESCE(done_at, CURRENT_TIMESTAMP),
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $1
+        AND user_id = $2
+        AND deleted_at IS NULL
       RETURNING id, done, updated_at
     `;
-    const result = await db.query(q, [req.body.id]);
+    const result = await db.query(q, [req.body.id, req.user?.id]);
     const [data] = result.rows;
+    // A repeating to-do ticked from the Home widget comes back on its next day, as on the Todo List page.
+    if (data) await PersonalTodosController.spawnRepeat(data.id, req.user?.id as string, new Date().toISOString().slice(0, 10));
 
     // Emit socket event for real-time update — see createPersonalTask above.
     const socketId = req.user?.socket_id;

@@ -7,6 +7,7 @@ import {
   Plus,
   ReceiptText,
   SquareCheckBig,
+  ListTodo,
   UserPlus,
   Users,
   type LucideIcon,
@@ -25,6 +26,7 @@ import { LogTimeModal } from '@/components/time-entries/LogTimeModal';
 import { AddExpenseModal } from '@/components/expenses/AddExpenseModal';
 import { CreateProjectModal } from '@/components/projects/create-project-modal/create-project-modal';
 import HomeAddTaskModal from '@/pages/home/task-list/HomeAddTaskModal';
+import { openQuickTodo } from '@/pages/home/todo-list/TodoQuickCapture';
 import AddGuestModal from '@/components/common/add-guest/AddGuestModal';
 import TimeOffCalendar from '@/components/schedule/task-timeline/TimeOffCalendar';
 import { IMyTask } from '@/types/home/my-tasks.types';
@@ -39,6 +41,7 @@ import '../header.css';
 
 const ICONS: Record<string, LucideIcon> = {
   'new-task': SquareCheckBig,
+  'new-todo': ListTodo,
   'log-time': Clock,
   'mark-time-off': CalendarOff,
   'new-project': FolderKanban,
@@ -101,6 +104,7 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
 
   const ALL_ITEMS = useMemo<QuickActionItem[]>(() => [
     { key: 'new-task',      label: t('quickActions.task', { defaultValue: 'New Task' }) },
+    { key: 'new-todo',      label: t('quickActions.todo') },
     { key: 'log-time',      label: t('quickActions.logTime', { defaultValue: 'Log Time' }) },
     { key: 'mark-time-off', label: t('quickActions.markTimeOff', { defaultValue: 'Mark Time Off' }) },
     { key: 'new-project',   label: t('quickActions.project', { defaultValue: 'New Project' }) },
@@ -111,6 +115,7 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
 
   const MEMBER_ITEMS = useMemo<QuickActionItem[]>(() => [
     { key: 'new-task',      label: t('quickActions.task', { defaultValue: 'New Task' }) },
+    { key: 'new-todo',      label: t('quickActions.todo') },
     { key: 'log-time',      label: t('quickActions.logTime', { defaultValue: 'Log Time' }) },
     { key: 'mark-time-off', label: t('quickActions.markTimeOff', { defaultValue: 'Mark Time Off' }) },
   ], [t]);
@@ -140,6 +145,9 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = ({
         break;
       case 'new-task':
         setTaskModalOpen(true);
+        break;
+      case 'new-todo':
+        openQuickTodo();
         break;
       case 'new-client':
         dispatch(toggleAddClientDrawer());

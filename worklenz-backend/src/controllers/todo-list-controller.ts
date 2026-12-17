@@ -25,7 +25,7 @@ export default class TodoListController extends WorklenzControllerBase {
     const q = `
       SELECT id, name, description, color_code, done, created_at, updated_at
       FROM personal_todo_list
-      WHERE user_id = $1 ${filterByDone} ${searchQuery}
+      WHERE user_id = $1 AND deleted_at IS NULL ${filterByDone} ${searchQuery}
       ORDER BY created_at DESC;
       `;
     const result = await db.query(q, [req.user?.id]);
@@ -34,7 +34,7 @@ export default class TodoListController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async updateStatus(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const q = `UPDATE personal_todo_list SET done = $3 WHERE id = $1 AND user_id = $2;`;
+    const q = `UPDATE personal_todo_list SET done = $3, done_at = CASE WHEN $3 THEN COALESCE(done_at, CURRENT_TIMESTAMP) END WHERE id = $1 AND user_id = $2;`;
     const result = await db.query(q, [req.params.id, req.user?.id, !!req.body.done]);
     return res.status(200).send(new ServerResponse(true, result.rows));
   }

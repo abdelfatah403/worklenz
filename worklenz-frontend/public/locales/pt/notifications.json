@@ -26,5 +26,6 @@
   "taskSubtasksOpen": "Conclua primeiro todas as subtarefas ({{open}} de {{total}} ainda abertas)",
   "taskApprovalForbidden": "Você não pode alterar a aprovação desta tarefa",
   "taskCreateOutsidePhases": "Você só pode criar tarefas nas fases às quais está atribuído",
-  "taskAssigneeOutsideTeam": "Você só pode atribuir tarefas a membros da sua própria equipe"
+  "taskAssigneeOutsideTeam": "Você só pode atribuir tarefas a membros da sua própria equipe",
+  "todoReminder": "Lembrete: <b>{{todo}}</b>"
 }

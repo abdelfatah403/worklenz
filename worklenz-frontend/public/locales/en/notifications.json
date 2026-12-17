@@ -26,5 +26,6 @@
   "taskSubtasksOpen": "Finish all subtasks first ({{open}} of {{total}} still open)",
   "taskApprovalForbidden": "You cannot change the approval of this task",
   "taskCreateOutsidePhases": "You can only create tasks in the phases you are assigned to",
-  "taskAssigneeOutsideTeam": "You can only assign tasks to members of your own team"
+  "taskAssigneeOutsideTeam": "You can only assign tasks to members of your own team",
+  "todoReminder": "Reminder: <b>{{todo}}</b>"
 }

@@ -71,7 +71,8 @@
     "client": "Clientèle",
     "addExpense": "Ajouter une dépense",
     "addGuest": "Ajouter un invité",
-    "inviteMember": "Inviter un membre"
+    "inviteMember": "Inviter un membre",
+    "todo": "Tâche perso"
   },
   "billing": "Facturation",
   "account": "Compte",

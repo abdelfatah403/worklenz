@@ -71,7 +71,8 @@
     "client": "Klienti",
     "addExpense": "Shto Shpenzim",
     "addGuest": "Shto Vizitor",
-    "inviteMember": "Fto Anëtar"
+    "inviteMember": "Fto Anëtar",
+    "todo": "Detyrë personale"
   },
   "billing": "Faturim",
   "account": "Llogaria",

@@ -26,5 +26,6 @@
   "taskSubtasksOpen": "Completa prima tutte le sottoattività ({{open}} su {{total}} ancora aperte)",
   "taskApprovalForbidden": "Non puoi modificare l'approvazione di questa attività",
   "taskCreateOutsidePhases": "Puoi creare attività solo nelle fasi a cui sei assegnato",
-  "taskAssigneeOutsideTeam": "Puoi assegnare attività solo ai membri del tuo team"
+  "taskAssigneeOutsideTeam": "Puoi assegnare attività solo ai membri del tuo team",
+  "todoReminder": "Promemoria: <b>{{todo}}</b>"
 }
