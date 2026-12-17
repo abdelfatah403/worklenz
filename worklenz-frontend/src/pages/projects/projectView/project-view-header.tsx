@@ -6,6 +6,7 @@ import {
   Tag,
   Tooltip,
   Typography,
+  theme,
   ArrowLeftOutlined,
   BellFilled,
   BellOutlined,
@@ -87,6 +88,7 @@ const ImportSourceModal = lazy(() => import('@/pages/settings/import-export/Impo
 const ProjectViewHeader = memo(() => {
   const navigate = useNavigate();
   const { t } = useTranslation('project-view/project-view-header');
+  const { token } = theme.useToken();
   const dispatch = useAppDispatch();
   const { tab } = useTabSearchParam();
   const { canCreateTask } = useTaskCreationPermission();
@@ -761,11 +763,15 @@ const ProjectViewHeader = memo(() => {
             href={interactiveTourUrl}
             target="_blank"
             rel="noopener noreferrer"
-            color="primary"
-            variant="outlined"
             icon={<GlobalOutlined />}
+            className={styles.linkButton}
+            style={{
+              background: token.colorPrimaryBg,
+              borderColor: token.colorPrimaryBorder,
+              color: token.colorPrimaryText,
+            }}
           >
-            {t('interactiveTourButton', { defaultValue: 'Interactive tour' })}
+            {t('interactiveTourButton', { defaultValue: 'Live project' })}
             <ExportOutlined aria-hidden style={{ fontSize: 12 }} />
           </Button>
         ) : null}
@@ -774,16 +780,20 @@ const ProjectViewHeader = memo(() => {
             href={whatsappGroupUrl}
             target="_blank"
             rel="noopener noreferrer"
-            color="green"
-            variant="outlined"
             icon={<WhatsAppOutlined />}
+            className={styles.linkButton}
+            style={{
+              background: token.colorSuccessBg,
+              borderColor: token.colorSuccessBorder,
+              color: token.colorSuccessText,
+            }}
           >
             {t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
           </Button>
         ) : null}
       </Flex>
     );
-  }, [selectedProject?.interactive_tour_url, selectedProject?.whatsapp_group_url, t]);
+  }, [selectedProject?.interactive_tour_url, selectedProject?.whatsapp_group_url, t, token]);
 
   const pageHeaderTitle = useMemo(
     () => (

@@ -49,8 +49,8 @@
 }
 
 .projectTitle {
-  flex: 1 1 0;
-  width: 0;
+  /* Natural width (shrinks with an ellipsis when tight) so the link buttons and attributes sit right after the name. */
+  flex: 0 1 auto;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -274,4 +274,14 @@
 .projectLinks {
   margin-inline-start: 12px;
   flex-shrink: 0;
+}
+
+.linkButton {
+  font-weight: 500;
+  transition: filter 150ms ease;
+}
+
+.linkButton:hover,
+.linkButton:focus-visible {
+  filter: brightness(1.2);
 }
