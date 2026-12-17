@@ -104,6 +104,13 @@ describe("Team today", () => {
     await call("getTeamToday", { user: admin });
     expect(lastSql()).toContain("TRUE AS sees_work");
   });
+
+  it("includes the caller and the whole team for the My Team page, still hiding others' work from members", async () => {
+    await call("getTeamToday", { query: { scope: "team" } });
+    expect(lastSql()).not.toContain("member.user_id <> $2");
+    expect(lastSql()).toContain("(FALSE OR member.user_id = $2) AS sees_work");
+    expect(lastSql()).toContain("LIMIT 500");
+  });
 });
 
 describe("Time this week", () => {

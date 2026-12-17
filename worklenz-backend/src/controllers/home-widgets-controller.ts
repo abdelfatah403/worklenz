@@ -33,6 +33,7 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
   private static readonly NEEDS_YOU_LIMIT = 20;
   private static readonly PROJECTS_LIMIT = 6;
   private static readonly TEAM_LIMIT = 30;
+  private static readonly TEAM_PAGE_LIMIT = 500;
   private static readonly WAITING_LIMIT = 20;
   private static readonly COMMENT_NOTIFICATIONS = "('COMMENT_ADDED', 'TASK_COMMENT_MENTION')";
   private static readonly NUDGE_NOTIFICATION = "TASK_NUDGE";
@@ -277,6 +278,10 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
     if (isAdmin) seesWork = "TRUE";
     else if (isTeamLeadFromSession(req.user)) seesWork = isManaged;
 
+    // Home > My Team asks for the whole team, the caller included (their own work is always theirs to see).
+    const forTeamPage = req.query.scope === "team";
+    if (forTeamPage && seesWork !== "TRUE") seesWork = `(${seesWork} OR member.user_id = $2)`;
+
     const sharesProject = `EXISTS(SELECT 1
                                   FROM project_members pm
                                          JOIN projects p ON p.id = pm.project_id
@@ -294,7 +299,7 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
                       WHERE member.team_id = $1
                         AND member.active IS TRUE
                         AND member.user_id IS NOT NULL
-                        AND member.user_id <> $2
+                        ${forTeamPage ? "" : "AND member.user_id <> $2"}
                         AND (${seesWork} OR ${sharesProject})),
            work AS (SELECT people.team_member_id,
                            (COUNT(*) FILTER (WHERE (t.end_date AT TIME ZONE $3)::DATE = (NOW() AT TIME ZONE $3)::DATE))::INT AS due_today,
@@ -340,7 +345,7 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
                COALESCE(work.late, 0) * people.sees_work::INT DESC,
                COALESCE(work.due_today, 0) DESC,
                people.name
-      LIMIT ${this.TEAM_LIMIT}`;
+      LIMIT ${forTeamPage ? this.TEAM_PAGE_LIMIT : this.TEAM_LIMIT}`;
 
     const result = await db.query(q, [req.user?.team_id, req.user?.id, timeZone]);
     return this.send(res, result.rows);

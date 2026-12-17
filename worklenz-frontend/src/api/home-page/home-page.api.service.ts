@@ -251,7 +251,8 @@ const api = createApi({
       query: params => `${rootUrl}/time-week${toQueryString(params)}`,
       providesTags: ['homeTime'],
     }),
-    getHomeTeamToday: builder.query<IServerResponse<IHomeTeammate[]>, { time_zone: string }>({
+    /** scope 'team': the whole team, the caller included (Home > My Team); otherwise the Home widget's 30. */
+    getHomeTeamToday: builder.query<IServerResponse<IHomeTeammate[]>, { time_zone: string; scope?: 'team' }>({
       query: params => `${rootUrl}/team-today${toQueryString(params)}`,
       providesTags: ['myTasks'],
     }),
