@@ -1,5 +1,5 @@
 import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
-import { Flex, Input, InputRef, Skeleton, Typography } from '@/shared/antd-imports';
+import { Flex, Input, InputRef, Typography } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { updateSelectedTaskName } from '@/features/task-drawer/task-drawer.slice';
@@ -146,7 +146,7 @@ const TaskDrawerTitleSection = ({ inputRef, t, canCreateTask = true }: Props) =>
       <div className="task-drawer-title-name">
         <TitleRing />
         {isLoadingTaskName ? (
-          <Skeleton.Input active size="large" style={{ width: '100%', height: 40 }} />
+          <span className="tv-skel tv-skel--title" aria-hidden />
         ) : isEditing ? (
           <Input
             ref={inputRef}

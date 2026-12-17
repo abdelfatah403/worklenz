@@ -361,7 +361,8 @@
     "tomorrow": "Mañana",
     "setDeadline": "Fijar fecha límite",
     "estimate": "Estimación",
-    "setEstimate": "Fijar estimación"
+    "setEstimate": "Fijar estimación",
+    "loading": "Cargando tarea…"
   },
   "reactions": {
     "like": "Me gusta",

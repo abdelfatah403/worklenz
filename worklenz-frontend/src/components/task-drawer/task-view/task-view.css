@@ -2704,3 +2704,99 @@ button.dependency-add:disabled {
   color: var(--tv-faint);
   font-size: 14px;
 }
+
+/* ---- Loading skeleton, shaped like the task view ---- */
+
+.tv-skel {
+  display: inline-block;
+  flex: none;
+  background: linear-gradient(90deg, var(--tv-chip) 25%, var(--tv-hover) 37%, var(--tv-chip) 63%);
+  background-size: 400% 100%;
+  animation: tv-skel-shimmer 1.4s ease infinite;
+}
+
+.tv-skel--title {
+  width: 62%;
+  height: 28px;
+  margin-top: 4px;
+  border-radius: 8px;
+}
+
+@keyframes tv-skel-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+
+  to {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-skel {
+    animation: none;
+  }
+}
+
+.tv-skeleton__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 22px 36px;
+}
+
+.tv-skeleton__fields {
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-skeleton__field {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+
+.tv-skeleton__label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  width: 132px;
+}
+
+.tv-skeleton__tabs {
+  display: flex;
+  gap: 24px;
+  margin: 22px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tv-line);
+}
+
+.tv-skeleton__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.tv-skeleton__box {
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: 12px;
+}
+
+.tv-skeleton__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px 0 30px;
+}
+
+.tv-skeleton__row + .tv-skeleton__row {
+  border-top: 1px solid var(--tv-line);
+}
+
+.tv-skeleton__end {
+  margin-inline-start: auto;
+}

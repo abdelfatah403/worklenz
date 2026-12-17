@@ -360,7 +360,8 @@
     "tomorrow": "Morgen",
     "setDeadline": "Frist festlegen",
     "estimate": "Schätzung",
-    "setEstimate": "Schätzung festlegen"
+    "setEstimate": "Schätzung festlegen",
+    "loading": "Aufgabe wird geladen …"
   },
   "reactions": {
     "like": "Gefällt mir",

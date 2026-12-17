@@ -361,7 +361,8 @@
     "tomorrow": "Amanhã",
     "setDeadline": "Definir prazo",
     "estimate": "Estimativa",
-    "setEstimate": "Definir estimativa"
+    "setEstimate": "Definir estimativa",
+    "loading": "Carregando tarefa…"
   },
   "reactions": {
     "like": "Curtir",

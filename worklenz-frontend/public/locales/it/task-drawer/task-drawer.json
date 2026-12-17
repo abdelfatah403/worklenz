@@ -360,7 +360,8 @@
     "tomorrow": "Domani",
     "setDeadline": "Imposta scadenza",
     "estimate": "Stima",
-    "setEstimate": "Imposta stima"
+    "setEstimate": "Imposta stima",
+    "loading": "Caricamento dell'attività…"
   },
   "reactions": {
     "like": "Mi piace",

@@ -360,7 +360,8 @@
     "tomorrow": "Nesër",
     "setDeadline": "Cakto afatin",
     "estimate": "Vlerësimi",
-    "setEstimate": "Cakto vlerësimin"
+    "setEstimate": "Cakto vlerësimin",
+    "loading": "Duke ngarkuar detyrën…"
   },
   "reactions": {
     "like": "Pëlqej",

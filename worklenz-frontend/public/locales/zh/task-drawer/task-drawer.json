@@ -360,7 +360,8 @@
     "tomorrow": "明天",
     "setDeadline": "设置截止日期",
     "estimate": "预估",
-    "setEstimate": "设置预估"
+    "setEstimate": "设置预估",
+    "loading": "正在加载任务…"
   },
   "reactions": {
     "like": "赞",

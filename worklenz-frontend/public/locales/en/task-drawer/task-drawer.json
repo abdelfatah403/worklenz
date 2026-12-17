@@ -360,7 +360,8 @@
     "tomorrow": "Tomorrow",
     "setDeadline": "Set deadline",
     "estimate": "Estimate",
-    "setEstimate": "Set estimate"
+    "setEstimate": "Set estimate",
+    "loading": "Loading task…"
   },
   "reactions": {
     "like": "Like",

@@ -362,7 +362,8 @@
     "tomorrow": "Jutro",
     "setDeadline": "Ustaw termin",
     "estimate": "Szacunek",
-    "setEstimate": "Ustaw szacunek"
+    "setEstimate": "Ustaw szacunek",
+    "loading": "Wczytywanie zadania…"
   },
   "reactions": {
     "like": "Lubię to",

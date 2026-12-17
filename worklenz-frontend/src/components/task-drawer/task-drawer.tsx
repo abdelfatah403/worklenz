@@ -32,6 +32,7 @@ import useTaskDrawerUrlSync from '@/hooks/useTaskDrawerUrlSync';
 import useTaskDrawerNavigation from '@/hooks/useTaskDrawerNavigation';
 import InfoTabFooter from './shared/info-tab/info-tab-footer';
 import { TaskViewMeta } from './task-view/TaskViewMeta';
+import { TaskViewSkeleton } from './task-view/TaskViewSkeleton';
 import { TaskViewDetails } from './task-view/TaskViewDetails';
 import { TaskViewQuickRow } from './task-view/TaskViewQuickRow';
 import './task-view/task-view.css';
@@ -61,7 +62,12 @@ const TaskDrawer = () => {
   const targetDrawerTab = useAppSelector(state => state.taskDrawerReducer.targetDrawerTab);
   const lastDeletedTaskId = useAppSelector(state => state.taskDrawerReducer.lastDeletedTaskId);
   const taskFormViewModel = useAppSelector(state => state.taskDrawerReducer.taskFormViewModel);
+  const loadingTask = useAppSelector(state => state.taskDrawerReducer.loadingTask);
   const selectedTaskId = useAppSelector(state => state.taskDrawerReducer.selectedTaskId);
+  // A skeleton only while another task is on its way in: refreshing the open task keeps it on screen.
+  // (While loading, a stand-in with the new id and name may already be there, but no status yet.)
+  const isSwitchingTask =
+    !!loadingTask && (taskFormViewModel?.task?.id !== selectedTaskId || !taskFormViewModel?.task?.status_id);
   const projectId = useAppSelector(state => state.projectReducer.projectId);
   const project = useAppSelector(state => state.projectReducer.project);
   const priorityCount = useAppSelector(state => state.taskDrawerReducer.showTaskDrawer ? state.priorityReducer.priorities.length : 0);
@@ -412,6 +418,10 @@ const TaskDrawer = () => {
             />
 
             <div className="task-view__main">
+              {isSwitchingTask ? (
+                <TaskViewSkeleton showTabs={!isSoftwareProject} />
+              ) : (
+              <>
               <TaskViewQuickRow isGuest={isTaskReadOnly} canCreateTask={canCreateTask} />
               <TaskViewDetails canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />
               {isSoftwareProject ? (
@@ -423,6 +433,8 @@ const TaskDrawer = () => {
                 <Tabs className="task-view__tabs" items={tabItems} onChange={handleTabChange} activeKey={activeTab} />
               )}
               <TaskViewMeta />
+              </>
+              )}
             </div>
           </>
         )}

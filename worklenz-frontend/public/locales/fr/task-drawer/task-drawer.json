@@ -361,7 +361,8 @@
     "tomorrow": "Demain",
     "setDeadline": "Définir une échéance",
     "estimate": "Estimation",
-    "setEstimate": "Définir l'estimation"
+    "setEstimate": "Définir l'estimation",
+    "loading": "Chargement de la tâche…"
   },
   "reactions": {
     "like": "J'aime",
