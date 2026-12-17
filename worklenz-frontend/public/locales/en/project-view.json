@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "Could not save Waymark access",
   "waymarkAccessLoadFailed": "Could not load the list",
   "waymarkAccessPlaceholder": "Choose people",
-  "waymarkRetry": "Retry"
+  "waymarkRetry": "Retry",
+  "waymarkSetupTitle": "Choose who uses Waymark",
+  "waymarkSetupHelp": "Waymark boards are open only to the people on its list, in every project. Add them here; add yourself to use the boards too."
 }

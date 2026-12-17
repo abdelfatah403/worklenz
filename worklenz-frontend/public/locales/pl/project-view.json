@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "Nie udało się zapisać dostępu do Waymark",
   "waymarkAccessLoadFailed": "Nie udało się wczytać listy",
   "waymarkAccessPlaceholder": "Wybierz osoby",
-  "waymarkRetry": "Spróbuj ponownie"
+  "waymarkRetry": "Spróbuj ponownie",
+  "waymarkSetupTitle": "Wybierz, kto korzysta z Waymark",
+  "waymarkSetupHelp": "Tablice Waymark są dostępne tylko dla osób z listy, w każdym projekcie. Dodaj je tutaj; dodaj też siebie, aby korzystać z tablic."
 }

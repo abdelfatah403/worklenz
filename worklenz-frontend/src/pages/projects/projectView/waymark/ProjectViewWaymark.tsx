@@ -58,6 +58,8 @@ export const ProjectViewWaymark = () => {
   projectNameRef.current = projectName;
   const [isBridgeReady, setIsBridgeReady] = useState(false);
   const [canManage, setCanManage] = useState(false);
+  // Null until the server answered: whether this person is on the Waymark list.
+  const [isAllowed, setIsAllowed] = useState<boolean | null>(null);
 
   // The bridge must exist before the iframe loads, because the app reads it once at start.
   useEffect(() => {
@@ -84,28 +86,46 @@ export const ProjectViewWaymark = () => {
     };
   }, [projectId]);
 
-  useEffect(() => {
-    let isCurrent = true;
-    projectWaymarkApiService
-      .getAccess()
-      .then(response => {
-        if (isCurrent) setCanManage(response.body?.can_manage === true);
-      })
-      .catch(() => {
-        if (isCurrent) setCanManage(false);
-      });
-    return () => {
-      isCurrent = false;
-    };
+  const loadAccess = useCallback(async () => {
+    try {
+      const response = await projectWaymarkApiService.getAccess();
+      setCanManage(response.body?.can_manage === true);
+      setIsAllowed(response.body?.allowed === true);
+    } catch {
+      setCanManage(false);
+      setIsAllowed(false);
+    }
   }, []);
 
-  if (!projectId) return <Spin />;
+  useEffect(() => {
+    void loadAccess();
+  }, [loadAccess]);
+
+  if (!projectId || isAllowed === null) return <Spin />;
+
+  // An Owner or Admin who is not on the list yet: they choose who uses Waymark (themselves too).
+  if (!isAllowed) {
+    return (
+      <Flex vertical align="center" justify="center" gap={12} style={{ minHeight: 360, textAlign: 'center', padding: 24 }}>
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          {t('waymarkSetupTitle', { defaultValue: 'Choose who uses Waymark' })}
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" style={{ maxWidth: 520, margin: 0 }}>
+          {t('waymarkSetupHelp', {
+            defaultValue:
+              'Waymark boards are open only to the people on its list, in every project. Add them here; add yourself to use the boards too.',
+          })}
+        </Typography.Paragraph>
+        {canManage && <WaymarkAccessButton primary onSaved={() => void loadAccess()} />}
+      </Flex>
+    );
+  }
 
   return (
     <Flex vertical gap={8} style={{ height: '100%' }}>
       {canManage && (
         <Flex justify="flex-end">
-          <WaymarkAccessButton />
+          <WaymarkAccessButton onSaved={() => void loadAccess()} />
         </Flex>
       )}
       {isBridgeReady ? (
@@ -131,7 +151,7 @@ export const ProjectViewWaymark = () => {
 };
 
 /** For Owners and Admins: who may use the Waymark tab. */
-const WaymarkAccessButton = () => {
+const WaymarkAccessButton = ({ primary = false, onSaved }: { primary?: boolean; onSaved?: () => void }) => {
   const { t } = useTranslation('project-view');
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -176,6 +196,7 @@ const WaymarkAccessButton = () => {
       await projectWaymarkApiService.setAccess(selected);
       message.success(t('waymarkAccessSaved', { defaultValue: 'Waymark access saved' }));
       setIsOpen(false);
+      onSaved?.();
     } catch {
       message.error(t('waymarkAccessFailed', { defaultValue: 'Could not save Waymark access' }));
     } finally {
@@ -191,7 +212,7 @@ const WaymarkAccessButton = () => {
 
   return (
     <>
-      <Button icon={<TeamOutlined />} onClick={open}>
+      <Button type={primary ? 'primary' : 'default'} icon={<TeamOutlined />} onClick={open}>
         {t('waymarkAccessButton', { defaultValue: 'Who can use Waymark' })}
       </Button>
       <Modal

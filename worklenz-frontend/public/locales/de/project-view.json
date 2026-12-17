@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "Waymark-Zugriff konnte nicht gespeichert werden",
   "waymarkAccessLoadFailed": "Die Liste konnte nicht geladen werden",
   "waymarkAccessPlaceholder": "Personen auswählen",
-  "waymarkRetry": "Erneut versuchen"
+  "waymarkRetry": "Erneut versuchen",
+  "waymarkSetupTitle": "Wähle, wer Waymark nutzt",
+  "waymarkSetupHelp": "Waymark-Boards sind in jedem Projekt nur für die Personen auf der Liste offen. Füge sie hier hinzu; füge dich selbst hinzu, um die Boards auch zu nutzen."
 }

@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "Impossibile salvare l'accesso a Waymark",
   "waymarkAccessLoadFailed": "Impossibile caricare l'elenco",
   "waymarkAccessPlaceholder": "Scegli le persone",
-  "waymarkRetry": "Riprova"
+  "waymarkRetry": "Riprova",
+  "waymarkSetupTitle": "Scegli chi usa Waymark",
+  "waymarkSetupHelp": "Le bacheche Waymark sono aperte solo alle persone nel suo elenco, in ogni progetto. Aggiungile qui; aggiungi anche te stesso per usarle."
 }

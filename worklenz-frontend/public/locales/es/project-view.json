@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "No se pudo guardar el acceso a Waymark",
   "waymarkAccessLoadFailed": "No se pudo cargar la lista",
   "waymarkAccessPlaceholder": "Elegir personas",
-  "waymarkRetry": "Reintentar"
+  "waymarkRetry": "Reintentar",
+  "waymarkSetupTitle": "Elige quién usa Waymark",
+  "waymarkSetupHelp": "Los tableros de Waymark solo están abiertos a las personas de su lista, en cada proyecto. Añádelas aquí; añádete tú también para usar los tableros."
 }

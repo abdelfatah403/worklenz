@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "Qasja në Waymark nuk u ruajt dot",
   "waymarkAccessLoadFailed": "Lista nuk u ngarkua dot",
   "waymarkAccessPlaceholder": "Zgjidh personat",
-  "waymarkRetry": "Provo përsëri"
+  "waymarkRetry": "Provo përsëri",
+  "waymarkSetupTitle": "Zgjidh kush e përdor Waymark",
+  "waymarkSetupHelp": "Tabelat e Waymark janë të hapura vetëm për personat në listë, në çdo projekt. Shtoji këtu; shto edhe veten për t'i përdorur."
 }

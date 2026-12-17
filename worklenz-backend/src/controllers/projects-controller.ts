@@ -25,7 +25,7 @@ import { getTaskFieldPermissionFlags } from "../shared/task-edit-restrictions";
 import { buildUserCanListProjectSql } from "../shared/phase-only-access";
 import { buildProjectPhaseOwnersSql } from "../shared/phase-owner";
 import { isTeamLeadFromSession } from "../shared/team-permissions";
-import { hasWaymarkAccess } from "../shared/waymark/waymark-access";
+import { canManageWaymarkAccess, hasWaymarkAccess } from "../shared/waymark/waymark-access";
 import { stripProjectFinanceFields } from "../shared/strip-finance-fields";
 import { getProjectTypeChangeError, isProjectType, normalizeProjectType } from "../shared/project-types";
 import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
@@ -1052,6 +1052,8 @@ export default class ProjectsController extends WorklenzControllerBase {
         data.is_project_manager = access.isProjectManager;
         // The Waymark tab is shown only to the people on the Waymark list.
         data.waymark_access = !data.is_guest && !access.isPhaseOnly && (await hasWaymarkAccess(req.user));
+        // Owners and Admins see the tab even when they are not on the list, to choose who is.
+        data.waymark_can_manage = !data.is_guest && canManageWaymarkAccess(req.user);
         // Phase-only access: the UI shows only the task views (List, Board, Roadmap).
         data.is_phase_only = access.isPhaseOnly === true;
         data.finance_access = access.financeAccess;
@@ -1073,6 +1075,7 @@ export default class ProjectsController extends WorklenzControllerBase {
         data.task_role_permissions = { create_tasks: false, edit_tasks: false, delete_tasks: false, comment: false };
         data.is_project_manager = false;
         data.waymark_access = false;
+        data.waymark_can_manage = false;
         data.is_phase_only = false;
         data.finance_access = false;
         data.can_create_projects_from_templates = false;

@@ -394,8 +394,9 @@ export const getFilteredTabItems = (
         return null;
       }
 
-      // Waymark is for the people on the Waymark list only (the server sets the flag).
-      if (item.key === 'waymark' && currentProject?.waymark_access !== true) {
+      // Waymark is for the people on the Waymark list (the server sets the flag). Owners and Admins
+      // also see it, to choose who is on the list.
+      if (item.key === 'waymark' && currentProject?.waymark_access !== true && currentProject?.waymark_can_manage !== true) {
         return null;
       }
 

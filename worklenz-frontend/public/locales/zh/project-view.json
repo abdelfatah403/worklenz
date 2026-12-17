@@ -657,5 +657,7 @@
   "waymarkAccessFailed": "无法保存 Waymark 访问权限",
   "waymarkAccessLoadFailed": "无法加载列表",
   "waymarkAccessPlaceholder": "选择人员",
-  "waymarkRetry": "重试"
+  "waymarkRetry": "重试",
+  "waymarkSetupTitle": "选择谁可以使用 Waymark",
+  "waymarkSetupHelp": "Waymark 看板在每个项目中只对名单上的人开放。在这里添加他们；也添加你自己才能使用看板。"
 }

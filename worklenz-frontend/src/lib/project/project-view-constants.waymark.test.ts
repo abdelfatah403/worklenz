@@ -33,6 +33,10 @@ describe('getFilteredTabItems — Waymark tab', () => {
     expect(keysFor({ waymark_access: true })).toContain('waymark');
   });
 
+  it('shows it to an Owner or Admin who is not on the list, so they can choose who is', () => {
+    expect(keysFor({ waymark_access: false, waymark_can_manage: true })).toContain('waymark');
+  });
+
   it('hides it from everyone else, including when the flag is missing', () => {
     expect(keysFor({ waymark_access: false })).not.toContain('waymark');
     expect(keysFor({})).not.toContain('waymark');
