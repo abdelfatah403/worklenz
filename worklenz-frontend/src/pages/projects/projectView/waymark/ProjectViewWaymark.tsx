@@ -41,7 +41,9 @@ declare global {
   }
 }
 
-const WAYMARK_APP_URL = '/waymark/index.html';
+// A .htm page on purpose: the frontend's static server (`serve -s`) redirects any .html page to an
+// extensionless URL that its single-page rewrite then answers with the Worklenz app.
+const WAYMARK_APP_URL = '/waymark/waymark.htm';
 const FRAME_BACKGROUND = '#15141a';
 
 interface IMemberOption {
