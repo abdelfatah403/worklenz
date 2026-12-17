@@ -31,6 +31,10 @@ import { DEFAULT_TASK_NAME } from '@/shared/constants';
 import useTaskDrawerUrlSync from '@/hooks/useTaskDrawerUrlSync';
 import useTaskDrawerNavigation from '@/hooks/useTaskDrawerNavigation';
 import InfoTabFooter from './shared/info-tab/info-tab-footer';
+import { TaskViewMeta } from './task-view/TaskViewMeta';
+import { TaskViewDetails } from './task-view/TaskViewDetails';
+import { TaskViewQuickRow } from './task-view/TaskViewQuickRow';
+import './task-view/task-view.css';
 import { CrownOutlined } from '@ant-design/icons';
 import { useAuthService } from '@/hooks/useAuth';
 import { isFreeUser } from '@/utils/subscription-utils';
@@ -242,7 +246,7 @@ const TaskDrawer = () => {
   const tabItems: TabsProps['items'] = [
     {
       key: 'info',
-      label: t('taskInfoTab.title', { defaultValue: 'Info' }),
+      label: t('taskView.overview', { defaultValue: 'Overview' }),
       children: <TaskDrawerInfoTab t={t} canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />,
     },
     {
@@ -261,7 +265,12 @@ const TaskDrawer = () => {
         t('taskTimeLogTab.title', { defaultValue: 'Time Log' })
       ),
       children: (
-        <TaskDrawerTimeLog t={t} refreshTrigger={refreshTimeLogTrigger} isGuest={isTaskReadOnly} />
+        <TaskDrawerTimeLog
+          t={t}
+          refreshTrigger={refreshTimeLogTrigger}
+          isGuest={isTaskReadOnly}
+          compact={!isSoftwareProject}
+        />
       ),
       disabled: isFree,
     },
@@ -280,14 +289,14 @@ const TaskDrawer = () => {
       ) : (
         t('taskActivityLogTab.title', { defaultValue: 'Activity Log' })
       ),
-      children: <TaskDrawerActivityLog />,
+      children: <TaskDrawerActivityLog compact={!isSoftwareProject} />,
       disabled: isFree,
     },
   ];
 
   const renderFooter = () => {
     if (taskAccessDenied) return null;
-    if (activeTab === 'info' || isSoftwareProject) return <InfoTabFooter />;
+    if (isSoftwareProject || activeTab === 'info') return <InfoTabFooter compact />;
     if (activeTab === 'timeLog') {
       if (isTaskReadOnly) return null;
       if (timeLogEditing.isEditing) {
@@ -302,6 +311,8 @@ const TaskDrawer = () => {
           />
         );
       }
+      // The task view puts "Log time" in the time log's summary card instead of a bar here.
+      if (!isSoftwareProject) return null;
       return (
         <Flex justify="center" style={{ width: '100%', padding: '16px 0 0' }}>
           <Button
@@ -328,7 +339,8 @@ const TaskDrawer = () => {
     maskClosable: false,
     mask: false,
     afterOpenChange: handleAfterOpenChange,
-    width: isSoftwareProject ? SOFTWARE_DRAWER_WIDTH : 720,
+    width: TASK_VIEW_WIDTH,
+    rootClassName: 'task-view',
     destroyOnHidden: false,
     title: taskAccessDenied ? (
       t('taskAccessDenied.title', { defaultValue: 'No access' })
@@ -392,19 +404,25 @@ const TaskDrawer = () => {
                 />
               </div>
             )}
-            {/* Project name + task name — below the header, above the tabs */}
+            {/* Task name — below the header, above the tabs */}
             <TaskDrawerTitleSection
               inputRef={taskNameInputRef}
               t={t}
               canCreateTask={canCreateTask && !isTaskReadOnly}
             />
 
-            <div style={{ padding: '0 24px' }}>
+            <div className="task-view__main">
+              <TaskViewQuickRow isGuest={isTaskReadOnly} canCreateTask={canCreateTask} />
+              <TaskViewDetails canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />
               {isSoftwareProject ? (
-                <TaskDrawerInfoTab t={t} canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />
+                // Software issues have no Time log / Activity tabs: their sections follow the fields.
+                <div className="task-view__software-sections">
+                  <TaskDrawerInfoTab t={t} canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />
+                </div>
               ) : (
-                <Tabs type="card" items={tabItems} onChange={handleTabChange} activeKey={activeTab} />
+                <Tabs className="task-view__tabs" items={tabItems} onChange={handleTabChange} activeKey={activeTab} />
               )}
+              <TaskViewMeta />
             </div>
           </>
         )}
@@ -418,6 +436,6 @@ const TaskDrawer = () => {
   );
 };
 
-const SOFTWARE_DRAWER_WIDTH = 'min(520px, 100vw)';
+const TASK_VIEW_WIDTH = 'min(780px, 100vw)';
 
 export default TaskDrawer;

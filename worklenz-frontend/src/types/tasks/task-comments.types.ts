@@ -5,6 +5,8 @@ export interface ITaskCommentsCreateRequest {
   content?: string;
   mentions?: any[];
   attachments?: ITaskAttachment[];
+  /** The comment this one answers; the server hangs replies under the top-level comment. */
+  reply_to_id?: string;
 }
 
 export interface ITaskAttachmentCreateRequest {
@@ -34,6 +36,8 @@ export interface ITaskCommentViewModel extends ITaskComment {
   avatar_url?: string;
   reactions?: ITaskCommentReaction;
   attachments?: ITaskAttachmentViewModel[];
+  /** Set on replies: the top-level comment they belong under. */
+  reply_to_id?: string | null;
 }
 
 export type ReactionType = 'like' | 'love' | 'celebrate' | 'support' | 'insightful' | 'curious';

@@ -195,5 +195,13 @@
   "voicePlayerPlay": "Play",
   "voicePlayerPause": "Pause",
   "voicePlayerSeek": "Seek",
-  "voicePlayerSpeed": "Playback speed"
+  "voicePlayerSpeed": "Playback speed",
+  "filePreview": {
+    "download": "Download",
+    "openInNewTab": "Open in new tab",
+    "close": "Close",
+    "zoom": "Click to see full size",
+    "fit": "Click to fit the screen",
+    "notAvailable": "Preview is not available for this file type."
+  }
 }

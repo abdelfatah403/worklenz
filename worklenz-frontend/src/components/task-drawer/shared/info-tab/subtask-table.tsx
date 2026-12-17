@@ -4,7 +4,6 @@ import {
   Input,
   Popconfirm,
   Progress,
-  Tag,
   Tooltip,
 } from '@/shared/antd-imports';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
@@ -45,6 +44,9 @@ import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { ISubTask } from '@/types/tasks/subTask.types';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
 import Avatars from '@/components/avatars/avatars';
+import dayjs from 'dayjs';
+import { StatusRing, type StatusRingState } from '@/pages/home/home-widgets/StatusRing';
+import { Plus } from 'lucide-react';
 import './subtask-table.css';
 import { getUserSession } from '@/utils/session-helper';
 import { SocketEvents } from '@/shared/socket-events';
@@ -110,159 +112,68 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.4 : 1,
-    display: 'grid',
-    gridTemplateColumns: '32px 1fr 80px 80px 100px 48px 72px',
-    alignItems: 'center',
-    gap: 8,
-    padding: '4px 8px',
-    borderRadius: 4,
-    minHeight: 36,
-    cursor: 'pointer',
-    background: isDragging
-      ? themeMode === 'dark'
-        ? '#2a2a2a'
-        : '#f0f0f0'
-      : 'transparent',
   };
+
+  const ringState: StatusRingState = subtask.status_category?.is_done
+    ? 'done'
+    : subtask.status_category?.is_doing
+      ? 'doing'
+      : 'todo';
+  const deadline = subtask.end_date ? dayjs(subtask.end_date.slice(0, 10), 'YYYY-MM-DD') : null;
+  const daysLeft = deadline ? deadline.diff(dayjs().startOf('day'), 'day') : null;
+  const isLate = daysLeft !== null && daysLeft < 0 && ringState !== 'done';
+  const deadlineText = (() => {
+    if (!deadline || daysLeft === null) return null;
+    if (daysLeft === 0) return t('taskInfoTab.subTasks.today', { defaultValue: 'Today' });
+    if (daysLeft === 1) return t('taskInfoTab.subTasks.tomorrow', { defaultValue: 'Tomorrow' });
+    return new Intl.DateTimeFormat(dayjs.locale(), {
+      month: 'short',
+      day: 'numeric',
+      year: deadline.year() === dayjs().year() ? undefined : 'numeric',
+    }).format(deadline.toDate());
+  })();
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="subtask-row group"
+      className={`subtask-row group${ringState === 'done' ? ' is-done' : ''}${isDragging ? ' is-dragging' : ''}`}
       onClick={() => !isGuest && subtask.id && onEdit(subtask.id)}
     >
-      {/* Drag handle */}
+      {/* Drag handle: shows on hover */}
       <span
         {...(isGuest ? {} : { ...attributes, ...listeners })}
-        className="subtask-drag-handle text-gray-400 hover:text-gray-600"
+        className="subtask-drag-handle"
         onClick={e => e.stopPropagation()}
-        style={{
-          cursor: isGuest ? 'default' : 'grab',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-          opacity: isGuest ? 0.5 : 1,
-        }}
+        style={{ cursor: isGuest ? 'default' : 'grab', visibility: isGuest ? 'hidden' : undefined }}
       >
         <HolderOutlined />
       </span>
 
-      {/* Name */}
-      <span
-        style={{
-          fontSize: 13,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          minWidth: 0,
-        }}
-      >
-        {decodeHtmlEntities(subtask.name)}
+      <Tooltip title={subtask.status_name} placement="top">
+        <span className="subtask-row__ring" aria-label={subtask.status_name}>
+          <StatusRing state={ringState} size={16} />
+        </span>
+      </Tooltip>
+
+      <span className="subtask-row__name">{decodeHtmlEntities(subtask.name)}</span>
+
+      <span className={`subtask-row__date${isLate ? ' is-late' : ''}${daysLeft === 0 ? ' is-today' : ''}`}>
+        {deadlineText}
       </span>
 
-      {/* Priority column — fixed width so all rows align, tag left-aligned */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
-        <Tooltip 
-          title={subtask.priority_name}
-          placement="top"
-        >
-          <Tag
-            color={(themeMode === 'dark' ? subtask.priority_color_dark : subtask.priority_color)?.slice(0, 7)}
-            style={{ 
-              textTransform: 'capitalize', 
-              margin: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-          >
-            {subtask.priority_name}
-          </Tag>
-        </Tooltip>
-      </div>
-
-      {/* Status column — fixed width, tag left-aligned */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
-        <Tooltip 
-          title={subtask.status_name}
-          placement="top"
-        >
-          <Tag
-            color={(themeMode === 'dark' ? subtask.status_color_dark : subtask.status_color)?.slice(0, 7)}
-            style={{ 
-              textTransform: 'capitalize', 
-              margin: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-          >
-            {subtask.status_name}
-          </Tag>
-        </Tooltip>
-      </div>
-
-      {/* Phase column — fixed width, tag left-aligned */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
-        {subtask.phase_name ? (
-          <Tooltip 
-            title={subtask.phase_name}
-            placement="top"
-          >
-            <Tag
-              color={(themeMode === 'dark' ? subtask.phase_color_dark : subtask.phase_color)?.slice(0, 7) || '#1890ff'}
-              style={{ 
-                textTransform: 'capitalize', 
-                margin: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0,
-              }}
-            >
-              {subtask.phase_name}
-            </Tag>
-          </Tooltip>
-        ) : (
-          <Tag
-            style={{ 
-              margin: 0,
-              color: themeMode === 'dark' ? '#8c8c8c' : '#bfbfbf',
-              background: themeMode === 'dark' ? '#262626' : '#f5f5f5',
-              border: `1px solid ${themeMode === 'dark' ? '#434343' : '#d9d9d9'}`,
-            }}
-          >
-            —
-          </Tag>
-        )}
-      </div>
-
-      {/* Assignees */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          minWidth: 0,
-          width: 48,
-          maxWidth: 48,
-          overflow: 'hidden',
-        }}
-        onClick={e => e.stopPropagation()}
-      >
+      <div className="subtask-row__people" onClick={e => e.stopPropagation()}>
         <Avatars members={subtask.names || []} maxCount={2} />
       </div>
 
-      {/* Action buttons */}
-      {!isGuest && (
-        <Flex gap={4} align="center" justify="flex-end" className="action-buttons" onClick={e => e.stopPropagation()}>
+      {!isGuest ? (
+        <Flex gap={2} align="center" justify="flex-end" className="action-buttons" onClick={e => e.stopPropagation()}>
           <Tooltip title={typeof t === 'function' ? t('taskInfoTab.subTasks.edit') : 'Edit'}>
             <Button
+              type="text"
               size="small"
               icon={<EditOutlined />}
+              aria-label={t('taskInfoTab.subTasks.edit', { defaultValue: 'Edit' })}
               onClick={e => {
                 e.stopPropagation();
                 subtask.id && onEdit(subtask.id);
@@ -282,14 +193,17 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
           >
             <Tooltip title={t('taskInfoTab.subTasks.delete', { defaultValue: 'Delete' })}>
               <Button
-                shape="default"
+                type="text"
                 icon={<DeleteOutlined />}
                 size="small"
+                aria-label={t('taskInfoTab.subTasks.delete', { defaultValue: 'Delete' })}
                 onClick={e => e.stopPropagation()}
               />
             </Tooltip>
           </Popconfirm>
         </Flex>
+      ) : (
+        <span />
       )}
     </div>
   );
@@ -561,7 +475,7 @@ const SubTaskTable = ({
 
   return (
     <Flex vertical gap={12}>
-      <Flex vertical gap={6}>
+      <div className={`subtask-box${localSubTasks.length ? '' : ' is-empty'}`}>
         {localSubTasks.length > 0 && (
           <DndContext
             sensors={isGuest ? [] : sensors}
@@ -588,23 +502,9 @@ const SubTaskTable = ({
 
             <DragOverlay>
               {activeSubtask && (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '32px 1fr 80px 80px 100px 48px 72px',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '4px 8px',
-                    borderRadius: 4,
-                    minHeight: 36,
-                    background: themeMode === 'dark' ? '#2a2a2a' : '#f5f5f5',
-                    border: `1px solid ${themeMode === 'dark' ? '#444' : '#d9d9d9'}`,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                    opacity: 0.95,
-                  }}
-                >
-                  <HolderOutlined style={{ color: themeMode === 'dark' ? '#888' : '#bbb', textAlign: 'center' }} />
-                  <span style={{ fontSize: 13 }}>{activeSubtask.name}</span>
+                <div className="subtask-drag-ghost">
+                  <HolderOutlined />
+                  <span>{decodeHtmlEntities(activeSubtask.name)}</span>
                 </div>
               )}
             </DragOverlay>
@@ -612,56 +512,38 @@ const SubTaskTable = ({
         )}
 
         {isEdit && !isGuest && canCreateTask ? (
-          <Input
-            autoFocus
-            value={newTaskName}
-            onChange={e => setNewTaskName(e.target.value)}
-            style={{ border: 'none', boxShadow: 'none', height: 38 }}
-            placeholder={
-              typeof t === 'function'
-                ? t('taskInfoTab.subTasks.addSubTaskInputPlaceholder', {
-                    defaultValue: 'Type your task and hit enter',
-                  })
-                : 'Type your task and hit enter'
-            }
-            onBlur={handleInputBlur}
-            onPressEnter={handleOnBlur}
-            size="small"
-            className="subtask-table-input"
-            aria-label={
-              typeof t === 'function'
-                ? t('taskInfoTab.subTasks.addSubTaskInputPlaceholder', {
-                    defaultValue: 'Type your task and hit enter',
-                  })
-                : 'Type your task and hit enter'
-            }
-          />
+          <div className="subtask-add-row is-editing">
+            <span className="subtask-add-row__ring" aria-hidden>
+              <StatusRing state="todo" size={16} />
+            </span>
+            <Input
+              autoFocus
+              variant="borderless"
+              value={newTaskName}
+              onChange={e => setNewTaskName(e.target.value)}
+              placeholder={t('taskInfoTab.subTasks.addSubTaskInputPlaceholder', {
+                defaultValue: 'Type your task and hit enter',
+              })}
+              onBlur={handleInputBlur}
+              onPressEnter={handleOnBlur}
+              className="subtask-table-input"
+              aria-label={t('taskInfoTab.subTasks.addSubTaskInputPlaceholder', {
+                defaultValue: 'Type your task and hit enter',
+              })}
+            />
+          </div>
         ) : !isGuest ? (
-          <Button
-            type="text"
-            style={{
-              width: 'fit-content',
-              color: canCreateTask ? colors.skyBlue : undefined,
-              padding: 0,
-              opacity: !canCreateTask ? 0.4 : 1,
-              cursor: !canCreateTask ? 'not-allowed' : 'pointer',
-            }}
+          <button
+            type="button"
+            className="subtask-add-row"
             disabled={!canCreateTask}
             onClick={() => canCreateTask && setIsEdit(true)}
-            aria-label={
-              typeof t === 'function'
-                ? t('taskInfoTab.subTasks.addSubTask', {
-                    defaultValue: '+ Add new sub task',
-                  })
-                : '+ Add new sub task'
-            }
           >
-            {t('taskInfoTab.subTasks.addSubTask', {
-              defaultValue: '+ Add new sub task',
-            })}
-          </Button>
+            <Plus size={15} aria-hidden />
+            {t('taskInfoTab.subTasks.addSubtaskRow', { defaultValue: 'Add subtask' })}
+          </button>
         ) : null}
-      </Flex>
+      </div>
     </Flex>
   );
 };

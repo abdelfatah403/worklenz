@@ -9,7 +9,28 @@ import {
   Button,
   Popover,
 } from '@/shared/antd-imports';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import dayjs from 'dayjs';
+import {
+  AlignLeft,
+  Archive,
+  BadgeCheck,
+  BarChart3,
+  CalendarDays,
+  CircleDot,
+  Clock3,
+  FolderInput,
+  Layers,
+  MessageSquare,
+  Paperclip,
+  Pencil,
+  Percent,
+  Scale,
+  Sparkles,
+  Tag as TagIcon,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRightOutlined } from '@/shared/antd-imports';
 
@@ -37,7 +58,47 @@ import { TASK_APPROVAL_STATES, TaskApprovalState } from '@/types/tasks/task-appr
 const toApprovalState = (value?: string | null): TaskApprovalState =>
   TASK_APPROVAL_STATES.find(state => state === value) ?? 'none';
 
-const TaskDrawerActivityLog = () => {
+type ActivityFilter = 'all' | 'status' | 'people' | 'dates' | 'comments';
+
+/** Which filter chip each kind of change belongs to ('all' only shows under All). */
+const FILTER_OF: Record<string, ActivityFilter> = {
+  status: 'status',
+  priority: 'status',
+  phase: 'status',
+  progress: 'status',
+  weight: 'status',
+  approval: 'status',
+  assignee: 'people',
+  start_date: 'dates',
+  end_date: 'dates',
+  estimation: 'dates',
+  comment: 'comments',
+  attachment: 'comments',
+};
+
+/** An icon and colour for each kind of change. */
+const KIND_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
+  status: { icon: CircleDot, tone: 'blue' },
+  priority: { icon: BarChart3, tone: 'orange' },
+  phase: { icon: Layers, tone: 'cyan' },
+  progress: { icon: Percent, tone: 'blue' },
+  weight: { icon: Scale, tone: 'purple' },
+  approval: { icon: BadgeCheck, tone: 'green' },
+  assignee: { icon: UserRound, tone: 'green' },
+  start_date: { icon: CalendarDays, tone: 'magenta' },
+  end_date: { icon: CalendarDays, tone: 'magenta' },
+  estimation: { icon: Clock3, tone: 'magenta' },
+  label: { icon: TagIcon, tone: 'purple' },
+  comment: { icon: MessageSquare, tone: 'geekblue' },
+  attachment: { icon: Paperclip, tone: 'geekblue' },
+  name: { icon: Pencil, tone: 'gray' },
+  description: { icon: AlignLeft, tone: 'gray' },
+  project: { icon: FolderInput, tone: 'gray' },
+  archive: { icon: Archive, tone: 'gray' },
+};
+
+const TaskDrawerActivityLog = ({ compact = false }: { compact?: boolean }) => {
+  const [filter, setFilter] = useState<ActivityFilter>('all');
   const dispatch = useAppDispatch();
   const [activityLogs, setActivityLogs] = useState<IActivityLogsResponse>({});
   const [loading, setLoading] = useState<boolean>(false);
@@ -89,6 +150,19 @@ const TaskDrawerActivityLog = () => {
       const plainText = div.textContent || div.innerText || '';
       return plainText.length > 28 ? `${plainText.slice(0, 27)}...` : plainText;
     };
+
+    // Task view: the sentence already says "added"/"removed", so show just who or which label.
+    if (compact && activity.attribute_type === IActivityLogAttributeTypes.ASSIGNEES) {
+      return (
+        <Flex gap={6} align="center">
+          <SingleAvatar avatarUrl={activity.assigned_user?.avatar_url} name={activity.assigned_user?.name} />
+          <Typography.Text strong>{activity.assigned_user?.name}</Typography.Text>
+        </Flex>
+      );
+    }
+    if (compact && activity.attribute_type === IActivityLogAttributeTypes.LABEL) {
+      return <Tag color={activity.label_data?.color_code}>{truncateText(activity.label_data?.name)}</Tag>;
+    }
 
     switch (activity.attribute_type) {
       case IActivityLogAttributeTypes.ASSIGNEES:
@@ -340,6 +414,125 @@ const TaskDrawerActivityLog = () => {
         return new Date(log.created_at).getTime() >= ninetyDaysAgo;
       });
   const lockedCount = hasBusinessAccess ? 0 : allLogs.length - visibleLogs.length;
+
+  if (compact) {
+    const kindOf = (activity: IActivityLog) => (activity.attribute_type || '').toLowerCase().replace(/[\s]+/g, '_');
+    const shown = visibleLogs.filter(activity => filter === 'all' || FILTER_OF[kindOf(activity)] === filter);
+    const dayOf = (value?: string) => (value ? dayjs(value).format('YYYY-MM-DD') : '');
+    const dayLabel = (key: string) => {
+      const day = dayjs(key, 'YYYY-MM-DD');
+      const diff = dayjs().startOf('day').diff(day, 'day');
+      if (diff === 0) return t('taskActivityLogTab.today', { defaultValue: 'Today' });
+      if (diff === 1) return t('taskActivityLogTab.yesterday', { defaultValue: 'Yesterday' });
+      return new Intl.DateTimeFormat(i18n.language, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: day.year() === dayjs().year() ? undefined : 'numeric',
+      }).format(day.toDate());
+    };
+    const clock = (value?: string) =>
+      value ? new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(new Date(value)) : '';
+    const filters: { key: ActivityFilter; label: string }[] = [
+      { key: 'all', label: t('taskActivityLogTab.filters.all', { defaultValue: 'All' }) },
+      { key: 'status', label: t('taskActivityLogTab.filters.status', { defaultValue: 'Status' }) },
+      { key: 'people', label: t('taskActivityLogTab.filters.people', { defaultValue: 'People' }) },
+      { key: 'dates', label: t('taskActivityLogTab.filters.dates', { defaultValue: 'Dates' }) },
+      { key: 'comments', label: t('taskActivityLogTab.filters.comments', { defaultValue: 'Comments' }) },
+    ];
+
+    // The creation shows last, as part of its own day, only under All.
+    const items: { key: string; day: string; render: () => React.ReactNode }[] = shown.map((activity, index) => {
+      const kind = KIND_ICON[kindOf(activity)] || { icon: Pencil, tone: 'gray' };
+      const Icon = kind.icon;
+      return {
+        key: `log-${index}`,
+        day: dayOf(activity.created_at),
+        render: () => (
+          <>
+            <span className={`activity-event__icon is-${kind.tone}`} aria-hidden>
+              <Icon size={14} />
+            </span>
+            <div className="activity-event__body">
+              <Tooltip title={activity.created_at ? formatDateTimeWithLocale(activity.created_at, i18n.language) : ''}>
+                <span className="activity-event__time">{clock(activity.created_at)}</span>
+              </Tooltip>
+              <span className="activity-event__line">
+                <b>{activity.done_by?.name}</b> {renderActivityAction(activity)}
+              </span>
+              <div className="activity-event__change">{renderAttributeType(activity)}</div>
+            </div>
+          </>
+        ),
+      };
+    });
+    if (filter === 'all' && activityLogs.created_at) {
+      items.push({
+        key: 'created',
+        day: dayOf(activityLogs.created_at),
+        render: () => (
+          <>
+            <span className="activity-event__icon is-gray" aria-hidden>
+              <Sparkles size={14} />
+            </span>
+            <div className="activity-event__body">
+              <span className="activity-event__time">{clock(activityLogs.created_at)}</span>
+              <span className="activity-event__line">
+                <b>{activityLogs.name}</b>{' '}
+                {t('taskActivityLogTab.createdTask', { defaultValue: 'created the task.' })}
+              </span>
+            </div>
+          </>
+        ),
+      });
+    }
+
+    return (
+      <div className="activity-view">
+        <div className="activity-filters" role="group">
+          {filters.map(item => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={filter === item.key}
+              className={`activity-filter${filter === item.key ? ' is-on' : ''}`}
+              onClick={() => setFilter(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <Skeleton active loading={loading}>
+          {items.length === 0 ? (
+            <p className="activity-empty">
+              {t('taskActivityLogTab.nothingHere', { defaultValue: 'No changes of this kind yet.' })}
+            </p>
+          ) : (
+            <ol className="activity-timeline">
+              {items.map((item, index) => (
+                <React.Fragment key={item.key}>
+                  {(index === 0 || items[index - 1].day !== item.day) && (
+                    <li className="activity-day">{dayLabel(item.day)}</li>
+                  )}
+                  <li className={`activity-event${index === items.length - 1 ? ' is-last' : ''}`}>{item.render()}</li>
+                </React.Fragment>
+              ))}
+            </ol>
+          )}
+          {lockedCount > 0 && (
+            <p className="activity-empty">
+              {t('taskActivityLogTab.historyLockedBoundary', {
+                defaultValue: 'Activity history is limited to the last 90 days on this plan',
+              })}{' '}
+              <button type="button" className="time-log-link" onClick={() => dispatch(toggleUpgradeModal())}>
+                {t('upgradeNow', { defaultValue: 'Upgrade Now' })}
+              </button>
+            </p>
+          )}
+        </Skeleton>
+      </div>
+    );
+  }
 
   return (
     <ConfigProvider

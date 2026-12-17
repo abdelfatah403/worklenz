@@ -13,6 +13,17 @@ import TaskHierarchyBreadcrumb from '../task-hierarchy-breadcrumb/task-hierarchy
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import './task-drawer-title-section.css';
+import { StatusRing } from '@/pages/home/home-widgets/StatusRing';
+import { useTaskViewState } from '../task-view/useTaskViewState';
+
+const TitleRing = () => {
+  const { ringState } = useTaskViewState();
+  return (
+    <span className={`task-view__ring is-${ringState}`}>
+      <StatusRing state={ringState} size={24} />
+    </span>
+  );
+};
 
 type Props = {
   inputRef: React.RefObject<InputRef | null>;
@@ -28,7 +39,6 @@ const TaskDrawerTitleSection = ({ inputRef, t, canCreateTask = true }: Props) =>
   const { taskFormViewModel, selectedTaskId, loadingTask } = useAppSelector(
     state => state.taskDrawerReducer
   );
-  const projectName = useAppSelector(state => state.projectReducer.project?.name ?? null);
   const isSoftwareProject = useAppSelector(state =>
     isSoftwareProjectType(state.projectReducer.project?.project_type)
   );
@@ -129,11 +139,12 @@ const TaskDrawerTitleSection = ({ inputRef, t, canCreateTask = true }: Props) =>
 
   return (
     <div className="task-drawer-title-section">
-      {/* Breadcrumb: project name / parent task */}
-      <TaskHierarchyBreadcrumb t={t} projectName={isSoftwareProject ? null : projectName} />
+      {/* Software issues keep the trail here; the task view has it in the top bar. */}
+      {isSoftwareProject && <TaskHierarchyBreadcrumb t={t} projectName={null} />}
 
-      {/* Large task name */}
+      {/* Large task name, after a ring that says where the task stands */}
       <div className="task-drawer-title-name">
+        <TitleRing />
         {isLoadingTaskName ? (
           <Skeleton.Input active size="large" style={{ width: '100%', height: 40 }} />
         ) : isEditing ? (

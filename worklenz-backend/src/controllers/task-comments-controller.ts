@@ -183,6 +183,21 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     const response = data.comment;
     const commentId = response.id;
 
+    // A reply hangs under a top-level comment of the same task; replying to a reply goes under its top comment.
+    let replyToId: string | null = null;
+    if (req.body.reply_to_id) {
+      const replyResult = await db.query(
+        `UPDATE task_comments
+            SET reply_to_id = (SELECT COALESCE(p.reply_to_id, p.id)
+                                 FROM task_comments p
+                                WHERE p.id = $1 AND p.task_id = $3)
+          WHERE id = $2
+          RETURNING reply_to_id;`,
+        [req.body.reply_to_id, commentId, task_id]
+      );
+      replyToId = replyResult.rows[0]?.reply_to_id ?? null;
+    }
+
     // Bump the parent task's updated_at so the "Updated X ago" timestamp reflects the new comment
     await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1;`, [task_id]);
 
@@ -333,6 +348,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       mentions: mentions || [],
       rawContent: req.body.content,
       reactions: {},
+      reply_to_id: replyToId,
       team_member_id: req.user?.team_member_id || "",
       user_id: req.user?.id || ""
     };
@@ -492,6 +508,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
                     task_comments.task_id,
                     task_comments.is_edited,
                     task_comments.is_deleted,
+                    task_comments.reply_to_id,
                     (SELECT name FROM team_member_info_view WHERE team_member_info_view.team_member_id = tm.id) AS member_name,
                     u.avatar_url,
                     task_comments.created_at,

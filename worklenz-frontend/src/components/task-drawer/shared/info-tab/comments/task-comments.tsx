@@ -2,14 +2,15 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Skeleton,
   Tooltip,
-  Popconfirm,
   Button,
   Space,
   Popover,
+  Dropdown,
+  Modal,
   message,
   Typography,
 } from '@/shared/antd-imports';
-import { EditOutlined, DeleteOutlined, LinkOutlined } from '@ant-design/icons';
+import { Link2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { Comment } from '@ant-design/compatible';
 import dayjs from 'dayjs';
 
@@ -27,6 +28,8 @@ import { updateTaskCounts } from '@/features/task-management/task-management.sli
 import { themeWiseColor } from '@/utils/themeWiseColor';
 import { colors } from '@/styles/colors';
 import AttachmentsGrid from '../attachments/attachments-grid';
+import { VoiceNotePlayer } from './voice/VoiceNotePlayer';
+import { isVoiceNote } from './voice/voice-note';
 import { TFunction } from 'i18next';
 import { formatDate } from '@/utils/dateUtils';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
@@ -632,6 +635,37 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     });
   const lockedCommentsCount = hasBusinessAccess ? 0 : comments.length - visibleComments.length;
 
+  // Replies sit right under the comment they answer, oldest first; a reply whose comment is gone stands alone.
+  const orderedComments = useMemo(() => {
+    const ids = new Set(visibleComments.map(comment => comment.id));
+    const replies = new Map<string, ITaskCommentViewModel[]>();
+    for (const comment of visibleComments) {
+      if (comment.reply_to_id && ids.has(comment.reply_to_id)) {
+        replies.set(comment.reply_to_id, [...(replies.get(comment.reply_to_id) || []), comment]);
+      }
+    }
+    const ordered: { item: ITaskCommentViewModel; isReply: boolean }[] = [];
+    for (const comment of visibleComments) {
+      if (comment.reply_to_id && ids.has(comment.reply_to_id)) continue;
+      ordered.push({ item: comment, isReply: false });
+      for (const reply of replies.get(comment.id || '') || []) ordered.push({ item: reply, isReply: true });
+    }
+    return ordered;
+  }, [visibleComments]);
+
+  const handleReply = (item: ITaskCommentViewModel) => {
+    document.dispatchEvent(
+      new CustomEvent('task-comment-reply', {
+        detail: {
+          taskId,
+          commentId: item.reply_to_id || item.id,
+          memberName: item.member_name,
+          teamMemberId: item.team_member_id,
+        },
+      })
+    );
+  };
+
   // WhatsApp-style: only the last non-deleted comment sent by the current user is editable
   const lastOwnCommentId = useMemo(() => {
     for (let i = visibleComments.length - 1; i >= 0; i--) {
@@ -643,9 +677,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     return null;
   }, [visibleComments, currentUserId]);
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
+  // Themed confirm dialogs (the static Modal.confirm ignores dark mode).
+  const [modal, modalContextHolder] = Modal.useModal();
 
   return (
     <div className={`task-view-comments theme-${themeMode}`} ref={commentsViewRef}>
+      {modalContextHolder}
       <Skeleton loading={loading}>
         {visibleComments.length > 0 ? (
           <>
@@ -703,7 +740,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 </Popover>
               </div>
             )}
-            {visibleComments.map((item, index) => {
+            {orderedComments.map(({ item, isReply }, index) => {
               const isUserComment = isCurrentUser(item.user_id);
               const existingReactions = getExistingReactions(item);
               const isEditing = editingCommentId === item.id;
@@ -713,6 +750,16 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 <div
                   key={item.id}
                   id={`comment-${item.id}`}
+                  className={
+                    [
+                      isReply ? 'task-comment-reply' : '',
+                      // A thread line runs on from here when the next row is a reply in the same thread.
+                      orderedComments[index + 1]?.isReply ? 'has-next-reply' : '',
+                      item.is_deleted ? 'is-deleted-comment' : '',
+                    ]
+                      .join(' ')
+                      .trim() || undefined
+                  }
                   style={
                     highlightedCommentId === item.id
                       ? {
@@ -729,11 +776,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
                   }
                 >
-                  {(index === 0 ||
+                  {!isReply &&
+                    (index === 0 ||
                     (index > 0 &&
                       isDifferentDay(
                         item.created_at || '',
-                        visibleComments[index - 1].created_at || ''
+                        orderedComments[index - 1].item.created_at || ''
                       ))) &&
                     renderTimeSeparator(item.created_at || '')}
 
@@ -761,93 +809,62 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                     avatar={<SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />}
                     content={
                       <div className="comment-wrapper">
-                        {/* ── Hover action bar — hidden for deleted comments ── */}
+                        {/* ── ⋯ menu, shown when the comment is hovered ── */}
                         {!isEditing && !isDeleted && (
-                          <div className={`comment-hover-bar theme-${themeMode}`}>
-                            {/* Quick emoji reactions */}
-                            <div className="quick-reactions">
-                              {REACTION_CONFIGS.slice(0, 6).map(config => (
-                                <Tooltip
-                                  key={config.type}
-                                  title={t(`reactions.${config.type}`, {
-                                    defaultValue: config.label,
-                                  })}
-                                >
-                                  <span
-                                    className={`quick-emoji${hasUserReacted(item, config.type) ? ' reacted-emoji' : ''}`}
-                                    onClick={() => handleReactionClick(item, config.type)}
-                                  >
-                                    {config.emoji}
-                                  </span>
-                                </Tooltip>
-                              ))}
-                            </div>
-
-                            {/* Copy Link Button */}
-                            <div className={`hover-divider theme-${themeMode}`} />
-                            <Tooltip
-                              title={t('taskInfoTab.comments.copyLink', {
-                                defaultValue: 'Copy Link',
-                              })}
+                          <Dropdown
+                            trigger={['click']}
+                            placement="bottomRight"
+                            menu={{
+                              items: [
+                                {
+                                  key: 'copy',
+                                  icon: <Link2 size={14} aria-hidden />,
+                                  label: t('taskInfoTab.comments.copyLink', { defaultValue: 'Copy Link' }),
+                                  onClick: () => copyCommentLink(item.id),
+                                },
+                                // WhatsApp-style: only the last own comment can be edited.
+                                ...(isUserComment && item.id === lastOwnCommentId
+                                  ? [
+                                      {
+                                        key: 'edit',
+                                        icon: <Pencil size={14} aria-hidden />,
+                                        label: t('taskInfoTab.comments.edit', { defaultValue: 'Edit' }),
+                                        onClick: () => startEdit(item),
+                                      },
+                                    ]
+                                  : []),
+                                ...(isUserComment
+                                  ? [
+                                      { type: 'divider' as const },
+                                      {
+                                        key: 'delete',
+                                        danger: true,
+                                        icon: <Trash2 size={14} aria-hidden />,
+                                        label: t('taskInfoTab.comments.delete', { defaultValue: 'Delete' }),
+                                        onClick: () =>
+                                          modal.confirm({
+                                            title: t('taskInfoTab.comments.confirmDeleteComment', {
+                                              defaultValue: 'Delete this comment?',
+                                            }),
+                                            okText: t('taskInfoTab.comments.delete', { defaultValue: 'Delete' }),
+                                            okButtonProps: { danger: true },
+                                            cancelText: t('common.no', { defaultValue: 'No' }),
+                                            onOk: () => deleteComment(item.id),
+                                          }),
+                                      },
+                                    ]
+                                  : []),
+                              ],
+                            }}
+                          >
+                            <button
+                              type="button"
+                              className="comment-more-btn"
+                              aria-label={t('taskInfoTab.comments.moreActions', { defaultValue: 'More actions' })}
                             >
-                              <Button
-                                type="text"
-                                size="small"
-                                icon={<LinkOutlined />}
-                                className="hover-action-btn comment-copy-link-btn"
-                                aria-label={t('taskInfoTab.comments.copyLink', {
-                                  defaultValue: 'Copy Link',
-                                })}
-                                onClick={() => copyCommentLink(item.id)}
-                              />
-                            </Tooltip>
-
-                            {/* Edit + Delete (own comments only) */}
-                            {isUserComment && (
-                              <>
-                                <div className={`hover-divider theme-${themeMode}`} />
-                                {/* WhatsApp-style: edit only available on the last own comment */}
-                                {item.id === lastOwnCommentId && (
-                                  <Tooltip
-                                    title={t('taskInfoTab.comments.edit', {
-                                      defaultValue: 'Edit',
-                                    })}
-                                  >
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<EditOutlined />}
-                                      className="hover-action-btn"
-                                      onClick={() => startEdit(item)}
-                                    />
-                                  </Tooltip>
-                                )}
-                                <Popconfirm
-                                  title={t('taskInfoTab.comments.confirmDeleteComment', {
-                                    defaultValue: 'Delete this comment?',
-                                  })}
-                                  onConfirm={() => deleteComment(item.id)}
-                                  okText={t('common.yes', { defaultValue: 'Yes' })}
-                                  cancelText={t('common.no', { defaultValue: 'No' })}
-                                  placement="topRight"
-                                >
-                                  <Tooltip
-                                    title={t('taskInfoTab.comments.delete', {
-                                      defaultValue: 'Delete',
-                                    })}
-                                  >
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<DeleteOutlined />}
-                                      className="hover-action-btn"
-                                      danger
-                                    />
-                                  </Tooltip>
-                                </Popconfirm>
-                              </>
-                            )}
-                          </div>
+                              <MoreHorizontal size={16} aria-hidden />
+                            </button>
+                          </Dropdown>
                         )}
 
                         {/* ── Comment body ───────────────────────────────── */}
@@ -925,10 +942,13 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                           ) : (
                             <>
                               <div className="rich-comment-rendered" dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
-                              {item.attachments && item.attachments.length > 0 && (
+                              {item.attachments?.filter(isVoiceNote).map(note => (
+                                <VoiceNotePlayer key={note.id} id={note.id} url={note.url || ''} name={note.name} />
+                              ))}
+                              {item.attachments && item.attachments.some(file => !isVoiceNote(file)) && (
                                 <div className="ant-upload-list ant-upload-list-picture-card">
                                   <AttachmentsGrid
-                                    attachments={item.attachments}
+                                    attachments={item.attachments.filter(file => !isVoiceNote(file))}
                                     t={t}
                                     loadingTask={false}
                                     uploading={false}
@@ -939,6 +959,58 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                                 </div>
                               )}
                             </>
+                          )}
+
+                          {!isEditing && !isDeleted && (
+                            <div className="comment-actions-row">
+                              <Popover
+                                trigger="hover"
+                                placement="topLeft"
+                                arrow={false}
+                                mouseEnterDelay={0.3}
+                                overlayClassName="comment-react-popover"
+                                content={
+                                  <div className="comment-react-picker" role="group">
+                                    {REACTION_CONFIGS.slice(0, 6).map(config => {
+                                      const label = t(`reactions.${config.type}`, { defaultValue: config.label });
+                                      return (
+                                        <Tooltip key={config.type} title={label} mouseEnterDelay={0.4}>
+                                          <button
+                                            type="button"
+                                            aria-label={label}
+                                            aria-pressed={hasUserReacted(item, config.type)}
+                                            className={hasUserReacted(item, config.type) ? 'is-reacted' : undefined}
+                                            onClick={() => handleReactionClick(item, config.type)}
+                                          >
+                                            {config.emoji}
+                                          </button>
+                                        </Tooltip>
+                                      );
+                                    })}
+                                  </div>
+                                }
+                              >
+                                {(() => {
+                                  // Shows your reaction once you have one; a click takes it back (or likes).
+                                  const mine = REACTION_CONFIGS.find(config => hasUserReacted(item, config.type));
+                                  return (
+                                    <button
+                                      type="button"
+                                      className={`comment-action${mine ? ' is-active' : ''}`}
+                                      style={mine ? { color: mine.color } : undefined}
+                                      aria-pressed={!!mine}
+                                      onClick={() => handleReactionClick(item, mine?.type || 'like')}
+                                    >
+                                      {mine && <span aria-hidden>{mine.emoji}</span>}
+                                      {t(`reactions.${mine?.type || 'like'}`, { defaultValue: mine?.label || 'Like' })}
+                                    </button>
+                                  );
+                                })()}
+                              </Popover>
+                              <button type="button" className="comment-action" onClick={() => handleReply(item)}>
+                                {t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
+                              </button>
+                            </div>
                           )}
 
                           {/* ── Existing reaction badges ─────────────────── */}

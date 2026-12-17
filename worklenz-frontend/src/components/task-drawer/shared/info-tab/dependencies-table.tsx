@@ -9,8 +9,12 @@ import {
   Table,
   TableProps,
   Tag,
+  Tooltip,
   Typography,
 } from '@/shared/antd-imports';
+import dayjs from 'dayjs';
+import { Ban, Plus, X } from 'lucide-react';
+import { StatusRing, type StatusRingState } from '@/pages/home/home-widgets/StatusRing';
 import React, { useState, useEffect, useRef } from 'react';
 import { DeleteOutlined, ExclamationCircleFilled } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -34,6 +38,8 @@ interface DependenciesTableProps {
   refreshTaskDependencies: () => void;
   canCreateTask?: boolean;
   isGuest?: boolean;
+  /** Task view: soft rows with the blocking task's status, owner and due date, instead of the table. */
+  compact?: boolean;
 }
 
 const DependenciesTable = ({
@@ -44,6 +50,7 @@ const DependenciesTable = ({
   refreshTaskDependencies,
   canCreateTask = true,
   isGuest = false,
+  compact = false,
 }: DependenciesTableProps) => {
   const [hoverRow, setHoverRow] = useState<string | null>(null);
   const [isDependencyInputShow, setIsDependencyInputShow] = useState(false);
@@ -177,6 +184,128 @@ const DependenciesTable = ({
       ),
     },
   ];
+
+  if (compact) {
+    const canEdit = !isGuest && canCreateTask;
+    const dueText = (value?: string | null) => {
+      if (!value) return null;
+      const due = dayjs(value.slice(0, 10), 'YYYY-MM-DD');
+      const days = due.diff(dayjs().startOf('day'), 'day');
+      if (days === 0) return t('taskInfoTab.dependencies.dueToday', { defaultValue: 'due today' });
+      if (days === 1) return t('taskInfoTab.dependencies.dueTomorrow', { defaultValue: 'due tomorrow' });
+      return t('taskInfoTab.dependencies.dueOn', {
+        defaultValue: 'due {{date}}',
+        date: new Intl.DateTimeFormat(dayjs.locale(), {
+          month: 'short',
+          day: 'numeric',
+          year: due.year() === dayjs().year() ? undefined : 'numeric',
+        }).format(due.toDate()),
+      });
+    };
+
+    return (
+      <div className="dependency-list">
+        {taskDependencies.map(dependency => {
+          const ring: StatusRingState = dependency.status_category?.is_done
+            ? 'done'
+            : dependency.status_category?.is_doing
+              ? 'doing'
+              : 'todo';
+          const meta = [dependency.assignee_name, ring === 'done' ? null : dueText(dependency.end_date)]
+            .filter(Boolean)
+            .join(' · ');
+          const name = decodeHtmlEntities(dependency.task_name);
+          return (
+            <div key={dependency.id} className={`dependency-row${ring === 'done' ? ' is-resolved' : ''}`}>
+              <span className="dependency-row__badge">
+                <Ban size={13} aria-hidden />
+                {t('taskInfoTab.dependencies.blockedBy', { defaultValue: 'Blocked By' })}
+              </span>
+              <Tooltip title={dependency.status_name}>
+                <span className={`dependency-row__ring is-${ring}`}>
+                  <StatusRing state={ring} size={16} />
+                </span>
+              </Tooltip>
+              <span className="dependency-row__name" title={name}>
+                {name}
+              </span>
+              {dependency.task_key && <span className="dependency-row__key">{dependency.task_key}</span>}
+              {meta && <span className="dependency-row__meta">{meta}</span>}
+              {canEdit && (
+                <Popconfirm
+                  title={t('taskInfoTab.dependencies.confirmDeleteDependency')}
+                  icon={<ExclamationCircleFilled style={{ color: colors.vibrantOrange }} />}
+                  onConfirm={() => handleDeleteDependency(dependency.id)}
+                >
+                  <button
+                    type="button"
+                    className="dependency-row__remove"
+                    aria-label={t('taskInfoTab.dependencies.remove', { defaultValue: 'Remove dependency' })}
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                </Popconfirm>
+              )}
+            </div>
+          );
+        })}
+
+        {isDependencyInputShow && canEdit ? (
+          <div className="dependency-add is-searching">
+            <span className="dependency-row__badge">
+              <Ban size={13} aria-hidden />
+              {t('taskInfoTab.dependencies.blockedBy', { defaultValue: 'Blocked By' })}
+            </span>
+            <Select
+              autoFocus
+              defaultOpen
+              variant="borderless"
+              placeholder={t('taskInfoTab.dependencies.searchTask', { defaultValue: 'Search task' })}
+              showSearch
+              searchValue={searchTerm}
+              onSearch={handleSearchTask}
+              onOpenChange={isOpen => {
+                if (isOpen) void handleSearchTask(searchTerm);
+              }}
+              options={taskList}
+              loading={loadingTaskList}
+              onSelect={handleAddDependency}
+              className="dependency-add__search"
+              popupClassName="dependency-search-select-dropdown"
+              filterOption={false}
+              notFoundContent={
+                <Typography.Text type="secondary">
+                  {t('taskInfoTab.dependencies.noTasksFound', { defaultValue: 'No tasks found' })}
+                </Typography.Text>
+              }
+            />
+            <button
+              type="button"
+              className="dependency-row__remove is-visible"
+              aria-label={t('taskInfoTab.dependencies.cancel', { defaultValue: 'Cancel' })}
+              onClick={() => {
+                setIsDependencyInputShow(false);
+                setTaskList([]);
+                setSearchTerm('');
+              }}
+            >
+              <X size={14} aria-hidden />
+            </button>
+          </div>
+        ) : !isGuest ? (
+          <button
+            type="button"
+            className="dependency-add"
+            disabled={!canCreateTask}
+            onClick={() => canCreateTask && setIsDependencyInputShow(true)}
+          >
+            <Plus size={15} aria-hidden />
+            {t('taskInfoTab.dependencies.addDependencyRow', { defaultValue: 'Add dependency' })}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <Flex vertical gap={12}>

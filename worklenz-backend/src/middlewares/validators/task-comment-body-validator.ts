@@ -24,6 +24,11 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
     req.body.content = sanitizeCommentContent(content);
   }
 
+  // Only a well-formed comment id may be replied to; anything else posts a normal comment.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof req.body.reply_to_id !== "string" || !UUID.test(req.body.reply_to_id))
+    delete req.body.reply_to_id;
+
   req.body.mentions = Array.isArray(req.body.mentions)
     ? req.body.mentions
     : [];

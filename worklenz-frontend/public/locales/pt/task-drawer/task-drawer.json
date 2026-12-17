@@ -11,7 +11,9 @@
     "discard": "Descartar",
     "offline": "Está offline — a descrição não foi guardada. Reconecte-se e tente novamente.",
     "saveTimeout": "Guardar a descrição excedeu o tempo limite. Tente novamente.",
-    "saveFailed": "Falha ao guardar a descrição. Tente novamente."
+    "saveFailed": "Falha ao guardar a descrição. Tente novamente.",
+    "saveShortcut": "Ctrl+Enter para salvar",
+    "edit": "Editar"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Digite sua tarefa",
@@ -86,7 +88,13 @@
         "updateError": "Falha ao atualizar o campo personalizado",
         "enterText": "Digite o texto"
       },
-      "recurring": "Recorrente"
+      "recurring": "Recorrente",
+      "moreFields_one": "Mais {{count}} campo",
+      "moreFields_many": "Mais {{count}} campos",
+      "moreFields_other": "Mais {{count}} campos",
+      "fewerFields": "Menos campos",
+      "hoursShort": "h",
+      "minutesShort": "min"
     },
     "customFields": {
       "title": "Campos personalizados",
@@ -117,7 +125,11 @@
       "confirmDeleteSubTask": "Tem certeza de que deseja excluir esta subtarefa?",
       "confirmDeleteYes": "Sim",
       "confirmDeleteNo": "Não",
-      "deleteSubTask": "Excluir subtarefa"
+      "deleteSubTask": "Excluir subtarefa",
+      "today": "Hoje",
+      "tomorrow": "Amanhã",
+      "addSubtaskRow": "Adicionar subtarefa",
+      "doneOfTotal": "{{done}} de {{total}}"
     },
     "dependencies": {
       "title": "Dependências",
@@ -125,7 +137,13 @@
       "blockedBy": "Bloqueado por",
       "searchTask": "Digite para pesquisar tarefa",
       "noTasksFound": "Nenhuma tarefa encontrada",
-      "confirmDeleteDependency": "Tem certeza de que deseja excluir?"
+      "confirmDeleteDependency": "Tem certeza de que deseja excluir?",
+      "addDependencyRow": "Adicionar dependência",
+      "remove": "Remover dependência",
+      "cancel": "Cancelar",
+      "dueToday": "vence hoje",
+      "dueTomorrow": "vence amanhã",
+      "dueOn": "vence em {{date}}"
     },
     "attachments": {
       "title": "Anexos",
@@ -137,7 +155,11 @@
       "upgradeLinkText": "Precisa de uploads maiores? Faça upgrade",
       "downloadAll": "Baixar tudo ({{count}})",
       "downloadFailed": "Não foi possível baixar o arquivo",
-      "deleteFailed": "Não foi possível excluir o anexo"
+      "deleteFailed": "Não foi possível excluir o anexo",
+      "add": "Adicionar",
+      "dropOrBrowse": "Solte arquivos aqui ou",
+      "browse": "procure",
+      "upgrade": "Fazer upgrade"
     },
     "comments": {
       "title": "Comentários",
@@ -172,7 +194,25 @@
       "copyLink": "Copiar link",
       "linkCopied": "Link do comentário copiado",
       "linkCopyFailed": "Falha ao copiar o link",
-      "pressCmdEnterToSubmit": "Pressione Ctrl+Enter (ou Cmd+Enter) para enviar"
+      "pressCmdEnterToSubmit": "Pressione Ctrl+Enter (ou Cmd+Enter) para enviar",
+      "reply": "Responder",
+      "replyingTo": "Respondendo a",
+      "cancelReply": "Cancelar resposta",
+      "writeCommentPlaceholder": "Escreva um comentário… digite @ para mencionar",
+      "removeFile": "Remover arquivo",
+      "enterToSend": "Enter para enviar · Ctrl+Enter para nova linha",
+      "recordVoiceNote": "Gravar uma mensagem de voz",
+      "sendVoiceNote": "Enviar mensagem de voz",
+      "discardVoiceNote": "Descartar gravação",
+      "recording": "Gravando…",
+      "voiceNote": "Mensagem de voz",
+      "playVoiceNote": "Reproduzir mensagem de voz",
+      "pauseVoiceNote": "Pausar mensagem de voz",
+      "voiceNoteFailed": "Não foi possível enviar a mensagem de voz.",
+      "voiceUnsupported": "Este navegador não consegue gravar mensagens de voz.",
+      "voiceDenied": "Permita o acesso ao microfone no navegador para gravar uma mensagem de voz.",
+      "voiceFailed": "Não foi possível iniciar a gravação.",
+      "moreActions": "Mais ações"
     },
     "searchInputPlaceholder": "Pesquisar por nome",
     "pendingInvitation": "Convite pendente"
@@ -240,7 +280,15 @@
       "projectNotStartedWarningDesc": "Este projeto está programado para começar em {{date}}. O tempo não pode ser registrado antes da data de início do projeto.",
       "projectStartDateHint": "Data de início do projeto: {{date}}"
     },
-    "rollupLoggedTooltip": "Soma do tempo logado nas subtarefas"
+    "rollupLoggedTooltip": "Soma do tempo logado nas subtarefas",
+    "timer": "Cronômetro",
+    "moreActions": "Mais ações",
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "ofEstimate": "de {{estimate}} estimadas",
+    "thisWeek": "esta semana",
+    "subtasks": "subtarefas",
+    "logTime": "Registrar tempo"
   },
   "taskActivityLogTab": {
     "title": "Registro de atividade",
@@ -274,7 +322,17 @@
     "historyLockedBoundary": "O histórico de atividade está limitado aos últimos 90 dias neste plano",
     "historyLockedTitle": "Histórico de atividade bloqueado",
     "historyLockedBody": "Atividades de tarefas com mais de 90 dias estão disponíveis no plano Business.",
-    "viewFullActivity": "Ver histórico de atividade"
+    "viewFullActivity": "Ver histórico de atividade",
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "filters": {
+      "all": "Tudo",
+      "status": "Situação",
+      "people": "Pessoas",
+      "dates": "Datas",
+      "comments": "Comentários"
+    },
+    "nothingHere": "Ainda não há alterações deste tipo."
   },
   "taskProgress": {
     "markAsDoneTitle": "Marcar tarefa como concluída?",
@@ -292,5 +350,25 @@
     "description": "Você está atribuído a uma subtarefa desta tarefa. Você pode ver a tarefa pai para contexto, mas não pode editá-la."
   },
   "today": "Hoje",
-  "yesterday": "Ontem"
+  "yesterday": "Ontem",
+  "taskView": {
+    "overview": "Visão geral",
+    "startTimer": "Iniciar temporizador",
+    "stopTimer": "Parar temporizador",
+    "logged": "{{logged}} registradas",
+    "loggedOf": "{{logged}} de {{estimate}}",
+    "today": "Hoje",
+    "tomorrow": "Amanhã",
+    "setDeadline": "Definir prazo",
+    "estimate": "Estimativa",
+    "setEstimate": "Definir estimativa"
+  },
+  "reactions": {
+    "like": "Curtir",
+    "love": "Amei",
+    "celebrate": "Comemorar",
+    "support": "Apoiar",
+    "insightful": "Esclarecedor",
+    "curious": "Curioso"
+  }
 }

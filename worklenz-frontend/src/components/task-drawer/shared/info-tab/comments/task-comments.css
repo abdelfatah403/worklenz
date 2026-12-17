@@ -733,3 +733,156 @@
 .rich-comment-rendered a:hover {
   text-decoration: underline;
 }
+
+/* ─── Replies: indented under the comment they answer ───────────────────── */
+.task-comment-reply {
+  position: relative;
+  margin-inline-start: 42px;
+}
+
+.task-comment-reply::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -18px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(128, 128, 128, 0.22);
+  content: '';
+}
+
+.task-comment-reply .ant-avatar {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 12px !important;
+  line-height: 24px !important;
+}
+
+.task-comment-reply-btn {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8c8c8c;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-comment-reply-btn:hover,
+.task-comment-reply-btn:focus-visible {
+  color: #1677ff;
+}
+
+/* ─── Like · Reply under each comment, ⋯ menu on hover ─────────────────── */
+.comment-wrapper,
+.task-view-comments .ant-comment-content-detail {
+  position: static;
+}
+
+.comment-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 3px;
+}
+
+.comment-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8c8c8c;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comment-action:hover,
+.comment-action:focus-visible {
+  color: #1677ff;
+}
+
+.comment-action.is-active span {
+  font-size: 13px;
+}
+
+.comment-react-popover .ant-popover-inner {
+  padding: 4px 6px;
+  border-radius: 999px;
+}
+
+.comment-react-picker {
+  display: flex;
+  gap: 2px;
+}
+
+.comment-react-picker button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s;
+}
+
+.comment-react-picker button:hover,
+.comment-react-picker button:focus-visible {
+  transform: translateY(-2px) scale(1.2);
+}
+
+.comment-react-picker button.is-reacted {
+  background: rgba(22, 119, 255, 0.14);
+}
+
+.comment-more-btn {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #8c8c8c;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s, background 0.12s;
+}
+
+.current-user-comment .comment-more-btn {
+  right: auto;
+  left: 0;
+}
+
+.ant-comment:hover .comment-more-btn,
+.ant-comment:focus-within .comment-more-btn,
+.comment-more-btn.ant-dropdown-open {
+  opacity: 1;
+}
+
+.comment-more-btn:hover,
+.comment-more-btn.ant-dropdown-open {
+  background: rgba(128, 128, 128, 0.14);
+  color: inherit;
+}
+
+@media (hover: none) {
+  .comment-more-btn {
+    opacity: 1;
+  }
+}

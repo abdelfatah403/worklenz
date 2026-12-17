@@ -11,7 +11,9 @@
     "discard": "Odrzuć",
     "offline": "Jesteś offline — opis nie został zapisany. Połącz się ponownie i spróbuj ponownie.",
     "saveTimeout": "Upłynął limit czasu zapisywania opisu. Spróbuj ponownie.",
-    "saveFailed": "Nie udało się zapisać opisu. Spróbuj ponownie."
+    "saveFailed": "Nie udało się zapisać opisu. Spróbuj ponownie.",
+    "saveShortcut": "Ctrl+Enter, aby zapisać",
+    "edit": "Edytuj"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Wpisz swoje zadanie",
@@ -86,7 +88,14 @@
         "updateError": "Nie udało się zaktualizować pola niestandardowego",
         "enterText": "Wpisz tekst"
       },
-      "recurring": "Cykliczne"
+      "recurring": "Cykliczne",
+      "moreFields_one": "{{count}} pole więcej",
+      "moreFields_few": "{{count}} pola więcej",
+      "moreFields_many": "{{count}} pól więcej",
+      "moreFields_other": "{{count}} pola więcej",
+      "fewerFields": "Mniej pól",
+      "hoursShort": "godz.",
+      "minutesShort": "min"
     },
     "customFields": {
       "title": "Pola niestandardowe",
@@ -117,7 +126,11 @@
       "confirmDeleteSubTask": "Czy na pewno chcesz usunąć to podzadanie?",
       "confirmDeleteYes": "Tak",
       "confirmDeleteNo": "Nie",
-      "deleteSubTask": "Usuń zadanie podrzędne"
+      "deleteSubTask": "Usuń zadanie podrzędne",
+      "today": "Dzisiaj",
+      "tomorrow": "Jutro",
+      "addSubtaskRow": "Dodaj podzadanie",
+      "doneOfTotal": "{{done}} z {{total}}"
     },
     "dependencies": {
       "title": "Zależności",
@@ -125,7 +138,13 @@
       "blockedBy": "Zablokowany przez",
       "searchTask": "Wpisz, aby wyszukać zadanie",
       "noTasksFound": "Nie znaleziono żadnych zadań",
-      "confirmDeleteDependency": "Czy na pewno chcesz usunąć?"
+      "confirmDeleteDependency": "Czy na pewno chcesz usunąć?",
+      "addDependencyRow": "Dodaj zależność",
+      "remove": "Usuń zależność",
+      "cancel": "Anuluj",
+      "dueToday": "termin dziś",
+      "dueTomorrow": "termin jutro",
+      "dueOn": "termin {{date}}"
     },
     "attachments": {
       "title": "Załączniki",
@@ -137,7 +156,11 @@
       "upgradeLinkText": "Potrzebujesz większych plików? Uaktualnij",
       "downloadAll": "Pobierz wszystko ({{count}})",
       "downloadFailed": "Nie udało się pobrać pliku",
-      "deleteFailed": "Nie udało się usunąć załącznika"
+      "deleteFailed": "Nie udało się usunąć załącznika",
+      "add": "Dodaj",
+      "dropOrBrowse": "Upuść pliki tutaj lub",
+      "browse": "przeglądaj",
+      "upgrade": "Ulepsz"
     },
     "comments": {
       "title": "Komentarze",
@@ -172,7 +195,25 @@
       "copyLink": "Skopiuj link",
       "linkCopied": "Link do komentarza skopiowany",
       "linkCopyFailed": "Nie udało się skopiować linku",
-      "pressCmdEnterToSubmit": "Naciśnij Ctrl+Enter (lub Cmd+Enter), aby przesłać"
+      "pressCmdEnterToSubmit": "Naciśnij Ctrl+Enter (lub Cmd+Enter), aby przesłać",
+      "reply": "Odpowiedz",
+      "replyingTo": "Odpowiedź dla",
+      "cancelReply": "Anuluj odpowiedź",
+      "writeCommentPlaceholder": "Napisz komentarz… wpisz @, aby wspomnieć",
+      "removeFile": "Usuń plik",
+      "enterToSend": "Enter, aby wysłać · Ctrl+Enter, aby dodać nową linię",
+      "recordVoiceNote": "Nagraj wiadomość głosową",
+      "sendVoiceNote": "Wyślij wiadomość głosową",
+      "discardVoiceNote": "Odrzuć nagranie",
+      "recording": "Nagrywanie…",
+      "voiceNote": "Wiadomość głosowa",
+      "playVoiceNote": "Odtwórz wiadomość głosową",
+      "pauseVoiceNote": "Wstrzymaj wiadomość głosową",
+      "voiceNoteFailed": "Nie udało się wysłać wiadomości głosowej.",
+      "voiceUnsupported": "Ta przeglądarka nie może nagrywać wiadomości głosowych.",
+      "voiceDenied": "Zezwól przeglądarce na dostęp do mikrofonu, aby nagrać wiadomość głosową.",
+      "voiceFailed": "Nie udało się rozpocząć nagrywania.",
+      "moreActions": "Więcej działań"
     },
     "searchInputPlaceholder": "Szukaj według nazwy",
     "pendingInvitation": "Oczekujące zaproszenie"
@@ -240,7 +281,15 @@
       "projectNotStartedWarningDesc": "Ten projekt ma się rozpocząć {{date}}. Nie można rejestrować czasu przed datą rozpoczęcia projektu.",
       "projectStartDateHint": "Data rozpoczęcia projektu: {{date}}"
     },
-    "rollupLoggedTooltip": "Suma czasu zalogowanego w podzadaniach"
+    "rollupLoggedTooltip": "Suma czasu zalogowanego w podzadaniach",
+    "timer": "Stoper",
+    "moreActions": "Więcej działań",
+    "today": "Dziś",
+    "yesterday": "Wczoraj",
+    "ofEstimate": "z {{estimate}} szacowanych",
+    "thisWeek": "w tym tygodniu",
+    "subtasks": "podzadania",
+    "logTime": "Zarejestruj czas"
   },
   "taskActivityLogTab": {
     "title": "Dziennik aktywności",
@@ -274,7 +323,17 @@
     "historyLockedBoundary": "Historia aktywności jest ograniczona do ostatnich 90 dni w tym planie",
     "historyLockedTitle": "Historia aktywności zablokowana",
     "historyLockedBody": "Aktywność zadaniowa przekraczająca 90 dni jest dostępna w planie Biznes.",
-    "viewFullActivity": "Wyświetl historię aktywności"
+    "viewFullActivity": "Wyświetl historię aktywności",
+    "today": "Dziś",
+    "yesterday": "Wczoraj",
+    "filters": {
+      "all": "Wszystko",
+      "status": "Stan",
+      "people": "Osoby",
+      "dates": "Daty",
+      "comments": "Komentarze"
+    },
+    "nothingHere": "Brak jeszcze zmian tego rodzaju."
   },
   "taskProgress": {
     "markAsDoneTitle": "Oznaczyć zadanie jako gotowe?",
@@ -292,5 +351,25 @@
     "description": "Zostałeś przydzielony do podzadania tego zadania. Możesz wyświetlić rodzica dla kontekstu, ale nie możesz go edytować."
   },
   "today": "Dzisiaj",
-  "yesterday": "Wczoraj"
+  "yesterday": "Wczoraj",
+  "taskView": {
+    "overview": "Przegląd",
+    "startTimer": "Uruchom licznik",
+    "stopTimer": "Zatrzymaj licznik",
+    "logged": "{{logged}} zarejestrowano",
+    "loggedOf": "{{logged}} z {{estimate}}",
+    "today": "Dziś",
+    "tomorrow": "Jutro",
+    "setDeadline": "Ustaw termin",
+    "estimate": "Szacunek",
+    "setEstimate": "Ustaw szacunek"
+  },
+  "reactions": {
+    "like": "Lubię to",
+    "love": "Kocham",
+    "celebrate": "Świętuj",
+    "support": "Wsparcie",
+    "insightful": "Wnikliwe",
+    "curious": "Ciekawe"
+  }
 }

@@ -1,5 +1,6 @@
 import { LoadingOutlined, PlusOutlined } from '@/shared/antd-imports';
 import React, { useRef } from 'react';
+import { Loader2, Plus, UploadCloud } from 'lucide-react';
 import { TFunction } from 'i18next';
 import './attachments-upload.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -15,6 +16,8 @@ interface AttachmentsUploadProps {
   onUpgradeRequested?: () => void;
   maxFileSizeMb?: number;
   showUpgradeLink?: boolean;
+  /** Task view: 'row' is a slim drop row (no files yet); 'link' a quiet "+ Add" beside the heading. */
+  variant?: 'row' | 'tile' | 'link';
 }
 
 const AttachmentsUpload = ({
@@ -25,6 +28,7 @@ const AttachmentsUpload = ({
   onUpgradeRequested,
   maxFileSizeMb = 25,
   showUpgradeLink = true,
+  variant,
 }: AttachmentsUploadProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const themeMode = useAppSelector(state => state.themeReducer.mode);
@@ -53,6 +57,71 @@ const AttachmentsUpload = ({
       fileInputRef.current.click();
     }
   };
+
+  if (variant) {
+    const input = (
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+        disabled={busy}
+        multiple
+      />
+    );
+    if (variant === 'link') {
+      return (
+        <button type="button" className="attachments-header-link" onClick={handleClick} disabled={busy}>
+          {input}
+          {uploading ? <Loader2 size={14} className="attachments-spin" aria-hidden /> : <Plus size={14} aria-hidden />}
+          {uploading
+            ? t('taskInfoTab.attachments.uploading')
+            : t('taskInfoTab.attachments.add', { defaultValue: 'Add' })}
+        </button>
+      );
+    }
+    if (variant === 'tile') {
+      return (
+        <button type="button" className="attachments-add-tile" onClick={handleClick} disabled={busy}>
+          {input}
+          {uploading ? <Loader2 size={18} className="attachments-spin" aria-hidden /> : <Plus size={18} aria-hidden />}
+          <span>
+            {uploading
+              ? t('taskInfoTab.attachments.uploading')
+              : t('taskInfoTab.attachments.add', { defaultValue: 'Add' })}
+          </span>
+        </button>
+      );
+    }
+    return (
+      <div className="attachments-drop-row">
+        {input}
+        <button type="button" className="attachments-drop-row__main" onClick={handleClick} disabled={busy}>
+          {uploading ? <Loader2 size={18} className="attachments-spin" aria-hidden /> : <UploadCloud size={18} aria-hidden />}
+          <span>
+            {uploading
+              ? t('taskInfoTab.attachments.uploading')
+              : t('taskInfoTab.attachments.dropOrBrowse', { defaultValue: 'Drop files here or' })}{' '}
+            {!uploading && <u>{t('taskInfoTab.attachments.browse', { defaultValue: 'browse' })}</u>}
+          </span>
+        </button>
+        <span className="attachments-drop-row__hint">
+          {t('taskInfoTab.attachments.maxFileSizeText', {
+            maxSize: maxFileSizeMb,
+            defaultValue: 'Max file size: {{maxSize}}MB',
+          })}
+          {showUpgradeLink && (
+            <>
+              {' · '}
+              <button type="button" onClick={() => onUpgradeRequested?.()}>
+                {t('taskInfoTab.attachments.upgrade', { defaultValue: 'Upgrade' })}
+              </button>
+            </>
+          )}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="task-drawer-attachments-upload ant-upload-list ant-upload-list-picture-card">

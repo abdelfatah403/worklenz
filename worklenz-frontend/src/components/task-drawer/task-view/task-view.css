@@ -1,0 +1,2706 @@
+/*
+ * The task view: the task drawer of a regular project (software projects keep their own layout).
+ * Colours follow the page theme through html[data-theme="dark"].
+ */
+
+.task-view {
+  --tv-text: #1d2129;
+  --tv-muted: #5f6772;
+  --tv-faint: #8a919b;
+  --tv-line: #e8ecf2;
+  --tv-chip: #f2f5fa;
+  --tv-hover: #f2f5fa;
+  --tv-accent: #1677ff;
+  --tv-tint: #eaf3ff;
+}
+
+[data-theme='dark'] .task-view {
+  --tv-text: #e6e6e6;
+  --tv-muted: #a0a3a8;
+  --tv-faint: #7d8187;
+  --tv-line: #34363b;
+  --tv-chip: #2c2e33;
+  --tv-hover: #2c2e33;
+  --tv-accent: #4096ff;
+  --tv-tint: rgba(64, 150, 255, 0.15);
+}
+
+.task-view .ant-drawer-content {
+  border-radius: 18px 0 0 18px;
+  box-shadow: -12px 0 40px rgba(15, 30, 60, 0.12);
+}
+
+[data-theme='dark'] .task-view .ant-drawer-content {
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ---- Top bar: where the task lives, then previous/next and actions ---- */
+
+.task-view .ant-drawer-header {
+  padding: 10px 14px 10px 28px;
+  border-bottom: 1px solid var(--tv-line);
+}
+
+.task-view .ant-drawer-header-title {
+  flex-direction: row-reverse;
+  gap: 4px;
+}
+
+.task-view .ant-drawer-close {
+  margin: 0;
+  color: var(--tv-muted);
+}
+
+.task-view__trail {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--tv-muted);
+}
+
+.task-view__trail .task-hierarchy-breadcrumb {
+  margin: 0;
+}
+
+.task-view__trail .ant-breadcrumb {
+  font-size: 13px;
+}
+
+/* ---- Name ---- */
+
+.task-view .task-drawer-title-section {
+  padding: 22px 36px 0;
+  border-bottom: 0;
+}
+
+.task-view .task-name-display--large,
+.task-view .task-name-input--large {
+  font-size: 26px !important;
+  line-height: 34px !important;
+  letter-spacing: -0.02em;
+}
+
+/* Controls look like their value; a soft background shows where to click. */
+.task-view__form .ant-select-borderless,
+.task-view__form .ant-picker-borderless,
+.task-view__form .ant-input-borderless,
+.task-view__form .ant-input-number-borderless,
+.task-view__form .ant-input-number-affix-wrapper-borderless {
+  border-radius: 8px;
+  transition: background 120ms;
+}
+
+.task-view__form .ant-select-borderless:hover,
+.task-view__form .ant-select-borderless.ant-select-focused,
+.task-view__form .ant-picker-borderless:hover,
+.task-view__form .ant-picker-borderless.ant-picker-focused,
+.task-view__form .ant-input-borderless:hover,
+.task-view__form .ant-input-borderless:focus,
+.task-view__form .ant-input-number-borderless:hover,
+.task-view__form .ant-input-number-affix-wrapper-borderless:hover,
+.task-view__form .ant-input-number-affix-wrapper-borderless:focus-within {
+  background: var(--tv-hover);
+}
+
+.task-view__form .ant-picker-borderless {
+  padding-inline: 8px;
+  margin-inline-start: -8px;
+}
+
+.task-view__form .ant-select-borderless .ant-select-selector {
+  padding-inline: 8px !important;
+}
+
+.task-view__form .ant-select-borderless {
+  margin-inline-start: -8px;
+}
+
+.task-view__number {
+  width: 84px;
+  margin-inline-start: -8px;
+}
+
+.task-view__number + .task-view__number,
+.task-view__form .ant-flex > .ant-form-item + .ant-form-item .task-view__number {
+  margin-inline-start: 0;
+}
+
+.task-view__number .ant-input-number-suffix {
+  color: var(--tv-faint);
+}
+
+/* Some pickers ask for a box of their own; in the task view they are quiet too. */
+.task-view__form .ant-select-borderless .ant-select-selector {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.task-view__form .ant-select-borderless:hover .ant-select-selector,
+.task-view__form .ant-select-borderless.ant-select-focused .ant-select-selector {
+  background: var(--tv-hover) !important;
+}
+
+.task-view__form .ant-select-outlined:not(.ant-select-focused):not(:hover) .ant-select-selector {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.task-view__form .ant-select-outlined:hover .ant-select-selector {
+  border-color: transparent !important;
+  background: var(--tv-hover) !important;
+}
+
+/* ---- Status and timer ---- */
+
+.task-view__main {
+  padding: 0 36px;
+}
+
+.task-view__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+
+.task-view__timer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: #1668dc;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.task-view__timer:hover {
+  background: #0f58c2;
+}
+
+.task-view__timer.is-running {
+  background: color-mix(in srgb, #d9363e 12%, transparent);
+  color: #d9363e;
+}
+
+/* ---- Fields: quiet label–value rows ---- */
+
+.task-view__form .ant-form-item {
+  margin-bottom: 2px;
+}
+
+.task-view__form .ant-form-item-row {
+  align-items: center;
+  min-height: 38px;
+}
+
+.task-view__form .ant-form-item-label > label {
+  height: auto;
+  font-size: 13px;
+  color: var(--tv-muted);
+}
+
+.task-view__form .ant-form-item-label > label::after {
+  display: none;
+}
+
+.task-view__more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 6px 0 4px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--tv-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.task-view__more svg {
+  flex: none;
+  transition: rotate 150ms;
+}
+
+.task-view__more[aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+
+.task-view__more b {
+  flex: none;
+  font-weight: 600;
+}
+
+.task-view__more span {
+  overflow: hidden;
+  color: var(--tv-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-view__more:hover b {
+  color: var(--tv-text);
+}
+
+.task-view__custom-fields {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--tv-line);
+}
+
+/* ---- Tabs ---- */
+
+.task-view__tabs {
+  margin-top: 14px;
+}
+
+.task-view__tabs > .ant-tabs-nav {
+  margin-bottom: 4px;
+}
+
+.task-view__tabs > .ant-tabs-nav::before {
+  border-color: var(--tv-line);
+}
+
+.task-view__tabs .ant-tabs-tab {
+  padding: 10px 0;
+  font-weight: 500;
+}
+
+.task-view__tabs .ant-tabs-tab + .ant-tabs-tab {
+  margin-inline-start: 24px;
+}
+
+.task-view__tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  font-weight: 650;
+}
+
+/* ---- Overview: each section open, one after another ---- */
+
+.task-view__section {
+  margin-top: 20px;
+}
+
+.task-view__section:first-child {
+  margin-top: 14px;
+}
+
+.task-view__section > h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.task-view__section > h3 .ant-typography {
+  font-size: inherit;
+}
+
+/* Subtasks: a checklist in one rounded box, Add subtask as its last row. */
+.task-view .subtask-box {
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: 12px;
+}
+
+.task-view .subtask-list {
+  gap: 0;
+}
+
+.task-view .subtask-row {
+  border-radius: 0;
+}
+
+.task-view .subtask-list + .subtask-add-row,
+.task-view .subtask-list ~ .subtask-add-row {
+  border-top: 1px solid var(--tv-line);
+}
+
+.task-view .subtask-add-row {
+  color: var(--tv-muted);
+}
+
+.task-view .subtask-add-row:hover:not(:disabled) {
+  background: var(--tv-hover);
+  color: var(--tv-accent);
+}
+
+.task-view .subtask-add-row__ring {
+  color: var(--tv-faint);
+}
+
+/* Heading: "Subtasks 2 of 4" and a small bar. */
+.task-view__section-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: 8px;
+  color: var(--tv-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.task-view__section-count .task-view__bar {
+  width: 90px;
+  height: 5px;
+}
+
+.task-view__section-count .task-view__bar i {
+  background: #36b37e;
+}
+
+.task-view .subtask-row {
+  min-height: 42px;
+  padding-block: 6px;
+}
+
+.task-view .subtask-row + .subtask-row {
+  border-top: 1px solid var(--tv-line);
+}
+
+.task-view .subtask-row:not(:hover) .subtask-drag-handle {
+  opacity: 0;
+}
+
+/* Files: big tiles with the picture filling them and the name on top, the upload box among them. */
+.task-view .attachments-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.task-view .attachments-grid .ant-upload-list-picture-card-container,
+.task-view .task-drawer-attachments-upload .ant-upload-select {
+  width: 150px !important;
+  height: 96px !important;
+  margin: 0 !important;
+}
+
+.task-view .attachments-grid .ant-upload-list-item {
+  position: relative;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--tv-line) !important;
+  border-radius: 12px !important;
+  background: var(--tv-chip);
+}
+
+.task-view .attachments-grid .ant-upload-list-item-info,
+.task-view .attachments-grid .ant-upload-span {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+}
+
+.task-view .attachments-grid .ant-upload-span {
+  display: grid;
+  place-items: center;
+  background-position: center;
+  background-size: cover;
+}
+
+.task-view .attachments-grid .file-icon {
+  top: 8px;
+  left: 8px;
+  width: 24px;
+}
+
+.task-view .attachment-tile__name {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  overflow: hidden;
+  padding: 14px 10px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+  color: #fff;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.task-view .task-drawer-attachments-upload .ant-upload-select {
+  overflow: hidden;
+  border-radius: 12px !important;
+}
+
+.task-view .task-drawer-attachments-upload .ant-upload-select > .ant-upload {
+  height: 100% !important;
+  padding: 0 !important;
+}
+
+.task-view .task-drawer-attachments-upload .ant-upload-select .ant-upload > div > div + div {
+  display: none;
+}
+
+.task-view .task-drawer-attachments-upload .ant-upload-select .ant-upload > div > div:first-of-type {
+  font-size: 12.5px;
+}
+
+/* ---- Comment box: one line until it is used ---- */
+
+.task-view .ant-drawer-footer {
+  padding: 12px 36px 16px !important;
+  border-top: 1px solid var(--tv-line);
+}
+
+.task-view .rich-comment-editor-wrapper:not(:focus-within) .rich-comment-toolbar {
+  display: none;
+}
+
+.task-view .task-drawer-status-select {
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+/* ---- Phones: full screen ---- */
+
+@media (max-width: 576px) {
+  .task-view .ant-drawer-content {
+    border-radius: 0;
+  }
+
+  .task-view .ant-drawer-header {
+    padding: 8px 8px 8px 16px;
+  }
+
+  .task-view .task-drawer-title-section {
+    padding: 16px 18px 0;
+  }
+
+  .task-view .task-name-display--large,
+  .task-view .task-name-input--large {
+    font-size: 21px !important;
+    line-height: 28px !important;
+  }
+
+  .task-view__main {
+    padding: 0 18px;
+  }
+
+  .task-view__form .ant-form-item-row {
+    flex-wrap: nowrap;
+  }
+
+  .task-view__form .ant-form-item-label {
+    flex: 0 0 104px !important;
+    padding: 0;
+  }
+
+  .task-view .ant-drawer-footer {
+    padding: 8px 12px 14px !important;
+  }
+}
+
+/* ---- Top bar: project badge, trail, task key ---- */
+
+.task-view__trail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-view__project {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--project);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.task-view__trail-sep {
+  flex: none;
+  opacity: 0.5;
+}
+
+.task-view__trail b {
+  font-weight: 600;
+  color: var(--tv-text);
+  white-space: nowrap;
+}
+
+/* ---- Name with its status ring ---- */
+
+.task-view .task-drawer-title-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.task-view__ring {
+  display: flex;
+  flex: none;
+  margin-top: 5px;
+  color: var(--tv-faint);
+}
+
+.task-view__ring.is-doing {
+  color: var(--tv-accent);
+}
+
+.task-view__ring.is-done {
+  color: #36b37e;
+}
+
+/* The row under the name lines up with the name, past the ring. */
+.task-view__quick {
+  margin-inline-start: 36px;
+}
+
+/* ---- Buttons in the row ---- */
+
+.task-view__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tv-chip);
+  color: var(--tv-text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-view__chip:hover {
+  filter: brightness(0.97);
+}
+
+[data-theme='dark'] .task-view__chip:hover {
+  filter: brightness(1.15);
+}
+
+.task-view__dates svg {
+  color: var(--tv-muted);
+}
+
+.task-view__dates b {
+  font-weight: 600;
+}
+
+.task-view__dates b.is-today {
+  color: #b25e09;
+}
+
+.task-view__dates b.is-overdue {
+  color: #d9363e;
+}
+
+[data-theme='dark'] .task-view__dates b.is-today {
+  color: #f0a04b;
+}
+
+[data-theme='dark'] .task-view__dates b.is-overdue {
+  color: #ff7875;
+}
+
+.task-view__placeholder {
+  color: var(--tv-muted);
+}
+
+/* Priority keeps its own picker, dressed as a button of the row. */
+.task-view__priority {
+  padding: 0;
+}
+
+.task-view__priority .ant-select,
+.task-view__priority .ant-select .ant-select-selector {
+  height: 32px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.task-view__priority .ant-select .ant-select-selector {
+  padding-inline: 11px 28px !important;
+}
+
+.task-view__priority .ant-select-selection-item {
+  font-weight: 600;
+  line-height: 32px !important;
+}
+
+.task-view__priority.is-locked {
+  pointer-events: none;
+}
+
+/* Status: a light button in the accent, not a solid block. */
+.task-view .task-view__quick .task-drawer-status-select.ant-select,
+.task-view .task-view__quick .task-drawer-status-select .ant-select-selector {
+  background: transparent !important;
+}
+
+.task-view .task-view__quick .task-drawer-status-select.ant-select {
+  height: 32px;
+  border-radius: 9px !important;
+  background: var(--tv-tint) !important;
+  color: var(--tv-accent) !important;
+}
+
+.task-view__quick .task-drawer-status-select .ant-select-selection-item,
+.task-view__quick .task-drawer-status-select .ant-select-arrow {
+  color: var(--tv-accent) !important;
+  font-weight: 600;
+}
+
+.task-view .task-view__quick.is-done .task-drawer-status-select.ant-select {
+  background: color-mix(in srgb, #36b37e 14%, transparent) !important;
+}
+
+.task-view__quick.is-done .task-drawer-status-select .ant-select-selection-item,
+.task-view__quick.is-done .task-drawer-status-select .ant-select-arrow {
+  color: #36b37e !important;
+}
+
+.task-view__logged {
+  font-size: 13px;
+  color: var(--tv-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-view__dates-popover .ant-popover-inner {
+  padding: 14px 16px 6px;
+  border-radius: 14px;
+}
+
+/* ---- Field names with an icon each ---- */
+
+.task-view__form .ant-form-item-label > label::before {
+  display: inline-block !important;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-inline-end: 9px !important;
+  background: currentColor;
+  content: '' !important;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  opacity: 0;
+}
+
+.task-view__form label[for]::before {
+  opacity: 1;
+}
+
+.task-view__form label[for='assignees']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%228%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M4%2021a8%208%200%200%201%2016%200%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%228%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M4%2021a8%208%200%200%201%2016%200%22/%3E%3C/svg%3E");
+}
+
+.task-view__form label[for='labels']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2012%2012%2020l-9-9V3h8z%22/%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%227.5%22%20r%3D%221.5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2012%2012%2020l-9-9V3h8z%22/%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%227.5%22%20r%3D%221.5%22/%3E%3C/svg%3E");
+}
+
+.task-view__form label[for='phase']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203%209%205-9%205-9-5z%22/%3E%3Cpath%20d%3D%22m3%2013%209%205%209-5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203%209%205-9%205-9-5z%22/%3E%3Cpath%20d%3D%22m3%2013%209%205%209-5%22/%3E%3C/svg%3E");
+}
+
+.task-view__form label[for='timeEstimation']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22/%3E%3C/svg%3E");
+}
+
+/* ---- Estimate with what is logged against it ---- */
+
+.task-view__estimate {
+  position: relative;
+}
+
+.task-view__estimate-progress {
+  position: absolute;
+  top: 0;
+  left: 236px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  font-size: 13px;
+  color: var(--tv-muted);
+  pointer-events: none;
+}
+
+.task-view__bar {
+  width: 110px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--tv-line);
+}
+
+.task-view__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--tv-accent);
+}
+
+.task-view__bar i.is-over {
+  background: #d9363e;
+}
+
+/* ---- Description: plain text until clicked ---- */
+
+.task-view .description-editor-preview {
+  position: relative;
+  min-height: 0;
+  margin-inline: -12px;
+  padding: 8px 64px 8px 12px;
+  border: 1px solid transparent !important;
+  border-radius: 10px;
+  background: none !important;
+  line-height: 1.65;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+/* Pointing at it shows it is a field: a soft box, a text cursor and the Edit hint. */
+.task-view .description-editor-preview.is-hovered {
+  border-color: var(--tv-line) !important;
+  background: var(--tv-hover) !important;
+}
+
+.task-view .description-edit-hint {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--tv-faint);
+  font-size: 12px;
+  font-weight: 600;
+  transition: color 0.15s, background 0.15s;
+}
+
+.task-view .description-edit-hint > span {
+  display: none;
+}
+
+.task-view .description-editor-preview.is-hovered .description-edit-hint {
+  background: var(--tv-chip);
+  color: var(--tv-accent);
+}
+
+.task-view .description-editor-preview.is-hovered .description-edit-hint > span {
+  display: inline;
+}
+
+/* No description yet: an obvious place to click. */
+.task-view .description-placeholder {
+  color: var(--tv-faint);
+  font-style: normal;
+}
+
+.task-view .description-editor-shell {
+  border: 0 !important;
+}
+
+@media (max-width: 576px) {
+  .task-view__quick {
+    flex-wrap: nowrap;
+    margin-inline: 0 -18px;
+    padding-inline-end: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .task-view__quick > * {
+    flex: none;
+  }
+
+  .task-view__estimate-progress {
+    display: none;
+  }
+}
+
+/* Labels: soft pills in their colour; the add button a quiet dashed square. */
+.task-view .task-drawer-label-tag.ant-tag {
+  height: 26px !important;
+  margin: 0 !important;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--label) 16%, transparent) !important;
+  color: color-mix(in srgb, var(--label) 70%, var(--tv-text)) !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+
+.task-view .task-drawer-label-tag .ant-tag-close-icon {
+  margin-inline-start: 6px;
+  color: inherit !important;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.task-view .task-drawer-label-tag:hover .ant-tag-close-icon,
+.task-view .task-drawer-label-tag .ant-tag-close-icon:focus-visible {
+  opacity: 0.7;
+}
+
+.task-view #labels > .ant-btn {
+  width: 26px !important;
+  height: 26px !important;
+  border: 1px dashed var(--tv-line) !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--tv-muted) !important;
+}
+
+.task-view #labels > .ant-btn:hover {
+  border-color: var(--tv-accent) !important;
+  color: var(--tv-accent) !important;
+}
+
+/* Estimate: short boxes, the unit right after the number. */
+.task-view .task-view__number {
+  width: 64px !important;
+}
+
+/* Status text needs to be lighter on the dark tint. */
+[data-theme='dark'] .task-view__quick .task-drawer-status-select .ant-select-selection-item,
+[data-theme='dark'] .task-view__quick .task-drawer-status-select .ant-select-arrow {
+  color: #8dc0ff !important;
+}
+
+[data-theme='dark'] .task-view__quick.is-done .task-drawer-status-select .ant-select-selection-item,
+[data-theme='dark'] .task-view__quick.is-done .task-drawer-status-select .ant-select-arrow {
+  color: #6fd3a2 !important;
+}
+
+/* The picked status's name carries its own inline colour; let it follow the button. */
+.task-view__quick .task-drawer-status-select .ant-select-selection-item > span {
+  color: inherit !important;
+}
+
+/* ---- Comments: a plain list (avatar, name, time, text), not chat bubbles ---- */
+
+.task-view .task-view-comments .comment-time-separator {
+  display: none;
+}
+
+.task-view .task-view-comments .ant-comment {
+  margin: 0;
+  border-radius: 10px;
+}
+
+.task-view .task-view-comments .ant-comment-inner,
+.task-view .task-view-comments .current-user-comment .ant-comment-inner {
+  flex-direction: row;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.task-view .task-view-comments .ant-comment-avatar {
+  margin: 0;
+}
+
+.task-view .task-view-comments .ant-comment-avatar .ant-avatar {
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+}
+
+.task-view .task-view-comments .ant-comment-content,
+.task-view .task-view-comments .current-user-comment .ant-comment-content {
+  margin: 0;
+}
+
+.task-view .task-view-comments .ant-comment-content-author,
+.task-view .task-view-comments .current-user-comment .ant-comment-content-author {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+  padding: 0;
+}
+
+.task-view .task-view-comments .ant-comment-content-author-name > span {
+  color: var(--tv-text) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+.task-view .task-view-comments .ant-comment-content-author-time,
+.task-view .task-view-comments .ant-comment-content-author-time > span {
+  color: var(--tv-muted) !important;
+  font-size: 12.5px !important;
+}
+
+.task-view .task-view-comments .ant-comment-content-detail,
+.task-view .task-view-comments .current-user-comment .ant-comment-content-detail {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--tv-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.task-view .task-view-comments .comment-content-light,
+.task-view .task-view-comments .comment-content-dark {
+  color: var(--tv-text);
+}
+
+.task-view .task-view-comments .rich-comment-rendered p {
+  margin: 0;
+}
+
+/* @mentions read as blue names, not boxes. */
+.task-view .task-view-comments .mentions,
+.task-view .task-view-comments .current-user-comment .mentions,
+.task-view .task-view-comments .rich-comment-rendered [data-type='mention'] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-accent);
+  font-weight: 600;
+}
+
+/* The hover bar sits at the top right of the comment it belongs to. */
+.task-view .task-view-comments .comment-hover-bar,
+.task-view .task-view-comments .ant-comment:not(.current-user-comment) .comment-hover-bar {
+  top: -30px;
+  right: 0;
+  bottom: auto;
+  left: auto;
+  margin: 0;
+}
+
+.task-view .task-view-comments .reaction-badges-row {
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+/* ---- Comment box: one rounded box, attach and send inside ---- */
+
+.comment-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-composer .comment-reply-target {
+  margin: 0;
+}
+
+.comment-composer__box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px 5px 5px 14px;
+  border: 1px solid var(--tv-line);
+  border-radius: 12px;
+  background: var(--tv-chip);
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.comment-composer__box:focus-within {
+  border-color: var(--tv-accent);
+  background: transparent;
+  box-shadow: 0 0 0 3px var(--tv-tint);
+}
+
+/* The editor fills the line; its own frame is dropped so the box is the only frame. */
+.comment-composer__box .rich-comment-editor-wrapper {
+  flex: 1 1 200px;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* One slim line: the box carries the padding, not the editor inside it. */
+.comment-composer__box .rich-comment-content {
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+
+.comment-composer__box .rich-comment-editor-wrapper .ProseMirror {
+  min-height: 0 !important;
+  padding: 6px 0 !important;
+  line-height: 20px;
+}
+
+.comment-composer__box .rich-comment-editor-wrapper .ProseMirror p {
+  margin: 0;
+}
+
+.comment-composer__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.comment-composer__icon,
+.comment-composer__send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.comment-composer__icon {
+  background: none;
+  color: var(--tv-muted);
+}
+
+.comment-composer__icon:hover:not(:disabled) {
+  background: var(--tv-hover);
+  color: var(--tv-text);
+}
+
+.comment-composer__send {
+  background: var(--tv-accent);
+  color: #fff;
+}
+
+.comment-composer__send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.comment-composer__icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.comment-composer__spin {
+  animation: comment-composer-spin 0.8s linear infinite;
+}
+
+@keyframes comment-composer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.comment-composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.comment-composer__file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 8px;
+  background: var(--tv-hover);
+  font-size: 12.5px;
+}
+
+.comment-composer__file > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-composer__file em {
+  color: var(--tv-faint);
+  font-style: normal;
+}
+
+.comment-composer__file button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--tv-muted);
+  cursor: pointer;
+}
+
+.comment-composer__file button:hover {
+  background: var(--tv-line);
+}
+
+/* Created / updated, at the end of the task. */
+.task-view__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 28px 0 8px;
+  color: var(--tv-faint);
+  font-size: 12px;
+}
+
+/* While a voice note records, the text box steps aside (what was typed is kept and sent with it). */
+.comment-composer__box.is-recording .rich-comment-editor-wrapper {
+  display: none;
+}
+
+.comment-composer__box.is-recording,
+.comment-composer__box.is-recording:focus-within {
+  border-color: rgba(245, 34, 45, 0.5);
+  box-shadow: 0 0 0 3px rgba(245, 34, 45, 0.1);
+}
+
+/* ---- Comment actions and threads in the task view ---- */
+
+.task-view .task-view-comments .current-user-comment .comment-more-btn {
+  right: 0;
+  left: auto;
+}
+
+.task-view .comment-action {
+  color: var(--tv-muted);
+}
+
+.task-view .comment-action:hover {
+  color: var(--tv-accent);
+}
+
+/* Replies: tucked under the comment, the thread line running down from its avatar. */
+.task-view .task-view-comments .task-comment-reply {
+  margin-inline-start: 42px;
+}
+
+/* Thread lines: down from the parent's avatar, then a rounded elbow into each reply's avatar. */
+.task-view .task-view-comments .has-next-reply {
+  position: relative;
+}
+
+.task-view .task-view-comments .has-next-reply:not(.task-comment-reply)::after {
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  left: 14px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--tv-line);
+  content: '';
+}
+
+.task-view .task-view-comments .task-comment-reply::before {
+  top: 0;
+  bottom: auto;
+  left: -28px;
+  width: 20px;
+  height: 18px;
+  border-bottom: 2px solid var(--tv-line);
+  border-left: 2px solid var(--tv-line);
+  border-radius: 0 0 0 12px;
+  background: none;
+}
+
+.task-view .task-view-comments .task-comment-reply.has-next-reply::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -28px;
+  width: 2px;
+  background: var(--tv-line);
+  content: '';
+}
+
+.task-view .task-view-comments .task-comment-reply .ant-comment-inner {
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.task-view .task-view-comments .task-comment-reply .ant-comment-avatar .ant-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  line-height: 22px;
+}
+
+.task-view .task-view-comments .task-comment-reply .ant-comment-content-author-name > span {
+  font-size: 13px !important;
+}
+
+/* Deleted messages take one quiet line. */
+.task-view .task-view-comments .is-deleted-comment .ant-comment-inner {
+  padding-block: 4px;
+}
+
+.task-view .task-view-comments .is-deleted-comment .ant-comment-content-author {
+  display: none;
+}
+
+.task-view .task-view-comments .is-deleted-comment .ant-comment-content-detail p {
+  color: var(--tv-faint) !important;
+  font-size: 12.5px;
+}
+
+.task-view .task-view-comments .is-deleted-comment .ant-comment-avatar {
+  opacity: 0.5;
+}
+
+/* ---- Files: a slim drop row until there are files, then a small Add tile after them ---- */
+
+.attachments-container.is-compact {
+  position: relative;
+  border-radius: 12px;
+}
+
+.attachments-container.is-drag-over::after {
+  position: absolute;
+  inset: -6px;
+  border: 2px dashed var(--tv-accent);
+  border-radius: 14px;
+  background: var(--tv-tint);
+  content: '';
+  pointer-events: none;
+}
+
+.attachments-drop-row {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px dashed var(--tv-line);
+  border-radius: 12px;
+  color: var(--tv-muted);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.attachments-drop-row:hover {
+  border-color: var(--tv-accent);
+  background: var(--tv-tint);
+}
+
+.attachments-drop-row__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.attachments-drop-row__main u {
+  color: var(--tv-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.attachments-drop-row__hint {
+  color: var(--tv-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.attachments-drop-row__hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.attachments-add-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 96px;
+  height: 96px;
+  border: 1px dashed var(--tv-line);
+  border-radius: 12px;
+  background: none;
+  color: var(--tv-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attachments-add-tile:hover:not(:disabled) {
+  border-color: var(--tv-accent);
+  background: var(--tv-tint);
+  color: var(--tv-accent);
+}
+
+.attachments-spin {
+  animation: comment-composer-spin 0.8s linear infinite;
+}
+
+@media (max-width: 576px) {
+  .attachments-drop-row__hint {
+    display: none;
+  }
+}
+
+/* ---- Description while editing: one rounded box, slim toolbar, actions in its footer ---- */
+
+.task-view .description-editor-shell .description-editor-active {
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: 12px;
+  background: transparent;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.task-view .description-editor-shell .description-editor-active:focus-within {
+  border-color: var(--tv-accent);
+  box-shadow: 0 0 0 3px var(--tv-tint);
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow {
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--tv-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow .ql-formats {
+  margin-right: 8px;
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow button {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 7px;
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow button:hover,
+.task-view .description-editor-shell .ql-toolbar.ql-snow button.ql-active {
+  background: var(--tv-hover);
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow .ql-stroke {
+  stroke: var(--tv-muted);
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow .ql-fill {
+  fill: var(--tv-muted);
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow button:hover .ql-stroke,
+.task-view .description-editor-shell .ql-toolbar.ql-snow button.ql-active .ql-stroke {
+  stroke: var(--tv-accent);
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow button:hover .ql-fill,
+.task-view .description-editor-shell .ql-toolbar.ql-snow button.ql-active .ql-fill {
+  fill: var(--tv-accent);
+}
+
+.task-view .description-editor-shell .ql-toolbar.ql-snow .ql-picker {
+  height: 28px;
+  color: var(--tv-muted);
+  font-size: 13px;
+}
+
+.task-view .description-editor-shell .ql-container.ql-snow {
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tv-text);
+}
+
+/* Grows with the text: from a few lines up to about half a screen, then scrolls. */
+.task-view .description-editor-shell .ql-editor {
+  min-height: 96px;
+  max-height: 50vh;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.task-view .description-editor-shell .ql-editor.ql-blank::before {
+  left: 14px;
+  color: var(--tv-faint);
+  font-style: normal;
+}
+
+.task-view .description-editor-shell .description-editor-footer {
+  margin: 0;
+  padding: 6px 8px 6px 14px;
+  border-top: 1px solid var(--tv-line);
+  color: var(--tv-faint);
+}
+
+.task-view .description-editor-hint::before {
+  margin-inline-end: 12px;
+  content: '·';
+}
+
+.task-view .description-editor-shell .description-editor-actions {
+  gap: 4px;
+}
+
+.task-view .description-editor-shell .description-editor-actions .ant-btn {
+  height: 28px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+@media (max-width: 576px) {
+  .task-view .description-editor-hint {
+    display: none;
+  }
+}
+
+/* ---- Details rows: compact controls like the reference ---- */
+
+/* Phase: just the value (or a quiet "Select phase"), not a wide grey box. */
+.task-view__form .ant-select[aria-label='Phase'] {
+  min-width: 0 !important;
+  max-width: 260px;
+  height: 28px;
+}
+
+.task-view__form .ant-select[aria-label='Phase'] .ant-select-selector {
+  height: 28px !important;
+  padding: 0 26px 0 8px !important;
+  border-radius: 7px !important;
+}
+
+.task-view__form .ant-select[aria-label='Phase'] .ant-select-selection-item,
+.task-view__form .ant-select[aria-label='Phase'] .ant-select-selection-placeholder {
+  line-height: 28px !important;
+}
+
+.task-view__form .ant-select[aria-label='Phase'] .ant-select-selection-placeholder {
+  color: var(--tv-faint);
+}
+
+.task-view__form .ant-select[aria-label='Phase']:not(:hover):not(.ant-select-focused) .ant-select-arrow {
+  opacity: 0;
+}
+
+/* "+" buttons (assignees, labels): the same small dashed square. */
+.task-view__form .ant-btn.ant-btn-dashed,
+.task-view #labels > .ant-btn {
+  width: 24px !important;
+  min-width: 24px;
+  height: 24px !important;
+  padding: 0 !important;
+  border: 1px dashed color-mix(in srgb, var(--tv-muted) 55%, transparent) !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--tv-muted) !important;
+}
+
+.task-view__form .ant-btn.ant-btn-dashed:hover,
+.task-view #labels > .ant-btn:hover {
+  border-color: var(--tv-accent) !important;
+  color: var(--tv-accent) !important;
+}
+
+.task-view__form .ant-btn.ant-btn-dashed .anticon,
+.task-view #labels > .ant-btn .anticon {
+  width: auto !important;
+  height: auto !important;
+  font-size: 11px !important;
+}
+
+/* Estimate: "5h 0m", the unit right after the number. */
+.task-view .task-view__number {
+  width: auto !important;
+  padding-inline: 4px !important;
+  border-radius: 7px;
+}
+
+/* The box is as wide as the number in it: "12h", no empty space in front. */
+.task-view .task-view__number .ant-input-number {
+  flex: none;
+  width: auto !important;
+}
+
+.task-view .task-view__number .ant-input-number-input {
+  width: auto;
+  min-width: 1ch;
+  padding: 0 !important;
+  field-sizing: content;
+  text-align: left;
+}
+
+.task-view .task-view__number .ant-input-number-suffix {
+  margin-inline-start: 2px;
+  color: var(--tv-muted);
+}
+
+.task-view .task-view__number .ant-input-number-handler-wrap {
+  display: none;
+}
+
+.task-view__estimate #timeEstimation {
+  gap: 4px !important;
+}
+
+/* Approval: a soft chip, coloured only once there is a decision. */
+.task-view__form [data-testid='task-approval-trigger'] .ant-tag {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.task-view__form [data-testid='task-approval-trigger'] .ant-tag[data-approval-state='none'] {
+  background: var(--tv-chip);
+  color: var(--tv-muted);
+}
+
+/* Approval has no input to point a label at, so find its row by the control inside. */
+.task-view__form .ant-form-item:has([data-testid='task-approval-trigger']) .ant-form-item-label > label::before {
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.85%208.62a4%204%200%200%201%204.78-4.77%204%204%200%200%201%206.74%200%204%204%200%200%201%204.78%204.78%204%204%200%200%201%200%206.74%204%204%200%200%201-4.77%204.78%204%204%200%200%201-6.75%200%204%204%200%200%201-4.78-4.77%204%204%200%200%201%200-6.76Z%22/%3E%3Cpath%20d%3D%22m9%2012%202%202%204-4%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.85%208.62a4%204%200%200%201%204.78-4.77%204%204%200%200%201%206.74%200%204%204%200%200%201%204.78%204.78%204%204%200%200%201%200%206.74%204%204%200%200%201-4.77%204.78%204%204%200%200%201-6.75%200%204%204%200%200%201-4.78-4.77%204%204%200%200%201%200-6.76Z%22/%3E%3Cpath%20d%3D%22m9%2012%202%202%204-4%22/%3E%3C/svg%3E");
+}
+
+/* ---- Dependencies: soft red rows (resolved ones turn neutral), Add as the last row ---- */
+
+.dependency-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dependency-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #f5222d 7%, transparent);
+}
+
+.dependency-row.is-resolved {
+  background: var(--tv-chip);
+}
+
+.dependency-row__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, #f5222d 14%, transparent);
+  color: #cf1322;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-theme='dark'] .dependency-row__badge {
+  color: #ff7875;
+}
+
+.dependency-row.is-resolved .dependency-row__badge {
+  background: var(--tv-hover);
+  color: var(--tv-muted);
+}
+
+.dependency-row__ring {
+  display: flex;
+  flex: none;
+  color: var(--tv-faint);
+}
+
+.dependency-row__ring.is-doing {
+  color: var(--tv-accent);
+}
+
+.dependency-row__ring.is-done {
+  color: #36b37e;
+}
+
+.dependency-row__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tv-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dependency-row.is-resolved .dependency-row__name {
+  color: var(--tv-muted);
+  text-decoration: line-through;
+}
+
+.dependency-row__key {
+  flex: none;
+  color: var(--tv-faint);
+  font-size: 12px;
+}
+
+.dependency-row__meta {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--tv-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.dependency-row__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--tv-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dependency-row__meta + .dependency-row__remove,
+.dependency-row__meta + .ant-popover-open,
+.dependency-row__meta ~ .dependency-row__remove {
+  margin-inline-start: 0;
+}
+
+.dependency-row:hover .dependency-row__remove,
+.dependency-row__remove:focus-visible,
+.dependency-row__remove.is-visible {
+  opacity: 1;
+}
+
+.dependency-row__remove:hover {
+  background: var(--tv-hover);
+  color: var(--tv-text);
+}
+
+.dependency-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px dashed var(--tv-line);
+  border-radius: 10px;
+  background: none;
+  color: var(--tv-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.dependency-add:hover:not(:disabled) {
+  border-color: var(--tv-accent);
+  color: var(--tv-accent);
+}
+
+button.dependency-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dependency-add.is-searching {
+  padding-inline: 8px;
+  border-style: solid;
+  border-color: var(--tv-accent);
+  cursor: default;
+}
+
+.dependency-add__search {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 576px) {
+  .dependency-row__key,
+  .dependency-row__meta {
+    display: none;
+  }
+}
+
+/* The two "Add" rows (subtasks, dependencies) look the same: one solid box, same height and padding. */
+.task-view .subtask-box.is-empty .subtask-add-row {
+  padding-inline-start: 14px;
+}
+
+.task-view .dependency-add {
+  min-height: 44px;
+  padding: 4px 14px;
+  border-style: solid;
+  border-radius: 12px;
+}
+
+/* ---- Time log tab ---- */
+
+.time-log-view {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.time-log-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--tv-line);
+  border-radius: 14px;
+}
+
+.time-log-summary__big {
+  color: var(--tv-text);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.time-log-summary__big small {
+  margin-inline-start: 6px;
+  color: var(--tv-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.time-log-summary__bar {
+  display: block;
+  width: 170px;
+  margin-top: 8px;
+}
+
+.time-log-summary__stats {
+  display: flex;
+  gap: 16px;
+  color: var(--tv-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.time-log-summary__stats b {
+  display: block;
+  color: var(--tv-text);
+  font-size: 15px;
+}
+
+.time-log-summary__actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.time-log-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tv-chip);
+  color: var(--tv-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.time-log-btn:hover {
+  filter: brightness(0.96);
+}
+
+.time-log-btn.is-icon {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+  color: var(--tv-muted);
+}
+
+.time-log-btn.is-primary {
+  background: var(--tv-accent);
+  color: #fff;
+}
+
+.time-log-btn.is-running {
+  background: #f5222d;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-log-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.time-log-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 3px;
+  border-radius: 999px;
+  background: var(--tv-chip);
+  color: var(--tv-muted);
+  font-size: 13px;
+}
+
+.time-log-person .ant-avatar {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 11px !important;
+  line-height: 24px !important;
+}
+
+.time-log-person b {
+  color: var(--tv-text);
+  font-weight: 600;
+}
+
+.time-log-day {
+  margin-top: 16px;
+}
+
+.time-log-day header {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 4px 8px;
+  color: var(--tv-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.time-log-day__list {
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: 12px;
+}
+
+.time-log-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px 10px 14px;
+}
+
+.time-log-row + .time-log-row {
+  border-top: 1px solid var(--tv-line);
+}
+
+.time-log-row:hover {
+  background: var(--tv-hover);
+}
+
+.time-log-row .ant-avatar {
+  flex: none;
+}
+
+.time-log-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.time-log-row__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tv-text);
+  font-weight: 600;
+}
+
+.time-log-row__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--tv-chip);
+  color: var(--tv-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.time-log-row__note {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--tv-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time-log-row__time {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  color: var(--tv-faint);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.time-log-row__dur {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--tv-tint);
+  color: var(--tv-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.time-log-row__more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tv-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.time-log-row:hover .time-log-row__more,
+.time-log-row__more:focus-visible,
+.time-log-row__more.ant-dropdown-open {
+  opacity: 1;
+}
+
+.time-log-row__more:hover,
+.time-log-row__more.ant-dropdown-open {
+  background: var(--tv-chip);
+}
+
+.time-log-empty {
+  margin: 18px 4px 0;
+  color: var(--tv-muted);
+  font-size: 13px;
+}
+
+.time-log-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: none) {
+  .time-log-row__more {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 576px) {
+  .time-log-summary__actions {
+    width: 100%;
+    margin: 0;
+  }
+
+  .time-log-summary__actions .time-log-btn:not(.is-icon) {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .time-log-row__range {
+    display: none;
+  }
+}
+
+/* ---- Activity tab ---- */
+
+.activity-view {
+  padding-top: 4px;
+}
+
+.activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.activity-filter {
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tv-chip);
+  color: var(--tv-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.activity-filter:hover {
+  color: var(--tv-text);
+}
+
+.activity-filter.is-on {
+  background: var(--tv-text);
+  color: var(--tv-bg, #fff);
+}
+
+[data-theme='dark'] .activity-filter.is-on {
+  color: #141414;
+}
+
+.activity-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-day {
+  margin: 6px 0 12px;
+  color: var(--tv-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.activity-event {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+/* The thread runs from each icon down to the next. */
+.activity-event::before {
+  position: absolute;
+  top: 32px;
+  bottom: 2px;
+  left: 13px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--tv-line);
+  content: '';
+}
+
+.activity-event.is-last::before,
+.activity-event:has(+ .activity-day)::before {
+  display: none;
+}
+
+.activity-event__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+.activity-event__icon.is-blue {
+  background: #e9f2ff;
+  color: #1677ff;
+}
+
+[data-theme='dark'] .activity-event__icon.is-blue {
+  background: color-mix(in srgb, #1677ff 22%, transparent);
+  color: color-mix(in srgb, #1677ff 55%, white);
+}
+
+.activity-event__icon.is-orange {
+  background: #fff4e5;
+  color: #d46b08;
+}
+
+[data-theme='dark'] .activity-event__icon.is-orange {
+  background: color-mix(in srgb, #d46b08 22%, transparent);
+  color: color-mix(in srgb, #d46b08 55%, white);
+}
+
+.activity-event__icon.is-cyan {
+  background: #e6fffb;
+  color: #08979c;
+}
+
+[data-theme='dark'] .activity-event__icon.is-cyan {
+  background: color-mix(in srgb, #08979c 22%, transparent);
+  color: color-mix(in srgb, #08979c 55%, white);
+}
+
+.activity-event__icon.is-purple {
+  background: #f9f0ff;
+  color: #722ed1;
+}
+
+[data-theme='dark'] .activity-event__icon.is-purple {
+  background: color-mix(in srgb, #722ed1 22%, transparent);
+  color: color-mix(in srgb, #722ed1 55%, white);
+}
+
+.activity-event__icon.is-green {
+  background: #f6ffed;
+  color: #389e0d;
+}
+
+[data-theme='dark'] .activity-event__icon.is-green {
+  background: color-mix(in srgb, #389e0d 22%, transparent);
+  color: color-mix(in srgb, #389e0d 55%, white);
+}
+
+.activity-event__icon.is-magenta {
+  background: #fff0f6;
+  color: #c41d7f;
+}
+
+[data-theme='dark'] .activity-event__icon.is-magenta {
+  background: color-mix(in srgb, #c41d7f 22%, transparent);
+  color: color-mix(in srgb, #c41d7f 55%, white);
+}
+
+.activity-event__icon.is-geekblue {
+  background: #f0f5ff;
+  color: #2f54eb;
+}
+
+[data-theme='dark'] .activity-event__icon.is-geekblue {
+  background: color-mix(in srgb, #2f54eb 22%, transparent);
+  color: color-mix(in srgb, #2f54eb 55%, white);
+}
+
+.activity-event__icon.is-gray {
+  background: #f2f4f8;
+  color: #5b6472;
+}
+
+[data-theme='dark'] .activity-event__icon.is-gray {
+  background: color-mix(in srgb, #5b6472 22%, transparent);
+  color: color-mix(in srgb, #5b6472 55%, white);
+}
+
+.activity-event__body {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+  line-height: 1.55;
+}
+
+.activity-event__time {
+  float: right;
+  margin-inline-start: 12px;
+  color: var(--tv-faint);
+  font-size: 12.5px;
+}
+
+.activity-event__line {
+  color: var(--tv-muted);
+}
+
+.activity-event__line b,
+.activity-event__line .ant-typography-strong,
+.activity-event__line strong {
+  color: var(--tv-text);
+  font-weight: 600;
+}
+
+.activity-event__line .ant-typography {
+  color: inherit;
+}
+
+.activity-event__change {
+  margin-top: 6px;
+}
+
+.activity-event__change:empty {
+  display: none;
+}
+
+/* Before → after as soft pills rather than outlined tags. */
+.activity-event__change .ant-tag {
+  margin: 0;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.activity-event__change .ant-tag.ant-tag-default {
+  background: var(--tv-chip);
+  color: var(--tv-muted);
+}
+
+.activity-event__change .anticon-arrow-right {
+  color: var(--tv-faint);
+  font-size: 11px;
+}
+
+.activity-event__change .ant-avatar {
+  width: 22px !important;
+  height: 22px !important;
+  font-size: 11px !important;
+  line-height: 22px !important;
+}
+
+.activity-empty {
+  margin: 8px 4px 0;
+  color: var(--tv-muted);
+  font-size: 13px;
+}
+
+/* Same space under the heading as the other sections (the old grid adds 16px on top). */
+.task-view .attachments-container.is-compact .attachments-grid {
+  margin-top: 0;
+}
+
+/* ---- Files as a list: thumbnail, name with size/date/uploader, actions on hover ---- */
+
+.task-view .attachments-container.is-compact .attachments-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: 12px;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-picture-card-container {
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-picture-card-container + .ant-upload-list-picture-card-container {
+  border-top: 1px solid var(--tv-line);
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  height: auto !important;
+  min-height: 56px;
+  padding: 8px 10px 8px 10px !important;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item:hover {
+  background: var(--tv-hover);
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item::before {
+  display: none !important;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item-info {
+  position: relative;
+  flex: none;
+  width: 40px !important;
+  height: 40px !important;
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: 8px;
+  background: var(--tv-chip);
+}
+
+.task-view .attachments-container.is-compact .ant-upload-span {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+/* Pictures show as a thumbnail; other files show their type icon. */
+.task-view .attachments-container.is-compact .file-icon {
+  display: none;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item-info:has(.anticon-file-unknown) .file-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 24px;
+  transform: translate(-50%, -50%);
+}
+
+.task-view .attachments-container.is-compact .anticon-file-unknown {
+  display: none !important;
+}
+
+.task-view .attachments-container.is-compact .attachment-tile__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.task-view .attachments-container.is-compact .attachment-tile__name {
+  position: static;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+  color: var(--tv-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.task-view .attachments-container.is-compact .attachment-tile__meta {
+  overflow: hidden;
+  color: var(--tv-faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Preview / download / delete on the right, shown on hover. */
+.task-view .attachments-container.is-compact .ant-upload-list-item-actions {
+  position: static !important;
+  display: flex !important;
+  flex: none;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 2px;
+  width: auto !important;
+  height: auto !important;
+  padding: 0;
+  background: none;
+  opacity: 0;
+  transform: none !important;
+  transition: opacity 0.15s;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item:hover .ant-upload-list-item-actions,
+.task-view .attachments-container.is-compact .ant-upload-list-item:focus-within .ant-upload-list-item-actions {
+  opacity: 1;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item-actions .ant-btn {
+  width: 28px;
+  height: 28px;
+  margin: 0 !important;
+  border-radius: 7px;
+  color: var(--tv-muted) !important;
+}
+
+.task-view .attachments-container.is-compact .ant-upload-list-item-actions .ant-btn:hover {
+  background: var(--tv-chip) !important;
+  color: var(--tv-text) !important;
+}
+
+@media (hover: none) {
+  .task-view .attachments-container.is-compact .ant-upload-list-item-actions {
+    opacity: 1;
+  }
+}
+
+/* "Download all" and "+ Add" sit to the right of the Attachments heading. */
+.task-view .attachments-header-actions {
+  position: absolute;
+  top: -34px;
+  right: 0;
+  display: flex;
+  gap: 14px;
+}
+
+.attachments-header-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attachments-header-link:hover:not(:disabled) {
+  color: var(--tv-accent);
+}
+
+@media (hover: none) {
+  .task-view .attachments-container.is-compact .ant-upload-list-item-actions {
+    opacity: 1;
+  }
+}
+
+/* Browsers without field-sizing (Firefox): room for three digits. */
+@supports not (field-sizing: content) {
+  .task-view .task-view__number .ant-input-number-input {
+    width: 3ch;
+  }
+}
+
+/* Start the estimate where the other values start (Phase, Approval). */
+.task-view__estimate #timeEstimation {
+  margin-inline-start: 5px;
+}
+
+/* Estimate row flows: the boxes, then "· 12h logged" right after them (no fixed position). */
+.task-view .task-view__estimate {
+  display: flex;
+  align-items: flex-start;
+}
+
+.task-view .task-view__estimate > .ant-form-item {
+  flex: none;
+}
+
+.task-view .task-view__estimate .task-view__estimate-progress {
+  position: static;
+  margin-inline-start: 14px;
+}
+
+/* ---- Estimate as text: "8h · 3h 20m logged ▬▬", click the value to change it ---- */
+
+.task-view__estimate-line {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+}
+
+.task-view__estimate-value {
+  margin-inline-start: -5px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--tv-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-view__estimate-value:hover:not(:disabled) {
+  background: var(--tv-hover);
+}
+
+.task-view__estimate-value.is-empty {
+  color: var(--tv-faint);
+  font-weight: 400;
+}
+
+.task-view__estimate-value:disabled {
+  cursor: default;
+}
+
+.task-view__estimate-line .task-view__estimate-progress {
+  position: static;
+  height: auto;
+  margin-inline-start: 6px;
+}
+
+.task-view__estimate-popover .ant-popover-inner {
+  padding: 10px;
+  border-radius: 12px;
+}
+
+.task-view__estimate-popover .task-view__number {
+  width: 92px;
+}
+
+/* Hover like "Add subtask": a soft background and blue text, the border stays. */
+.task-view button.dependency-add:hover:not(:disabled) {
+  border-color: var(--tv-line);
+  background: var(--tv-hover);
+  color: var(--tv-accent);
+}
+
+/* Both Add rows: blue border on hover (for subtasks, the box around the row). */
+.task-view button.dependency-add:hover:not(:disabled) {
+  border-color: var(--tv-accent);
+}
+
+.task-view .subtask-box:has(> .subtask-add-row:hover:not(:disabled)) {
+  border-color: var(--tv-accent);
+}
+
+/* Border, background and text ease in together on hover. */
+.task-view .dependency-add,
+.task-view .subtask-add-row,
+.task-view .subtask-box {
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Beats the "hidden elsewhere" rule in description-editor.css. */
+.task-view .description-editor-shell .description-edit-hint {
+  display: inline-flex;
+}
+
+/* ---- Software issues: icons for their own rows, and the same compact picks as Phase ---- */
+
+.task-view__form--software .ant-form-item:has(.ant-select[aria-label='Epic']) .ant-form-item-label > label::before {
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M13%202%203%2014h9l-1%208%2010-12h-9l1-8z%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M13%202%203%2014h9l-1%208%2010-12h-9l1-8z%22/%3E%3C/svg%3E");
+}
+
+.task-view__form--software .ant-form-item:has(.ant-select[aria-label='Release']) .ant-form-item-label > label::before {
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4.5%2016.5c-1.5%201.26-2%205-2%205s3.74-.5%205-2c.71-.84.7-2.13-.09-2.91a2.18%202.18%200%200%200-2.91-.09z%22/%3E%3Cpath%20d%3D%22m12%2015-3-3a22%2022%200%200%201%202-3.95A12.88%2012.88%200%200%201%2022%202c0%202.72-.78%207.5-6%2011a22.35%2022.35%200%200%201-4%202z%22/%3E%3Cpath%20d%3D%22M9%2012H4s.55-3.03%202-4c1.62-1.08%205%200%205%200%22/%3E%3Cpath%20d%3D%22M12%2015v5s3.03-.55%204-2c1.08-1.62%200-5%200-5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4.5%2016.5c-1.5%201.26-2%205-2%205s3.74-.5%205-2c.71-.84.7-2.13-.09-2.91a2.18%202.18%200%200%200-2.91-.09z%22/%3E%3Cpath%20d%3D%22m12%2015-3-3a22%2022%200%200%201%202-3.95A12.88%2012.88%200%200%201%2022%202c0%202.72-.78%207.5-6%2011a22.35%2022.35%200%200%201-4%202z%22/%3E%3Cpath%20d%3D%22M9%2012H4s.55-3.03%202-4c1.62-1.08%205%200%205%200%22/%3E%3Cpath%20d%3D%22M12%2015v5s3.03-.55%204-2c1.08-1.62%200-5%200-5%22/%3E%3C/svg%3E");
+}
+
+.task-view__form--software .ant-form-item:has(.ant-select[aria-label='Story points']) .ant-form-item-label > label::before {
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222%22/%3E%3C/svg%3E");
+}
+
+.task-view__form--software .ant-form-item:has(.ant-checkbox) .ant-form-item-label > label::before {
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Cpath%20d%3D%22m4.9%204.9%2014.2%2014.2%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Cpath%20d%3D%22m4.9%204.9%2014.2%2014.2%22/%3E%3C/svg%3E");
+}
+
+.task-view__form--software label[for='phase']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%200%200-9-9%209.75%209.75%200%200%200-6.74%202.74L3%208%22/%3E%3Cpath%20d%3D%22M3%203v5h5%22/%3E%3Cpath%20d%3D%22M3%2012a9%209%200%200%200%209%209%209.75%209.75%200%200%200%206.74-2.74L21%2016%22/%3E%3Cpath%20d%3D%22M16%2016h5v5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%200%200-9-9%209.75%209.75%200%200%200-6.74%202.74L3%208%22/%3E%3Cpath%20d%3D%22M3%203v5h5%22/%3E%3Cpath%20d%3D%22M3%2012a9%209%200%200%200%209%209%209.75%209.75%200%200%200%206.74-2.74L21%2016%22/%3E%3Cpath%20d%3D%22M16%2016h5v5%22/%3E%3C/svg%3E");
+}
+
+.task-view__form .ant-select[aria-label='Epic'],
+.task-view__form .ant-select[aria-label='Release'],
+.task-view__form .ant-select[aria-label='Story points'] {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 260px !important;
+  height: 28px;
+}
+
+.task-view__form .ant-select[aria-label='Epic'] .ant-select-selector,
+.task-view__form .ant-select[aria-label='Release'] .ant-select-selector,
+.task-view__form .ant-select[aria-label='Story points'] .ant-select-selector {
+  height: 28px !important;
+  padding: 0 26px 0 8px !important;
+  border-radius: 7px !important;
+}
+
+.task-view__form .ant-select[aria-label='Epic'] .ant-select-selection-item,
+.task-view__form .ant-select[aria-label='Release'] .ant-select-selection-item,
+.task-view__form .ant-select[aria-label='Story points'] .ant-select-selection-item,
+.task-view__form .ant-select[aria-label='Epic'] .ant-select-selection-placeholder,
+.task-view__form .ant-select[aria-label='Release'] .ant-select-selection-placeholder,
+.task-view__form .ant-select[aria-label='Story points'] .ant-select-selection-placeholder {
+  line-height: 28px !important;
+}
+
+.task-view__form .ant-select[aria-label='Epic'] .ant-select-selection-placeholder,
+.task-view__form .ant-select[aria-label='Release'] .ant-select-selection-placeholder {
+  color: var(--tv-faint);
+}
+
+.task-view__form .ant-select[aria-label='Epic']:not(:hover):not(.ant-select-focused) .ant-select-arrow,
+.task-view__form .ant-select[aria-label='Release']:not(:hover):not(.ant-select-focused) .ant-select-arrow,
+.task-view__form .ant-select[aria-label='Story points']:not(:hover):not(.ant-select-focused) .ant-select-arrow {
+  opacity: 0;
+}
+
+/* Blocked: the checkbox lines up with the other values. */
+.task-view__form--software .ant-checkbox-wrapper {
+  margin-inline-start: 1px;
+  color: var(--tv-muted);
+}
+
+/* Sprint is the Phase picker under another name: same compact look. */
+.task-view__form .ant-select[aria-label='Sprint'] {
+  min-width: 0 !important;
+  max-width: 260px;
+  height: 28px;
+}
+
+.task-view__form .ant-select[aria-label='Sprint'] .ant-select-selector {
+  height: 28px !important;
+  padding: 0 26px 0 8px !important;
+  border-radius: 7px !important;
+}
+
+.task-view__form .ant-select[aria-label='Sprint'] .ant-select-selection-item,
+.task-view__form .ant-select[aria-label='Sprint'] .ant-select-selection-placeholder {
+  line-height: 28px !important;
+}
+
+.task-view__form .ant-select[aria-label='Sprint']:not(:hover):not(.ant-select-focused) .ant-select-arrow {
+  opacity: 0;
+}
+
+/* Same text size as the other values. */
+.task-view__form .ant-select[aria-label='Epic'],
+.task-view__form .ant-select[aria-label='Release'],
+.task-view__form .ant-select[aria-label='Story points'],
+.task-view__form .ant-select[aria-label='Sprint'] {
+  font-size: 14px;
+}
+
+/* "No epic" / "No release" are small grey text inside; match the other empty values. */
+.task-view__form .ant-select-selection-item > .ant-typography-secondary.text-xs {
+  color: var(--tv-faint);
+  font-size: 14px;
+}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Flex, Popconfirm, Typography, Space } from '@/shared/antd-imports';
+import { Button, Divider, Dropdown, Flex, Modal, Popconfirm, Typography, Space } from '@/shared/antd-imports';
+import { MoreHorizontal, Pencil, Timer, Trash2 } from 'lucide-react';
 import { ITaskLogViewModel } from '@/types/tasks/task-log-view.types';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { formatLogTimeline } from '@/utils/format-date-time-with-user-timezone';
@@ -17,9 +18,33 @@ type TimeLogItemProps = {
   log: ITaskLogViewModel;
   onDelete?: () => void;
   isGuest?: boolean;
+  /** Task view: one row (person, note, times, duration pill) with Edit/Delete in a ⋯ menu. */
+  variant?: 'row';
 };
 
-const TimeLogItem = ({ log, onDelete, isGuest = false }: TimeLogItemProps) => {
+/** "5:30 PM", in the user's time zone when it is known. */
+const clockTime = (value: string | undefined, timeZone?: string) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  }
+};
+
+/** "5h", "1h 30m", "45m". */
+const shortDuration = (seconds: number) => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return `${Math.max(0, Math.round(seconds))}s`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest}m`;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+};
+
+const TimeLogItem = ({ log, onDelete, isGuest = false, variant }: TimeLogItemProps) => {
   const { t } = useTranslation('task-drawer/task-drawer');
   const {
     user_name,
@@ -83,6 +108,82 @@ const TimeLogItem = ({ log, onDelete, isGuest = false }: TimeLogItemProps) => {
       })
     );
   };
+
+  const [modal, modalContextHolder] = Modal.useModal();
+
+  if (variant === 'row') {
+    const timeZone = currentSession?.timezone_name || undefined;
+    const start = clockTime(log.start_time || created_at, timeZone);
+    const end = clockTime(log.end_time, timeZone);
+    return (
+      <div className="time-log-row">
+        {modalContextHolder}
+        <SingleAvatar avatarUrl={avatar_url} name={user_name} />
+        <div className="time-log-row__main">
+          <div className="time-log-row__who">
+            {user_name}
+            {logged_by_timer && (
+              <span className="time-log-row__tag">
+                <Timer size={11} aria-hidden />
+                {t('taskTimeLogTab.timer', { defaultValue: 'Timer' })}
+              </span>
+            )}
+          </div>
+          {description && <div className="time-log-row__note">{description}</div>}
+        </div>
+        <div className="time-log-row__time">
+          {start && (
+            <span className="time-log-row__range">
+              {start}
+              {end && ` – ${end}`}
+            </span>
+          )}
+          <span className="time-log-row__dur">{shortDuration(Number(log.time_spent || 0))}</span>
+        </div>
+        {canManageLog && (
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [
+                {
+                  key: 'edit',
+                  icon: <Pencil size={14} aria-hidden />,
+                  label: t('taskTimeLogTab.edit', { defaultValue: 'Edit' }),
+                  onClick: handleEdit,
+                },
+                { type: 'divider' as const },
+                {
+                  key: 'delete',
+                  danger: true,
+                  icon: <Trash2 size={14} aria-hidden />,
+                  label: t('taskTimeLogTab.delete', { defaultValue: 'Delete' }),
+                  onClick: () =>
+                    modal.confirm({
+                      title: t('taskTimeLogTab.confirmDelete', {
+                        defaultValue: 'Are you sure you want to delete this time log?',
+                      }),
+                      okText: t('taskTimeLogTab.delete', { defaultValue: 'Delete' }),
+                      okButtonProps: { danger: true },
+                      cancelText: t('taskTimeLogTab.confirmDeleteNo', { defaultValue: 'No' }),
+                      onOk: handleDeleteTimeLog,
+                    }),
+                },
+              ],
+            }}
+          >
+            <button
+              type="button"
+              className="time-log-row__more"
+              aria-label={t('taskTimeLogTab.moreActions', { defaultValue: 'More actions' })}
+            >
+              <MoreHorizontal size={16} aria-hidden />
+            </button>
+          </Dropdown>
+        )}
+      </div>
+    );
+  }
 
   const renderActionButtons = () => {
     if (!canManageLog) return null;

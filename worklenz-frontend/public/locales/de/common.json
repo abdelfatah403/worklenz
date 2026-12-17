@@ -195,5 +195,13 @@
   "voicePlayerPlay": "Abspielen",
   "voicePlayerPause": "Pausieren",
   "voicePlayerSeek": "Position",
-  "voicePlayerSpeed": "Wiedergabegeschwindigkeit"
+  "voicePlayerSpeed": "Wiedergabegeschwindigkeit",
+  "filePreview": {
+    "download": "Herunterladen",
+    "openInNewTab": "In neuem Tab öffnen",
+    "close": "Schließen",
+    "zoom": "Klicken für volle Größe",
+    "fit": "Klicken zum Einpassen",
+    "notAvailable": "Für diesen Dateityp ist keine Vorschau verfügbar."
+  }
 }

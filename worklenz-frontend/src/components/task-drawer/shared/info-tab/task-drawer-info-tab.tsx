@@ -1,5 +1,4 @@
 import {
-  Collapse,
   CollapseProps,
   Flex,
   message,
@@ -523,7 +522,26 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
     },
     {
       key: 'subTasks',
-      label: <Typography.Text strong>{t('taskInfoTab.subTasks.title', { defaultValue: 'Sub Tasks' })}</Typography.Text>,
+      label: (
+        <>
+          <Typography.Text strong>{t('taskInfoTab.subTasks.title', { defaultValue: 'Sub Tasks' })}</Typography.Text>
+          {subTasks.length > 0 && (() => {
+            const done = subTasks.filter(subtask => subtask.status_category?.is_done).length;
+            return (
+              <span className="task-view__section-count">
+                {t('taskInfoTab.subTasks.doneOfTotal', {
+                  defaultValue: '{{done}} of {{total}}',
+                  done,
+                  total: subTasks.length,
+                })}
+                <span className="task-view__bar" aria-hidden>
+                  <i style={{ width: `${(done / subTasks.length) * 100}%` }} />
+                </span>
+              </span>
+            );
+          })()}
+        </>
+      ),
       children: (
         <SubTaskTable
           subTasks={subTasks}
@@ -542,6 +560,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
       label: <Typography.Text strong>{t('taskInfoTab.dependencies.title', { defaultValue: 'Dependencies' })}</Typography.Text>,
       children: (
         <DependenciesTable
+          compact={!isSoftwareProject}
           task={(taskFormViewModel?.task as ITaskViewModel) || ({} as ITaskViewModel)}
           t={t}
           taskDependencies={taskDependencies}
@@ -596,6 +615,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
             loadingTask={loadingTask}
             uploading={processingUpload}
             handleFilesSelected={handleFilesSelected}
+            compact={!isSoftwareProject}
             maxFileSizeMb={attachmentSizeLimitMb}
             showUpgradeLink={!hasBusinessAccess}
             uploadProgressItems={uploadProgressItems}
@@ -652,7 +672,6 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
             SOFTWARE_SECTION_ORDER.indexOf(String(first.key)) -
             SOFTWARE_SECTION_ORDER.indexOf(String(second.key))
         )
-        .map(item => ({ ...item, label: <SoftwareSectionLabel>{item.label}</SoftwareSectionLabel> }))
     : levelInfoItems;
 
   useEffect(() => {
@@ -722,12 +741,15 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
             </div>
           </div>
         )}
-        <Collapse
-          items={infoItems}
-          bordered={false}
-          activeKey={collapseActiveKeys}
-          onChange={keys => setCollapseActiveKeys(keys as string[])}
-        />
+        {/* The task view shows the fields above, and each section open, one after another. */}
+        {infoItems
+          .filter(item => item.key !== 'details' && item.key !== 'customFields')
+          .map(item => (
+            <section key={item.key} className={`task-view__section task-view__section--${item.key}`}>
+              <h3>{item.label}</h3>
+              {item.children}
+            </section>
+          ))}
       </div>
     </Skeleton>
   );
@@ -735,10 +757,5 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
 
 /** Sections shown in the software issue drawer, in display order. */
 const SOFTWARE_SECTION_ORDER = ['description', 'details', 'development', 'comments'];
-
-/** Small uppercase section heading used by the software issue drawer. */
-const SoftwareSectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <span className="uppercase tracking-wide text-xs opacity-70">{children}</span>
-);
 
 export default TaskDrawerInfoTab;

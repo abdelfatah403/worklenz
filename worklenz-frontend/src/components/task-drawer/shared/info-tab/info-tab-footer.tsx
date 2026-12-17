@@ -21,6 +21,10 @@ import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/com
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import './info-tab-footer.css';
+import { Loader2, Mic, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react';
+import { METER_BARS, useVoiceRecorder } from './comments/voice/useVoiceRecorder';
+import { formatClock } from './comments/voice/voice-note';
+import './comments/voice/voice-note.css';
 
 /**
  * Converts a browser File object to a base64 Data URL string.
@@ -43,6 +47,10 @@ const getBase64 = (file: File): Promise<string> => {
  * @param bytes - Size in bytes
  * @returns Formatted size string
  */
+/** Escapes text for use inside an HTML attribute or text node. */
+const escapeAttr = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -60,7 +68,11 @@ const MAX_COMMENT_LENGTH = 5000;
  *
  * @returns The rendered footer element
  */
-const InfoTabFooter = () => {
+/**
+ * Comment box under the task. compact: one rounded box with attach and send inside (the task view);
+ * otherwise the older box with Cancel/Comment buttons and the created/updated line.
+ */
+const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
   const { t, i18n } = useTranslation('task-drawer/task-drawer');
   const MAXIMUM_FILE_COUNT = 5;
 
@@ -85,6 +97,10 @@ const InfoTabFooter = () => {
   >([]);
   const [commentValue, setCommentValue] = useState<string>('');
   const [uploading, setUploading] = useState<boolean>(false);
+  // The comment being answered, picked with "Reply" in the list above.
+  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  // Bumped by "Reply" to put the cursor in the box.
+  const [focusRequest, setFocusRequest] = useState(0);
   // Synchronous guard: state updates are async, so rapid Enter presses could otherwise submit twice.
   const isSubmittingComment = useRef(false);
 
@@ -144,6 +160,7 @@ const InfoTabFooter = () => {
     setAttachmentComment(false);
     setCommentValue('');
     setSelectedMembers([]);
+    setReplyTo(null);
   };
 
   const isCommentValid = useCallback(() => {
@@ -207,11 +224,13 @@ const InfoTabFooter = () => {
     );
   }, []);
 
-  const handleSubmit = useCallback(async () => {
+  // extraFiles: files sent along without going through the box first (a just-finished voice note).
+  const handleSubmit = useCallback(async (extraFiles?: unknown) => {
+    const files = [...selectedFiles, ...(Array.isArray(extraFiles) ? (extraFiles as ITaskAttachment[]) : [])];
     if (isSubmittingComment.current) return;
     if (!selectedTaskId || !projectId) return;
 
-    if (!isCommentValid()) {
+    if (!isCommentValid() && !files.length) {
       message.error(
         t('taskInfoTab.comments.addCommentError', {
           defaultValue: 'Please add a comment or attachment',
@@ -232,7 +251,7 @@ const InfoTabFooter = () => {
 
     isSubmittingComment.current = true;
     try {
-      const hasOversizedAttachment = selectedFiles.some(
+      const hasOversizedAttachment = files.some(
         file => Number(file.size || 0) > COMMENT_ATTACHMENT_SIZE_LIMIT_BYTES
       );
 
@@ -258,7 +277,8 @@ const InfoTabFooter = () => {
         mentions: Array.from(new Set(selectedMembers.map(member => JSON.stringify(member)))).map(
           str => JSON.parse(str)
         ),
-        attachments: selectedFiles,
+        attachments: files,
+        reply_to_id: replyTo?.id,
       };
 
       const res = await taskCommentsApiService.create(body);
@@ -270,6 +290,7 @@ const InfoTabFooter = () => {
         setIsCommentBoxExpand(false);
         setCommentValue('');
         setSelectedMembers([]);
+        setReplyTo(null);
 
         document.dispatchEvent(
           new CustomEvent('task-comment-create', {
@@ -303,10 +324,44 @@ const InfoTabFooter = () => {
     projectId,
     form,
     isCommentValid,
+    replyTo,
     dispatch,
     t,
     hasBusinessAccess,
   ]);
+
+  // Voice notes: recorded here, sent at once as an attachment (with any text and reply target).
+  const voice = useVoiceRecorder(async recording => {
+    if (!selectedTaskId || !projectId) return;
+    try {
+      const file = new File([recording.blob], recording.fileName, { type: recording.blob.type });
+      const attachment: ITaskAttachment = {
+        file: await getBase64(file),
+        file_name: recording.fileName,
+        project_id: projectId,
+        task_id: selectedTaskId,
+        size: file.size,
+      };
+      await handleSubmit([attachment]);
+    } catch (error) {
+      logger.error('Failed to send voice note:', error);
+      message.error(t('taskInfoTab.comments.voiceNoteFailed', { defaultValue: 'Could not send the voice note.' }));
+    }
+  });
+
+  useEffect(() => {
+    if (!voice.error) return;
+    const text = {
+      unsupported: t('taskInfoTab.comments.voiceUnsupported', {
+        defaultValue: 'This browser cannot record voice notes.',
+      }),
+      denied: t('taskInfoTab.comments.voiceDenied', {
+        defaultValue: 'Allow microphone access in your browser to record a voice note.',
+      }),
+      failed: t('taskInfoTab.comments.voiceFailed', { defaultValue: 'Could not start recording.' }),
+    }[voice.error];
+    message.error(text);
+  }, [voice.error, t]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!event.target.files || !event.target.files.length || !selectedTaskId || !projectId) return;
@@ -374,6 +429,200 @@ const InfoTabFooter = () => {
     void getMembers();
   }, [getMembers]);
 
+  // "Reply" on a comment opens the box ready to answer it; another task clears it.
+  useEffect(() => {
+    setReplyTo(null);
+    const onReply = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ taskId?: string; commentId?: string; memberName?: string; teamMemberId?: string }>
+      ).detail;
+      if (!detail?.commentId || detail.taskId !== selectedTaskId) return;
+      const name = detail.memberName || '';
+      setReplyTo({ id: detail.commentId, name });
+      setIsCommentBoxExpand(true);
+      setFocusRequest(count => count + 1);
+
+      // Start the reply by mentioning the person answered (not yourself), unless they are already mentioned.
+      const memberId = detail.teamMemberId;
+      if (!memberId || !name || memberId === currentSession?.team_member_id) return;
+      const mention = `<span data-type="mention" data-id="${escapeAttr(memberId)}" data-label="${escapeAttr(name)}">@${escapeAttr(name)}</span>&nbsp;`;
+      setCommentValue(prev => {
+        if (prev.includes(`data-id="${memberId}"`)) return prev;
+        if (!prev) return `<p>${mention}</p>`;
+        return prev.startsWith('<p>') ? `<p>${mention}${prev.slice(3)}` : `<p>${mention}</p>${prev}`;
+      });
+      setSelectedMembers(prev =>
+        prev.some(member => member.team_member_id === memberId)
+          ? prev
+          : [...prev, { team_member_id: memberId, name }]
+      );
+      setCharacterLength(prev => Math.max(prev, name.length + 1));
+    };
+    document.addEventListener('task-comment-reply', onReply);
+    return () => document.removeEventListener('task-comment-reply', onReply);
+  }, [selectedTaskId, currentSession?.team_member_id]);
+
+  const replyStrip = replyTo && (
+    <div className="comment-reply-target">
+      <span>
+        {t('taskInfoTab.comments.replyingTo', { defaultValue: 'Replying to' })} <b>{replyTo.name}</b>
+      </span>
+      <button
+        type="button"
+        aria-label={t('taskInfoTab.comments.cancelReply', { defaultValue: 'Cancel reply' })}
+        onClick={() => setReplyTo(null)}
+      >
+        ×
+      </button>
+    </div>
+  );
+
+  if (compact) {
+    const canAttach = !uploading && selectedFiles.length < MAXIMUM_FILE_COUNT;
+    const attachLabel = canAttach
+      ? t('taskInfoTab.comments.attachFiles', { defaultValue: 'Attach Files' })
+      : t('taskInfoTab.comments.maxFilesError', {
+          count: MAXIMUM_FILE_COUNT,
+          defaultValue: 'You can only upload a maximum of {{count}} files',
+        });
+    const sendLabel = t('taskInfoTab.comments.commentButton', { defaultValue: 'Comment' });
+    return (
+      <div className="comment-composer">
+        {replyStrip}
+        <div
+          className={`comment-composer__box${isCommentBoxExpand ? ' is-open' : ''}${voice.isRecording ? ' is-recording' : ''}`}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && !characterLength && !selectedFiles.length) handleCancel();
+          }}
+        >
+          {selectedFiles.length > 0 && (
+            <div className="comment-composer__files">
+              {selectedFiles.map((file, index) => (
+                <span key={index} className="comment-composer__file">
+                  <Paperclip size={12} aria-hidden />
+                  <span>{file.file_name}</span>
+                  <em>{formatFileSize(file.size)}</em>
+                  <button
+                    type="button"
+                    aria-label={t('taskInfoTab.comments.removeFile', { defaultValue: 'Remove file' })}
+                    onClick={() => removeFile(index)}
+                  >
+                    <X size={12} aria-hidden />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {voice.isRecording && (
+            <div className="voice-recorder" role="status" aria-live="polite">
+              <span className="voice-recorder__dot" aria-hidden />
+              <span className="voice-recorder__time">{formatClock(voice.seconds)}</span>
+              <span className="voice-recorder__meter" aria-hidden>
+                {/* Always METER_BARS bars across the line: quiet ones on the left until there is sound to show. */}
+                {[...Array(Math.max(0, METER_BARS - voice.levels.length)).fill(0), ...voice.levels].map((level, index) => (
+                  <i key={index} style={{ height: `${Math.max(14, Math.round(level * 100))}%` }} />
+                ))}
+              </span>
+              <span className="sr-only">
+                {t('taskInfoTab.comments.recording', { defaultValue: 'Recording…' })}
+              </span>
+            </div>
+          )}
+          <RichCommentEditor
+            placeholder={t('taskInfoTab.comments.writeCommentPlaceholder', {
+              defaultValue: 'Write a comment… type @ to mention',
+            })}
+            mentionOptions={mentionMemberOptions}
+            value={commentValue}
+            controlled
+            onChange={handleCommentChange}
+            onSubmit={handleSubmit}
+            submitOnEnter
+            focusRequest={focusRequest}
+            onFocus={() => setIsCommentBoxExpand(true)}
+            themeMode={themeMode}
+            minHeight={22}
+            maxHeight={200}
+          />
+          <div className="comment-composer__actions">
+            {voice.isRecording ? (
+              <>
+                <Tooltip title={t('taskInfoTab.comments.discardVoiceNote', { defaultValue: 'Discard recording' })}>
+                  <button
+                    type="button"
+                    className="comment-composer__icon"
+                    aria-label={t('taskInfoTab.comments.discardVoiceNote', { defaultValue: 'Discard recording' })}
+                    onClick={voice.cancel}
+                  >
+                    <Trash2 size={16} aria-hidden />
+                  </button>
+                </Tooltip>
+                <Tooltip title={t('taskInfoTab.comments.sendVoiceNote', { defaultValue: 'Send voice note' })}>
+                  <button
+                    type="button"
+                    className="comment-composer__send"
+                    aria-label={t('taskInfoTab.comments.sendVoiceNote', { defaultValue: 'Send voice note' })}
+                    onClick={voice.finish}
+                  >
+                    <SendHorizontal size={16} aria-hidden />
+                  </button>
+                </Tooltip>
+              </>
+            ) : (
+              <>
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+              disabled={!canAttach}
+              multiple
+            />
+            <Tooltip title={attachLabel}>
+              <button
+                type="button"
+                className="comment-composer__icon"
+                aria-label={attachLabel}
+                disabled={!canAttach}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Paperclip size={16} aria-hidden />
+              </button>
+            </Tooltip>
+            <Tooltip title={t('taskInfoTab.comments.recordVoiceNote', { defaultValue: 'Record a voice note' })}>
+              <button
+                type="button"
+                className="comment-composer__icon"
+                aria-label={t('taskInfoTab.comments.recordVoiceNote', { defaultValue: 'Record a voice note' })}
+                disabled={uploading || !selectedTaskId || !projectId}
+                onClick={() => void voice.start()}
+              >
+                <Mic size={16} aria-hidden />
+              </button>
+            </Tooltip>
+            <Tooltip
+              title={t('taskInfoTab.comments.enterToSend', {
+                defaultValue: 'Enter to send · Ctrl+Enter for a new line',
+              })}
+            >
+              <button
+                type="button"
+                className="comment-composer__send"
+                aria-label={sendLabel}
+                disabled={!isCommentValid() || uploading}
+                onClick={handleSubmit}
+              >
+                {uploading ? <Loader2 size={15} className="comment-composer__spin" aria-hidden /> : <SendHorizontal size={16} aria-hidden />}
+              </button>
+            </Tooltip>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Flex
       vertical
@@ -384,6 +633,20 @@ const InfoTabFooter = () => {
         minHeight: 80,
       }}
     >
+      {replyTo && (
+        <div className="comment-reply-target">
+          <span>
+            {t('taskInfoTab.comments.replyingTo', { defaultValue: 'Replying to' })} <b>{replyTo.name}</b>
+          </span>
+          <button
+            type="button"
+            aria-label={t('taskInfoTab.comments.cancelReply', { defaultValue: 'Cancel reply' })}
+            onClick={() => setReplyTo(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       <div
         style={{
           marginBlockEnd: 0,
@@ -509,6 +772,7 @@ const InfoTabFooter = () => {
               })}
               mentionOptions={mentionMemberOptions}
               autoFocus
+              focusRequest={focusRequest}
               value={commentValue}
               controlled
               onChange={handleCommentChange}

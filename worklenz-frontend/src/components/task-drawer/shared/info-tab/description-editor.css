@@ -422,3 +422,8 @@ ol.ql-nested-list {
   color: #ffffff !important;
   border: 1px solid #6b6b6b !important;
 }
+
+/* The Edit hint is drawn only in the task view (task-view.css); hidden in other panels. */
+.description-editor-shell .description-edit-hint {
+  display: none;
+}

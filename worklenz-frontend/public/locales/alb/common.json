@@ -195,5 +195,13 @@
   "voicePlayerPlay": "Luaj",
   "voicePlayerPause": "Pauzë",
   "voicePlayerSeek": "Pozicioni",
-  "voicePlayerSpeed": "Shpejtësia e luajtjes"
+  "voicePlayerSpeed": "Shpejtësia e luajtjes",
+  "filePreview": {
+    "download": "Shkarko",
+    "openInNewTab": "Hape në skedë të re",
+    "close": "Mbyll",
+    "zoom": "Klikoni për madhësinë e plotë",
+    "fit": "Klikoni për ta përshtatur në ekran",
+    "notAvailable": "Pamja paraprake nuk është e disponueshme për këtë lloj skedari."
+  }
 }

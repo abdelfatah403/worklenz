@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { ConfigProvider, Flex, Form, Typography } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { ITaskFormViewModel, ITaskViewModel } from '@/types/tasks/task.types';
@@ -9,10 +10,8 @@ import TaskDrawerKey from './details/task-drawer-key/task-drawer-key';
 import TaskDrawerLabels from './details/task-drawer-labels/task-drawer-labels';
 import TaskDrawerAssigneeSelector from './details/task-drawer-assignee-selector/task-drawer-assignee-selector';
 import Avatars from '@/components/avatars/avatars';
-import TaskDrawerDueDate from './details/task-drawer-due-date/task-drawer-due-date';
 import TaskDrawerEstimation from './details/task-drawer-estimation/task-drawer-estimation';
 import TaskDrawerStoryPoints from './details/task-drawer-story-points/task-drawer-story-points';
-import TaskDrawerPrioritySelector from './details/task-drawer-priority-selector/task-drawer-priority-selector';
 import TaskDrawerBillable from './details/task-drawer-billable/task-drawer-billable';
 import TaskDrawerProgress from './details/task-drawer-progress/task-drawer-progress';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -23,9 +22,7 @@ import { InlineMember } from '@/types/teamMembers/inlineMember.types';
 import TaskDrawerEpicSelector from './details/task-drawer-epic-selector/task-drawer-epic-selector';
 import TaskDrawerReleaseSelector from './details/task-drawer-release-selector/task-drawer-release-selector';
 import TaskDrawerBlocked from './details/task-drawer-blocked/task-drawer-blocked';
-import TaskDrawerStatusDropdown from '@/components/task-drawer/task-drawer-status-dropdown/task-drawer-status-dropdown';
 import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
-import { useAuthService } from '@/hooks/useAuth';
 import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 import { FieldLock } from '@/components/task-approval/FieldLock';
 import { TaskApprovalControl } from '@/components/task-approval/TaskApprovalControl';
@@ -44,6 +41,10 @@ interface TaskDetailsFormProps {
   taskFormViewModel?: ITaskFormViewModel | null;
   canCreateTask?: boolean;
   isGuest?: boolean;
+  /** Shown with the less used fields, behind "more fields" (the task view puts custom fields here). */
+  moreFields?: ReactNode;
+  /** The names of what `moreFields` holds, listed on the "more fields" button. */
+  moreFieldNames?: string[];
 }
 
 // Custom wrapper that enforces stricter rules for displaying progress input
@@ -85,13 +86,40 @@ const ConditionalProgressInput = ({ task, form }: ConditionalProgressInputProps)
   return null;
 };
 
-const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGuest = false }: TaskDetailsFormProps) => {
+/** How much of the estimate is used up, beside it. */
+const EstimateProgress = ({ task }: { task: ITaskViewModel }) => {
+  const { t } = useTranslation('task-drawer/task-drawer');
+  const estimate = ((task.total_hours || 0) * 60 + (task.total_minutes || 0)) * 60;
+  const logged = task.logged_seconds || 0;
+  // Only worth showing once time has been logged against it.
+  if (!logged) return null;
+  const minutes = Math.floor(logged / 60);
+  const text = minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
+  return (
+    <span className="task-view__estimate-progress">
+      <span>· {t('taskView.logged', { defaultValue: '{{logged}} logged', logged: text })}</span>
+      {estimate > 0 && (
+        <span className="task-view__bar" aria-hidden>
+          <i style={{ width: `${Math.min(100, (logged / estimate) * 100)}%` }} className={logged > estimate ? 'is-over' : undefined} />
+        </span>
+      )}
+    </span>
+  );
+};
+
+const TaskDetailsForm = ({
+  taskFormViewModel = null,
+  canCreateTask = true,
+  isGuest = false,
+  moreFields,
+  moreFieldNames = [],
+}: TaskDetailsFormProps) => {
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const { t } = useTranslation('task-drawer/task-drawer');
   const [form] = Form.useForm();
   const { project } = useAppSelector(state => state.projectReducer);
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
   const statuses = useTaskDrawerStatuses();
-  const currentSession = useAuthService().getCurrentSession();
   // Use ref to track the current task ID to prevent unnecessary form resets
   const previousTaskIdRef = useRef<string | null>(null);
 
@@ -190,14 +218,6 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
     </FieldLock>
   );
 
-  const priorityField = (
-    <FieldLock isLocked={isFieldLocked}>
-      <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
-        {task && <TaskDrawerPrioritySelector task={task} />}
-      </Form.Item>
-    </FieldLock>
-  );
-
   // Approvals are per parent task; the field is shown while the organization requires one before Done.
   const approvalField = task?.id && !task.parent_task_id && taskFieldPermissions.requireApprovalBeforeDone && (
     <Form.Item label={tPermissions('approval.label', { defaultValue: 'Approval' })}>
@@ -210,92 +230,117 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
     </Form.Item>
   );
 
+  // Software issues: their own fields, in the task view's rows. Status and priority are in the
+  // row of buttons under the name.
   if (isSoftwareProject) {
     return (
-      <ConfigProvider theme={{ components: { Form: { itemMarginBottom: 10 } } }}>
+      <ConfigProvider theme={{ components: { Form: { itemMarginBottom: 2 } } }}>
         <Form
           form={form}
+          className="task-view__form task-view__form--software"
           layout="horizontal"
           labelAlign="left"
-          labelCol={{ flex: '120px' }}
+          labelCol={{ flex: '132px' }}
           wrapperCol={{ flex: 1 }}
           colon={false}
           initialValues={FORM_INITIAL_VALUES}
           onFinish={handleSubmit}
           disabled={isReadOnly}
         >
-          <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
-            {task && (
-              <TaskDrawerStatusDropdown
-                statuses={statuses}
-                task={task}
-                teamId={currentSession?.team_id ?? ''}
-                disabled={isGuest}
-              />
-            )}
-          </Form.Item>
-          {approvalField}
           {assigneeField}
           {phaseField}
           {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
           {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
-          {priorityField}
           {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
           {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
+          {approvalField}
         </Form>
       </ConfigProvider>
     );
   }
 
+  // The fields most tasks use are always in view; the rest wait behind "more fields", which says
+  // what is there so nothing is hidden by surprise.
+  const moreNames = [
+    t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' }),
+    t('taskInfoTab.details.billable', { defaultValue: 'Billable' }),
+    t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' }),
+    t('taskInfoTab.details.notify', { defaultValue: 'Notify' }),
+    ...moreFieldNames,
+  ];
+
   return (
     <ConfigProvider
       theme={{
         components: {
-          Form: { itemMarginBottom: 8 },
+          Form: { itemMarginBottom: 2 },
         },
       }}
     >
       <Form
         form={form}
+        className="task-view__form"
         layout="horizontal"
-        labelCol={{ span: 6 }}
-        wrapperCol={{ span: 18 }}
+        labelAlign="left"
+        labelCol={{ flex: '132px' }}
+        wrapperCol={{ flex: 1 }}
+        colon={false}
         initialValues={FORM_INITIAL_VALUES}
         onFinish={handleSubmit}
         disabled={isReadOnly}
       >
-        <TaskDrawerKey
-          taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
-          label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
-        />
-        {approvalField}
-        {phaseField}
         {assigneeField}
-        {task && (
-          <FieldLock isLocked={isFieldLocked}>
-            <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly || isFieldLocked} />
-          </FieldLock>
-        )}
-        {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
-        {task && <ConditionalProgressInput task={task} form={form} />}
-        {priorityField}
         {task && (
           <FieldLock isLocked={isFieldLocked}>
             <TaskDrawerLabels task={task} t={t} isGuest={isGuest || isFieldLocked} />
           </FieldLock>
         )}
+        {phaseField}
+        {task && (
+          <TaskDrawerEstimation
+            t={t}
+            task={task}
+            form={form}
+            disabled={isReadOnly}
+            variant="text"
+            after={<EstimateProgress task={task} />}
+          />
+        )}
+        {task && <ConditionalProgressInput task={task} form={form} />}
+        {approvalField}
 
-        <Form.Item name="billable" label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}>
-          {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
-        </Form.Item>
+        <button
+          type="button"
+          className="task-view__more"
+          aria-expanded={isMoreOpen}
+          onClick={() => setIsMoreOpen(!isMoreOpen)}
+        >
+          <ChevronDown size={15} aria-hidden />
+          <b>
+            {isMoreOpen
+              ? t('taskInfoTab.details.fewerFields', { defaultValue: 'Fewer fields' })
+              : t('taskInfoTab.details.moreFields', { defaultValue: '{{count}} more fields', count: moreNames.length })}
+          </b>
+          {!isMoreOpen && <span>{moreNames.join(', ')}</span>}
+        </button>
 
-        <Form.Item name="recurring" label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}>
-          {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
-        </Form.Item>
-
-        <Form.Item name="notify" label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}>
-          {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
-        </Form.Item>
+        {/* Kept mounted while folded, so the fields keep their state. */}
+        <div className="task-view__more-fields" hidden={!isMoreOpen}>
+          <TaskDrawerKey
+            taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
+            label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
+          />
+          <Form.Item name="billable" label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}>
+            {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
+          </Form.Item>
+          <Form.Item name="recurring" label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}>
+            {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
+          </Form.Item>
+          <Form.Item name="notify" label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}>
+            {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
+          </Form.Item>
+          {moreFields}
+        </div>
       </Form>
     </ConfigProvider>
   );

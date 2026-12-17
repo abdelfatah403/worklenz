@@ -230,7 +230,9 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
           <Tag
             key={label.id}
             color={label.color_code}
+            className="task-drawer-label-tag"
             style={{
+              ['--label' as string]: label.color_code || '#8c8c8c',
               display: 'flex',
               alignItems: 'center',
               justifyItems: 'center',

@@ -83,6 +83,8 @@ export interface ITask {
   start_time?: string | null;
   total_hours: number;
   total_minutes: number;
+  /** Time logged on the task itself, in seconds. */
+  logged_seconds?: number;
   billable: boolean;
   phase_id: string;
   parent_task_id: string | null;

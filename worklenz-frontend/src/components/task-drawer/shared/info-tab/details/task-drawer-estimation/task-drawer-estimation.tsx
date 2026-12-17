@@ -1,9 +1,9 @@
 import { useEffect, useRef, FocusEvent } from 'react';
 import { SocketEvents } from '@/shared/socket-events';
 import { useSocket } from '@/socket/socketContext';
-import { colors } from '@/styles/colors';
 import { ITaskViewModel } from '@/types/tasks/task.types';
-import { Flex, Form, FormInstance, InputNumber, Typography } from '@/shared/antd-imports';
+import React from 'react';
+import { Flex, Form, FormInstance, InputNumber, Popover } from '@/shared/antd-imports';
 import { TFunction } from 'i18next';
 
 interface TaskDrawerEstimationProps {
@@ -11,9 +11,14 @@ interface TaskDrawerEstimationProps {
   task: ITaskViewModel;
   form: FormInstance<any>;
   disabled?: boolean;
+  /** Task view: the estimate as text ("8h 30m"), edited in a small popup; `after` follows it. */
+  variant?: 'text';
+  after?: React.ReactNode;
 }
 
-const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEstimationProps) => {
+const TaskDrawerEstimation = ({ t, task, form, disabled = false, variant, after }: TaskDrawerEstimationProps) => {
+  const watchedHours = Form.useWatch('hours', { form, preserve: true });
+  const watchedMinutes = Form.useWatch('minutes', { form, preserve: true });
   const { socket, connected } = useSocket();
 
   // Tracks whether either input is actively being edited, so an external update (e.g. the
@@ -62,19 +67,11 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
     );
   };
 
-  return (
-    <Form.Item name="timeEstimation" label={t('taskInfoTab.details.time-estimation', { defaultValue: 'Time Estimation' })}>
-      <Flex gap={8} ref={estimationGroupRef}>
+  const fields = (
+    <Flex gap={8} ref={estimationGroupRef}>
         <Form.Item
           name={'hours'}
-          label={
-            <Typography.Text style={{ color: colors.lightGray, fontSize: 12 }}>
-              {t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
-            </Typography.Text>
-          }
-          style={{ marginBottom: 36 }}
-          labelCol={{ style: { paddingBlock: 0 } }}
-          layout="vertical"
+          style={{ marginBottom: 0 }}
           rules={[
             {
               validator: (_, value) => {
@@ -94,6 +91,9 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
             min={0}
             precision={0}
             placeholder={t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
+            aria-label={t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
+            suffix={t('taskInfoTab.details.hoursShort', { defaultValue: 'h' })}
+            className="task-view__number"
             onFocus={handleEstimationFocus}
             onBlur={handleTimeEstimationBlur}
             disabled={disabled}
@@ -101,14 +101,7 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         </Form.Item>
         <Form.Item
           name={'minutes'}
-          label={
-            <Typography.Text style={{ color: colors.lightGray, fontSize: 12 }}>
-              {t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' })}
-            </Typography.Text>
-          }
-          style={{ marginBottom: 36 }}
-          labelCol={{ style: { paddingBlock: 0 } }}
-          layout="vertical"
+          style={{ marginBottom: 0 }}
           rules={[
             {
               validator: (_, value) => {
@@ -130,12 +123,47 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
             max={59}
             precision={0}
             placeholder={t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' })}
+            aria-label={t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' })}
+            suffix={t('taskInfoTab.details.minutesShort', { defaultValue: 'm' })}
+            className="task-view__number"
             onFocus={handleEstimationFocus}
             onBlur={handleTimeEstimationBlur}
             disabled={disabled}
           />
         </Form.Item>
-      </Flex>
+    </Flex>
+  );
+
+  if (variant === 'text') {
+    const hours = Number(watchedHours) || 0;
+    const minutes = Number(watchedMinutes) || 0;
+    const text = hours || minutes ? `${hours ? `${hours}h` : ''}${hours && minutes ? ' ' : ''}${minutes ? `${minutes}m` : ''}` : '';
+    return (
+      <Form.Item
+        name="timeEstimation"
+        label={t('taskView.estimate', { defaultValue: 'Estimate' })}
+      >
+        <div className="task-view__estimate-line">
+          <Popover
+            trigger="click"
+            placement="bottomLeft"
+            arrow={false}
+            overlayClassName="task-view__estimate-popover"
+            content={fields}
+          >
+            <button type="button" className={`task-view__estimate-value${text ? '' : ' is-empty'}`} disabled={disabled}>
+              {text || t('taskView.setEstimate', { defaultValue: 'Set estimate' })}
+            </button>
+          </Popover>
+          {after}
+        </div>
+      </Form.Item>
+    );
+  }
+
+  return (
+    <Form.Item name="timeEstimation" label={t('taskInfoTab.details.time-estimation', { defaultValue: 'Time Estimation' })}>
+      {fields}
     </Form.Item>
   );
 };

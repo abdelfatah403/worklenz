@@ -40,6 +40,10 @@ export interface RichCommentEditorProps {
   controlled?: boolean;
   onChange?: (change: RichCommentChange) => void;
   onSubmit?: () => void;
+  /** Chat-style keys: Enter sends, Ctrl/Cmd+Enter or Shift+Enter starts a new line. Default: Ctrl/Cmd+Enter sends. */
+  submitOnEnter?: boolean;
+  /** Change this number to focus the editor with the cursor at the end (e.g. after "Reply"). */
+  focusRequest?: number;
   onFocus?: () => void;
   onBlur?: () => void;
   placeholder?: string;
@@ -149,6 +153,8 @@ export const RichCommentEditor = ({
   controlled = false,
   onChange,
   onSubmit,
+  submitOnEnter = false,
+  focusRequest,
   onFocus,
   onBlur,
   placeholder,
@@ -174,9 +180,13 @@ export const RichCommentEditor = ({
   const onSubmitRef = useRef(onSubmit);
   const suggestionRef = useRef<SuggestionState | null>(null);
 
+  const submitOnEnterRef = useRef(submitOnEnter);
+  const editorRef = useRef<Editor | null>(null);
+
   optionsRef.current = mentionOptions;
   onChangeRef.current = onChange;
   onSubmitRef.current = onSubmit;
+  submitOnEnterRef.current = submitOnEnter;
 
   /** Updates both the rendered mention menu and the state used by keyboard handlers. */
   const updateSuggestion = (next: SuggestionState | null) => {
@@ -310,7 +320,8 @@ export const RichCommentEditor = ({
     extensions,
     content: controlled ? toEditorHtml(value) : value,
     editable: !disabled,
-    autofocus: autoFocus,
+    // Focus after any text already there (a reply starts with @name), not before it.
+    autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: {
         role: 'textbox',
@@ -318,11 +329,29 @@ export const RichCommentEditor = ({
         'aria-label': ariaLabel || t('commentInput', { defaultValue: 'Comment input' }),
       },
       handleKeyDown: (_view, event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        if (event.key !== 'Enter' || event.isComposing) return false;
+        const withModifier = event.metaKey || event.ctrlKey;
+        if (!submitOnEnterRef.current) {
+          if (!withModifier) return false;
           onSubmitRef.current?.();
           return true;
         }
-        return false;
+        // Enter picks a person while the @mention menu is open; Shift+Enter keeps its own line break.
+        if (suggestionRef.current || event.shiftKey) return false;
+        if (withModifier) {
+          // Same new line plain Enter makes: next list item inside a list, a new paragraph otherwise.
+          editorRef.current?.commands.first(({ commands }) => [
+            () => commands.newlineInCode(),
+            () => commands.splitListItem('listItem'),
+            () => commands.splitListItem('taskItem'),
+            () => commands.createParagraphNear(),
+            () => commands.liftEmptyBlock(),
+            () => commands.splitBlock(),
+          ]);
+          return true;
+        }
+        onSubmitRef.current?.();
+        return true;
       },
     },
     onFocus,
@@ -340,12 +369,20 @@ export const RichCommentEditor = ({
     },
   });
 
+  editorRef.current = editor;
+
   useEffect(() => {
     if (!editor || !controlled || value === lastEmittedRef.current) return;
     lastEmittedRef.current = value;
     editor.commands.setContent(toEditorHtml(value), { emitUpdate: false });
     setCharCount(value.length);
   }, [editor, controlled, value]);
+
+  // Runs after the value effect above, so a reply's @mention is already in place when the cursor lands.
+  useEffect(() => {
+    if (!editor || !focusRequest) return;
+    editor.commands.focus('end');
+  }, [editor, focusRequest]);
 
   useEffect(() => {
     if (editor && value === '' && !editor.isEmpty) {

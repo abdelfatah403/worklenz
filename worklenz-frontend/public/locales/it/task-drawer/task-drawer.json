@@ -11,7 +11,9 @@
     "discard": "Scartare",
     "offline": "Sei offline: la descrizione non è stata salvata. Riconnettiti e riprova.",
     "saveTimeout": "Il salvataggio della descrizione è scaduto. Per favore riprova.",
-    "saveFailed": "Impossibile salvare la descrizione. Per favore riprova."
+    "saveFailed": "Impossibile salvare la descrizione. Per favore riprova.",
+    "saveShortcut": "Ctrl+Invio per salvare",
+    "edit": "Modifica"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Digita la tua attività",
@@ -86,7 +88,12 @@
         "updateError": "Impossibile aggiornare il campo personalizzato",
         "enterText": "Inserisci il testo"
       },
-      "recurring": "Ricorrente"
+      "recurring": "Ricorrente",
+      "moreFields_one": "{{count}} altro campo",
+      "moreFields_other": "{{count}} altri campi",
+      "fewerFields": "Meno campi",
+      "hoursShort": "h",
+      "minutesShort": "min"
     },
     "customFields": {
       "title": "Campi personalizzati",
@@ -117,7 +124,11 @@
       "confirmDeleteSubTask": "Sei sicuro di voler eliminare questa attività secondaria?",
       "confirmDeleteYes": "Sì",
       "confirmDeleteNo": "No",
-      "deleteSubTask": "Elimina attività secondaria"
+      "deleteSubTask": "Elimina attività secondaria",
+      "today": "Oggi",
+      "tomorrow": "Domani",
+      "addSubtaskRow": "Aggiungi sottoattività",
+      "doneOfTotal": "{{done}} di {{total}}"
     },
     "dependencies": {
       "title": "Dipendenze",
@@ -125,7 +136,13 @@
       "blockedBy": "Bloccato da",
       "searchTask": "Digita per cercare l'attività",
       "noTasksFound": "Nessuna attività trovata",
-      "confirmDeleteDependency": "Sei sicuro di voler eliminare?"
+      "confirmDeleteDependency": "Sei sicuro di voler eliminare?",
+      "addDependencyRow": "Aggiungi dipendenza",
+      "remove": "Rimuovi dipendenza",
+      "cancel": "Annulla",
+      "dueToday": "scade oggi",
+      "dueTomorrow": "scade domani",
+      "dueOn": "scade il {{date}}"
     },
     "attachments": {
       "title": "Allegati",
@@ -137,7 +154,11 @@
       "upgradeLinkText": "Hai bisogno di caricamenti più grandi? Aggiorna",
       "downloadAll": "Scarica tutto ({{count}})",
       "downloadFailed": "Impossibile scaricare il file",
-      "deleteFailed": "Impossibile eliminare l'allegato"
+      "deleteFailed": "Impossibile eliminare l'allegato",
+      "add": "Aggiungi",
+      "dropOrBrowse": "Trascina qui i file o",
+      "browse": "sfoglia",
+      "upgrade": "Esegui upgrade"
     },
     "comments": {
       "title": "Commenti",
@@ -172,7 +193,25 @@
       "copyLink": "Copia collegamento",
       "linkCopied": "Link del commento copiato",
       "linkCopyFailed": "Impossibile copiare il collegamento",
-      "pressCmdEnterToSubmit": "Premi Ctrl+Invio (o Cmd+Invio) per inviare"
+      "pressCmdEnterToSubmit": "Premi Ctrl+Invio (o Cmd+Invio) per inviare",
+      "reply": "Rispondi",
+      "replyingTo": "Risposta a",
+      "cancelReply": "Annulla risposta",
+      "writeCommentPlaceholder": "Scrivi un commento… digita @ per menzionare",
+      "removeFile": "Rimuovi file",
+      "enterToSend": "Invio per inviare · Ctrl+Invio per andare a capo",
+      "recordVoiceNote": "Registra un messaggio vocale",
+      "sendVoiceNote": "Invia messaggio vocale",
+      "discardVoiceNote": "Elimina registrazione",
+      "recording": "Registrazione…",
+      "voiceNote": "Messaggio vocale",
+      "playVoiceNote": "Riproduci messaggio vocale",
+      "pauseVoiceNote": "Metti in pausa il messaggio vocale",
+      "voiceNoteFailed": "Impossibile inviare il messaggio vocale.",
+      "voiceUnsupported": "Questo browser non può registrare messaggi vocali.",
+      "voiceDenied": "Consenti l'accesso al microfono nel browser per registrare un messaggio vocale.",
+      "voiceFailed": "Impossibile avviare la registrazione.",
+      "moreActions": "Altre azioni"
     },
     "searchInputPlaceholder": "Cerca per nome",
     "pendingInvitation": "Invito in sospeso"
@@ -240,7 +279,15 @@
       "projectNotStartedWarningDesc": "L'inizio di questo progetto è programmato per il {{date}}. Non è possibile registrare il tempo prima della data di inizio del progetto.",
       "projectStartDateHint": "Data di inizio progetto: {{date}}"
     },
-    "rollupLoggedTooltip": "Somma del tempo trascorso nelle attività secondarie"
+    "rollupLoggedTooltip": "Somma del tempo trascorso nelle attività secondarie",
+    "timer": "Cronometro",
+    "moreActions": "Altre azioni",
+    "today": "Oggi",
+    "yesterday": "Ieri",
+    "ofEstimate": "su {{estimate}} stimate",
+    "thisWeek": "questa settimana",
+    "subtasks": "sottoattività",
+    "logTime": "Registra tempo"
   },
   "taskActivityLogTab": {
     "title": "Registro delle attività",
@@ -274,7 +321,17 @@
     "historyLockedBoundary": "La cronologia delle attività è limitata agli ultimi 90 giorni in questo piano",
     "historyLockedTitle": "Cronologia attività bloccata",
     "historyLockedBody": "L'attività delle attività oltre i 90 giorni è disponibile nel piano aziendale.",
-    "viewFullActivity": "Visualizza la cronologia delle attività"
+    "viewFullActivity": "Visualizza la cronologia delle attività",
+    "today": "Oggi",
+    "yesterday": "Ieri",
+    "filters": {
+      "all": "Tutto",
+      "status": "Stato",
+      "people": "Persone",
+      "dates": "Date",
+      "comments": "Commenti"
+    },
+    "nothingHere": "Ancora nessuna modifica di questo tipo."
   },
   "taskProgress": {
     "markAsDoneTitle": "Contrassegnare l'attività come completata?",
@@ -292,5 +349,25 @@
     "description": "Ti viene assegnata una sottoattività di questa attività. Puoi visualizzare il genitore per il contesto ma non puoi modificarlo."
   },
   "today": "Oggi",
-  "yesterday": "Ieri"
+  "yesterday": "Ieri",
+  "taskView": {
+    "overview": "Panoramica",
+    "startTimer": "Avvia timer",
+    "stopTimer": "Ferma timer",
+    "logged": "{{logged}} registrate",
+    "loggedOf": "{{logged}} su {{estimate}}",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "setDeadline": "Imposta scadenza",
+    "estimate": "Stima",
+    "setEstimate": "Imposta stima"
+  },
+  "reactions": {
+    "like": "Mi piace",
+    "love": "Adoro",
+    "celebrate": "Festeggia",
+    "support": "Supporto",
+    "insightful": "Interessante",
+    "curious": "Curioso"
+  }
 }

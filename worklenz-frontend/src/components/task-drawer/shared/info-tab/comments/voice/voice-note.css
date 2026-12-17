@@ -1,0 +1,137 @@
+/* ─── Voice note player (in a comment) ──────────────────────────────────── */
+.voice-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(320px, 100%);
+  margin: 4px 0 2px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  background: rgba(22, 119, 255, 0.08);
+}
+
+.voice-note__play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #1677ff;
+  color: #fff;
+  cursor: pointer;
+}
+
+.voice-note__play:hover {
+  background: #4096ff;
+}
+
+.voice-note__wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.voice-note__wave:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+.voice-note__wave i {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px;
+  background: rgba(22, 119, 255, 0.3);
+  transition: background 0.1s;
+}
+
+.voice-note__wave i.is-played {
+  background: #1677ff;
+}
+
+.voice-note__time {
+  flex: none;
+  min-width: 32px;
+  color: rgba(128, 128, 128, 0.95);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+[data-theme='dark'] .voice-note {
+  background: rgba(64, 150, 255, 0.14);
+}
+
+[data-theme='dark'] .voice-note__wave i {
+  background: rgba(105, 177, 255, 0.32);
+}
+
+[data-theme='dark'] .voice-note__wave i.is-played {
+  background: #69b1ff;
+}
+
+/* ─── Recorder (in the comment box) ─────────────────────────────────────── */
+.voice-recorder {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 32px;
+}
+
+.voice-recorder__dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f5222d;
+  animation: voice-recorder-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes voice-recorder-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.voice-recorder__time {
+  flex: none;
+  min-width: 34px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.voice-recorder__meter {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 22px;
+  overflow: hidden;
+}
+
+.voice-recorder__meter i {
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 4px;
+  margin-inline: auto;
+  min-height: 3px;
+  border-radius: 2px;
+  background: #f5222d;
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-recorder__dot {
+    animation: none;
+  }
+}

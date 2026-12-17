@@ -13,6 +13,8 @@ const { action } = vi.hoisted(() => ({
   action: (type: string) => (payload?: unknown) => ({ type, payload }),
 }));
 
+// The trail of where the task lives has its own store needs; these tests are about deleting.
+vi.mock('../task-hierarchy-breadcrumb/task-hierarchy-breadcrumb', () => ({ default: () => null }));
 vi.mock('@/hooks/useAppDispatch', () => ({ useAppDispatch: () => mocks.dispatch }));
 
 vi.mock('@/hooks/useAppSelector', () => ({

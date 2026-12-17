@@ -129,39 +129,15 @@ describe('TaskDrawerInfoTab', () => {
     };
   });
 
-  it('reveals the attachments section after a valid paste', async () => {
+  it('shows every section open, one after another, with the fields left to the task view above it', async () => {
     const { container } = render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
 
-    const header = await screen.findByText('Attachments');
-    const panel = header.closest('.ant-collapse-item') as HTMLElement;
-    expect(panel).toHaveClass('ant-collapse-item-active');
-
-    // Collapse the section the way a user would.
-    fireEvent.click(header);
-    await waitFor(() => expect(panel).not.toHaveClass('ant-collapse-item-active'));
-
-    // The grid stays mounted while collapsed, so its paste listener is live.
-    const grid = container.querySelector('.attachments-container') as HTMLElement;
-    expect(grid).toBeTruthy();
-    pasteFile(grid);
-
-    await waitFor(() => expect(panel).toHaveClass('ant-collapse-item-active'));
-  });
-
-  it('expands the Comments section when a comment navigation target arrives', async () => {
-    mockDrawerState.targetCommentId = null;
-    const { rerender } = render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
-
-    const header = await screen.findByText('Comments');
-    const panel = header.closest('.ant-collapse-item') as HTMLElement;
-    fireEvent.click(header);
-    await waitFor(() => expect(panel).not.toHaveClass('ant-collapse-item-active'));
-
-    mockDrawerState.targetCommentId = 'comment-1';
-    rerender(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
-
-    await waitFor(() => expect(panel).toHaveClass('ant-collapse-item-active'));
-    mockDrawerState.targetCommentId = null;
+    await screen.findByText('Attachments');
+    expect(container.querySelector('.ant-collapse')).toBeNull();
+    const headings = Array.from(container.querySelectorAll('.task-view__section > h3')).map(h => h.textContent);
+    expect(headings).toEqual(['Description', 'Sub Tasks', 'Dependencies', 'Attachments', 'Comments']);
+    // Nothing to unfold: a pasted file's attachments grid is already in view.
+    expect(container.querySelector('.task-view__section--attachments .attachments-container')).toBeTruthy();
   });
 
   it('fetches and displays existing task attachments on initial load and retains them across loadingTask updates', async () => {

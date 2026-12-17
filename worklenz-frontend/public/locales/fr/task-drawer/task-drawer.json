@@ -11,7 +11,9 @@
     "discard": "Jeter",
     "offline": "Vous êtes hors ligne : la description n'a pas été enregistrée. Reconnectez-vous et réessayez.",
     "saveTimeout": "L'enregistrement de la description a expiré. Veuillez réessayer.",
-    "saveFailed": "Échec de l'enregistrement de la description. Veuillez réessayer."
+    "saveFailed": "Échec de l'enregistrement de la description. Veuillez réessayer.",
+    "saveShortcut": "Ctrl+Entrée pour enregistrer",
+    "edit": "Modifier"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Tapez votre tâche",
@@ -86,7 +88,13 @@
         "updateError": "Échec de la mise à jour du champ personnalisé",
         "enterText": "Entrez du texte"
       },
-      "recurring": "Récurrent"
+      "recurring": "Récurrent",
+      "moreFields_one": "{{count}} champ de plus",
+      "moreFields_many": "{{count}} champs de plus",
+      "moreFields_other": "{{count}} champs de plus",
+      "fewerFields": "Moins de champs",
+      "hoursShort": "h",
+      "minutesShort": "min"
     },
     "customFields": {
       "title": "Champs personnalisés",
@@ -117,7 +125,11 @@
       "confirmDeleteSubTask": "Êtes-vous sûr de vouloir supprimer cette sous-tâche ?",
       "confirmDeleteYes": "Oui",
       "confirmDeleteNo": "Non",
-      "deleteSubTask": "Supprimer la sous-tâche"
+      "deleteSubTask": "Supprimer la sous-tâche",
+      "today": "Aujourd'hui",
+      "tomorrow": "Demain",
+      "addSubtaskRow": "Ajouter une sous-tâche",
+      "doneOfTotal": "{{done}} sur {{total}}"
     },
     "dependencies": {
       "title": "Dépendances",
@@ -125,7 +137,13 @@
       "blockedBy": "Bloqué par",
       "searchTask": "Tapez pour rechercher une tâche",
       "noTasksFound": "Aucune tâche trouvée",
-      "confirmDeleteDependency": "Êtes-vous sûr de vouloir supprimer ?"
+      "confirmDeleteDependency": "Êtes-vous sûr de vouloir supprimer ?",
+      "addDependencyRow": "Ajouter une dépendance",
+      "remove": "Retirer la dépendance",
+      "cancel": "Annuler",
+      "dueToday": "échéance aujourd'hui",
+      "dueTomorrow": "échéance demain",
+      "dueOn": "échéance le {{date}}"
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -137,7 +155,11 @@
       "upgradeLinkText": "Besoin de téléchargements plus volumineux ? Mise à niveau",
       "downloadAll": "Tout télécharger ({{count}})",
       "downloadFailed": "Échec du téléchargement du fichier",
-      "deleteFailed": "Échec de la suppression de la pièce jointe"
+      "deleteFailed": "Échec de la suppression de la pièce jointe",
+      "add": "Ajouter",
+      "dropOrBrowse": "Déposez des fichiers ici ou",
+      "browse": "parcourez",
+      "upgrade": "Passer à la version supérieure"
     },
     "comments": {
       "title": "Commentaires",
@@ -172,7 +194,25 @@
       "copyLink": "Copier le lien",
       "linkCopied": "Lien de commentaire copié",
       "linkCopyFailed": "Échec de la copie du lien",
-      "pressCmdEnterToSubmit": "Appuyez sur Ctrl+Entrée (ou Cmd+Entrée) pour envoyer"
+      "pressCmdEnterToSubmit": "Appuyez sur Ctrl+Entrée (ou Cmd+Entrée) pour envoyer",
+      "reply": "Répondre",
+      "replyingTo": "Réponse à",
+      "cancelReply": "Annuler la réponse",
+      "writeCommentPlaceholder": "Écrire un commentaire… tapez @ pour mentionner",
+      "removeFile": "Retirer le fichier",
+      "enterToSend": "Entrée pour envoyer · Ctrl+Entrée pour une nouvelle ligne",
+      "recordVoiceNote": "Enregistrer un message vocal",
+      "sendVoiceNote": "Envoyer le message vocal",
+      "discardVoiceNote": "Supprimer l'enregistrement",
+      "recording": "Enregistrement…",
+      "voiceNote": "Message vocal",
+      "playVoiceNote": "Écouter le message vocal",
+      "pauseVoiceNote": "Mettre en pause le message vocal",
+      "voiceNoteFailed": "Impossible d'envoyer le message vocal.",
+      "voiceUnsupported": "Ce navigateur ne peut pas enregistrer de messages vocaux.",
+      "voiceDenied": "Autorisez l'accès au micro dans votre navigateur pour enregistrer un message vocal.",
+      "voiceFailed": "Impossible de démarrer l'enregistrement.",
+      "moreActions": "Plus d'actions"
     },
     "searchInputPlaceholder": "Rechercher par nom",
     "pendingInvitation": "Invitation en attente"
@@ -240,7 +280,15 @@
       "projectNotStartedWarningDesc": "Ce projet doit débuter le {{date}}. Le temps ne peut pas être enregistré avant la date de début du projet.",
       "projectStartDateHint": "Date de début du projet : {{date}}"
     },
-    "rollupLoggedTooltip": "Somme du temps passé sur les sous-tâches"
+    "rollupLoggedTooltip": "Somme du temps passé sur les sous-tâches",
+    "timer": "Minuteur",
+    "moreActions": "Plus d'actions",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "ofEstimate": "sur {{estimate}} estimées",
+    "thisWeek": "cette semaine",
+    "subtasks": "sous-tâches",
+    "logTime": "Saisir du temps"
   },
   "taskActivityLogTab": {
     "title": "Journal d'activité",
@@ -274,7 +322,17 @@
     "historyLockedBoundary": "L'historique des activités est limité aux 90 derniers jours sur ce forfait",
     "historyLockedTitle": "Historique d'activité verrouillé",
     "historyLockedBody": "L'activité de tâche au-delà de 90 jours est disponible sur le plan Business.",
-    "viewFullActivity": "Afficher l'historique des activités"
+    "viewFullActivity": "Afficher l'historique des activités",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "filters": {
+      "all": "Tout",
+      "status": "Statut",
+      "people": "Personnes",
+      "dates": "Échéances",
+      "comments": "Commentaires"
+    },
+    "nothingHere": "Aucun changement de ce type pour l'instant."
   },
   "taskProgress": {
     "markAsDoneTitle": "Marquer la tâche comme terminée ?",
@@ -292,5 +350,25 @@
     "description": "Vous êtes affecté à une sous-tâche de cette tâche. Vous pouvez afficher le parent pour le contexte, mais vous ne pouvez pas le modifier."
   },
   "today": "Aujourd'hui",
-  "yesterday": "Hier"
+  "yesterday": "Hier",
+  "taskView": {
+    "overview": "Aperçu",
+    "startTimer": "Démarrer le minuteur",
+    "stopTimer": "Arrêter le minuteur",
+    "logged": "{{logged}} saisies",
+    "loggedOf": "{{logged}} sur {{estimate}}",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "setDeadline": "Définir une échéance",
+    "estimate": "Estimation",
+    "setEstimate": "Définir l'estimation"
+  },
+  "reactions": {
+    "like": "J'aime",
+    "love": "J'adore",
+    "celebrate": "Bravo",
+    "support": "Soutien",
+    "insightful": "Instructif",
+    "curious": "Curieux"
+  }
 }

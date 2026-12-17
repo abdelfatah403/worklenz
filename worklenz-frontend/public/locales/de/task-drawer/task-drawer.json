@@ -11,7 +11,9 @@
     "discard": "Verwerfen",
     "offline": "Sie sind offline — die Beschreibung wurde nicht gespeichert. Bitte erneut verbinden und noch einmal versuchen.",
     "saveTimeout": "Das Speichern der Beschreibung hat zu lange gedauert. Bitte versuchen Sie es erneut.",
-    "saveFailed": "Die Beschreibung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+    "saveFailed": "Die Beschreibung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "saveShortcut": "Strg+Eingabe zum Speichern",
+    "edit": "Bearbeiten"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Geben Sie Ihre Aufgabe ein",
@@ -86,7 +88,12 @@
         "updateError": "Benutzerdefiniertes Feld konnte nicht aktualisiert werden",
         "enterText": "Text eingeben"
       },
-      "recurring": "Wiederkehrend"
+      "recurring": "Wiederkehrend",
+      "moreFields_one": "{{count}} weiteres Feld",
+      "moreFields_other": "{{count}} weitere Felder",
+      "fewerFields": "Weniger Felder",
+      "hoursShort": "Std.",
+      "minutesShort": "Min."
     },
     "customFields": {
       "title": "Benutzerdefinierte Felder",
@@ -117,7 +124,11 @@
       "confirmDeleteSubTask": "Sind Sie sicher, dass Sie diese Unteraufgabe löschen möchten?",
       "confirmDeleteYes": "Ja",
       "confirmDeleteNo": "Nein",
-      "deleteSubTask": "Unteraufgabe löschen"
+      "deleteSubTask": "Unteraufgabe löschen",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "addSubtaskRow": "Unteraufgabe hinzufügen",
+      "doneOfTotal": "{{done}} von {{total}}"
     },
     "dependencies": {
       "title": "Abhängigkeiten",
@@ -125,7 +136,13 @@
       "blockedBy": "Blockiert von",
       "searchTask": "Zum Suchen der Aufgabe eingeben",
       "noTasksFound": "Keine Aufgaben gefunden",
-      "confirmDeleteDependency": "Sind Sie sicher, dass Sie löschen möchten?"
+      "confirmDeleteDependency": "Sind Sie sicher, dass Sie löschen möchten?",
+      "addDependencyRow": "Abhängigkeit hinzufügen",
+      "remove": "Abhängigkeit entfernen",
+      "cancel": "Abbrechen",
+      "dueToday": "heute fällig",
+      "dueTomorrow": "morgen fällig",
+      "dueOn": "fällig am {{date}}"
     },
     "attachments": {
       "title": "Anhänge",
@@ -137,7 +154,11 @@
       "upgradeLinkText": "Größere Uploads benötigt? Upgrade",
       "downloadAll": "Alle herunterladen ({{count}})",
       "downloadFailed": "Datei konnte nicht heruntergeladen werden",
-      "deleteFailed": "Anhang konnte nicht gelöscht werden"
+      "deleteFailed": "Anhang konnte nicht gelöscht werden",
+      "add": "Hinzufügen",
+      "dropOrBrowse": "Dateien hier ablegen oder",
+      "browse": "durchsuchen",
+      "upgrade": "Tarif erweitern"
     },
     "comments": {
       "title": "Kommentare",
@@ -172,7 +193,25 @@
       "copyLink": "Link kopieren",
       "linkCopied": "Kommentarlink kopiert",
       "linkCopyFailed": "Link konnte nicht kopiert werden",
-      "pressCmdEnterToSubmit": "Drücken Sie Strg+Eingabe (oder Cmd+Eingabe) zum Absenden"
+      "pressCmdEnterToSubmit": "Drücken Sie Strg+Eingabe (oder Cmd+Eingabe) zum Absenden",
+      "reply": "Antworten",
+      "replyingTo": "Antwort an",
+      "cancelReply": "Antwort abbrechen",
+      "writeCommentPlaceholder": "Kommentar schreiben … @ zum Erwähnen",
+      "removeFile": "Datei entfernen",
+      "enterToSend": "Eingabe zum Senden · Strg+Eingabe für eine neue Zeile",
+      "recordVoiceNote": "Sprachnachricht aufnehmen",
+      "sendVoiceNote": "Sprachnachricht senden",
+      "discardVoiceNote": "Aufnahme verwerfen",
+      "recording": "Aufnahme läuft …",
+      "voiceNote": "Sprachnachricht",
+      "playVoiceNote": "Sprachnachricht abspielen",
+      "pauseVoiceNote": "Sprachnachricht pausieren",
+      "voiceNoteFailed": "Die Sprachnachricht konnte nicht gesendet werden.",
+      "voiceUnsupported": "Dieser Browser kann keine Sprachnachrichten aufnehmen.",
+      "voiceDenied": "Erlauben Sie den Mikrofonzugriff in Ihrem Browser, um eine Sprachnachricht aufzunehmen.",
+      "voiceFailed": "Die Aufnahme konnte nicht gestartet werden.",
+      "moreActions": "Weitere Aktionen"
     },
     "searchInputPlaceholder": "Nach Name suchen",
     "pendingInvitation": "Ausstehende Einladung"
@@ -240,7 +279,15 @@
       "projectNotStartedWarningDesc": "Dieses Projekt soll am {{date}} beginnen. Zeit kann nicht vor dem Startdatum des Projekts erfasst werden.",
       "projectStartDateHint": "Projekt-Startdatum: {{date}}"
     },
-    "rollupLoggedTooltip": "Summe der angemeldeten Zeit für Unteraufgaben"
+    "rollupLoggedTooltip": "Summe der angemeldeten Zeit für Unteraufgaben",
+    "timer": "Timer",
+    "moreActions": "Weitere Aktionen",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "ofEstimate": "von {{estimate}} geschätzt",
+    "thisWeek": "diese Woche",
+    "subtasks": "Unteraufgaben",
+    "logTime": "Zeit erfassen"
   },
   "taskActivityLogTab": {
     "title": "Aktivitätsprotokoll",
@@ -274,7 +321,17 @@
     "historyLockedBoundary": "Aktivitätsverlauf ist in diesem Plan auf die letzten 90 Tage begrenzt",
     "historyLockedTitle": "Aktivitätsverlauf gesperrt",
     "historyLockedBody": "Aufgabenaktivitäten älter als 90 Tage sind im Business-Plan verfügbar.",
-    "viewFullActivity": "Aktivitätsverlauf anzeigen"
+    "viewFullActivity": "Aktivitätsverlauf anzeigen",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "filters": {
+      "all": "Alle",
+      "status": "Stand",
+      "people": "Personen",
+      "dates": "Termine",
+      "comments": "Kommentare"
+    },
+    "nothingHere": "Noch keine Änderungen dieser Art."
   },
   "taskProgress": {
     "markAsDoneTitle": "Aufgabe als erledigt markieren?",
@@ -292,5 +349,25 @@
     "description": "Ihnen ist eine Unteraufgabe dieser Aufgabe zugewiesen. Sie können die übergeordnete Aufgabe zur Orientierung ansehen, aber nicht bearbeiten."
   },
   "today": "Heute",
-  "yesterday": "Gestern"
+  "yesterday": "Gestern",
+  "taskView": {
+    "overview": "Übersicht",
+    "startTimer": "Timer starten",
+    "stopTimer": "Timer stoppen",
+    "logged": "{{logged}} erfasst",
+    "loggedOf": "{{logged}} von {{estimate}}",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "setDeadline": "Frist festlegen",
+    "estimate": "Schätzung",
+    "setEstimate": "Schätzung festlegen"
+  },
+  "reactions": {
+    "like": "Gefällt mir",
+    "love": "Liebe",
+    "celebrate": "Feiern",
+    "support": "Unterstützen",
+    "insightful": "Aufschlussreich",
+    "curious": "Neugierig"
+  }
 }

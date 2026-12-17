@@ -11,7 +11,9 @@
     "discard": "放弃",
     "offline": "您已离线 — 描述未保存。请重新连接后再试。",
     "saveTimeout": "保存描述超时,请重试。",
-    "saveFailed": "保存描述失败,请重试。"
+    "saveFailed": "保存描述失败,请重试。",
+    "saveShortcut": "Ctrl+回车保存",
+    "edit": "编辑"
   },
   "taskHeader": {
     "taskNamePlaceholder": "输入您的任务",
@@ -86,7 +88,12 @@
         "updateError": "更新自定义字段失败",
         "enterText": "输入文本"
       },
-      "recurring": "重复"
+      "recurring": "重复",
+      "moreFields_one": "另外 {{count}} 个字段",
+      "moreFields_other": "另外 {{count}} 个字段",
+      "fewerFields": "收起字段",
+      "hoursShort": "小时",
+      "minutesShort": "分钟"
     },
     "customFields": {
       "title": "自定义字段",
@@ -117,7 +124,11 @@
       "confirmDeleteSubTask": "您确定要删除此子任务吗？",
       "confirmDeleteYes": "是",
       "confirmDeleteNo": "否",
-      "deleteSubTask": "删除子任务"
+      "deleteSubTask": "删除子任务",
+      "today": "今天",
+      "tomorrow": "明天",
+      "addSubtaskRow": "添加子任务",
+      "doneOfTotal": "{{done}}/{{total}}"
     },
     "dependencies": {
       "title": "依赖项",
@@ -125,7 +136,13 @@
       "blockedBy": "被阻止",
       "searchTask": "输入以搜索任务",
       "noTasksFound": "未找到任务",
-      "confirmDeleteDependency": "您确定要删除吗？"
+      "confirmDeleteDependency": "您确定要删除吗？",
+      "addDependencyRow": "添加依赖",
+      "remove": "移除依赖",
+      "cancel": "取消",
+      "dueToday": "今天到期",
+      "dueTomorrow": "明天到期",
+      "dueOn": "{{date}} 到期"
     },
     "attachments": {
       "title": "附件",
@@ -137,7 +154,11 @@
       "upgradeLinkText": "需要更大上传？立即升级",
       "downloadAll": "全部下载 ({{count}})",
       "downloadFailed": "文件下载失败",
-      "deleteFailed": "无法删除附件"
+      "deleteFailed": "无法删除附件",
+      "add": "添加",
+      "dropOrBrowse": "将文件拖到此处，或",
+      "browse": "浏览",
+      "upgrade": "升级"
     },
     "comments": {
       "title": "评论",
@@ -172,7 +193,25 @@
       "copyLink": "复制链接",
       "linkCopied": "评论链接已复制",
       "linkCopyFailed": "复制链接失败",
-      "pressCmdEnterToSubmit": "按 Ctrl+Enter（或 Cmd+Enter）提交"
+      "pressCmdEnterToSubmit": "按 Ctrl+Enter（或 Cmd+Enter）提交",
+      "reply": "回复",
+      "replyingTo": "回复",
+      "cancelReply": "取消回复",
+      "writeCommentPlaceholder": "写评论…输入 @ 提及成员",
+      "removeFile": "移除文件",
+      "enterToSend": "按回车发送 · Ctrl+回车换行",
+      "recordVoiceNote": "录制语音消息",
+      "sendVoiceNote": "发送语音消息",
+      "discardVoiceNote": "放弃录音",
+      "recording": "正在录音…",
+      "voiceNote": "语音消息",
+      "playVoiceNote": "播放语音消息",
+      "pauseVoiceNote": "暂停语音消息",
+      "voiceNoteFailed": "无法发送语音消息。",
+      "voiceUnsupported": "此浏览器无法录制语音消息。",
+      "voiceDenied": "请在浏览器中允许使用麦克风以录制语音消息。",
+      "voiceFailed": "无法开始录音。",
+      "moreActions": "更多操作"
     },
     "searchInputPlaceholder": "按名称搜索",
     "pendingInvitation": "待处理邀请"
@@ -240,7 +279,15 @@
       "projectNotStartedWarningDesc": "此项目计划于 {{date}} 开始。不能在项目开始日期之前记录时间。",
       "projectStartDateHint": "项目开始日期：{{date}}"
     },
-    "rollupLoggedTooltip": "子任务的登录时间总和"
+    "rollupLoggedTooltip": "子任务的登录时间总和",
+    "timer": "计时器",
+    "moreActions": "更多操作",
+    "today": "今天",
+    "yesterday": "昨天",
+    "ofEstimate": "预估 {{estimate}}",
+    "thisWeek": "本周",
+    "subtasks": "子任务",
+    "logTime": "记录时间"
   },
   "taskActivityLogTab": {
     "title": "活动日志",
@@ -274,7 +321,17 @@
     "historyLockedBoundary": "活动记录在此方案中仅限最近 90 天",
     "historyLockedTitle": "活动历史已锁定",
     "historyLockedBody": "90 天以前的任务活动仅在 Business 方案中可用。",
-    "viewFullActivity": "查看活动记录"
+    "viewFullActivity": "查看活动记录",
+    "today": "今天",
+    "yesterday": "昨天",
+    "filters": {
+      "all": "全部",
+      "status": "状态",
+      "people": "人员",
+      "dates": "日期",
+      "comments": "评论"
+    },
+    "nothingHere": "暂无此类更改。"
   },
   "taskProgress": {
     "markAsDoneTitle": "将任务标记为完成？",
@@ -292,5 +349,25 @@
     "description": "您被分配到此任务的子任务。您可以查看父任务以了解上下文，但不能编辑它。"
   },
   "today": "今天",
-  "yesterday": "昨天"
+  "yesterday": "昨天",
+  "taskView": {
+    "overview": "概览",
+    "startTimer": "开始计时",
+    "stopTimer": "停止计时",
+    "logged": "已记录 {{logged}}",
+    "loggedOf": "{{logged}} / {{estimate}}",
+    "today": "今天",
+    "tomorrow": "明天",
+    "setDeadline": "设置截止日期",
+    "estimate": "预估",
+    "setEstimate": "设置预估"
+  },
+  "reactions": {
+    "like": "赞",
+    "love": "喜爱",
+    "celebrate": "庆祝",
+    "support": "支持",
+    "insightful": "有见地",
+    "curious": "好奇"
+  }
 }

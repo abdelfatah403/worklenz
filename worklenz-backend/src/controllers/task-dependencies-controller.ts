@@ -40,7 +40,20 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
                     td.id,
                     t2.name AS task_name,
                     td.dependency_type,
-                    CONCAT(p.key, '-', t2.task_no) AS task_key
+                    CONCAT(p.key, '-', t2.task_no) AS task_key,
+                    t2.id AS related_task_id,
+                    t2.end_date,
+                    (SELECT JSON_BUILD_OBJECT('is_done', stsc.is_done, 'is_doing', stsc.is_doing)
+                       FROM task_statuses ts
+                            INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
+                      WHERE ts.id = t2.status_id) AS status_category,
+                    (SELECT ts.name FROM task_statuses ts WHERE ts.id = t2.status_id) AS status_name,
+                    (SELECT tmiv.name
+                       FROM tasks_assignees ta
+                            INNER JOIN team_member_info_view tmiv ON tmiv.team_member_id = ta.team_member_id
+                      WHERE ta.task_id = t2.id
+                      ORDER BY ta.created_at
+                      LIMIT 1) AS assignee_name
                 FROM 
                     task_dependencies td
                 LEFT JOIN 

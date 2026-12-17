@@ -32,6 +32,7 @@ export default class SubTasksController extends WorklenzControllerBase {
               t.sort_order,
               (ts.id) AS status,
               (ts.name) AS status_name,
+              JSON_BUILD_OBJECT('is_done', tsc.is_done, 'is_doing', tsc.is_doing, 'is_todo', tsc.is_todo) AS status_category,
               TRUE AS is_sub_task,
               (COALESCE(ts.color_code, tsc.color_code)) AS status_color,
               (COALESCE(ts.color_code, tsc.color_code_dark, tsc.color_code)) AS status_color_dark,
@@ -66,6 +67,7 @@ export default class SubTasksController extends WorklenzControllerBase {
                 INNER JOIN task_priorities tp ON tp.id = t.priority_id
                 LEFT JOIN sys_task_status_categories tsc ON ts.category_id = tsc.id
         WHERE parent_task_id = $1
+          AND t.deleted_at IS NULL
         ORDER BY t.sort_order ASC, t.created_at ASC;
       `;
     const result = await db.query(q, [req.params.id]);

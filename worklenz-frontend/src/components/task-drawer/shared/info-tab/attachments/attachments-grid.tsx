@@ -5,7 +5,8 @@ import { TaskAttachmentUploadItem, TaskAttachmentUploadProgress } from './upload
 import type { RcFile, UploadProps } from 'antd/es/upload';
 import { TFunction } from 'i18next';
 import AttachmentsUpload from './attachments-upload';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Download } from 'lucide-react';
 import { Button, DownloadOutlined, message } from '@/shared/antd-imports';
 
 interface AttachmentsGridProps {
@@ -24,6 +25,8 @@ interface AttachmentsGridProps {
   isGuest?: boolean;
   /** Downloads all attachments as one ZIP. The button shows when the task has more than one file. */
   onDownloadAll?: () => void;
+  /** Task view: slim drop row / small Add tile, and files can be dropped anywhere on the section. */
+  compact?: boolean;
 }
 
 const DEFAULT_MAX_FILE_SIZE_MB = 25;
@@ -70,8 +73,10 @@ const AttachmentsGrid = ({
   uploadProgressItems = [],
   isGuest = false,
   onDownloadAll,
+  compact = false,
 }: AttachmentsGridProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
   const supportsUpload = !isCommentAttachment && !isGuest;
 
   useEffect(() => {
@@ -155,8 +160,54 @@ const AttachmentsGrid = ({
   };
 
   return (
-    <div className="attachments-container" ref={containerRef}>
-      {onDownloadAll && !isCommentAttachment && attachments.length > 1 && (
+    <div
+      className={`attachments-container${compact ? ' is-compact' : ''}${isDragOver ? ' is-drag-over' : ''}`}
+      ref={containerRef}
+      {...(compact && supportsUpload
+        ? {
+            onDragOver: (event: DragEvent) => {
+              if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              setIsDragOver(true);
+            },
+            onDragLeave: (event: DragEvent) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragOver(false);
+            },
+            onDrop: (event: DragEvent) => {
+              event.preventDefault();
+              setIsDragOver(false);
+              const files = Array.from(event.dataTransfer.files);
+              if (files.length && !uploading && !loadingTask) handleFilesSelected(files);
+            },
+          }
+        : {})}
+    >
+      {compact && supportsUpload && attachments.length > 0 ? (
+        // Task view: quiet actions to the right of the section heading.
+        <div className="attachments-header-actions">
+          {onDownloadAll && attachments.length > 1 && (
+            <button type="button" className="attachments-header-link" onClick={onDownloadAll}>
+              <Download size={14} aria-hidden />
+              {t('taskInfoTab.attachments.downloadAll', {
+                defaultValue: 'Download all ({{count}})',
+                count: attachments.length,
+              })}
+            </button>
+          )}
+          <AttachmentsUpload
+            t={t}
+            loadingTask={loadingTask}
+            uploading={uploading}
+            onFilesSelected={handleFilesSelected}
+            onUpgradeRequested={onUpgradeRequested}
+            maxFileSizeMb={maxFileSizeMb}
+            showUpgradeLink={showUpgradeLink}
+            variant="link"
+          />
+        </div>
+      ) : (
+        onDownloadAll && !isCommentAttachment && attachments.length > 1 && (
         <div className="attachments-toolbar">
           <Button size="small" icon={<DownloadOutlined />} onClick={onDownloadAll}>
             {t('taskInfoTab.attachments.downloadAll', {
@@ -165,6 +216,7 @@ const AttachmentsGrid = ({
             })}
           </Button>
         </div>
+        )
       )}
       <div className="attachments-grid">
         {attachments.map(attachment => (
@@ -193,15 +245,18 @@ const AttachmentsGrid = ({
                 ))}
               </div>
             )}
-            <AttachmentsUpload
-              t={t}
-              loadingTask={loadingTask}
-              uploading={uploading}
-              onFilesSelected={handleFilesSelected}
-              onUpgradeRequested={onUpgradeRequested}
-              maxFileSizeMb={maxFileSizeMb}
-              showUpgradeLink={showUpgradeLink}
-            />
+            {!(compact && attachments.length > 0) && (
+              <AttachmentsUpload
+                t={t}
+                loadingTask={loadingTask}
+                uploading={uploading}
+                onFilesSelected={handleFilesSelected}
+                onUpgradeRequested={onUpgradeRequested}
+                maxFileSizeMb={maxFileSizeMb}
+                showUpgradeLink={showUpgradeLink}
+                variant={compact ? 'row' : undefined}
+              />
+            )}
           </>
         )}
       </div>

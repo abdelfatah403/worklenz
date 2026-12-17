@@ -235,3 +235,9 @@ nz-spin {
   justify-content: flex-end;
   margin-bottom: 8px;
 }
+
+.attachment-tile__name {
+  display: none;
+}
+
+.attachment-tile__text { display: none; }

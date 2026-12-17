@@ -12,6 +12,7 @@ import {
   PauseOutlined,
 } from '@/shared/antd-imports';
 import { ITaskViewModel } from '@/types/tasks/task.types';
+import { PriorityBars } from '@/pages/home/task-list/PriorityBars';
 import { useAuthService } from '@/hooks/useAuth';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import useTabSearchParam from '@/hooks/useTabSearchParam';
@@ -24,9 +25,11 @@ import { updateEnhancedKanbanTaskPriority } from '@/features/enhanced-kanban/enh
 
 type PriorityDropdownProps = {
   task: ITaskViewModel | undefined | null;
+  /** 'bars': signal bars before the name and no tinted fill, for the task view's row of buttons. */
+  variant?: 'default' | 'bars';
 };
 
-const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
+const PriorityDropdown = ({ task, variant = 'default' }: PriorityDropdownProps) => {
   const { socket } = useSocket();
   const priorityList = useAppSelector(state => state.priorityReducer.priorities);
   const themeMode = useAppSelector(state => state.themeReducer.mode);
@@ -76,7 +79,24 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
 
   const options = useMemo(
     () =>
-      priorityList?.map(priority => ({
+      variant === 'bars'
+        ? priorityList?.map(priority => ({
+            value: priority.id,
+            label: (
+              <Flex gap={7} align="center">
+                <span
+                  style={{
+                    display: 'flex',
+                    color: themeMode === 'dark' ? priority.color_code_dark : priority.color_code,
+                  }}
+                >
+                  <PriorityBars level={Math.min(Number(priority.value) || 0, 2)} />
+                </span>
+                {priority.name}
+              </Flex>
+            ),
+          }))
+        : priorityList?.map(priority => ({
         value: priority.id,
         label: (
           <Flex gap={8} align="center" justify="space-between">
@@ -114,7 +134,7 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
           </Flex>
         ),
       })),
-    [priorityList, themeMode]
+    [priorityList, themeMode, variant]
   );
 
   const selectedPriority = useMemo(
@@ -139,9 +159,11 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
           style={{
             width: 'fit-content',
             backgroundColor:
-              themeMode === 'dark'
-                ? selectedPriority?.color_code_dark
-                : selectedPriority?.color_code + ALPHA_CHANNEL,
+              variant === 'bars'
+                ? undefined
+                : themeMode === 'dark'
+                  ? selectedPriority?.color_code_dark
+                  : selectedPriority?.color_code + ALPHA_CHANNEL,
           }}
           options={options}
         />

@@ -1004,6 +1004,13 @@ export default class TasksController extends TasksControllerBase {
       task.issue_type = planningResult.rows[0]?.issue_type || "task";
       task.approval_state = planningResult.rows[0]?.approval_state || "none";
 
+      // Time logged on the task itself, shown next to its estimate.
+      const loggedResult = await db.query(
+        "SELECT COALESCE(SUM(time_spent), 0)::INT AS logged_seconds FROM task_work_log WHERE task_id = $1;",
+        [task.id]
+      );
+      task.logged_seconds = loggedResult.rows[0]?.logged_seconds ?? 0;
+
       const totalMinutes = task.total_minutes;
       const hours = Math.floor(totalMinutes / 60);
       const minutes = totalMinutes % 60;
@@ -1040,6 +1047,25 @@ export default class TasksController extends TasksControllerBase {
 
     for (const member of data.view_model?.team_members || []) {
       member.color_code = getColor(member.name);
+    }
+
+    // Say which statuses mean "doing" and "done", for the ring before the task name.
+    const statuses = data.view_model?.statuses || [];
+    if (statuses.length) {
+      const categories = await db.query(
+        `SELECT ts.id, stsc.is_todo, stsc.is_doing, stsc.is_done
+           FROM task_statuses ts
+                INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
+          WHERE ts.id = ANY($1::UUID[]);`,
+        [statuses.map((status: any) => status.id)]
+      );
+      const byId = new Map(categories.rows.map((row: any) => [row.id, row]));
+      for (const status of statuses) {
+        const category: any = byId.get(status.id);
+        status.is_todo = category?.is_todo === true;
+        status.is_doing = category?.is_doing === true;
+        status.is_done = category?.is_done === true;
+      }
     }
 
     const t = await getTaskCompleteInfo(task);

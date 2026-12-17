@@ -199,5 +199,13 @@
   "voicePlayerPlay": "Odtwórz",
   "voicePlayerPause": "Wstrzymaj",
   "voicePlayerSeek": "Pozycja",
-  "voicePlayerSpeed": "Prędkość odtwarzania"
+  "voicePlayerSpeed": "Prędkość odtwarzania",
+  "filePreview": {
+    "download": "Pobierz",
+    "openInNewTab": "Otwórz w nowej karcie",
+    "close": "Zamknij",
+    "zoom": "Kliknij, aby zobaczyć w pełnym rozmiarze",
+    "fit": "Kliknij, aby dopasować do ekranu",
+    "notAvailable": "Podgląd nie jest dostępny dla tego typu pliku."
+  }
 }

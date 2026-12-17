@@ -11,7 +11,9 @@
     "discard": "Discard",
     "offline": "You're offline — the description wasn't saved. Reconnect and try again.",
     "saveTimeout": "Saving the description timed out. Please try again.",
-    "saveFailed": "Failed to save the description. Please try again."
+    "saveFailed": "Failed to save the description. Please try again.",
+    "saveShortcut": "Ctrl+Enter to save",
+    "edit": "Edit"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Type your Task",
@@ -86,7 +88,12 @@
         "updateError": "Failed to update custom field",
         "enterText": "Enter text"
       },
-      "recurring": "Recurring"
+      "recurring": "Recurring",
+      "moreFields_one": "{{count}} more field",
+      "moreFields_other": "{{count}} more fields",
+      "fewerFields": "Fewer fields",
+      "hoursShort": "h",
+      "minutesShort": "m"
     },
     "customFields": {
       "title": "Custom Fields",
@@ -117,7 +124,11 @@
       "confirmDeleteSubTask": "Are you sure you want to delete this subtask?",
       "confirmDeleteYes": "Yes",
       "confirmDeleteNo": "No",
-      "deleteSubTask": "Delete Sub Task"
+      "deleteSubTask": "Delete Sub Task",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "addSubtaskRow": "Add subtask",
+      "doneOfTotal": "{{done}} of {{total}}"
     },
     "dependencies": {
       "title": "Dependencies",
@@ -125,7 +136,13 @@
       "blockedBy": "Blocked By",
       "searchTask": "Type to search task",
       "noTasksFound": "No tasks found",
-      "confirmDeleteDependency": "Are you sure you want to delete?"
+      "confirmDeleteDependency": "Are you sure you want to delete?",
+      "addDependencyRow": "Add dependency",
+      "remove": "Remove dependency",
+      "cancel": "Cancel",
+      "dueToday": "due today",
+      "dueTomorrow": "due tomorrow",
+      "dueOn": "due {{date}}"
     },
     "attachments": {
       "title": "Attachments",
@@ -137,7 +154,11 @@
       "upgradeLinkText": "Need larger uploads? Upgrade",
       "downloadAll": "Download all ({{count}})",
       "downloadFailed": "Failed to download file",
-      "deleteFailed": "Failed to delete attachment"
+      "deleteFailed": "Failed to delete attachment",
+      "add": "Add",
+      "dropOrBrowse": "Drop files here or",
+      "browse": "browse",
+      "upgrade": "Upgrade"
     },
     "comments": {
       "title": "Comments",
@@ -172,7 +193,25 @@
       "copyLink": "Copy Link",
       "linkCopied": "Comment link copied",
       "linkCopyFailed": "Failed to copy link",
-      "pressCmdEnterToSubmit": "Press Ctrl+Enter (or Cmd+Enter) to submit"
+      "pressCmdEnterToSubmit": "Press Ctrl+Enter (or Cmd+Enter) to submit",
+      "reply": "Reply",
+      "replyingTo": "Replying to",
+      "cancelReply": "Cancel reply",
+      "writeCommentPlaceholder": "Write a comment… type @ to mention",
+      "removeFile": "Remove file",
+      "enterToSend": "Enter to send · Ctrl+Enter for a new line",
+      "recordVoiceNote": "Record a voice note",
+      "sendVoiceNote": "Send voice note",
+      "discardVoiceNote": "Discard recording",
+      "recording": "Recording…",
+      "voiceNote": "Voice note",
+      "playVoiceNote": "Play voice note",
+      "pauseVoiceNote": "Pause voice note",
+      "voiceNoteFailed": "Could not send the voice note.",
+      "voiceUnsupported": "This browser cannot record voice notes.",
+      "voiceDenied": "Allow microphone access in your browser to record a voice note.",
+      "voiceFailed": "Could not start recording.",
+      "moreActions": "More actions"
     },
     "searchInputPlaceholder": "Search by name",
     "pendingInvitation": "Pending Invitation"
@@ -240,7 +279,15 @@
       "projectNotStartedWarningDesc": "This project is scheduled to start on {{date}}. Time cannot be logged before the project start date.",
       "projectStartDateHint": "Project start date: {{date}}"
     },
-    "rollupLoggedTooltip": "Sum of time logged on subtasks"
+    "rollupLoggedTooltip": "Sum of time logged on subtasks",
+    "timer": "Timer",
+    "moreActions": "More actions",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "ofEstimate": "of {{estimate}} estimate",
+    "thisWeek": "this week",
+    "subtasks": "subtasks",
+    "logTime": "Log time"
   },
   "taskActivityLogTab": {
     "title": "Activity Log",
@@ -274,7 +321,17 @@
     "historyLockedBoundary": "Activity history is limited to the last 90 days on this plan",
     "historyLockedTitle": "Activity History Locked",
     "historyLockedBody": "Task activity beyond 90 days is available on the Business plan.",
-    "viewFullActivity": "View activity history"
+    "viewFullActivity": "View activity history",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "filters": {
+      "all": "All",
+      "status": "Status",
+      "people": "People",
+      "dates": "Dates",
+      "comments": "Comments"
+    },
+    "nothingHere": "No changes of this kind yet."
   },
   "taskProgress": {
     "markAsDoneTitle": "Mark Task as Done?",
@@ -292,5 +349,25 @@
     "description": "You are assigned to a subtask of this task. You can view the parent for context but cannot edit it."
   },
   "today": "Today",
-  "yesterday": "Yesterday"
+  "yesterday": "Yesterday",
+  "taskView": {
+    "overview": "Overview",
+    "startTimer": "Start timer",
+    "stopTimer": "Stop timer",
+    "logged": "{{logged}} logged",
+    "loggedOf": "{{logged}} of {{estimate}}",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "setDeadline": "Set deadline",
+    "estimate": "Estimate",
+    "setEstimate": "Set estimate"
+  },
+  "reactions": {
+    "like": "Like",
+    "love": "Love",
+    "celebrate": "Celebrate",
+    "support": "Support",
+    "insightful": "Insightful",
+    "curious": "Curious"
+  }
 }

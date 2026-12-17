@@ -20,7 +20,8 @@ import './task-drawer-header.css';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAuthService } from '@/hooks/useAuth';
-import TaskDrawerStatusDropdown from '../task-drawer-status-dropdown/task-drawer-status-dropdown';
+import TaskHierarchyBreadcrumb from '../task-hierarchy-breadcrumb/task-hierarchy-breadcrumb';
+import { ChevronRight } from 'lucide-react';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import {
@@ -49,7 +50,6 @@ import {
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import TaskDrawerNavigation from '../task-drawer-navigation/task-drawer-navigation';
 import { TaskDrawerIssueIdentity } from './task-drawer-issue-identity';
-import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import logger from '@/utils/errorLogger';
 import homePageApi from '@/api/home-page/home-page.api.service';
@@ -85,7 +85,8 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
     navigationContext,
   } = useAppSelector(state => state.taskDrawerReducer);
 
-  const statusesForDropdown = useTaskDrawerStatuses();
+  const projectName = useAppSelector(state => state.projectReducer?.project?.name ?? null);
+  const projectColor = useAppSelector(state => state.projectReducer?.project?.color_code ?? null);
   const isSoftwareProject = useAppSelector(state =>
     isSoftwareProjectType(state.projectReducer?.project?.project_type)
   );
@@ -354,7 +355,24 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
           disabled={isGuest || !canCreateTask}
         />
       ) : (
-        <div />
+        <div className="task-view__trail">
+          {projectName && (
+            <i
+              aria-hidden
+              className="task-view__project"
+              style={{ '--project': projectColor || '#1677ff' } as React.CSSProperties}
+            >
+              {projectName.trim().charAt(0).toUpperCase()}
+            </i>
+          )}
+          <TaskHierarchyBreadcrumb t={t} projectName={projectName} />
+          {taskFormViewModel?.task?.task_key && (
+            <>
+              <ChevronRight size={13} aria-hidden className="task-view__trail-sep" />
+              <b>{taskFormViewModel.task.task_key}</b>
+            </>
+          )}
+        </div>
       )}
 
       <Flex gap={6} align="center" style={{ flexShrink: 0 }}>
@@ -373,18 +391,6 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
               totalTasks={navigationContext.taskIds.length}
             />
           )}
-
-        {!isSoftwareProject && (
-          <TaskDrawerStatusDropdown
-            statuses={statusesForDropdown}
-            task={
-              taskFormViewModel?.task ??
-              ({} as ITaskViewModel)
-            }
-            teamId={currentSession?.team_id ?? ''}
-            disabled={isGuest}
-          />
-        )}
 
         <Dropdown
           overlayClassName={'task-drawer-actions-dropdown'}

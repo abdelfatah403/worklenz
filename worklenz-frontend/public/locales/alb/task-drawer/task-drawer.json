@@ -11,7 +11,9 @@
     "discard": "Anulo",
     "offline": "Jeni jashtë linje — përshkrimi nuk u ruajt. Rilidhuni dhe provoni përsëri.",
     "saveTimeout": "Ruajtja e përshkrimit skadoi. Ju lutemi provoni përsëri.",
-    "saveFailed": "Ruajtja e përshkrimit dështoi. Ju lutemi provoni përsëri."
+    "saveFailed": "Ruajtja e përshkrimit dështoi. Ju lutemi provoni përsëri.",
+    "saveShortcut": "Ctrl+Enter për ta ruajtur",
+    "edit": "Ndrysho"
   },
   "taskHeader": {
     "taskNamePlaceholder": "Shkruani detyrën tuaj",
@@ -86,7 +88,12 @@
         "updateError": "Përditësimi i fushës së personalizuar dështoi",
         "enterText": "Shkruani tekst"
       },
-      "recurring": "Përsëritëse"
+      "recurring": "Përsëritëse",
+      "moreFields_one": "{{count}} fushë më shumë",
+      "moreFields_other": "{{count}} fusha më shumë",
+      "fewerFields": "Më pak fusha",
+      "hoursShort": "orë",
+      "minutesShort": "min"
     },
     "customFields": {
       "title": "Fusha të personalizuara",
@@ -117,7 +124,11 @@
       "confirmDeleteSubTask": "Jeni i sigurt që dëshironi ta fshini këtë nëndetyrë?",
       "confirmDeleteYes": "Po",
       "confirmDeleteNo": "Jo",
-      "deleteSubTask": "Fshi nëndetyrën"
+      "deleteSubTask": "Fshi nëndetyrën",
+      "today": "Sot",
+      "tomorrow": "Nesër",
+      "addSubtaskRow": "Shto nëndetyrë",
+      "doneOfTotal": "{{done}} nga {{total}}"
     },
     "dependencies": {
       "title": "Varësitë",
@@ -125,7 +136,13 @@
       "blockedBy": "Bllokuar nga",
       "searchTask": "Shkruaj për të kërkuar detyrën",
       "noTasksFound": "Nuk u gjetën detyra",
-      "confirmDeleteDependency": "Jeni i sigurt që dëshironi ta fshini?"
+      "confirmDeleteDependency": "Jeni i sigurt që dëshironi ta fshini?",
+      "addDependencyRow": "Shto varësi",
+      "remove": "Hiq varësinë",
+      "cancel": "Anulo",
+      "dueToday": "afati sot",
+      "dueTomorrow": "afati nesër",
+      "dueOn": "afati {{date}}"
     },
     "attachments": {
       "title": "Bashkëngjitjet",
@@ -137,7 +154,11 @@
       "upgradeLinkText": "Të duhen ngarkime më të mëdha? Bëj upgrade",
       "downloadAll": "Shkarko të gjitha ({{count}})",
       "downloadFailed": "Shkarkimi i skedarit dështoi",
-      "deleteFailed": "Nuk mund të fshihej bashkëngjitja"
+      "deleteFailed": "Nuk mund të fshihej bashkëngjitja",
+      "add": "Shto",
+      "dropOrBrowse": "Lëshoni skedarët këtu ose",
+      "browse": "shfletoni",
+      "upgrade": "Përmirëso"
     },
     "comments": {
       "title": "Komentet",
@@ -172,7 +193,25 @@
       "copyLink": "Kopjo lidhjen",
       "linkCopied": "Lidhja e komentit u kopjua",
       "linkCopyFailed": "Kopjimi i lidhjes dështoi",
-      "pressCmdEnterToSubmit": "Shtypni Ctrl+Enter (ose Cmd+Enter) për të dërguar"
+      "pressCmdEnterToSubmit": "Shtypni Ctrl+Enter (ose Cmd+Enter) për të dërguar",
+      "reply": "Përgjigju",
+      "replyingTo": "Duke iu përgjigjur",
+      "cancelReply": "Anulo përgjigjen",
+      "writeCommentPlaceholder": "Shkruani një koment… shtypni @ për të përmendur",
+      "removeFile": "Hiq skedarin",
+      "enterToSend": "Enter për ta dërguar · Ctrl+Enter për rresht të ri",
+      "recordVoiceNote": "Regjistro një mesazh zanor",
+      "sendVoiceNote": "Dërgo mesazhin zanor",
+      "discardVoiceNote": "Hidh regjistrimin",
+      "recording": "Duke regjistruar…",
+      "voiceNote": "Mesazh zanor",
+      "playVoiceNote": "Luaj mesazhin zanor",
+      "pauseVoiceNote": "Ndalo mesazhin zanor",
+      "voiceNoteFailed": "Mesazhi zanor nuk u dërgua dot.",
+      "voiceUnsupported": "Ky shfletues nuk mund të regjistrojë mesazhe zanore.",
+      "voiceDenied": "Lejoni qasjen te mikrofoni në shfletues për të regjistruar një mesazh zanor.",
+      "voiceFailed": "Regjistrimi nuk filloi dot.",
+      "moreActions": "Më shumë veprime"
     },
     "searchInputPlaceholder": "Kërko sipas emrit",
     "pendingInvitation": "Ftesë në pritje"
@@ -240,7 +279,15 @@
       "projectNotStartedWarningDesc": "Ky projekt është planifikuar të fillojë më {{date}}. Koha nuk mund të regjistrohet para datës së fillimit të projektit.",
       "projectStartDateHint": "Data e fillimit të projektit: {{date}}"
     },
-    "rollupLoggedTooltip": "Shuma e kohës së regjistruar në nën-detyrat"
+    "rollupLoggedTooltip": "Shuma e kohës së regjistruar në nën-detyrat",
+    "timer": "Kronometër",
+    "moreActions": "Më shumë veprime",
+    "today": "Sot",
+    "yesterday": "Dje",
+    "ofEstimate": "nga {{estimate}} të vlerësuara",
+    "thisWeek": "këtë javë",
+    "subtasks": "nëndetyra",
+    "logTime": "Regjistro kohë"
   },
   "taskActivityLogTab": {
     "title": "Regjistri i aktivitetit",
@@ -274,7 +321,17 @@
     "historyLockedBoundary": "Aktiviteti është i kufizuar në 90 ditët e fundit në këtë plan",
     "historyLockedTitle": "Historiku i aktivitetit i bllokuar",
     "historyLockedBody": "Aktivitetet e detyrës më të vjetra se 90 ditë janë të disponueshme në planin Business.",
-    "viewFullActivity": "Shiko historikun e aktivitetit"
+    "viewFullActivity": "Shiko historikun e aktivitetit",
+    "today": "Sot",
+    "yesterday": "Dje",
+    "filters": {
+      "all": "Të gjitha",
+      "status": "Statusi",
+      "people": "Njerëz",
+      "dates": "Datat",
+      "comments": "Komente"
+    },
+    "nothingHere": "Ende nuk ka ndryshime të këtij lloji."
   },
   "taskProgress": {
     "markAsDoneTitle": "Shëno detyrën si të përfunduar?",
@@ -292,5 +349,25 @@
     "description": "Ju jeni caktuar në një nëndetyrë të kësaj detyre. Mund ta shihni prindin për kontekst, por nuk mund ta përpunoni."
   },
   "today": "Sot",
-  "yesterday": "Dje"
+  "yesterday": "Dje",
+  "taskView": {
+    "overview": "Përmbledhje",
+    "startTimer": "Nis kohëmatësin",
+    "stopTimer": "Ndalo kohëmatësin",
+    "logged": "{{logged}} të regjistruara",
+    "loggedOf": "{{logged}} nga {{estimate}}",
+    "today": "Sot",
+    "tomorrow": "Nesër",
+    "setDeadline": "Cakto afatin",
+    "estimate": "Vlerësimi",
+    "setEstimate": "Cakto vlerësimin"
+  },
+  "reactions": {
+    "like": "Pëlqej",
+    "love": "Dashuri",
+    "celebrate": "Festo",
+    "support": "Mbështetje",
+    "insightful": "Largpamës",
+    "curious": "Kurioz"
+  }
 }

@@ -195,5 +195,13 @@
   "voicePlayerPlay": "播放",
   "voicePlayerPause": "暂停",
   "voicePlayerSeek": "进度",
-  "voicePlayerSpeed": "播放速度"
+  "voicePlayerSpeed": "播放速度",
+  "filePreview": {
+    "download": "下载",
+    "openInNewTab": "在新标签页中打开",
+    "close": "关闭",
+    "zoom": "点击查看原始大小",
+    "fit": "点击适应屏幕",
+    "notAvailable": "此文件类型不支持预览。"
+  }
 }

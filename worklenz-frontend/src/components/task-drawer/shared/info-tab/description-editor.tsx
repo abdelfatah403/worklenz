@@ -1,5 +1,6 @@
 import React, { ComponentType, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
+import { Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useSocket } from '@/socket/socketContext';
@@ -694,7 +695,17 @@ const DescriptionEditor = ({
   insertMentionRef.current = insertMention;
 
   const handleEditorKeyDown: React.KeyboardEventHandler<HTMLDivElement> = event => {
-    if (!mentionQuery) return;
+    if (!mentionQuery) {
+      // Ctrl/Cmd+Enter saves; Escape leaves the editor when nothing has changed.
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        if (isDirty && !isSaving) handleSaveClick();
+      } else if (event.key === 'Escape' && !isDirty && !isSaving) {
+        event.preventDefault();
+        handleDiscardClick();
+      }
+      return;
+    }
 
     if (event.key === 'ArrowDown' && filteredMentionMembers.length > 0) {
       event.preventDefault();
@@ -826,11 +837,14 @@ const DescriptionEditor = ({
             <span>
               {t('description.wordCount', { defaultValue: '{{count}} words', count: wordCount })}
             </span>
+            <span className="description-editor-hint">
+              {t('description.saveShortcut', { defaultValue: 'Ctrl+Enter to save' })}
+            </span>
             {saveError && (
               <span className="description-editor-save-error">{saveError}</span>
             )}
             <div className="description-editor-actions">
-              <Button size="small" onClick={handleDiscardClick} disabled={isSaving}>
+              <Button size="small" type="text" onClick={handleDiscardClick} disabled={isSaving}>
                 {t('description.discard', { defaultValue: 'Discard' })}
               </Button>
               <Button
@@ -865,6 +879,13 @@ const DescriptionEditor = ({
         onMouseLeave={() => setIsHovered(false)}
         style={isGuest ? { cursor: 'default' } : undefined}
       >
+        {/* Tells people the text can be changed: a pencil, with "Edit" on hover. */}
+        {!isGuest && content && content !== '<p><br></p>' && (
+          <span className="description-edit-hint" aria-hidden>
+            <Pencil size={13} />
+            <span>{t('description.edit', { defaultValue: 'Edit' })}</span>
+          </span>
+        )}
         {(!content || content === '<p><br></p>') && (
           <div className="description-placeholder">
             {t('taskInfoTab.description.clickToAdd', {

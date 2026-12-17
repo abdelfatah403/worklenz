@@ -185,6 +185,20 @@ const AttachmentsPreview = ({
               </div>
             </Tooltip>
 
+            {/* Shown in the task view's file list; hidden elsewhere. */}
+            <span className="attachment-tile__text">
+              <span className="attachment-tile__name">{attachment.name}</span>
+              <span className="attachment-tile__meta">
+                {[
+                  attachment.size,
+                  attachment.created_at ? dayjs(attachment.created_at).format('MMM D, YYYY') : null,
+                  attachment.uploader_name,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+
             <span className="ant-upload-list-item-actions">
               <Button
                 type="text"

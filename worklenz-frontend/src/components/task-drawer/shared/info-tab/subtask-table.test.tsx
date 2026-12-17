@@ -120,7 +120,7 @@ describe('SubTaskTable', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: /add new sub task/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /add subtask/i })).toBeDisabled();
   });
 
   it('shows the add sub task button when task creation is allowed', () => {
@@ -134,6 +134,6 @@ describe('SubTaskTable', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: /add new sub task/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /add subtask/i })).toBeEnabled();
   });
 });
