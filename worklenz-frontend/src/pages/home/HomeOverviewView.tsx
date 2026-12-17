@@ -37,6 +37,7 @@ import {
   type HomePeriod,
 } from '@/features/home-page/homePreferences.slice';
 import { useMediaQuery } from 'react-responsive';
+import HomeAssistant from './home-assistant/HomeAssistant';
 import './home-overview.css';
 
 export type { HomePeriod };
@@ -133,6 +134,8 @@ const HomeOverviewView: React.FC = () => {
             <AddWidgetButton layout={layout} onAdd={handleAddSection} isDragEnabled={isDesktop} />
           </div>
         </header>
+
+        <HomeAssistant />
 
         {/* Nothing below renders until the saved layout and pins are loaded (a synchronous read
             today), so the page never flashes the default layout or fires a request with the

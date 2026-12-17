@@ -1569,3 +1569,4 @@
     transition: none !important;
   }
 }
+.home-assistant { min-width: 0; margin-bottom: 16px; }

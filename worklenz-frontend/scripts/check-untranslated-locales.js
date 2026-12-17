@@ -47,6 +47,8 @@ const ALLOWED_SOURCE_VALUES = new Set([
   'Worklenz',
   // Product name of the roadmap board tab.
   'Waymark',
+  // Spelled the same in French.
+  'Assistant',
   // Technical Jira hostname placeholder; keep the valid domain in every language.
   'yourcompany.atlassian.net',
   'Deutsch',
