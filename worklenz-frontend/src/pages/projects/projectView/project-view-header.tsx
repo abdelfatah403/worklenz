@@ -809,8 +809,8 @@ const ProjectViewHeader = memo(() => {
             {decodeHtmlEntities(selectedProject?.name)}
           </Typography.Title>
         </Tooltip>
-        {projectLinkButtons}
         <div className={styles.projectAttributes}>{projectAttributes}</div>
+        {projectLinkButtons}
       </Flex>
     ),
     [
