@@ -6,7 +6,6 @@ import {
   Tag,
   Tooltip,
   Typography,
-  theme,
   ArrowLeftOutlined,
   BellFilled,
   BellOutlined,
@@ -88,7 +87,6 @@ const ImportSourceModal = lazy(() => import('@/pages/settings/import-export/Impo
 const ProjectViewHeader = memo(() => {
   const navigate = useNavigate();
   const { t } = useTranslation('project-view/project-view-header');
-  const { token } = theme.useToken();
   const dispatch = useAppDispatch();
   const { tab } = useTabSearchParam();
   const { canCreateTask } = useTaskCreationPermission();
@@ -757,43 +755,33 @@ const ProjectViewHeader = memo(() => {
     if (!interactiveTourUrl && !whatsappGroupUrl) return null;
 
     return (
-      <Flex gap={8} align="center" wrap="nowrap" className={styles.projectLinks}>
+      <div className={styles.projectLinks}>
         {interactiveTourUrl ? (
-          <Button
+          <a
             href={interactiveTourUrl}
             target="_blank"
             rel="noopener noreferrer"
-            icon={<GlobalOutlined />}
-            className={styles.linkButton}
-            style={{
-              background: token.colorPrimaryBg,
-              borderColor: token.colorPrimaryBorder,
-              color: token.colorPrimaryText,
-            }}
+            className={`${styles.linkButton} ${styles.linkButtonBlue}`}
           >
+            <GlobalOutlined className={styles.linkButtonIcon} aria-hidden />
             {t('interactiveTourButton', { defaultValue: 'Live project' })}
-            <ExportOutlined aria-hidden style={{ fontSize: 12 }} />
-          </Button>
+            <ExportOutlined className={styles.linkButtonArrow} aria-hidden />
+          </a>
         ) : null}
         {whatsappGroupUrl ? (
-          <Button
+          <a
             href={whatsappGroupUrl}
             target="_blank"
             rel="noopener noreferrer"
-            icon={<WhatsAppOutlined />}
-            className={styles.linkButton}
-            style={{
-              background: token.colorSuccessBg,
-              borderColor: token.colorSuccessBorder,
-              color: token.colorSuccessText,
-            }}
+            className={`${styles.linkButton} ${styles.linkButtonGreen}`}
           >
+            <WhatsAppOutlined className={styles.linkButtonIcon} aria-hidden />
             {t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
-          </Button>
+          </a>
         ) : null}
-      </Flex>
+      </div>
     );
-  }, [selectedProject?.interactive_tour_url, selectedProject?.whatsapp_group_url, t, token]);
+  }, [selectedProject?.interactive_tour_url, selectedProject?.whatsapp_group_url, t]);
 
   const pageHeaderTitle = useMemo(
     () => (
