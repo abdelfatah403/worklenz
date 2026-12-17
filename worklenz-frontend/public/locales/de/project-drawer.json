@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "Dieses Projekt hat noch keine Phasen. Fügen Sie zuerst im Abschnitt Phasen welche hinzu.",
   "phaseOwnerSaveError": "Die verantwortliche Person konnte nicht gespeichert werden. Versuchen Sie es erneut.",
   "phaseOwnersPhaseOnlyTag": "Nur Phase",
-  "phaseOwnersPhaseOnlyHint": "Kein Projektmitglied. Die Person sieht nur die Phasen, denen sie zugewiesen ist."
+  "phaseOwnersPhaseOnlyHint": "Kein Projektmitglied. Die Person sieht nur die Phasen, denen sie zugewiesen ist.",
+  "projectLinks": {
+    "title": "Projektlinks",
+    "description": "Schnelllinks in der Projektkopfzeile.",
+    "whatsappGroup": "Link zur WhatsApp-Gruppe",
+    "whatsappGroupHelp": "Nur Administratoren und die Projektmanager dieses Projekts sehen diesen Link.",
+    "interactiveTour": "Link zur interaktiven Tour",
+    "interactiveTourHelp": "Alle mit Zugriff auf das Projekt können diesen Link öffnen.",
+    "invalidUrl": "Gib einen vollständigen Link ein, der mit https:// beginnt"
+  }
 }

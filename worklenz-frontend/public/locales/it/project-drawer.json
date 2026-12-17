@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "Questo progetto non ha ancora fasi. Aggiungi prima le fasi nella sezione Fasi.",
   "phaseOwnerSaveError": "Impossibile salvare il responsabile della fase. Riprova.",
   "phaseOwnersPhaseOnlyTag": "Solo fase",
-  "phaseOwnersPhaseOnlyHint": "Non è membro del progetto. Vedrà solo le fasi a cui è assegnato."
+  "phaseOwnersPhaseOnlyHint": "Non è membro del progetto. Vedrà solo le fasi a cui è assegnato.",
+  "projectLinks": {
+    "title": "Link del progetto",
+    "description": "Link rapidi mostrati nell'intestazione del progetto.",
+    "whatsappGroup": "Link del gruppo WhatsApp",
+    "whatsappGroupHelp": "Solo gli amministratori e i project manager di questo progetto possono vedere questo link.",
+    "interactiveTour": "Link del tour interattivo",
+    "interactiveTourHelp": "Chiunque abbia accesso al progetto può aprire questo link.",
+    "invalidUrl": "Inserisci un link completo che inizi con https://"
+  }
 }

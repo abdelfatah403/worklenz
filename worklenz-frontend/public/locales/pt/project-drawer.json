@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "Este projeto ainda não tem fases. Adicione primeiro fases na secção Fases.",
   "phaseOwnerSaveError": "Não foi possível guardar o responsável da fase. Tente novamente.",
   "phaseOwnersPhaseOnlyTag": "Apenas fase",
-  "phaseOwnersPhaseOnlyHint": "Não é membro do projeto. Verá apenas as fases a que está atribuído."
+  "phaseOwnersPhaseOnlyHint": "Não é membro do projeto. Verá apenas as fases a que está atribuído.",
+  "projectLinks": {
+    "title": "Links do projeto",
+    "description": "Links rápidos exibidos no cabeçalho do projeto.",
+    "whatsappGroup": "Link do grupo do WhatsApp",
+    "whatsappGroupHelp": "Somente administradores e os gerentes deste projeto podem ver este link.",
+    "interactiveTour": "Link do tour interativo",
+    "interactiveTourHelp": "Todos com acesso ao projeto podem abrir este link.",
+    "invalidUrl": "Insira um link completo começando com https://"
+  }
 }

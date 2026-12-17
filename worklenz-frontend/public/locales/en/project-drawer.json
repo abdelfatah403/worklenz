@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "This project has no phases yet. Add phases in the Phases section first.",
   "phaseOwnerSaveError": "Could not save the phase owner. Try again.",
   "phaseOwnersPhaseOnlyTag": "Phase only",
-  "phaseOwnersPhaseOnlyHint": "Not a project member. They will see only the phases they are assigned to."
+  "phaseOwnersPhaseOnlyHint": "Not a project member. They will see only the phases they are assigned to.",
+  "projectLinks": {
+    "title": "Project links",
+    "description": "Quick links shown in the project header.",
+    "whatsappGroup": "WhatsApp group link",
+    "whatsappGroupHelp": "Only admins and the project managers of this project can see this link.",
+    "interactiveTour": "Interactive tour link",
+    "interactiveTourHelp": "Everyone with access to the project can open this link.",
+    "invalidUrl": "Enter a full link starting with https://"
+  }
 }

@@ -101,6 +101,8 @@ export const SoftwareProjectSettingsModal = ({ onClose }: SoftwareProjectSetting
   const isFreePlan = isFreeUser(currentSession);
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
   const canEditSettings = permissions.settings;
+  // Server-computed: Owner/Admin or this project's PM, with the settings permission.
+  const canManageWhatsappGroup = project?.can_manage_whatsapp_group === true;
   const canViewExport = hasTaskExportRoleAccess(isOwnerOrAdmin, isProjectManager, isTeamLead);
   const softwareLabels = getSoftwareProjectLabels('software');
   const isProjectReady = Boolean(project?.id) && !projectLoading;
@@ -169,6 +171,7 @@ export const SoftwareProjectSettingsModal = ({ onClose }: SoftwareProjectSetting
         projectLead: selectedProjectLead,
         canAssignLead: permissions.assignPm,
         canManageVisibility: canEditSettings,
+        canManageWhatsappGroup,
       });
       const response = await updateProject({
         id: projectId,
@@ -265,6 +268,7 @@ export const SoftwareProjectSettingsModal = ({ onClose }: SoftwareProjectSetting
             project={project}
             disabled={!canEditSettings}
             isFreePlan={isFreePlan}
+            canManageWhatsappGroup={canManageWhatsappGroup}
           />
         ),
       },
@@ -379,6 +383,7 @@ export const SoftwareProjectSettingsModal = ({ onClose }: SoftwareProjectSetting
     t,
     token.colorError,
     canEditSettings,
+    canManageWhatsappGroup,
     permissions,
     isFreePlan,
     hasBusinessAccess,
@@ -584,6 +589,8 @@ const buildFormValues = (project: IProjectViewModel): SoftwareSettingsFormValues
   restrict_task_creation: Boolean(project.restrict_task_creation),
   members_can_view_client_team: Boolean(project.members_can_view_client_team),
   restrict_tasks_to_assignee: Boolean(project.restrict_tasks_to_assignee),
+  whatsapp_group_url: project.whatsapp_group_url ?? '',
+  interactive_tour_url: project.interactive_tour_url ?? '',
 });
 
 /**
@@ -596,6 +603,7 @@ const buildProjectModel = ({
   projectLead,
   canAssignLead,
   canManageVisibility,
+  canManageWhatsappGroup,
 }: BuildProjectModelArgs): IProjectViewModel => ({
   name: values.name,
   key: values.key?.toUpperCase(),
@@ -616,6 +624,13 @@ const buildProjectModel = ({
   members_can_view_client_team: Boolean(values.members_can_view_client_team),
   ...(canManageVisibility
     ? { restrict_tasks_to_assignee: Boolean(values.restrict_tasks_to_assignee) }
+    : {}),
+  // The server also enforces who may change the project links.
+  ...(canManageVisibility
+    ? { interactive_tour_url: values.interactive_tour_url?.trim() || null }
+    : {}),
+  ...(canManageWhatsappGroup
+    ? { whatsapp_group_url: values.whatsapp_group_url?.trim() || null }
     : {}),
   working_days: project.working_days ?? 0,
   man_days: project.man_days ?? 0,
@@ -673,6 +688,8 @@ interface SoftwareSettingsFormValues {
   restrict_task_creation?: boolean;
   members_can_view_client_team?: boolean;
   restrict_tasks_to_assignee?: boolean;
+  whatsapp_group_url?: string;
+  interactive_tour_url?: string;
 }
 
 interface BuildProjectModelArgs {
@@ -681,6 +698,7 @@ interface BuildProjectModelArgs {
   projectLead: ITeamMemberViewModel | null;
   canAssignLead: boolean;
   canManageVisibility: boolean;
+  canManageWhatsappGroup: boolean;
 }
 
 export default SoftwareProjectSettingsModal;

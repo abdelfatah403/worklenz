@@ -19,6 +19,7 @@ import { getCurrentProjectsCount, getFreePlanSettings } from "../shared/paddle-u
 import { ActivityLoggingService } from "../services/activity-logging.service";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import { getProjectAccessForRequest } from "../shared/project-access";
+import { canAccessProjectWhatsappLink, parseProjectLink } from "../shared/project-links";
 import { getProjectRolePermissionFlags, getVisibleProjectIds } from "../shared/project-role-permissions";
 import { getTaskFieldPermissionFlags } from "../shared/task-edit-restrictions";
 import { buildUserCanListProjectSql } from "../shared/phase-only-access";
@@ -947,6 +948,8 @@ export default class ProjectsController extends WorklenzControllerBase {
              to_jsonb(projects)->>'worklenz_id' AS worklenz_id,
              projects.restrict_tasks_to_assignee,
              projects.auto_assign_subtask_phase,
+             projects.whatsapp_group_url,
+             projects.interactive_tour_url,
              (SELECT task_list_group_by FROM project_members WHERE project_id = $1 AND team_member_id = (SELECT id FROM team_members WHERE user_id = $3 AND team_id = $2 LIMIT 1)) AS task_list_group_by,
              (SELECT board_group_by FROM project_members WHERE project_id = $1 AND team_member_id = (SELECT id FROM team_members WHERE user_id = $3 AND team_id = $2 LIMIT 1)) AS board_group_by,
              projects.status_category_order,
@@ -1028,9 +1031,19 @@ export default class ProjectsController extends WorklenzControllerBase {
         data.is_guest = false;
       }
 
+      // The WhatsApp group link is private to Owner/Admin and the project's PMs: withheld unless
+      // the access check below grants it (also when that check fails).
+      const whatsappGroupUrl = data.whatsapp_group_url ?? null;
+      delete data.whatsapp_group_url;
+      data.can_manage_whatsapp_group = false;
+
       // Phase 1: current-user permissions for this project (UI must key by project id).
       try {
         const access = await getProjectAccessForRequest(req, req.params.id);
+        if (canAccessProjectWhatsappLink(access)) {
+          data.whatsapp_group_url = whatsappGroupUrl;
+          data.can_manage_whatsapp_group = access.permissions.settings === true;
+        }
         data.permissions = access.permissions;
         data.task_role_permissions = await getProjectRolePermissionFlags(req.user?.id, req.params.id);
         // Member field restrictions and the approval gate (task-edit-restrictions.ts).
@@ -1183,6 +1196,26 @@ export default class ProjectsController extends WorklenzControllerBase {
       delete req.body.project_type;
     }
 
+    // Project links are not written by update_project(); validate them up front so a rejected
+    // link saves nothing. The tour link needs the settings permission; the WhatsApp group link
+    // also needs Owner/Admin or Project Manager of this project. Without permission it is ignored.
+    const projectLinkUpdates: { column: "whatsapp_group_url" | "interactive_tour_url"; value: string | null }[] = [];
+    const canEditWhatsappLink = canUpdateProjectPrivacy && canAccessProjectWhatsappLink(projectAccess);
+    const projectLinkFields = [
+      { column: "interactive_tour_url" as const, allowed: canUpdateProjectPrivacy },
+      { column: "whatsapp_group_url" as const, allowed: canEditWhatsappLink },
+    ];
+    for (const { column, allowed } of projectLinkFields) {
+      if (!Object.prototype.hasOwnProperty.call(req.body, column)) continue;
+      const parsed = parseProjectLink(req.body[column]);
+      delete req.body[column];
+      if (!allowed) continue;
+      if (!parsed.valid) {
+        return res.status(200).send(new ServerResponse(false, null, "Project links must be valid http(s) URLs."));
+      }
+      projectLinkUpdates.push({ column, value: parsed.value });
+    }
+
     const settingsBefore = await captureProjectSettings(req.user, req.params.id);
 
     // Only Owner/Admin (assignPm) may change the project manager.
@@ -1262,6 +1295,13 @@ export default class ProjectsController extends WorklenzControllerBase {
         await db.query(
           `UPDATE projects SET project_type = $1 WHERE id = $2 AND team_id = $3`,
           [nextProjectType, req.params.id, req.user?.team_id || null]
+        );
+      }
+      for (const { column, value } of projectLinkUpdates) {
+        // column comes from the fixed list above, never from the request.
+        await db.query(
+          `UPDATE projects SET ${column} = $1 WHERE id = $2 AND team_id = $3`,
+          [value, req.params.id, req.user?.team_id || null]
         );
       }
       if (Object.prototype.hasOwnProperty.call(req.body, 'phase_assignees_enabled')) {

@@ -243,6 +243,8 @@ export {
   LinkedinOutlined,
   XOutlined,
   YoutubeOutlined,
+  CompassOutlined,
+  WhatsAppOutlined,
 } from '@ant-design/icons';
 
 // Re-export all components with React

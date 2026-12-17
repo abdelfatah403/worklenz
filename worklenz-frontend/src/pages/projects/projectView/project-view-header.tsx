@@ -10,6 +10,7 @@ import {
   BellFilled,
   BellOutlined,
   CalendarOutlined,
+  CompassOutlined,
   DownOutlined,
   EditOutlined,
   ImportOutlined,
@@ -17,6 +18,7 @@ import {
   SettingOutlined,
   SyncOutlined,
   UsergroupAddOutlined,
+  WhatsAppOutlined,
 } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -29,6 +31,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { colors } from '@/styles/colors';
 import { getContrastColor } from '@/utils/colorUtils';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import { toSafeExternalUrl } from '@/utils/external-link';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { SocketEvents } from '@/shared/socket-events';
@@ -480,6 +483,43 @@ const ProjectViewHeader = memo(() => {
       elements.push(
         <Tooltip key="dates" title={tooltipContent}>
           <CalendarOutlined style={{ fontSize: 16 }} />
+        </Tooltip>
+      );
+    }
+
+    // The API returns the WhatsApp link only to Owner/Admin and this project's PMs.
+    const whatsappGroupUrl = toSafeExternalUrl(selectedProject.whatsapp_group_url);
+    if (whatsappGroupUrl) {
+      const label = t('openWhatsappGroup', { defaultValue: 'Open WhatsApp group' });
+      elements.push(
+        <Tooltip key="whatsapp-group" title={label}>
+          <a
+            href={whatsappGroupUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={styles.projectLink}
+          >
+            <WhatsAppOutlined style={{ fontSize: 16 }} />
+          </a>
+        </Tooltip>
+      );
+    }
+
+    const interactiveTourUrl = toSafeExternalUrl(selectedProject.interactive_tour_url);
+    if (interactiveTourUrl) {
+      const label = t('openInteractiveTour', { defaultValue: 'Open interactive tour' });
+      elements.push(
+        <Tooltip key="interactive-tour" title={label}>
+          <a
+            href={interactiveTourUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={styles.projectLink}
+          >
+            <CompassOutlined style={{ fontSize: 16 }} />
+          </a>
         </Tooltip>
       );
     }
