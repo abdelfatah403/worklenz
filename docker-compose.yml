@@ -2,6 +2,9 @@ services:
   frontend:
     build:
       context: ./worklenz-frontend
+      args:
+        # The AI assistants (MCP) pages are built in only when this is true (backend: ENABLE_MCP=true).
+        VITE_ENABLE_MCP: ${VITE_ENABLE_MCP:-true}
     image: worklenz-frontend:local
     container_name: worklenz_frontend
     ports:
