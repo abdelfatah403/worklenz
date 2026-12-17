@@ -1,0 +1,1000 @@
+/* ---- Home calendar: header, filters, month with a day panel, week, year ---- */
+
+.hcal-page {
+  overflow: auto;
+}
+
+.hcal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hcal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.hcal-sub {
+  margin: 4px 0 0;
+  color: var(--home-muted);
+}
+
+.hcal-sub b {
+  color: var(--home-late);
+  font-weight: 600;
+}
+
+.hcal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.hcal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--home-panel);
+  box-shadow: var(--home-shadow), inset 0 0 0 1px color-mix(in srgb, var(--home-track) 60%, transparent);
+  color: var(--home-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hcal-btn:hover {
+  background: var(--home-hover);
+}
+
+.hcal-btn.is-icon {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+
+.hcal-btn.is-primary {
+  background: var(--home-accent);
+  box-shadow: none;
+  color: #fff;
+}
+
+.hcal-btn.is-primary:hover {
+  filter: brightness(1.05);
+}
+
+.hcal-title {
+  min-width: 150px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.hcal-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--home-track) 70%, transparent);
+}
+
+.hcal-seg button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--home-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hcal-seg button[aria-pressed='true'] {
+  background: var(--home-panel);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--home-text);
+}
+
+.hcal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.hcal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The filter buttons read as quiet chips, like on My Tasks. */
+.hcal-filters .ant-btn {
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  box-shadow: none;
+  color: var(--home-muted);
+  font-weight: 500;
+}
+
+.hcal-filters .ant-btn:hover {
+  background: var(--home-hover) !important;
+  color: var(--home-text) !important;
+}
+
+.hcal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-inline-start: auto;
+  color: var(--home-muted);
+  font-size: 12.5px;
+}
+
+.hcal-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 6px;
+  border-radius: 3px;
+}
+
+.hcal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  transition: opacity 0.2s;
+}
+
+.hcal-body.is-loading {
+  opacity: 0.55;
+}
+
+/* ---- Month ---- */
+
+.hcal-month {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  min-height: 560px;
+}
+
+.hcal-grid {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--home-panel);
+  box-shadow: var(--home-shadow);
+}
+
+.hcal-dow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid color-mix(in srgb, var(--home-track) 60%, transparent);
+}
+
+.hcal-dow span {
+  padding: 10px 12px;
+  color: var(--home-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hcal-cells {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.hcal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 7px 6px;
+  overflow: hidden;
+  border-right: 1px solid color-mix(in srgb, var(--home-track) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--home-track) 45%, transparent);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.hcal-cell:nth-child(7n) {
+  border-right: 0;
+}
+
+.hcal-cell:hover {
+  background: var(--home-hover);
+}
+
+.hcal-cell.is-weekend {
+  background: color-mix(in srgb, var(--home-hover) 55%, transparent);
+}
+
+.hcal-cell.is-other .hcal-num {
+  color: color-mix(in srgb, var(--home-muted) 45%, transparent);
+}
+
+.hcal-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--home-accent);
+}
+
+.hcal-cell.is-drop {
+  background: var(--home-tint);
+  box-shadow: inset 0 0 0 2px var(--home-accent);
+}
+
+.hcal-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 1px;
+  border-radius: 50%;
+  color: var(--home-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hcal-cell.is-today .hcal-num {
+  background: var(--home-accent);
+  color: #fff;
+}
+
+.hcal-chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 7px 3px 6px;
+  overflow: hidden;
+  border: 0;
+  border-inline-start: 3px solid var(--p);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--p) var(--home-chip), transparent);
+  color: var(--home-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hcal-chip:hover {
+  background: color-mix(in srgb, var(--p) calc(var(--home-chip) + 8%), transparent);
+}
+
+.hcal-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hcal-chip.is-done span {
+  color: var(--home-muted);
+  text-decoration: line-through;
+}
+
+.hcal-chip.is-late span {
+  color: var(--home-late);
+}
+
+.hcal-chip .home-ring,
+.hcal-day__row .home-ring,
+.hcal-card .home-ring {
+  flex: none;
+}
+
+.hcal-more {
+  padding-inline-start: 4px;
+  color: var(--home-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Time off: a striped band across its days. */
+.hcal-off {
+  display: block;
+  flex: none;
+  margin: 0 -7px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 0;
+  background: repeating-linear-gradient(135deg, #fff4e0 0 6px, #ffecc7 6px 12px);
+  color: #9a5b00;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-page--dark .hcal-off {
+  background: repeating-linear-gradient(135deg, rgba(250, 173, 20, 0.14) 0 6px, rgba(250, 173, 20, 0.22) 6px 12px);
+  color: #f0b45b;
+}
+
+.hcal-off.is-start {
+  margin-inline-start: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.hcal-off.is-end {
+  margin-inline-end: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.hcal-off.is-start.is-end {
+  border-radius: 6px;
+}
+
+/* ---- The chosen day ---- */
+
+.hcal-day {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+}
+
+.hcal-day h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.hcal-day__sub {
+  margin: 2px 0 12px;
+  color: var(--home-muted);
+  font-size: 13px;
+}
+
+.hcal-day__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--home-track) 50%, transparent);
+  background: none;
+  color: var(--home-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hcal-day__row:hover {
+  background: var(--home-hover);
+}
+
+.hcal-day__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hcal-day__text b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcal-day__row.is-done .hcal-day__text b {
+  color: var(--home-muted);
+  text-decoration: line-through;
+}
+
+.hcal-day__row.is-late .hcal-day__text b {
+  color: var(--home-late);
+}
+
+.hcal-day__text > span {
+  overflow: hidden;
+  color: var(--home-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcal-day__text i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 2px;
+}
+
+.hcal-day__prio {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hcal-av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f37070;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  object-fit: cover;
+}
+
+.hcal-av.is-small {
+  width: 18px;
+  height: 18px;
+  margin-inline-start: auto;
+  font-size: 9px;
+}
+
+.hcal-day__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px dashed var(--home-track);
+  border-radius: 10px;
+  background: none;
+  color: var(--home-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.hcal-day__add:hover {
+  border-color: var(--home-accent);
+  background: var(--home-tint);
+  color: var(--home-accent);
+}
+
+.hcal-day__off {
+  margin-top: 16px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff8ec;
+  color: #9a5b00;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hcal-day__off b {
+  color: #6b3f00;
+}
+
+.home-page--dark .hcal-day__off {
+  background: rgba(250, 173, 20, 0.1);
+  color: #f0b45b;
+}
+
+.home-page--dark .hcal-day__off b {
+  color: #f5c57d;
+}
+
+/* ---- Week ---- */
+
+.hcal-week {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 520px;
+  padding: 12px;
+}
+
+.hcal-wcol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 12px;
+  transition: background 0.12s;
+}
+
+.hcal-wcol.is-weekend {
+  background: color-mix(in srgb, var(--home-hover) 60%, transparent);
+}
+
+.hcal-wcol.is-today {
+  background: var(--home-tint);
+}
+
+.hcal-wcol.is-drop {
+  background: var(--home-tint);
+  box-shadow: inset 0 0 0 2px var(--home-accent);
+}
+
+.hcal-wcol__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 4px 6px;
+}
+
+.hcal-wcol__head span {
+  color: var(--home-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hcal-wcol__head b {
+  font-size: 20px;
+}
+
+.hcal-wcol.is-today .hcal-wcol__head b {
+  color: var(--home-accent);
+}
+
+.hcal-wcol .hcal-off {
+  margin: 0;
+}
+
+.hcal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--home-track) 60%, transparent);
+  border-inline-start: 3px solid var(--p);
+  border-radius: 10px;
+  background: var(--home-panel);
+  box-shadow: 0 1px 2px rgba(15, 30, 60, 0.04);
+  color: var(--home-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hcal-card:hover {
+  border-color: color-mix(in srgb, var(--home-accent) 40%, var(--home-track));
+}
+
+.hcal-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.hcal-card__top b {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.hcal-card.is-done .hcal-card__top b {
+  color: var(--home-muted);
+  text-decoration: line-through;
+}
+
+.hcal-card.is-late .hcal-card__top b {
+  color: var(--home-late);
+}
+
+.hcal-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--home-muted);
+  font-size: 11.5px;
+}
+
+.hcal-card__meta i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--p);
+}
+
+.hcal-card__meta > span:not(.hcal-av) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcal-wcol__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--home-muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.hcal-wcol__add:hover {
+  background: var(--home-hover);
+  color: var(--home-accent);
+}
+
+/* ---- Year ---- */
+
+.hcal-year {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.hcal-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border: 0;
+  color: var(--home-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hcal-mini:hover {
+  box-shadow: var(--home-shadow), inset 0 0 0 1px var(--home-accent);
+}
+
+.hcal-mini__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.hcal-mini.is-current .hcal-mini__title {
+  color: var(--home-accent);
+}
+
+.hcal-mini__title em {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--home-tint);
+  color: var(--home-accent);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.hcal-mini__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.hcal-mini__grid i {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--home-muted);
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+.hcal-mini__grid i.is-head {
+  height: 18px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.hcal-mini__grid i.is-other {
+  visibility: hidden;
+}
+
+.hcal-mini__grid i.has-1 {
+  background: color-mix(in srgb, var(--home-accent) 14%, transparent);
+  color: var(--home-text);
+}
+
+.hcal-mini__grid i.has-2 {
+  background: color-mix(in srgb, var(--home-accent) 30%, transparent);
+  color: var(--home-text);
+}
+
+.hcal-mini__grid i.has-3 {
+  background: color-mix(in srgb, var(--home-accent) 55%, transparent);
+  color: #fff;
+}
+
+.hcal-mini__grid i.is-today {
+  box-shadow: inset 0 0 0 2px var(--home-accent);
+  color: var(--home-accent);
+  font-weight: 700;
+}
+
+/* ---- Narrow screens ---- */
+
+@media (max-width: 1100px) {
+  .hcal-month {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hcal-week {
+    grid-template-columns: repeat(7, minmax(150px, 1fr));
+    overflow-x: auto;
+  }
+}
+
+/* ---- Phones ---- */
+
+@media (max-width: 700px) {
+  .hcal-page {
+    padding: 18px 14px 24px;
+  }
+
+  /* Phones scroll the page, so nothing is squeezed into the screen's height. */
+  .hcal,
+  .hcal-body,
+  .hcal-month,
+  .hcal-grid {
+    flex: none;
+    min-height: auto;
+  }
+
+  /* Header: the title with round Time off / Add buttons, then ‹ month › Today, then the views. */
+  .hcal-head {
+    position: relative;
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  .hcal-head .home-header__hello {
+    font-size: 24px;
+  }
+
+  .hcal-nav {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 36px auto;
+    gap: 8px;
+    margin: 14px 0 0;
+  }
+
+  .hcal-nav .hcal-btn.is-today {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .hcal-nav .hcal-title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hcal-seg {
+    grid-column: 1 / -1;
+  }
+
+  .hcal-seg button {
+    flex: 1;
+  }
+
+  .hcal-nav .is-timeoff,
+  .hcal-nav .is-primary {
+    position: absolute;
+    top: 2px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+
+  .hcal-nav .is-primary {
+    right: 0;
+  }
+
+  .hcal-nav .is-timeoff {
+    right: 48px;
+  }
+
+  .hcal-btn__label {
+    display: none;
+  }
+
+  /* Tabs across the width; filters in one row that scrolls. */
+  .hcal-bar {
+    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hcal-bar .my-tasks__views button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .hcal-filters {
+    flex-wrap: nowrap;
+    margin: 0 -14px;
+    padding: 0 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .hcal-filters > * {
+    flex: none;
+  }
+
+  .hcal-legend {
+    display: none;
+  }
+
+  /* Month: the whole month, with a dot per task; the chosen day's list follows. */
+  .hcal-month {
+    min-height: 0;
+    gap: 12px;
+  }
+
+  .hcal-cells {
+    flex: none;
+    grid-template-rows: none !important;
+    grid-auto-rows: 58px;
+  }
+
+  .hcal-dow span {
+    padding: 8px 0;
+    font-size: 10.5px;
+    text-align: center;
+  }
+
+  .hcal-cell {
+    flex-flow: row wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 2px;
+  }
+
+  .hcal-num {
+    width: 26px;
+    height: 26px;
+    margin: 0 calc((100% - 26px) / 2) 1px;
+    font-size: 12.5px;
+  }
+
+  .hcal-chip {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--p);
+  }
+
+  .hcal-chip span,
+  .hcal-chip .home-ring,
+  .hcal-more {
+    display: none;
+  }
+
+  .hcal-chip.is-done {
+    opacity: 0.45;
+  }
+
+  .hcal-chip.is-late {
+    box-shadow: 0 0 0 1.5px var(--home-late);
+  }
+
+  .hcal-off {
+    flex-basis: 100%;
+    height: 4px;
+    margin: 0 -2px;
+    padding: 0;
+    color: transparent;
+    font-size: 0;
+  }
+
+  .hcal-cell.is-selected {
+    box-shadow: inset 0 0 0 2px var(--home-accent);
+  }
+
+  .hcal-day {
+    max-height: none;
+  }
+
+  /* Week: the days one under the other, each with its tasks. */
+  .hcal-week {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 6px;
+    padding: 8px;
+    overflow: visible;
+  }
+
+  .hcal-wcol {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 0 10px;
+    align-items: start;
+    padding: 10px;
+  }
+
+  .hcal-wcol > :not(.hcal-wcol__head):not(:last-child) {
+    margin-bottom: 6px;
+  }
+
+  .hcal-wcol__head {
+    grid-row: span 20;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+  }
+
+  .hcal-wcol > :not(.hcal-wcol__head) {
+    grid-column: 2;
+  }
+
+  .hcal-wcol__add {
+    justify-content: flex-start;
+    margin: 0;
+    padding: 4px 2px;
+  }
+
+  /* Year: two small months a row. */
+  .hcal-year {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hcal-mini {
+    padding: 10px 8px;
+  }
+
+  .hcal-mini__grid i {
+    height: 18px;
+    font-size: 10px;
+  }
+
+  .hcal-mini__grid i.is-head {
+    height: 14px;
+    font-size: 9px;
+  }
+}

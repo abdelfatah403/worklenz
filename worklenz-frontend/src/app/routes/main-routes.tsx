@@ -1,7 +1,6 @@
 import { RouteObject } from 'react-router-dom';
 import { lazy, Suspense, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import Skeleton from 'antd/es/skeleton';
 import MainLayout from '@/layouts/MainLayout';
 import SimpleRailLayout from '@/layouts/SimpleRailLayout';
 import settingsRoutes from './settings-routes';
@@ -380,19 +379,7 @@ const mainRoutes: RouteObject[] = [
             path: 'calendar',
             element: (
               <Suspense fallback={<SuspenseFallback />}>
-                <div
-                  style={{
-                    padding: '24px',
-                    height: '100%',
-                    boxSizing: 'border-box',
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
-                  <Suspense fallback={<Skeleton active />}>
-                    <HomeCalendarView />
-                  </Suspense>
-                </div>
+                <HomeCalendarView />
               </Suspense>
             ),
           },
