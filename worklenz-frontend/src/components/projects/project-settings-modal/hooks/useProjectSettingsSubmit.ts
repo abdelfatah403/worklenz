@@ -31,6 +31,7 @@ interface UseProjectSettingsSubmitArgs {
   selectedProjectManager: ITeamMemberViewModel | null;
   canAssignPm: boolean;
   canEditSettings: boolean;
+  canManageWhatsappGroup: boolean;
   isEditable: boolean;
   hasFinanceAccess: boolean;
   savedConfidenceRef: MutableRefObject<SavedConfidence>;
@@ -45,6 +46,7 @@ export const useProjectSettingsSubmit = ({
   selectedProjectManager,
   canAssignPm,
   canEditSettings,
+  canManageWhatsappGroup,
   isEditable,
   hasFinanceAccess,
   savedConfidenceRef,
@@ -109,6 +111,13 @@ export const useProjectSettingsSubmit = ({
         // Only sent for an existing project; the server ignores it without the settings permission.
         ...(editMode && projectId && canEditSettings && values.project_type
           ? { project_type: values.project_type }
+          : {}),
+        // Project links: an existing project only. The server also enforces who may change them.
+        ...(editMode && projectId && canEditSettings
+          ? { interactive_tour_url: values.interactive_tour_url?.trim() || null }
+          : {}),
+        ...(editMode && projectId && canManageWhatsappGroup
+          ? { whatsapp_group_url: values.whatsapp_group_url?.trim() || null }
           : {}),
       };
 

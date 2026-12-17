@@ -148,6 +148,15 @@ export interface IProjectViewModel extends IProject {
   permissions?: IProjectPermissions | null;
   is_project_manager?: boolean;
   /**
+   * Link to the project's WhatsApp group. Returned only to the team Owner/Admin and the project's
+   * Project Managers; absent for everyone else.
+   */
+  whatsapp_group_url?: string | null;
+  /** True when the current user may edit the WhatsApp group link (Owner/Admin or PM with settings). */
+  can_manage_whatsapp_group?: boolean;
+  /** Link to the project's interactive tour; visible to everyone with access to the project. */
+  interactive_tour_url?: string | null;
+  /**
    * Phase-only access: not a project member, but assigned to phases of the project. Only the
    * tasks of those phases are returned by the API, and only the task views are shown.
    */

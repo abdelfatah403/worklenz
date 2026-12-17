@@ -6,6 +6,7 @@ import { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse
 import BasicDetailsCard from './BasicDetailsCard';
 import ClientManagerCard from './ClientManagerCard';
 import TimelineEstimatesCard from './TimelineEstimatesCard';
+import { ProjectLinksCard } from './ProjectLinksCard';
 
 interface GeneralSettingsSectionProps {
   form: FormInstance;
@@ -15,6 +16,7 @@ interface GeneralSettingsSectionProps {
   disabled: boolean;
   isFree: boolean;
   canAssignPm: boolean;
+  canManageWhatsappGroup: boolean;
   selectedProjectManager: ITeamMemberViewModel | null;
   setSelectedProjectManager: (manager: ITeamMemberViewModel | null) => void;
   onUpgradeClick: () => void;
@@ -32,6 +34,7 @@ const GeneralSettingsSection = ({
   disabled,
   isFree,
   canAssignPm,
+  canManageWhatsappGroup,
   selectedProjectManager,
   setSelectedProjectManager,
   onUpgradeClick,
@@ -67,6 +70,9 @@ const GeneralSettingsSection = ({
       onStartDateChange={onStartDateChange}
       onEndDateChange={onEndDateChange}
     />
+    {editMode && projectId ? (
+      <ProjectLinksCard disabled={disabled} canManageWhatsappGroup={canManageWhatsappGroup} />
+    ) : null}
   </Flex>
 );
 

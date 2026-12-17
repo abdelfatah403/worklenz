@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "Ky projekt nuk ka ende faza. Shtoni fillimisht faza te seksioni Fazat.",
   "phaseOwnerSaveError": "Pronari i fazës nuk u ruajt. Provoni përsëri.",
   "phaseOwnersPhaseOnlyTag": "Vetëm faza",
-  "phaseOwnersPhaseOnlyHint": "Nuk është anëtar i projektit. Do të shohë vetëm fazat ku është caktuar."
+  "phaseOwnersPhaseOnlyHint": "Nuk është anëtar i projektit. Do të shohë vetëm fazat ku është caktuar.",
+  "projectLinks": {
+    "title": "Lidhjet e projektit",
+    "description": "Lidhje të shpejta që shfaqen në kokën e projektit.",
+    "whatsappGroup": "Lidhja e grupit WhatsApp",
+    "whatsappGroupHelp": "Vetëm administratorët dhe menaxherët e këtij projekti mund ta shohin këtë lidhje.",
+    "interactiveTour": "Lidhja e turit interaktiv",
+    "interactiveTourHelp": "Të gjithë me qasje në projekt mund ta hapin këtë lidhje.",
+    "invalidUrl": "Shkruani një lidhje të plotë që fillon me https://"
+  }
 }

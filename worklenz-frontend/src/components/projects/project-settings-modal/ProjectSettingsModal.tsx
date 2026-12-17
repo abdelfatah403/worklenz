@@ -153,6 +153,8 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
     : hasFinanceAccess && isOwnerorAdmin;
   const canAssignPm = projectId ? permissions.assignPm : isOwnerorAdmin;
   const canDeleteProject = projectId ? permissions.delete : false;
+  // Server-computed: Owner/Admin or this project's PM, with the settings permission.
+  const canManageWhatsappGroup = Boolean(projectId && project?.can_manage_whatsapp_group);
 
   const { savedConfidenceRef, confidenceLoadedRef } = useDeliveryConfidence(
     form,
@@ -166,6 +168,7 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
     selectedProjectManager,
     canAssignPm,
     canEditSettings: permissions.settings,
+    canManageWhatsappGroup,
     isEditable,
     hasFinanceAccess,
     savedConfidenceRef,
@@ -401,6 +404,7 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
             disabled={disabledForNonManagers}
             isFree={isFree}
             canAssignPm={canAssignPm}
+            canManageWhatsappGroup={canManageWhatsappGroup}
             selectedProjectManager={selectedProjectManager}
             setSelectedProjectManager={setSelectedProjectManager}
             onUpgradeClick={handleUpgradeClick}
@@ -571,6 +575,7 @@ const GeneralProjectSettingsModal = ({ onClose }: { onClose: () => void }) => {
     permissions.phases,
     canDeleteProject,
     canAssignPm,
+    canManageWhatsappGroup,
     canViewExport,
     handleDeleteProject,
   ]);

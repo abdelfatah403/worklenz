@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "此项目还没有阶段。请先在“阶段”部分添加阶段。",
   "phaseOwnerSaveError": "无法保存阶段负责人，请重试。",
   "phaseOwnersPhaseOnlyTag": "仅阶段",
-  "phaseOwnersPhaseOnlyHint": "不是项目成员。只能看到被指派的阶段。"
+  "phaseOwnersPhaseOnlyHint": "不是项目成员。只能看到被指派的阶段。",
+  "projectLinks": {
+    "title": "项目链接",
+    "description": "显示在项目标题栏中的快捷链接。",
+    "whatsappGroup": "WhatsApp 群组链接",
+    "whatsappGroupHelp": "只有管理员和本项目的项目经理可以看到此链接。",
+    "interactiveTour": "互动导览链接",
+    "interactiveTourHelp": "所有可访问此项目的人都可以打开此链接。",
+    "invalidUrl": "请输入以 https:// 开头的完整链接"
+  }
 }

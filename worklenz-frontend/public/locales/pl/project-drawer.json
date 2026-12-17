@@ -329,5 +329,14 @@
   "phaseOwnersNoPhases": "Ten projekt nie ma jeszcze faz. Najpierw dodaj fazy w sekcji Fazy.",
   "phaseOwnerSaveError": "Nie udało się zapisać właściciela fazy. Spróbuj ponownie.",
   "phaseOwnersPhaseOnlyTag": "Tylko faza",
-  "phaseOwnersPhaseOnlyHint": "Nie jest członkiem projektu. Zobaczy tylko fazy, do których jest przypisana."
+  "phaseOwnersPhaseOnlyHint": "Nie jest członkiem projektu. Zobaczy tylko fazy, do których jest przypisana.",
+  "projectLinks": {
+    "title": "Linki projektu",
+    "description": "Szybkie linki wyświetlane w nagłówku projektu.",
+    "whatsappGroup": "Link do grupy WhatsApp",
+    "whatsappGroupHelp": "Ten link widzą tylko administratorzy i kierownicy tego projektu.",
+    "interactiveTour": "Link do interaktywnej wycieczki",
+    "interactiveTourHelp": "Każdy z dostępem do projektu może otworzyć ten link.",
+    "invalidUrl": "Wpisz pełny link zaczynający się od https://"
+  }
 }

@@ -19,6 +19,7 @@ import ProjectPrioritySection from '../../project-drawer/project-priority-sectio
 import ProjectCategorySection from '../../project-drawer/project-category-section/project-category-section';
 import ProjectClientSection from '../../project-drawer/project-client-section/project-client-section';
 import SettingsCard from '../../project-settings-modal/components/settings-card';
+import { ProjectLinksCard } from '../../project-settings-modal/sections/ProjectLinksCard';
 import { SectionHeader } from '../components/section-header';
 
 interface SoftwareDetailsSectionProps {
@@ -26,6 +27,7 @@ interface SoftwareDetailsSectionProps {
   project: IProjectViewModel | null;
   disabled: boolean;
   isFreePlan: boolean;
+  canManageWhatsappGroup: boolean;
 }
 
 export const SoftwareDetailsSection = ({
@@ -33,6 +35,7 @@ export const SoftwareDetailsSection = ({
   project,
   disabled,
   isFreePlan,
+  canManageWhatsappGroup,
 }: SoftwareDetailsSectionProps) => {
   const { t } = useTranslation('project-drawer');
   const { projectStatuses } = useAppSelector(state => state.projectStatusesReducer);
@@ -180,6 +183,8 @@ export const SoftwareDetailsSection = ({
           </Col>
         </Row>
       </SettingsCard>
+
+      <ProjectLinksCard disabled={disabled} canManageWhatsappGroup={canManageWhatsappGroup} />
     </Flex>
   );
 };
