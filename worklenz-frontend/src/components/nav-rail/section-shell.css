@@ -5,7 +5,8 @@
   --shell-pad: 24px;
 
   display: flex;
-  height: calc(100vh - 52px);
+  /* Below the 52px header and any banner above it (set by AppShellLayout). */
+  height: calc(100vh - 52px - var(--app-notices-height, 0px));
   overflow: hidden;
 }
 
@@ -25,8 +26,8 @@
     --shell-pad: 16px;
 
     box-sizing: border-box;
-    height: calc(100vh - 52px);
-    height: calc(100dvh - 52px);
+    height: calc(100vh - 52px - var(--app-notices-height, 0px));
+    height: calc(100dvh - 52px - var(--app-notices-height, 0px));
     padding-bottom: var(--mobile-nav-height, 0px);
   }
 

@@ -27,5 +27,11 @@
   "taskApprovalForbidden": "Non puoi modificare l'approvazione di questa attività",
   "taskCreateOutsidePhases": "Puoi creare attività solo nelle fasi a cui sei assegnato",
   "taskAssigneeOutsideTeam": "Puoi assegnare attività solo ai membri del tuo team",
-  "todoReminder": "Promemoria: <b>{{todo}}</b>"
+  "todoReminder": "Promemoria: <b>{{todo}}</b>",
+  "meetingInvited": "<b>{{host}}</b> ti ha invitato a <b>{{title}}</b> · {{when}}",
+  "meetingMoved": "<b>{{title}}</b> spostata a {{when}}",
+  "meetingCancelled": "<b>{{host}}</b> ha annullato <b>{{title}}</b>",
+  "meetingStarted": "<b>{{host}}</b> ha avviato <b>{{title}}</b>. Entra ora",
+  "meetingReminder": "<b>{{title}}</b> inizia tra {{minutes}} min",
+  "meetingStartingNow": "<b>{{title}}</b> sta per iniziare"
 }

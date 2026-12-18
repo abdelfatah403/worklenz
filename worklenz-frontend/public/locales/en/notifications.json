@@ -27,5 +27,11 @@
   "taskApprovalForbidden": "You cannot change the approval of this task",
   "taskCreateOutsidePhases": "You can only create tasks in the phases you are assigned to",
   "taskAssigneeOutsideTeam": "You can only assign tasks to members of your own team",
-  "todoReminder": "Reminder: <b>{{todo}}</b>"
+  "todoReminder": "Reminder: <b>{{todo}}</b>",
+  "meetingInvited": "<b>{{host}}</b> invited you to <b>{{title}}</b> · {{when}}",
+  "meetingMoved": "<b>{{title}}</b> moved to {{when}}",
+  "meetingCancelled": "<b>{{host}}</b> cancelled <b>{{title}}</b>",
+  "meetingStarted": "<b>{{host}}</b> started <b>{{title}}</b>. Join now",
+  "meetingReminder": "<b>{{title}}</b> starts in {{minutes}} min",
+  "meetingStartingNow": "<b>{{title}}</b> is starting now"
 }

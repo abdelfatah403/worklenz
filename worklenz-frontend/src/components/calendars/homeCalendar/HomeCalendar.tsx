@@ -3,7 +3,10 @@ import dayjs, { Dayjs } from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import { useTranslation } from 'react-i18next';
 import { message, Tooltip } from '@/shared/antd-imports';
-import { ChevronLeft, ChevronRight, Palmtree, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Palmtree, Plus, Video } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useGetScheduledMeetingsQuery } from '@/api/meetings/meetings.api.service';
+import type { IScheduledMeeting } from '@/types/meetings/meetings.types';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAuthService } from '@/hooks/useAuth';
@@ -106,6 +109,46 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
     { skip: !currentSession?.team_member_id, refetchOnMountOrArgChange: true }
   );
   const timeOffEntries = useMemo(() => timeOffData?.body || [], [timeOffData]);
+
+  // Scheduled meetings the user hosts or is invited to, on each day they happen.
+  const navigate = useNavigate();
+  const { data: meetingsData } = useGetScheduledMeetingsQuery(
+    { from: rangeStart.startOf('day').toISOString(), to: rangeEnd.endOf('day').toISOString() },
+    { refetchOnMountOrArgChange: true }
+  );
+  const meetingsByDay = useMemo(() => {
+    const map = new Map<string, { meeting: IScheduledMeeting; at: Dayjs }[]>();
+    (meetingsData?.body || []).forEach(meeting =>
+      (meeting.occurrences || [meeting.starts_at]).forEach(iso => {
+        const at = dayjs(iso);
+        const key = at.format(KEY);
+        map.set(key, [...(map.get(key) || []), { meeting, at }]);
+      })
+    );
+    map.forEach(list => list.sort((a, b) => a.at.valueOf() - b.at.valueOf()));
+    return map;
+  }, [meetingsData]);
+  const openMeeting = useCallback(
+    (meeting: IScheduledMeeting) =>
+      navigate(meeting.room_id ? `/worklenz/home/meetings/${meeting.room_id}` : '/worklenz/home/meetings?tab=scheduled'),
+    [navigate]
+  );
+  const renderMeeting = ({ meeting, at }: { meeting: IScheduledMeeting; at: Dayjs }, wide = false) => (
+    <button
+      type="button"
+      key={`${meeting.id}-${at.valueOf()}`}
+      className={`hcal-meet${wide ? ' is-wide' : ''}${meeting.room_id ? ' is-live' : ''}`}
+      title={`${at.format('HH:mm')} ${meeting.title}`}
+      onClick={event => {
+        event.stopPropagation();
+        openMeeting(meeting);
+      }}
+    >
+      <Video size={12} />
+      <span className="hcal-meet__time">{at.format('HH:mm')}</span>
+      <span className="hcal-meet__title">{meeting.title}</span>
+    </button>
+  );
   const timeOffByDate = useMemo(() => {
     const map = new Map<string, TimeOffEntry[]>();
     timeOffEntries.forEach(entry => {
@@ -379,6 +422,7 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
                       )}
                     </div>
                   )}
+                  {(meetingsByDay.get(key) || []).slice(0, 2).map(item => renderMeeting(item))}
                   {list.slice(0, DAY_LIMIT).map(task => renderChip(task, key))}
                   {list.length > DAY_LIMIT && (
                     <span className="hcal-more">
@@ -497,6 +541,7 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
                   <b>{entry.member_name?.split(' ')[0]}</b> · {timeOffLabel(entry, t)}
                 </button>
               ))}
+              {(meetingsByDay.get(key) || []).map(item => renderMeeting(item, true))}
               {list.map(task => {
                 const ring = ringOf(task);
                 const isLate = ring !== 'done' && day.isBefore(today, 'day');

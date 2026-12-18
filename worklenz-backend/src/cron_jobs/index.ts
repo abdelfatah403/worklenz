@@ -8,6 +8,7 @@ import {startTrashPurgeJob} from "./trash-purge-job";
 import {startTeamLoggerSyncJob} from "./teamlogger-sync-job";
 import {startDeadlineNotificationsJob} from "./deadline-notifications-job";
 import {startPersonalTodoRemindersJob} from "./personal-todo-reminders-job";
+import {startScheduledMeetingsJob} from "./scheduled-meetings-job";
 
 export function startCronJobs() {
   startNotificationsJob();
@@ -32,4 +33,7 @@ export function startCronJobs() {
 
   // Reminders people set on their own to-dos (off when TODO_REMINDERS_ENABLED=false)
   startPersonalTodoRemindersJob();
+
+  // Reminders and repeats for scheduled meetings (off when MEETING_REMINDERS_ENABLED=false)
+  startScheduledMeetingsJob();
 }

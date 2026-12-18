@@ -1,24 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  Avatar,
-  Button,
-  Card,
-  Flex,
-  Space,
-  Spin,
-  Tag,
-  Typography,
-  ArrowLeftOutlined,
-  ClockCircleOutlined,
-  CrownOutlined,
-  ReloadOutlined,
-  UserOutlined,
-  theme,
-} from '@/shared/antd-imports';
+import { ArrowLeft, Check, Clock, Lock, MessageSquareText, RotateCcw, X } from 'lucide-react';
+
 import { IMeetingSummary } from '@/types/meetings/meetings.types';
-import { useMeetingCountdown } from './meetingTimeUtils';
+import { useMeetingMinutes } from './meetingTimeUtils';
+import { initials, personColor } from './room/participantInfo';
+import './room/meeting-room.css';
 
 interface WaitingApprovalCardProps {
   meeting: IMeetingSummary;
@@ -29,6 +16,9 @@ interface WaitingApprovalCardProps {
   onRequestAgain: () => void;
 }
 
+type Outcome = 'waiting' | 'declined' | 'locked' | 'approved';
+
+/** After knocking: the host's face, where things stand, their note, and what you can do. */
 export const WaitingApprovalCard: React.FC<WaitingApprovalCardProps> = ({
   meeting,
   isRequesting,
@@ -38,114 +28,123 @@ export const WaitingApprovalCard: React.FC<WaitingApprovalCardProps> = ({
   onRequestAgain,
 }) => {
   const { t } = useTranslation('meetings');
-  const { token } = theme.useToken();
-  const countdown = useMeetingCountdown(meeting.expires_at);
+  const time = useMeetingMinutes(meeting.expires_at);
+  const host = meeting.admin_name || '';
+  const hostFirst = host.split(' ')[0] || host;
 
-  const isRejected = meeting.my_join_status === 'rejected';
+  const outcome: Outcome =
+    meeting.my_join_status === 'approved'
+      ? 'approved'
+      : meeting.my_join_status === 'rejected'
+        ? meeting.locked
+          ? 'locked'
+          : 'declined'
+        : 'waiting';
 
   return (
-    <Flex
-      vertical
-      justify="center"
-      align="center"
-      style={{
-        minHeight: '100%',
-        padding: 24,
-        background: token.colorBgLayout,
-      }}
-    >
-      <Card
-        style={{
-          width: '100%',
-          maxWidth: 480,
-          borderRadius: token.borderRadiusLG,
-          border: `1px solid ${token.colorBorderSecondary}`,
-          boxShadow: token.boxShadowSecondary,
-        }}
-      >
-        <Flex vertical align="center" gap={16} style={{ textAlign: 'center', padding: '8px 0' }}>
-          {!isRejected && <Spin size="large" />}
+    <div className="room knock">
+      <header className="knock__bar">
+        <button type="button" className="room__pill" onClick={onBack}>
+          <ArrowLeft size={16} /> {t('backToMeetingsButton', { defaultValue: 'Back to Rooms' })}
+        </button>
+        <span className="room__pill is-quiet knock__time">
+          <Clock size={14} /> {t('endsInMinutes', { count: time.minutesLeft })}
+        </span>
+      </header>
 
-          <div>
-            <Typography.Title level={4} style={{ marginBottom: 4 }}>
-              {meeting.title}
-            </Typography.Title>
-            <Space size={8} wrap style={{ justifyContent: 'center' }}>
-              <Space size={6}>
-                <Avatar
-                  size="small"
-                  src={meeting.admin_avatar_url || undefined}
-                  icon={<UserOutlined />}
-                />
-                <Typography.Text type="secondary">
-                  <CrownOutlined style={{ color: token.colorWarning, marginRight: 4 }} />
-                  {meeting.admin_name}
-                </Typography.Text>
-              </Space>
-              <Tag
-                icon={<ClockCircleOutlined />}
-                color={countdown.isEndingSoon ? 'warning' : 'processing'}
-              >
-                {t('expiresInBadge', {
-                  time: countdown.formatted,
-                  defaultValue: 'Ends in {{time}}',
-                })}
-              </Tag>
-            </Space>
+      <div className="knock__body" role="status" aria-live="polite">
+        {outcome === 'waiting' ? (
+          <span className="knock__ring">
+            <span
+              className="knock__face"
+              style={{ background: personColor(meeting.admin_user_id) }}
+            >
+              {meeting.admin_avatar_url ? (
+                <img src={meeting.admin_avatar_url} alt="" />
+              ) : (
+                initials(host)
+              )}
+            </span>
+          </span>
+        ) : (
+          <span className={`knock__badge is-${outcome}`} aria-hidden>
+            {outcome === 'approved' ? (
+              <Check size={22} />
+            ) : outcome === 'locked' ? (
+              <Lock size={22} />
+            ) : (
+              <X size={22} />
+            )}
+          </span>
+        )}
+
+        <h1>
+          {outcome === 'waiting'
+            ? t('waitingForHost', { name: hostFirst })
+            : outcome === 'approved'
+              ? t('knockApproved')
+              : outcome === 'locked'
+                ? t('knockLocked')
+                : t('knockDeclined', { name: hostFirst })}
+        </h1>
+        <p>
+          {outcome === 'waiting'
+            ? t('waitingForHostBody', { title: meeting.title, name: hostFirst })
+            : outcome === 'approved'
+              ? t('openingCall')
+              : outcome === 'locked'
+                ? t('knockLockedBody')
+                : t('knockDeclinedBody')}
+        </p>
+
+        {outcome === 'waiting' ? (
+          <ol className="knock__steps">
+            <li className="is-done">
+              <Check size={12} /> {t('stepAsked')}
+            </li>
+            <li className="is-now">
+              <i /> {t('stepHostDeciding')}
+            </li>
+            <li>{t('stepJoin')}</li>
+          </ol>
+        ) : null}
+
+        {outcome === 'waiting' && meeting.waiting_note ? (
+          <div className="knock__note">
+            <small>
+              <MessageSquareText size={12} /> {t('noteFromHost', { name: hostFirst })}
+            </small>
+            {meeting.waiting_note}
           </div>
+        ) : null}
 
-          {isRejected ? (
-            <Alert
-              type="error"
-              showIcon
-              style={{ width: '100%', textAlign: 'left' }}
-              message={t('requestDeclinedTitle', {
-                defaultValue: 'Join request was declined',
-              })}
-              description={t('requestDeclinedBody', {
-                admin: meeting.admin_name,
-                defaultValue:
-                  'The room admin ({{admin}}) declined your request. You can send another request or go back.',
-              })}
-            />
-          ) : (
-            <Alert
-              type="info"
-              showIcon
-              style={{ width: '100%', textAlign: 'left' }}
-              message={t('waitingApprovalTitle', {
-                defaultValue: 'Waiting for room admin approval...',
-              })}
-              description={t('waitingApprovalBody', {
-                admin: meeting.admin_name,
-                defaultValue:
-                  'Your request has been sent to {{admin}}. You will enter the meeting automatically as soon as you are approved.',
-              })}
-            />
-          )}
-
-          <Flex justify="center" gap={10} wrap="wrap" style={{ marginTop: 8 }}>
-            <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
+        {outcome !== 'approved' ? (
+          <div className="knock__actions">
+            <button type="button" className="knock__btn" onClick={onBack}>
               {t('backToMeetingsButton', { defaultValue: 'Back to Rooms' })}
-            </Button>
-
-            {isRejected ? (
-              <Button
-                type="primary"
-                icon={<ReloadOutlined />}
-                loading={isRequesting}
+            </button>
+            {outcome === 'waiting' ? (
+              <button
+                type="button"
+                className="knock__btn is-danger"
+                disabled={isCancelling}
+                onClick={onCancelRequest}
+              >
+                {t('cancelRequestButton', { defaultValue: 'Cancel Request' })}
+              </button>
+            ) : outcome === 'declined' ? (
+              <button
+                type="button"
+                className="knock__btn is-primary"
+                disabled={isRequesting}
                 onClick={onRequestAgain}
               >
-                {t('requestAgainButton', { defaultValue: 'Request Again' })}
-              </Button>
-            ) : (
-              <Button danger loading={isCancelling} onClick={onCancelRequest}>
-                {t('cancelRequestButton', { defaultValue: 'Cancel Request' })}
-              </Button>
-            )}
-          </Flex>
-        </Flex>
-      </Card>
-    </Flex>
+                <RotateCcw size={14} /> {t('askAgain')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 };

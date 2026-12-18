@@ -3,7 +3,7 @@ import { PoolClient } from "pg";
 import db from "../../config/db";
 import { IO } from "../../shared/io";
 import { log_error } from "../../shared/utils";
-import LiveKitService from "./livekit.service";
+import LiveKitService, { ALL_PUBLISH_SOURCES, PublishSource } from "./livekit.service";
 
 export type JoinRequestStatus = "pending" | "approved" | "rejected";
 
@@ -24,6 +24,46 @@ export interface IMeetingSummary {
   my_join_status: JoinRequestStatus | "none";
   approved_count: number;
   pending_count: number;
+  /** Nobody new can ask to join. */
+  locked: boolean;
+  /** The host's note to people waiting to be let in. */
+  waiting_note: string | null;
+  /** Teammates walk straight in instead of knocking. */
+  team_auto_admit: boolean;
+  /** Off: only the host can let people talk. */
+  allow_unmute: boolean;
+  /** Off: only the host can share a screen. */
+  allow_screen_share: boolean;
+  /** Off: only the host's chat messages are shown. */
+  allow_chat: boolean;
+}
+
+/** The host's switches in the room's settings window. */
+export interface IRoomSettings {
+  team_auto_admit: boolean;
+  allow_unmute: boolean;
+  allow_screen_share: boolean;
+  allow_chat: boolean;
+}
+
+export const ROOM_SETTING_KEYS: (keyof IRoomSettings)[] = [
+  "team_auto_admit",
+  "allow_unmute",
+  "allow_screen_share",
+  "allow_chat",
+];
+
+/** Rooms can be stretched with "+30 min" up to this long in total. */
+export const MAX_ROOM_HOURS = 12;
+export const EXTEND_STEPS = [15, 30, 60];
+
+/** What a non-host may publish under the host's settings. */
+export function publishSourcesFor(settings: Pick<IRoomSettings, "allow_unmute" | "allow_screen_share">): PublishSource[] {
+  return ALL_PUBLISH_SOURCES.filter(source => {
+    if (source === "microphone") return settings.allow_unmute;
+    if (source === "screen_share" || source === "screen_share_audio") return settings.allow_screen_share;
+    return true;
+  });
 }
 
 export interface IMeetingJoinRequestItem {
@@ -202,6 +242,12 @@ export default class MeetingsService {
          mr.duration_minutes,
          mr.created_at,
          mr.expires_at,
+         mr.locked,
+         mr.waiting_note,
+         mr.team_auto_admit,
+         mr.allow_unmute,
+         mr.allow_screen_share,
+         mr.allow_chat,
          (mr.admin_user_id = $2::UUID) AS is_admin,
          CASE
            WHEN mr.admin_user_id = $2::UUID THEN 'approved'
@@ -211,6 +257,7 @@ export default class MeetingsService {
            SELECT COUNT(*)::INT
            FROM meeting_join_requests r_app
            WHERE r_app.meeting_id = mr.id AND r_app.status = 'approved'
+             AND r_app.user_id <> mr.admin_user_id
          ) AS approved_count,
          CASE
            WHEN mr.admin_user_id = $2::UUID THEN (
@@ -252,6 +299,12 @@ export default class MeetingsService {
          mr.duration_minutes,
          mr.created_at,
          mr.expires_at,
+         mr.locked,
+         mr.waiting_note,
+         mr.team_auto_admit,
+         mr.allow_unmute,
+         mr.allow_screen_share,
+         mr.allow_chat,
          (mr.admin_user_id = $2::UUID) AS is_admin,
          CASE
            WHEN mr.admin_user_id = $2::UUID THEN 'approved'
@@ -261,6 +314,7 @@ export default class MeetingsService {
            SELECT COUNT(*)::INT
            FROM meeting_join_requests r_app
            WHERE r_app.meeting_id = mr.id AND r_app.status = 'approved'
+             AND r_app.user_id <> mr.admin_user_id
          ) AS approved_count,
          CASE
            WHEN mr.admin_user_id = $2::UUID THEN (
@@ -455,7 +509,7 @@ export default class MeetingsService {
     userId: string
   ): Promise<{ status: JoinRequestStatus; requestId?: string }> {
     const roomResult = await db.query(
-      `SELECT id, team_id, admin_user_id, title, expires_at
+      `SELECT id, team_id, admin_user_id, title, expires_at, locked, team_auto_admit
        FROM meeting_rooms
        WHERE id = $1::UUID`,
       [meetingId]
@@ -485,6 +539,37 @@ export default class MeetingsService {
     const existing = existingResult.rows[0];
     if (existing?.status === "approved") {
       return { status: "approved", requestId: existing.id };
+    }
+
+    // A locked room takes no new requests; people already let in can still come back.
+    if (meeting.locked) {
+      throw new MeetingServiceError(423, "ROOM_LOCKED", "The host has locked this room");
+    }
+
+    // "Let teammates in without knocking": an active member of the room's team is let straight in.
+    if (meeting.team_auto_admit) {
+      const memberResult = await db.query(
+        `SELECT 1
+         FROM team_members
+         WHERE team_id = $1::UUID AND user_id = $2::UUID AND active IS TRUE
+         LIMIT 1`,
+        [meeting.team_id, userId]
+      );
+      if (memberResult.rows.length) {
+        const admitted = await db.query(
+          `INSERT INTO meeting_join_requests (meeting_id, user_id, status, requested_at, responded_at, responded_by)
+           VALUES ($1::UUID, $2::UUID, 'approved', NOW(), NOW(), NULL)
+           ON CONFLICT (meeting_id, user_id) DO UPDATE
+             SET status = 'approved',
+                 requested_at = NOW(),
+                 responded_at = NOW(),
+                 responded_by = NULL
+           RETURNING id`,
+          [meetingId, userId]
+        );
+        IO.emitToRoom(`user:${meeting.admin_user_id}`, "meetings:updated", { meetingId });
+        return { status: "approved", requestId: admitted.rows[0]?.id };
+      }
     }
 
     const upsertResult = await db.query(
@@ -628,7 +713,9 @@ export default class MeetingsService {
 
   private static async getRoomForAdminAction(
     meetingId: string,
-    adminUserId: string
+    adminUserId: string,
+    /** Lock and note only touch the database, so they work without LiveKit too. */
+    requireLiveKit = true
   ): Promise<{ id: string; team_id: string; admin_user_id: string; title: string; livekit_room_name: string }> {
     const roomResult = await db.query(
       `SELECT id, team_id, admin_user_id, title, livekit_room_name, expires_at
@@ -651,7 +738,7 @@ export default class MeetingsService {
       throw new MeetingServiceError(403, "FORBIDDEN", "Only the room admin can manage participants");
     }
 
-    if (!LiveKitService.isConfigured()) {
+    if (requireLiveKit && !LiveKitService.isConfigured()) {
       throw new MeetingServiceError(503, "LIVEKIT_NOT_CONFIGURED", "LiveKit credentials are not configured");
     }
 
@@ -667,6 +754,132 @@ export default class MeetingsService {
     const mutedCount = await LiveKitService.muteAllParticipants(
       meeting.livekit_room_name,
       adminUserId
+    );
+    return { mutedCount };
+  }
+
+  /** Host: lock or unlock the room. Locking keeps waiting requests; the host can still let them in. */
+  public static async setLocked(meetingId: string, adminUserId: string, locked: boolean): Promise<{ locked: boolean }> {
+    const meeting = await this.getRoomForAdminAction(meetingId, adminUserId, false);
+    await db.query(`UPDATE meeting_rooms SET locked = $2 WHERE id = $1::UUID`, [meetingId, locked]);
+    void this.emitToMeetingParticipants(meetingId, meeting.team_id, "meetings:updated", { meetingId });
+    return { locked };
+  }
+
+  /** Host: a short note shown to people waiting to be let in (empty clears it). */
+  public static async setWaitingNote(
+    meetingId: string,
+    adminUserId: string,
+    note: string | null
+  ): Promise<{ waiting_note: string | null }> {
+    const meeting = await this.getRoomForAdminAction(meetingId, adminUserId, false);
+    const clean = note ? note.replace(/\s+/g, " ").trim().slice(0, 200) || null : null;
+    await db.query(`UPDATE meeting_rooms SET waiting_note = $2 WHERE id = $1::UUID`, [meetingId, clean]);
+    void this.emitToMeetingParticipants(meetingId, meeting.team_id, "meetings:updated", { meetingId });
+    return { waiting_note: clean };
+  }
+
+  /**
+   * Host: change the room's switches. Unmute and screen share are applied to everyone already in
+   * the call right away (LiveKit stops what they lose the right to), and to new tokens.
+   */
+  public static async setRoomSettings(
+    meetingId: string,
+    adminUserId: string,
+    patch: Partial<IRoomSettings>
+  ): Promise<IRoomSettings> {
+    const meeting = await this.getRoomForAdminAction(meetingId, adminUserId, false);
+    const keys = ROOM_SETTING_KEYS.filter(key => typeof patch[key] === "boolean");
+    if (!keys.length) {
+      throw new MeetingServiceError(400, "NOTHING_TO_CHANGE", "No settings to change");
+    }
+    // Column names come from the fixed list above, never from the request.
+    const sets = keys.map((key, i) => `${key} = $${i + 2}`).join(", ");
+    const result = await db.query(
+      `UPDATE meeting_rooms SET ${sets}
+       WHERE id = $1::UUID
+       RETURNING team_auto_admit, allow_unmute, allow_screen_share, allow_chat`,
+      [meetingId, ...keys.map(key => patch[key])]
+    );
+    const settings = result.rows[0] as IRoomSettings;
+
+    if ((keys.includes("allow_unmute") || keys.includes("allow_screen_share")) && LiveKitService.isConfigured()) {
+      await LiveKitService.setPublishSources(meeting.livekit_room_name, publishSourcesFor(settings), {
+        exceptUserId: adminUserId,
+      }).catch(error => log_error(error));
+    }
+
+    void this.emitToMeetingParticipants(meetingId, meeting.team_id, "meetings:updated", { meetingId });
+    return settings;
+  }
+
+  /**
+   * Host: let one person talk (or stop them) while "people can unmute themselves" is off.
+   * Lasts until they leave; rejoining follows the room's setting again.
+   */
+  public static async allowParticipantMic(input: {
+    meetingId: string;
+    adminUserId: string;
+    targetUserId: string;
+    allow: boolean;
+  }): Promise<{ updated: number }> {
+    const meeting = await this.getRoomForAdminAction(input.meetingId, input.adminUserId);
+    const settingsResult = await db.query(
+      `SELECT allow_unmute, allow_screen_share FROM meeting_rooms WHERE id = $1::UUID`,
+      [input.meetingId]
+    );
+    const settings = settingsResult.rows[0] ?? { allow_unmute: true, allow_screen_share: true };
+    const base = publishSourcesFor(settings).filter(source => source !== "microphone");
+    const updated = await LiveKitService.setPublishSources(
+      meeting.livekit_room_name,
+      input.allow ? [...base, "microphone"] : base,
+      { onlyUserId: input.targetUserId }
+    );
+    return { updated };
+  }
+
+  /** Host: give the room more time ("+30 min"), up to MAX_ROOM_HOURS in total. */
+  public static async extendMeeting(
+    meetingId: string,
+    adminUserId: string,
+    minutes: number
+  ): Promise<{ expires_at: string; duration_minutes: number }> {
+    if (!EXTEND_STEPS.includes(minutes)) {
+      throw new MeetingServiceError(400, "INVALID_EXTENSION", "Rooms can be extended by 15, 30 or 60 minutes");
+    }
+    const meeting = await this.getRoomForAdminAction(meetingId, adminUserId, false);
+    const result = await db.query(
+      `UPDATE meeting_rooms
+       SET expires_at = expires_at + make_interval(mins => $2::INT),
+           duration_minutes = duration_minutes + $2::INT
+       WHERE id = $1::UUID
+         AND expires_at + make_interval(mins => $2::INT) <= created_at + make_interval(hours => $3::INT)
+       RETURNING expires_at, duration_minutes`,
+      [meetingId, minutes, MAX_ROOM_HOURS]
+    );
+    if (!result.rows[0]) {
+      throw new MeetingServiceError(
+        409,
+        "EXTEND_LIMIT",
+        `Rooms can last at most ${MAX_ROOM_HOURS} hours`
+      );
+    }
+    void this.emitToMeetingParticipants(meetingId, meeting.team_id, "meetings:updated", { meetingId });
+    return result.rows[0];
+  }
+
+  /** The room admin turns off one person's microphone, camera or screen share. */
+  public static async muteParticipant(input: {
+    meetingId: string;
+    adminUserId: string;
+    targetUserId: string;
+    source: "microphone" | "camera" | "screen";
+  }): Promise<{ mutedCount: number }> {
+    const meeting = await this.getRoomForAdminAction(input.meetingId, input.adminUserId);
+    const mutedCount = await LiveKitService.muteParticipantSource(
+      meeting.livekit_room_name,
+      input.targetUserId,
+      input.source
     );
     return { mutedCount };
   }
@@ -717,7 +930,7 @@ export default class MeetingsService {
     user: ITokenUserInfo
   ): Promise<IMeetingTokenResult> {
     const roomResult = await db.query(
-      `SELECT id, team_id, admin_user_id, title, livekit_room_name, expires_at
+      `SELECT id, team_id, admin_user_id, title, livekit_room_name, expires_at, allow_unmute, allow_screen_share
        FROM meeting_rooms
        WHERE id = $1::UUID`,
       [meetingId]
@@ -780,6 +993,12 @@ export default class MeetingsService {
       avatarUrl: userProfile?.avatar_url || user.avatar_url || null,
       isAdmin,
       ttlSeconds,
+      publishSources: isAdmin
+        ? undefined
+        : publishSourcesFor({
+            allow_unmute: meeting.allow_unmute !== false,
+            allow_screen_share: meeting.allow_screen_share !== false,
+          }),
     });
 
     return {

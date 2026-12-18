@@ -17,7 +17,24 @@ export interface ILiveKitTokenParams {
   avatarUrl?: string | null;
   isAdmin: boolean;
   ttlSeconds: number;
+  /**
+   * What a non-host may publish (the host's room settings). Left out, everything is allowed.
+   * The host always may publish everything.
+   */
+  publishSources?: PublishSource[];
 }
+
+/** Track kinds a participant may publish; the host's room settings narrow this for everyone else. */
+export type PublishSource = "camera" | "microphone" | "screen_share" | "screen_share_audio";
+
+export const ALL_PUBLISH_SOURCES: PublishSource[] = ["camera", "microphone", "screen_share", "screen_share_audio"];
+
+const TRACK_SOURCE: Record<PublishSource, TrackSource> = {
+  camera: TrackSource.CAMERA,
+  microphone: TrackSource.MICROPHONE,
+  screen_share: TrackSource.SCREEN_SHARE,
+  screen_share_audio: TrackSource.SCREEN_SHARE_AUDIO,
+};
 
 const PLACEHOLDER_VALUES = new Set([
   "",
@@ -113,6 +130,9 @@ export default class LiveKitService {
       canSubscribe: true,
       canPublishData: true,
     };
+    if (!params.isAdmin && params.publishSources) {
+      grant.canPublishSources = params.publishSources.map(source => TRACK_SOURCE[source]);
+    }
 
     token.addGrant(grant);
     return await token.toJwt();
@@ -189,6 +209,89 @@ export default class LiveKitService {
       if (result.status === "rejected") log_error(result.reason);
     });
 
+    return results.filter(result => result.status === "fulfilled").length;
+  }
+
+  /**
+   * Mutes one user's microphone, camera or screen share on every connection they have in the room.
+   * They can turn a microphone or camera back on themselves; it only stops what is live now.
+   */
+  public static async muteParticipantSource(
+    roomName: string,
+    userId: string,
+    source: "microphone" | "camera" | "screen"
+  ): Promise<number> {
+    const client = this.getRoomServiceClient();
+    if (!client) return 0;
+
+    let participants: ParticipantInfo[] = [];
+    try {
+      participants = await client.listParticipants(roomName);
+    } catch (error: unknown) {
+      if (this.isNotFoundError(error)) return 0;
+      log_error(error);
+      throw error;
+    }
+
+    const wanted =
+      source === "microphone" ? [TrackSource.MICROPHONE] : source === "camera" ? [TrackSource.CAMERA] : [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO];
+    const targets = participants
+      .filter(participant => this.identityBelongsToUser(participant.identity, userId))
+      .flatMap(participant =>
+        participant.tracks
+          .filter(track => wanted.includes(track.source) && !track.muted)
+          .map(track => ({ identity: participant.identity, trackSid: track.sid }))
+      );
+
+    const results = await Promise.allSettled(
+      targets.map(target => client.mutePublishedTrack(roomName, target.identity, target.trackSid, true))
+    );
+    results.forEach(result => {
+      if (result.status === "rejected") log_error(result.reason);
+    });
+    return results.filter(result => result.status === "fulfilled").length;
+  }
+
+  /**
+   * Changes what people already in the room may publish. LiveKit stops any track they lose the
+   * right to. `onlyUserId` targets one person (the host letting someone talk); otherwise everyone
+   * except the host. Returns how many connections were updated.
+   */
+  public static async setPublishSources(
+    roomName: string,
+    sources: PublishSource[],
+    target: { exceptUserId: string } | { onlyUserId: string }
+  ): Promise<number> {
+    const client = this.getRoomServiceClient();
+    if (!client) return 0;
+
+    let participants: ParticipantInfo[] = [];
+    try {
+      participants = await client.listParticipants(roomName);
+    } catch (error: unknown) {
+      if (this.isNotFoundError(error)) return 0;
+      log_error(error);
+      throw error;
+    }
+
+    const chosen = participants.filter(participant =>
+      "onlyUserId" in target
+        ? this.identityBelongsToUser(participant.identity, target.onlyUserId)
+        : !this.identityBelongsToUser(participant.identity, target.exceptUserId)
+    );
+    const results = await Promise.allSettled(
+      chosen.map(participant =>
+        client.updateParticipant(roomName, participant.identity, undefined, {
+          canSubscribe: participant.permission?.canSubscribe ?? true,
+          canPublish: true,
+          canPublishData: participant.permission?.canPublishData ?? true,
+          canPublishSources: sources.map(source => TRACK_SOURCE[source]),
+        })
+      )
+    );
+    results.forEach(result => {
+      if (result.status === "rejected") log_error(result.reason);
+    });
     return results.filter(result => result.status === "fulfilled").length;
   }
 

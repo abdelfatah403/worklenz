@@ -27,5 +27,11 @@
   "taskApprovalForbidden": "Nie możesz zmienić zatwierdzenia tego zadania",
   "taskCreateOutsidePhases": "Możesz tworzyć zadania tylko w fazach, do których jesteś przypisany",
   "taskAssigneeOutsideTeam": "Możesz przypisywać zadania tylko członkom własnego zespołu",
-  "todoReminder": "Przypomnienie: <b>{{todo}}</b>"
+  "todoReminder": "Przypomnienie: <b>{{todo}}</b>",
+  "meetingInvited": "<b>{{host}}</b> zaprasza na <b>{{title}}</b> · {{when}}",
+  "meetingMoved": "<b>{{title}}</b> przeniesione na {{when}}",
+  "meetingCancelled": "<b>{{host}}</b> odwołał(a) <b>{{title}}</b>",
+  "meetingStarted": "<b>{{host}}</b> rozpoczął(a) <b>{{title}}</b>. Dołącz teraz",
+  "meetingReminder": "<b>{{title}}</b> zaczyna się za {{minutes}} min",
+  "meetingStartingNow": "<b>{{title}}</b> zaczyna się teraz"
 }

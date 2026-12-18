@@ -27,5 +27,11 @@
   "taskApprovalForbidden": "Sie können die Freigabe dieser Aufgabe nicht ändern",
   "taskCreateOutsidePhases": "Sie können Aufgaben nur in den Phasen erstellen, denen Sie zugewiesen sind",
   "taskAssigneeOutsideTeam": "Sie können Aufgaben nur Mitgliedern Ihres eigenen Teams zuweisen",
-  "todoReminder": "Erinnerung: <b>{{todo}}</b>"
+  "todoReminder": "Erinnerung: <b>{{todo}}</b>",
+  "meetingInvited": "<b>{{host}}</b> hat Sie zu <b>{{title}}</b> eingeladen · {{when}}",
+  "meetingMoved": "<b>{{title}}</b> verschoben auf {{when}}",
+  "meetingCancelled": "<b>{{host}}</b> hat <b>{{title}}</b> abgesagt",
+  "meetingStarted": "<b>{{host}}</b> hat <b>{{title}}</b> gestartet. Jetzt beitreten",
+  "meetingReminder": "<b>{{title}}</b> beginnt in {{minutes}} Min.",
+  "meetingStartingNow": "<b>{{title}}</b> beginnt jetzt"
 }

@@ -1,6 +1,6 @@
 import { Layout } from '@/shared/antd-imports';
 import { Outlet, useLocation } from 'react-router-dom';
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 
 import Navbar from '@/features/navbar/navbar';
 import { useAppSelector } from '../hooks/useAppSelector';
@@ -74,6 +74,21 @@ const AppShellLayout = memo(() => {
   );
   const railPanelBg = themeMode === 'dark' ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT;
 
+  const noticesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = noticesRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const apply = () => root.style.setProperty('--app-notices-height', `${el.offsetHeight}px`);
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--app-notices-height');
+    };
+  }, []);
+
   // dvh, as 100vh counts the space behind a phone browser's toolbars and leaves an empty strip
   // below the page to scroll into.
   return (
@@ -84,8 +99,12 @@ const AppShellLayout = memo(() => {
         isAppSumoUser={isAppSumoUser}
         frequencyDays={currentSession?.appsumo_popup_frequency_days}
       />
-      <MobileAppBanner />
-      <TrialExpirationAlert />
+      {/* Banners above the header. Their height is shared as --app-notices-height so pages that
+          fill the screen (the section shell) subtract it instead of running off the bottom. */}
+      <div ref={noticesRef}>
+        <MobileAppBanner />
+        <TrialExpirationAlert />
+      </div>
 
       <Layout.Header
         className={`sticky top-0 z-[999] flex items-center p-0 ${

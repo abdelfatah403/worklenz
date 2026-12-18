@@ -27,5 +27,11 @@
   "taskApprovalForbidden": "您无法更改此任务的审批",
   "taskCreateOutsidePhases": "您只能在分配给您的阶段中创建任务",
   "taskAssigneeOutsideTeam": "您只能将任务分配给自己团队的成员",
-  "todoReminder": "提醒：<b>{{todo}}</b>"
+  "todoReminder": "提醒：<b>{{todo}}</b>",
+  "meetingInvited": "<b>{{host}}</b> 邀请你参加 <b>{{title}}</b> · {{when}}",
+  "meetingMoved": "<b>{{title}}</b> 改到 {{when}}",
+  "meetingCancelled": "<b>{{host}}</b> 取消了 <b>{{title}}</b>",
+  "meetingStarted": "<b>{{host}}</b> 已开始 <b>{{title}}</b>，立即加入",
+  "meetingReminder": "<b>{{title}}</b> 将在 {{minutes}} 分钟后开始",
+  "meetingStartingNow": "<b>{{title}}</b> 即将开始"
 }

@@ -998,3 +998,59 @@
     font-size: 9px;
   }
 }
+
+/* Scheduled meetings on the calendar */
+.hcal-meet {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 4px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, #722ed1 13%, transparent);
+  color: #722ed1;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-page--dark .hcal-meet {
+  background: color-mix(in srgb, #9254de 22%, transparent);
+  color: #b37feb;
+}
+
+.hcal-meet:hover {
+  background: color-mix(in srgb, #722ed1 20%, transparent);
+}
+
+.hcal-meet svg {
+  flex: none;
+}
+
+.hcal-meet.is-live {
+  background: color-mix(in srgb, #ff4d4f 14%, transparent);
+  color: #d9363e;
+}
+
+.hcal-meet__time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hcal-meet__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcal-meet.is-wide {
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}

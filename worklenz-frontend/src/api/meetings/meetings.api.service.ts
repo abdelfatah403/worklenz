@@ -12,6 +12,9 @@ import {
   IRemoveMeetingParticipantPayload,
   IRespondJoinRequestPayload,
   JoinRequestStatus,
+  IRoomSettings,
+  IScheduledMeeting,
+  IScheduleMeetingRequest,
 } from '@/types/meetings/meetings.types';
 import { ensureCsrfToken, getCsrfToken } from '../api-client';
 import config from '@/config/env';
@@ -37,7 +40,7 @@ export const meetingsApi = createApi({
     },
     credentials: 'include',
   }),
-  tagTypes: ['Meetings', 'MeetingDetail', 'MeetingRequests'],
+  tagTypes: ['Meetings', 'MeetingDetail', 'MeetingRequests', 'ScheduledMeetings'],
   endpoints: builder => ({
     getMeetings: builder.query<IServerResponse<IMeetingsListResponse>, void>({
       query: () => '',
@@ -126,6 +129,89 @@ export const meetingsApi = createApi({
       invalidatesTags: ['Meetings', 'MeetingDetail', 'MeetingRequests'],
     }),
 
+    /** Meetings planned for later; with from/to, those in that range with each time (calendar). */
+    getScheduledMeetings: builder.query<IServerResponse<IScheduledMeeting[]>, { from?: string; to?: string } | void>({
+      query: range => ({ url: '/scheduled', params: range && range.from && range.to ? range : undefined }),
+      providesTags: ['ScheduledMeetings'],
+    }),
+    scheduleMeeting: builder.mutation<IServerResponse<IScheduledMeeting>, IScheduleMeetingRequest>({
+      query: body => ({ url: '/scheduled', method: 'POST', body }),
+      invalidatesTags: ['ScheduledMeetings'],
+    }),
+    updateScheduledMeeting: builder.mutation<IServerResponse<IScheduledMeeting>, { id: string; body: IScheduleMeetingRequest }>({
+      query: ({ id, body }) => ({ url: `/scheduled/${id}`, method: 'PUT', body }),
+      invalidatesTags: ['ScheduledMeetings'],
+    }),
+    cancelScheduledMeeting: builder.mutation<IServerResponse<null>, string>({
+      query: id => ({ url: `/scheduled/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['ScheduledMeetings'],
+    }),
+    respondToScheduledMeeting: builder.mutation<IServerResponse<IScheduledMeeting>, { id: string; response: 'going' | 'not_going' }>({
+      query: ({ id, response }) => ({ url: `/scheduled/${id}/respond`, method: 'POST', body: { response } }),
+      invalidatesTags: ['ScheduledMeetings'],
+    }),
+    startScheduledMeeting: builder.mutation<IServerResponse<IMeetingDetail>, string>({
+      query: id => ({ url: `/scheduled/${id}/start`, method: 'POST' }),
+      invalidatesTags: ['ScheduledMeetings', 'Meetings'],
+    }),
+
+    /** Room admin: lock the room so nobody new can ask to join. */
+    setMeetingLocked: builder.mutation<IServerResponse<{ locked: boolean }>, { meetingId: string; locked: boolean }>({
+      query: ({ meetingId, locked }) => ({ url: `/${meetingId}/lock`, method: 'PUT', body: { locked } }),
+      invalidatesTags: ['Meetings', 'MeetingDetail'],
+    }),
+
+    /** Room admin: a short note shown to people waiting to be let in. */
+    setMeetingWaitingNote: builder.mutation<
+      IServerResponse<{ waiting_note: string | null }>,
+      { meetingId: string; note: string | null }
+    >({
+      query: ({ meetingId, note }) => ({ url: `/${meetingId}/waiting-note`, method: 'PUT', body: { note } }),
+      invalidatesTags: ['Meetings', 'MeetingDetail'],
+    }),
+
+    /** Room admin: teammates walk in, unmute, screen share, chat. */
+    setRoomSettings: builder.mutation<
+      IServerResponse<IRoomSettings>,
+      { meetingId: string; settings: Partial<IRoomSettings> }
+    >({
+      query: ({ meetingId, settings }) => ({ url: `/${meetingId}/settings`, method: 'PUT', body: settings }),
+      invalidatesTags: ['Meetings', 'MeetingDetail'],
+    }),
+
+    /** Room admin: give the room more time (15, 30 or 60 minutes). */
+    extendMeeting: builder.mutation<
+      IServerResponse<{ expires_at: string; duration_minutes: number }>,
+      { meetingId: string; minutes: number }
+    >({
+      query: ({ meetingId, minutes }) => ({ url: `/${meetingId}/extend`, method: 'POST', body: { minutes } }),
+      invalidatesTags: ['Meetings', 'MeetingDetail'],
+    }),
+
+    /** Room admin: let one person talk while unmuting is off for the room (or stop them). */
+    allowParticipantMic: builder.mutation<
+      IServerResponse<{ updated: number }>,
+      { meetingId: string; userId: string; allow: boolean }
+    >({
+      query: ({ meetingId, userId, allow }) => ({
+        url: `/${meetingId}/participants/${userId}/allow-mic`,
+        method: 'POST',
+        body: { allow },
+      }),
+    }),
+
+    /** Room admin: turn off one person's microphone, camera or screen share. */
+    muteMeetingParticipant: builder.mutation<
+      IServerResponse<{ mutedCount: number }>,
+      { meetingId: string; userId: string; source: 'microphone' | 'camera' | 'screen' }
+    >({
+      query: ({ meetingId, userId, source }) => ({
+        url: `/${meetingId}/participants/${userId}/mute`,
+        method: 'POST',
+        body: { source },
+      }),
+    }),
+
     getMeetingToken: builder.mutation<
       IServerResponse<IMeetingTokenResponse>,
       { meetingId: string; clientInstanceId: string }
@@ -150,6 +236,18 @@ export const {
   useRespondToJoinRequestMutation,
   useMuteAllParticipantsMutation,
   useRemoveMeetingParticipantMutation,
+  useMuteMeetingParticipantMutation,
+  useSetMeetingLockedMutation,
+  useGetScheduledMeetingsQuery,
+  useScheduleMeetingMutation,
+  useUpdateScheduledMeetingMutation,
+  useCancelScheduledMeetingMutation,
+  useRespondToScheduledMeetingMutation,
+  useStartScheduledMeetingMutation,
+  useSetMeetingWaitingNoteMutation,
+  useSetRoomSettingsMutation,
+  useExtendMeetingMutation,
+  useAllowParticipantMicMutation,
   useGetMeetingTokenMutation,
 } = meetingsApi;
 

@@ -27,5 +27,11 @@
   "taskApprovalForbidden": "Nuk mund ta ndryshoni miratimin e kësaj detyre",
   "taskCreateOutsidePhases": "Mund të krijoni detyra vetëm në fazat ku jeni caktuar",
   "taskAssigneeOutsideTeam": "Mund t'u caktoni detyra vetëm anëtarëve të ekipit tuaj",
-  "todoReminder": "Kujtesë: <b>{{todo}}</b>"
+  "todoReminder": "Kujtesë: <b>{{todo}}</b>",
+  "meetingInvited": "<b>{{host}}</b> ju ftoi në <b>{{title}}</b> · {{when}}",
+  "meetingMoved": "<b>{{title}}</b> u zhvendos në {{when}}",
+  "meetingCancelled": "<b>{{host}}</b> anuloi <b>{{title}}</b>",
+  "meetingStarted": "<b>{{host}}</b> nisi <b>{{title}}</b>. Hyni tani",
+  "meetingReminder": "<b>{{title}}</b> fillon pas {{minutes}} min",
+  "meetingStartingNow": "<b>{{title}}</b> po fillon tani"
 }

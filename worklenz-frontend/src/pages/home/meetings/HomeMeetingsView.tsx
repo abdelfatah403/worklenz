@@ -2,7 +2,22 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Avatar, Popconfirm, Skeleton, Tooltip, message } from '@/shared/antd-imports';
-import { Hand, Hourglass, Link2, LogIn, Play, Power, RefreshCw, Users, Video } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  CalendarClock,
+  Clock,
+  Hand,
+  Hourglass,
+  Link2,
+  Lock,
+  LogIn,
+  Power,
+  RefreshCw,
+  Users,
+  Video,
+} from 'lucide-react';
 import { useSocket } from '@/socket/socketContext';
 import {
   useCancelJoinRequestMutation,
@@ -14,6 +29,8 @@ import {
   useGetMeetingTokenMutation,
   useRequestToJoinMeetingMutation,
   useRespondToJoinRequestMutation,
+  useGetScheduledMeetingsQuery,
+  useStartScheduledMeetingMutation,
 } from '@/api/meetings/meetings.api.service';
 import {
   ICreateMeetingRequest,
@@ -28,6 +45,13 @@ import '../home-overview.css';
 import './meetings.css';
 import { useMeetingCountdown } from './meetingTimeUtils';
 import { WaitingApprovalCard } from './WaitingApprovalCard';
+import { ScheduleMeetingModal } from './ScheduleMeetingModal';
+import { ScheduledMeetings } from './ScheduledMeetings';
+import { StartMeetingModal } from './StartMeetingModal';
+import { PreJoin } from './room/PreJoin';
+import type { JoinChoices } from './room/joinChoices';
+import { useAuthService } from '@/hooks/useAuth';
+import type { IScheduledMeeting } from '@/types/meetings/meetings.types';
 
 export const HomeMeetingsView: React.FC = () => {
   const { t } = useTranslation('meetings');
@@ -36,12 +60,31 @@ export const HomeMeetingsView: React.FC = () => {
   const { meetingId: routeMeetingId } = useParams<{ meetingId?: string }>();
   const { socket } = useSocket();
 
-  const [roomName, setRoomName] = useState('');
-  const [roomMinutes, setRoomMinutes] = useState(60);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
+  const [editing, setEditing] = useState<IScheduledMeeting | null>(null);
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const { data: scheduledRes, isLoading: scheduledLoading } = useGetScheduledMeetingsQuery(
+    undefined,
+    {
+      pollingInterval: 60_000,
+    }
+  );
+  const scheduled = scheduledRes?.body ?? [];
+  const [startScheduled] = useStartScheduledMeetingMutation();
   const [activeTokenData, setActiveTokenData] = useState<IMeetingTokenResponse | null>(null);
   const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
   const [activeMeetingSnapshot, setActiveMeetingSnapshot] = useState<IMeetingSummary | null>(null);
   const [waitingMeetingId, setWaitingMeetingId] = useState<string | null>(null);
+  // Not let in yet: the pre-join screen comes first, and "Ask to join" there sends the knock.
+  const [askMeetingId, setAskMeetingId] = useState<string | null>(null);
+  // What was picked before knocking, used when the host says yes (no second check screen).
+  const [knockChoices, setKnockChoices] = useState<{ meetingId: string; choices: JoinChoices } | null>(
+    null
+  );
+  const auth = useAuthService();
+  // A room link that could not be opened (no token, request refused): show the list, not "Opening…".
+  const [failedRouteId, setFailedRouteId] = useState<string | null>(null);
   const [drawerMeeting, setDrawerMeeting] = useState<IMeetingSummary | null>(null);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
@@ -55,7 +98,6 @@ export const HomeMeetingsView: React.FC = () => {
     data: meetingsRes,
     isLoading,
     isError,
-    isFetching,
     refetch,
   } = useGetMeetingsQuery(undefined, {
     pollingInterval: waitingMeetingId ? 4000 : 15000,
@@ -97,6 +139,7 @@ export const HomeMeetingsView: React.FC = () => {
           clientInstanceId,
         }).unwrap();
         if (!res.done || !res.body) {
+          setFailedRouteId(meeting.id);
           message.error(
             res.message ||
               t('joinFailedToast', { defaultValue: 'Unable to connect to meeting room' })
@@ -110,6 +153,7 @@ export const HomeMeetingsView: React.FC = () => {
         autoHandledRouteIdRef.current = meeting.id;
         navigate(`/worklenz/home/meetings/${meeting.id}`, { replace: true });
       } catch (err: unknown) {
+        setFailedRouteId(meeting.id);
         const errData = err as { data?: { message?: string; body?: { code?: string } } };
         const code = errData?.data?.body?.code;
         if (code === 'LIVEKIT_NOT_CONFIGURED') {
@@ -146,25 +190,34 @@ export const HomeMeetingsView: React.FC = () => {
         return;
       }
 
+      // Not let in yet: check your mic and camera first, then knock from there.
+      setAskMeetingId(meeting.id);
+      navigate(`/worklenz/home/meetings/${meeting.id}`, { replace: true });
+    },
+    [enterMeetingWithToken, navigate]
+  );
+
+  /** Send the knock (from the pre-join screen, or "Ask again" on the waiting screen). */
+  const knock = useCallback(
+    async (meeting: IMeetingSummary, choices?: JoinChoices) => {
+      if (choices) setKnockChoices({ meetingId: meeting.id, choices });
       try {
         setJoiningId(meeting.id);
         const res = await requestToJoin(meeting.id).unwrap();
+        setAskMeetingId(null);
         if (res.body?.status === 'approved') {
           await enterMeetingWithToken(meeting);
         } else {
           setWaitingMeetingId(meeting.id);
           navigate(`/worklenz/home/meetings/${meeting.id}`, { replace: true });
-          message.info(
-            t('joinRequestSentToast', {
-              defaultValue: 'Join request sent to the room admin.',
-            })
-          );
         }
       } catch (err: unknown) {
-        const errData = err as { data?: { message?: string } };
+        const errData = err as { data?: { message?: string; body?: { code?: string } } };
         message.error(
-          errData?.data?.message ||
-            t('joinRequestFailedToast', { defaultValue: 'Failed to send join request' })
+          errData?.data?.body?.code === 'ROOM_LOCKED'
+            ? t('roomLockedToast')
+            : errData?.data?.message ||
+                t('joinRequestFailedToast', { defaultValue: 'Failed to send join request' })
         );
       } finally {
         setJoiningId(null);
@@ -273,11 +326,23 @@ export const HomeMeetingsView: React.FC = () => {
     setActiveMeetingId(null);
     setActiveMeetingSnapshot(null);
     setWaitingMeetingId(null);
+    setAskMeetingId(null);
+    setKnockChoices(null);
     navigate('/worklenz/home/meetings', { replace: true });
     void refetch();
   }, [activeMeetingId, navigate, refetch, routeMeetingId]);
 
-  const handleCreateMeeting = async (values: ICreateMeetingRequest) => {
+  const handleCopyRoomLink = async (meetingId: string) => {
+    const shareUrl = `${window.location.origin}/worklenz/home/meetings/${meetingId}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      message.success(t('linkCopiedToast', { defaultValue: 'Room link copied to clipboard' }));
+    } catch {
+      message.error(t('linkCopyFailedToast', { defaultValue: 'Could not copy link' }));
+    }
+  };
+
+  const handleCreateMeeting = async (values: ICreateMeetingRequest, copyLink = false) => {
     try {
       const res = await createMeeting(values).unwrap();
       if (!res.done || !res.body) {
@@ -287,8 +352,8 @@ export const HomeMeetingsView: React.FC = () => {
         );
         return;
       }
-      setRoomName('');
-      message.success(t('roomCreatedToast', { defaultValue: 'Meeting room created' }));
+      if (copyLink) await handleCopyRoomLink(res.body.id);
+      else message.success(t('roomCreatedToast', { defaultValue: 'Meeting room created' }));
       if (livekitConfigured) {
         await enterMeetingWithToken(res.body);
       }
@@ -307,16 +372,6 @@ export const HomeMeetingsView: React.FC = () => {
       message.success(t('roomDeletedToast', { defaultValue: 'Meeting room ended and deleted' }));
     } catch {
       message.error(t('roomDeleteErrorToast', { defaultValue: 'Failed to delete meeting room' }));
-    }
-  };
-
-  const handleCopyRoomLink = async (meetingId: string) => {
-    const shareUrl = `${window.location.origin}/worklenz/home/meetings/${meetingId}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      message.success(t('linkCopiedToast', { defaultValue: 'Room link copied to clipboard' }));
-    } catch {
-      message.error(t('linkCopyFailedToast', { defaultValue: 'Could not copy link' }));
     }
   };
 
@@ -344,9 +399,9 @@ export const HomeMeetingsView: React.FC = () => {
   const activeMeeting = useMemo(
     () =>
       activeMeetingId
-        ? meetings.find(m => m.id === activeMeetingId) ??
+        ? (meetings.find(m => m.id === activeMeetingId) ??
           (directMeeting?.id === activeMeetingId ? directMeeting : null) ??
-          activeMeetingSnapshot
+          activeMeetingSnapshot)
         : null,
     [meetings, directMeeting, activeMeetingId, activeMeetingSnapshot]
   );
@@ -358,7 +413,59 @@ export const HomeMeetingsView: React.FC = () => {
         meeting={activeMeeting}
         tokenData={activeTokenData}
         onLeave={handleLeaveRoom}
+        initialChoices={knockChoices?.meetingId === activeMeeting.id ? knockChoices.choices : null}
       />
+    );
+  }
+
+  // Not let in yet: the check screen first, with "Ask to join".
+  const askMeeting = askMeetingId
+    ? (meetings.find(m => m.id === askMeetingId) ??
+      (directMeeting?.id === askMeetingId ? directMeeting : null))
+    : null;
+  if (askMeeting && !waitingMeeting) {
+    const me = auth.getCurrentSession();
+    return (
+      <PreJoin
+        mode="ask"
+        busy={isRequestingJoin}
+        title={askMeeting.title}
+        hostLine={t('hostedBy', { name: askMeeting.admin_name })}
+        userName={me?.name || me?.email || ''}
+        userKey={me?.id || ''}
+        avatarUrl={me?.avatar_url}
+        expiresAt={askMeeting.expires_at}
+        approvedCount={askMeeting.approved_count}
+        onJoin={choices => void knock(askMeeting, choices)}
+        onBack={handleLeaveRoom}
+      />
+    );
+  }
+
+  // Opening a room link: a dark "Opening the room…" screen while the room and its token load,
+  // instead of flashing the meetings list first.
+  const routeRoomMissing =
+    !!routeMeetingId &&
+    !isLoading &&
+    !isLoadingDirectMeeting &&
+    !meetings.some(m => m.id === routeMeetingId) &&
+    !directMeeting;
+  if (
+    routeMeetingId &&
+    !activeTokenData &&
+    !waitingMeeting &&
+    failedRouteId !== routeMeetingId &&
+    !routeRoomMissing
+  ) {
+    return (
+      <div className="room room-opening" role="status" aria-live="polite">
+        <button type="button" className="room__pill room-opening__back" onClick={handleLeaveRoom}>
+          <ArrowLeft size={16} /> {t('backToMeetingsButton', { defaultValue: 'Back to Rooms' })}
+        </button>
+        <span className="room-opening__spin" aria-hidden />
+        <b>{directMeeting?.title ?? meetings.find(m => m.id === routeMeetingId)?.title ?? ''}</b>
+        <span>{t('openingRoom')}</span>
+      </div>
     );
   }
 
@@ -375,18 +482,29 @@ export const HomeMeetingsView: React.FC = () => {
           handleLeaveRoom();
         }}
         onRequestAgain={() => {
-          void requestToJoin(waitingMeeting.id);
+          void knock(waitingMeeting);
         }}
       />
     );
   }
 
   // 3. Rooms Directory View
-  const startRoom = async () => {
-    const title = roomName.replace(/\s+/g, ' ').trim().slice(0, 120);
-    if (!title || isCreating) return;
-    await handleCreateMeeting({ title, durationMinutes: roomMinutes });
+  const handleStartScheduled = async (meeting: IScheduledMeeting) => {
+    setStartingId(meeting.id);
+    try {
+      const res = await startScheduled(meeting.id).unwrap();
+      if (!res.done || !res.body) throw new Error(res.message);
+      await enterMeetingWithToken(res.body);
+    } catch {
+      message.error(t('roomCreateFailedToast', { defaultValue: 'Failed to create meeting room' }));
+    } finally {
+      setStartingId(null);
+    }
   };
+
+  // No live rooms and nothing planned: one welcome panel instead of two empty columns.
+  const nothingYet =
+    !isLoading && !isError && !scheduledLoading && meetings.length === 0 && scheduled.length === 0;
 
   return (
     <div className={`home-page meet${themeMode === 'dark' ? ' home-page--dark' : ''}`}>
@@ -400,18 +518,18 @@ export const HomeMeetingsView: React.FC = () => {
               </span>
             ) : null}
             {meetings.length ? ' · ' : ''}
+            {scheduled.length ? `${t('scheduledCount', { count: scheduled.length })} · ` : ''}
             {t('autoCloseNote')}
           </p>
         </div>
-        <button
-          type="button"
-          className="meet__btn"
-          onClick={() => void refetch()}
-          aria-label={t('refreshButton', { defaultValue: 'Refresh' })}
-        >
-          <RefreshCw size={15} className={isFetching && !isLoading ? 'is-spinning' : ''} />
-          {t('refreshButton', { defaultValue: 'Refresh' })}
-        </button>
+        <div className="meet__head-acts">
+          <button type="button" className="meet__btn" onClick={() => setScheduleOpen(true)}>
+            <CalendarClock size={15} /> {t('scheduleButton')}
+          </button>
+          <button type="button" className="meet__btn is-primary" onClick={() => setStartOpen(true)}>
+            <Video size={15} /> {t('startMeetingButton')}
+          </button>
+        </div>
       </header>
 
       {!livekitConfigured && !isLoading && (
@@ -429,105 +547,163 @@ export const HomeMeetingsView: React.FC = () => {
         />
       )}
 
-      <form
-        className="home-panel meet__start"
-        onSubmit={e => {
-          e.preventDefault();
-          void startRoom();
-        }}
-      >
-        <span className="meet__start-icon" aria-hidden>
-          <Video size={18} />
-        </span>
-        <input
-          className="meet__start-input"
-          value={roomName}
-          maxLength={120}
-          placeholder={t('startPlaceholder')}
-          aria-label={t('roomTitleLabel', { defaultValue: 'Room Name' })}
-          onChange={e => setRoomName(e.target.value)}
-        />
-        <div className="meet__durations" role="radiogroup" aria-label={t('durationLabel', { defaultValue: 'Room Duration (Auto-Delete)' })}>
-          {ROOM_LENGTHS.map(len => (
-            <button
-              key={len.minutes}
-              type="button"
-              role="radio"
-              aria-checked={roomMinutes === len.minutes}
-              className={roomMinutes === len.minutes ? 'is-on' : ''}
-              onClick={() => setRoomMinutes(len.minutes)}
-            >
-              {t(len.labelKey, { defaultValue: len.fallback })}
-            </button>
-          ))}
-        </div>
-        <button type="submit" className="meet__go" disabled={!roomName.trim() || isCreating}>
-          <Play size={14} fill="currentColor" /> {t('startRoomButton')}
-        </button>
-      </form>
-
-      {isLoading ? (
-        <div className="meet__grid">
-          {[1, 2, 3].map(placeholder => (
-            <div key={placeholder} className="home-panel meet__room">
-              <Skeleton active avatar paragraph={{ rows: 3 }} />
-            </div>
-          ))}
-        </div>
-      ) : isError ? (
-        <div className="home-panel meet__empty">
-          <h2>{t('loadErrorTitle', { defaultValue: 'Could not load meeting rooms' })}</h2>
-          <p>{t('loadErrorBody', { defaultValue: 'Please check your connection and try again.' })}</p>
-          <button type="button" className="meet__btn" onClick={() => void refetch()}>
-            <RefreshCw size={15} /> {t('retryAction', { defaultValue: 'Try Again' })}
-          </button>
-        </div>
-      ) : meetings.length === 0 ? (
+      {nothingYet ? (
         <>
-          <div className="home-panel meet__empty">
-            <span className="meet__empty-icon">
-              <Video size={28} />
-            </span>
-            <h2>{t('emptyStateTitle', { defaultValue: 'No active meeting rooms' })}</h2>
-            <p>{t('emptyHint')}</p>
+          <div className="home-panel meet__welcome">
+            <div>
+              <h2>{t('welcomeTitle')}</h2>
+              <p>{t('welcomeBody')}</p>
+            </div>
+            <div className="meet__welcome-tiles">
+              <button
+                type="button"
+                className="meet__tile is-primary"
+                onClick={() => setStartOpen(true)}
+              >
+                <span className="meet__tile-icon">
+                  <Video size={20} />
+                </span>
+                <b>{t('welcomeStartTitle')}</b>
+                <span>{t('welcomeStartBody')}</span>
+                <span className="meet__tile-go">
+                  {t('startMeetingButton')} <ArrowRight size={14} />
+                </span>
+              </button>
+              <button type="button" className="meet__tile" onClick={() => setScheduleOpen(true)}>
+                <span className="meet__tile-icon">
+                  <CalendarClock size={20} />
+                </span>
+                <b>{t('welcomePlanTitle')}</b>
+                <span>{t('welcomePlanBody')}</span>
+                <span className="meet__tile-go">
+                  {t('scheduleButton')} <ArrowRight size={14} />
+                </span>
+              </button>
+            </div>
           </div>
-          <div className="meet__how">
-            <div className="home-panel">
-              <b>{t('howStartTitle')}</b>
-              {t('howStartBody')}
-            </div>
-            <div className="home-panel">
-              <b>{t('howWhoTitle')}</b>
-              {t('howWhoBody')}
-            </div>
-            <div className="home-panel">
-              <b>{t('howCleanTitle')}</b>
-              {t('howCleanBody')}
-            </div>
+          <div className="meet__tips">
+            {WELCOME_TIPS.map(({ key, Icon }) => (
+              <div key={key} className="home-panel meet__tip">
+                <span className="meet__tip-icon">
+                  <Icon size={16} />
+                </span>
+                <div>
+                  <b>{t(`${key}Title`)}</b>
+                  <span>{t(`${key}Body`)}</span>
+                </div>
+              </div>
+            ))}
           </div>
         </>
       ) : (
-        <>
-          <div className="meet__section">
-            <i /> {t('liveNow')} <em>{meetings.length}</em>
-          </div>
-          <div className="meet__grid">
-            {[...meetings]
-              .sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || a.expires_at.localeCompare(b.expires_at))
-              .map(room => (
-                <MeetingRoomCard
-                  key={room.id}
-                  meeting={room}
-                  isJoining={joiningId === room.id}
-                  onJoin={() => void handleJoinAction(room)}
-                  onCopyLink={() => void handleCopyRoomLink(room.id)}
-                  onOpenRequests={() => setDrawerMeeting(room)}
-                  onDelete={() => void handleDeleteRoom(room.id)}
-                />
-              ))}
-          </div>
-        </>
+        <div className="meet__cols">
+          <section className="meet__col" aria-labelledby="meet-live-title">
+            <div className="meet__section" id="meet-live-title">
+              <i /> {t('liveNow')} <em>{meetings.length}</em>
+            </div>
+            {isLoading ? (
+              <div className="meet__grid">
+                {[1, 2].map(placeholder => (
+                  <div key={placeholder} className="home-panel meet__room">
+                    <Skeleton active avatar paragraph={{ rows: 3 }} />
+                  </div>
+                ))}
+              </div>
+            ) : isError ? (
+              <div className="home-panel meet__empty is-small">
+                <h2>{t('loadErrorTitle', { defaultValue: 'Could not load meeting rooms' })}</h2>
+                <p>
+                  {t('loadErrorBody', {
+                    defaultValue: 'Please check your connection and try again.',
+                  })}
+                </p>
+                <button type="button" className="meet__btn" onClick={() => void refetch()}>
+                  <RefreshCw size={15} /> {t('retryAction', { defaultValue: 'Try Again' })}
+                </button>
+              </div>
+            ) : meetings.length === 0 ? (
+              <div className="meet__none">
+                <span className="meet__empty-icon">
+                  <Video size={24} />
+                </span>
+                <div>
+                  <b>{t('emptyStateTitle', { defaultValue: 'No active meeting rooms' })}</b>
+                  <p>{t('noLiveHint')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="meet__btn is-primary"
+                  onClick={() => setStartOpen(true)}
+                >
+                  <Video size={15} /> {t('startMeetingButton')}
+                </button>
+              </div>
+            ) : (
+              <div className="meet__grid">
+                {[...meetings]
+                  .sort(
+                    (a, b) =>
+                      Number(b.is_admin) - Number(a.is_admin) ||
+                      a.expires_at.localeCompare(b.expires_at)
+                  )
+                  .map(room => (
+                    <MeetingRoomCard
+                      key={room.id}
+                      meeting={room}
+                      isJoining={joiningId === room.id}
+                      onJoin={() => void handleJoinAction(room)}
+                      onCopyLink={() => void handleCopyRoomLink(room.id)}
+                      onOpenRequests={() => setDrawerMeeting(room)}
+                      onDelete={() => void handleDeleteRoom(room.id)}
+                    />
+                  ))}
+              </div>
+            )}
+          </section>
+
+          <section className="meet__col meet__col--side" aria-labelledby="meet-next-title">
+            <div className="meet__section is-plain" id="meet-next-title">
+              {t('comingUp')} <em>{scheduled.length}</em>
+              <button
+                type="button"
+                className="meet__section-link"
+                onClick={() => navigate('/worklenz/home/calendar')}
+              >
+                {t('openCalendar')} <ArrowRight size={13} />
+              </button>
+            </div>
+            <ScheduledMeetings
+              meetings={scheduled}
+              loading={scheduledLoading}
+              startingId={startingId}
+              onStart={m => void handleStartScheduled(m)}
+              onJoin={roomId => navigate(`/worklenz/home/meetings/${roomId}`)}
+              onEdit={m => setEditing(m)}
+              onSchedule={() => setScheduleOpen(true)}
+            />
+          </section>
+        </div>
       )}
+
+      <StartMeetingModal
+        open={startOpen}
+        starting={isCreating}
+        onStart={(title, minutes, copyLink) =>
+          void handleCreateMeeting({ title, durationMinutes: minutes }, copyLink).then(() =>
+            setStartOpen(false)
+          )
+        }
+        onClose={() => setStartOpen(false)}
+      />
+
+      <ScheduleMeetingModal
+        open={scheduleOpen || !!editing}
+        meeting={editing}
+        onClose={() => {
+          setScheduleOpen(false);
+          setEditing(null);
+        }}
+      />
 
       <AdminJoinRequestsDrawer
         open={Boolean(drawerMeeting)}
@@ -542,12 +718,10 @@ export const HomeMeetingsView: React.FC = () => {
   );
 };
 
-const ROOM_LENGTHS = [
-  { minutes: 30, labelKey: 'preset30Min', fallback: '30 min' },
-  { minutes: 60, labelKey: 'preset1Hour', fallback: '1 hour' },
-  { minutes: 120, labelKey: 'preset2Hours', fallback: '2 hours' },
-  { minutes: 180, labelKey: 'preset3Hours', fallback: '3 hours' },
-  { minutes: 240, labelKey: 'preset4Hours', fallback: '4 hours' },
+const WELCOME_TIPS = [
+  { key: 'tipWho', Icon: Users },
+  { key: 'tipRemind', Icon: Bell },
+  { key: 'tipClean', Icon: Clock },
 ] as const;
 
 const ROOM_COLORS = ['#1677ff', '#13a8a8', '#722ed1', '#fa8c16', '#eb2f96', '#2f54eb'];
@@ -591,7 +765,12 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
   let action: React.ReactNode;
   if (status === 'admin' || status === 'approved') {
     action = (
-      <button type="button" className="meet__join" disabled={isJoining || countdown.isExpired} onClick={onJoin}>
+      <button
+        type="button"
+        className="meet__join"
+        disabled={isJoining || countdown.isExpired}
+        onClick={onJoin}
+      >
         <LogIn size={16} /> {t('enterRoomButton', { defaultValue: 'Enter Room' })}
       </button>
     );
@@ -607,9 +786,20 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
         {t('declinedAskAgain')}
       </button>
     );
+  } else if (meeting.locked) {
+    action = (
+      <button type="button" className="meet__join is-locked" disabled>
+        <Lock size={15} /> {t('roomLocked')}
+      </button>
+    );
   } else {
     action = (
-      <button type="button" className="meet__join is-ask" disabled={isJoining || countdown.isExpired} onClick={onJoin}>
+      <button
+        type="button"
+        className="meet__join is-ask"
+        disabled={isJoining || countdown.isExpired}
+        onClick={onJoin}
+      >
         <Hand size={15} /> {t('askToJoin')}
       </button>
     );
@@ -625,14 +815,25 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
           <div className="meet__room-title" title={meeting.title}>
             {meeting.title}
           </div>
-          {meeting.description ? <div className="meet__room-desc">{meeting.description}</div> : null}
+          {meeting.description ? (
+            <div className="meet__room-desc">{meeting.description}</div>
+          ) : null}
         </div>
+        {meeting.locked ? (
+          <span className="meet__badge is-locked" title={t('roomLocked')}>
+            <Lock size={11} /> {t('lockedBadge')}
+          </span>
+        ) : null}
         {meeting.is_admin ? (
           <span className="meet__badge is-mine">{t('yourRoom')}</span>
         ) : status === 'pending' ? (
-          <span className="meet__badge is-waiting">{t('statusPending', { defaultValue: 'Pending' })}</span>
+          <span className="meet__badge is-waiting">
+            {t('statusPending', { defaultValue: 'Pending' })}
+          </span>
         ) : status === 'approved' ? (
-          <span className="meet__badge is-in">{t('statusApproved', { defaultValue: 'Approved' })}</span>
+          <span className="meet__badge is-in">
+            {t('statusApproved', { defaultValue: 'Approved' })}
+          </span>
         ) : null}
       </div>
 
@@ -642,8 +843,9 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
         </Avatar>
         <span>
           {meeting.is_admin ? t('hostedByYou') : t('hostedBy', { name: meeting.admin_name })}
-          {' · '}
-          {t('letInCount', { count: meeting.approved_count })}
+          {meeting.approved_count > 0
+            ? ` · ${t('letInCount', { count: meeting.approved_count })}`
+            : null}
         </span>
       </div>
 
@@ -669,7 +871,9 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
       <div className="meet__acts">
         {action}
         {meeting.is_admin ? (
-          <Tooltip title={t('manageRequestsTooltip', { defaultValue: 'Approve or decline join requests' })}>
+          <Tooltip
+            title={t('manageRequestsTooltip', { defaultValue: 'Approve or decline join requests' })}
+          >
             <button
               type="button"
               className={`meet__sq${meeting.pending_count ? ' has-requests' : ''}`}
@@ -677,7 +881,9 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
               aria-label={t('joinRequestsButton', { defaultValue: 'Join Requests' })}
             >
               <Users size={16} />
-              {meeting.pending_count ? <span className="meet__count">{meeting.pending_count}</span> : null}
+              {meeting.pending_count ? (
+                <span className="meet__count">{meeting.pending_count}</span>
+              ) : null}
             </button>
           </Tooltip>
         ) : null}
@@ -694,13 +900,19 @@ const MeetingRoomCard: React.FC<MeetingRoomCardProps> = ({
         {meeting.is_admin ? (
           <Popconfirm
             title={t('endRoomConfirmTitle', { defaultValue: 'End and delete this room?' })}
-            description={t('endRoomConfirmBody', { defaultValue: 'Everyone will be disconnected immediately.' })}
+            description={t('endRoomConfirmBody', {
+              defaultValue: 'Everyone will be disconnected immediately.',
+            })}
             okText={t('endRoomConfirmOk', { defaultValue: 'End Room' })}
             cancelText={t('cancelButton', { defaultValue: 'Cancel' })}
             okButtonProps={{ danger: true }}
             onConfirm={onDelete}
           >
-            <button type="button" className="meet__sq is-danger" aria-label={t('endRoomButton', { defaultValue: 'End Room' })}>
+            <button
+              type="button"
+              className="meet__sq is-danger"
+              aria-label={t('endRoomButton', { defaultValue: 'End Room' })}
+            >
               <Power size={16} />
             </button>
           </Popconfirm>
