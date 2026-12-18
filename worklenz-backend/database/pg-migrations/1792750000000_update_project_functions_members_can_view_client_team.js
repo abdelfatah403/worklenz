@@ -41,7 +41,7 @@ exports.up = async (pgm) => {
         END IF;
         _is_software = (_project_type = 'software');
 
-        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id INTO _client_id;
+        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id AND deleted_at IS NULL INTO _client_id;
         SELECT id FROM team_members WHERE team_id = _team_id AND user_id = _user_id INTO _team_member_id;
 
         IF EXISTS(SELECT name FROM projects WHERE LOWER(name) = LOWER(_project_name) AND team_id = _team_id)
@@ -147,7 +147,7 @@ exports.up = async (pgm) => {
         _project_manager_team_member_id = (_body ->> 'team_member_id')::UUID;
         _body_jsonb = _body::JSONB;
 
-        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id INTO _client_id;
+        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id AND deleted_at IS NULL INTO _client_id;
 
         IF is_null_or_empty(_client_id) IS TRUE AND is_null_or_empty(_client_name) IS FALSE
         THEN
@@ -245,7 +245,7 @@ exports.down = async (pgm) => {
         END IF;
         _is_software = (_project_type = 'software');
 
-        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id INTO _client_id;
+        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id AND deleted_at IS NULL INTO _client_id;
         SELECT id FROM team_members WHERE team_id = _team_id AND user_id = _user_id INTO _team_member_id;
 
         IF EXISTS(SELECT name FROM projects WHERE LOWER(name) = LOWER(_project_name) AND team_id = _team_id)
@@ -350,7 +350,7 @@ exports.down = async (pgm) => {
         _project_manager_team_member_id = (_body ->> 'team_member_id')::UUID;
         _body_jsonb = _body::JSONB;
 
-        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id INTO _client_id;
+        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id AND deleted_at IS NULL INTO _client_id;
 
         IF is_null_or_empty(_client_id) IS TRUE AND is_null_or_empty(_client_name) IS FALSE
         THEN

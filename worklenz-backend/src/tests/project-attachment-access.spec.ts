@@ -44,8 +44,10 @@ describe("project attachment listing", () => {
     const req = createMockRequest({ user: { id: "user", team_id: "team" }, params: { id: "project" } });
     await AttachmentController.getByProjectId(req, createMockResponse());
     const [sql, params] = query.mock.calls[1];
-    // Rows and totals: assigned, parent of an assigned subtask, granted by a 'tasks' access override.
-    expect((sql.match(/task_attachments.task_id IN/g) || [])).toHaveLength(6);
+    // Rows and totals: assigned (to them or their reports), granted by a 'tasks' access override.
+    // The parent of an assigned subtask is no longer visible (abd7580c9), so it adds no clause.
+    expect((sql.match(/task_attachments.task_id IN/g) || [])).toHaveLength(4);
+    expect(sql.match(/parent_task_id = task_attachments.task_id/g) || []).toHaveLength(2);
     expect(params).toEqual(["project", expect.any(String), expect.any(Number), 0, "member"]);
   });
 });

@@ -6,13 +6,19 @@ jest.mock("../shared/utils", () => ({ log_error: jest.fn() }));
 
 import scheduleV1 from "../routes/apis/gannt-apis/schedule-api-router";
 import scheduleV2 from "../routes/apis/gannt-apis/schedule-api-v2-router";
+import verifyNonGuestPlannerAccess from "../middlewares/verify-non-guest-planner-access";
 
 type Layer = { route?: { path: string; methods: Record<string, boolean> }; name: string; handle: { name?: string } };
 
-/** Route paths registered before the first non-route middleware that follows the guest check. */
+/**
+ * Route paths registered before the first non-route middleware that follows the guest check.
+ * Routes may sit before the guest check too (v2 "/settings" is open to Guests on purpose).
+ */
 function routesBeforePlannerGate(router: express.Router): string[] {
   const stack = (router as unknown as { stack: Layer[] }).stack;
-  const gateIndex = stack.findIndex((layer, index) => !layer.route && index > 0);
+  const guestIndex = stack.findIndex((layer) => !layer.route && (layer.handle as unknown) === verifyNonGuestPlannerAccess);
+  expect(guestIndex).toBeGreaterThanOrEqual(0);
+  const gateIndex = stack.findIndex((layer, index) => !layer.route && index > guestIndex);
   return stack
     .slice(0, gateIndex === -1 ? stack.length : gateIndex)
     .filter((layer) => layer.route)

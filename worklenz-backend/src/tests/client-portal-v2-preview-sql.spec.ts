@@ -43,15 +43,31 @@ integration("preview user query against PostgreSQL", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const project = await client.query(
-        `SELECT p.id, p.client_id, p.team_id, cc.id AS contact_id
-           FROM projects p
-           JOIN project_client_settings pcs ON pcs.project_id = p.id AND pcs.portal_enabled IS TRUE
-           JOIN client_contacts cc ON cc.client_id = p.client_id AND cc.team_id = p.team_id AND cc.role = 'admin'
-          LIMIT 1`
+      // Its own client, portal-on project and Client Admin, created inside this transaction and rolled
+      // back, so the test needs no particular data and never touches existing rows.
+      const team = await client.query(`SELECT id, user_id FROM teams ORDER BY created_at LIMIT 1`);
+      expect(team.rows[0]).toBeTruthy();
+      const { id: teamId, user_id: ownerId } = team.rows[0];
+      const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+      const clientRow = await client.query(
+        `INSERT INTO clients (name, team_id) VALUES ($1, $2) RETURNING id`,
+        [`Preview SQL test ${suffix}`, teamId]
       );
-      const row = project.rows[0];
-      expect(row).toBeTruthy();
+      const projectRow = await client.query(
+        `INSERT INTO projects (name, key, team_id, owner_id, client_id, status_id)
+         VALUES ($1, $2, $3, $4, $5, (SELECT id FROM sys_project_statuses ORDER BY sort_order LIMIT 1))
+         RETURNING id`,
+        [`Preview SQL test ${suffix}`, `PS${suffix}`, teamId, ownerId, clientRow.rows[0].id]
+      );
+      await client.query(
+        `INSERT INTO project_client_settings (project_id, team_id, portal_enabled) VALUES ($1, $2, TRUE)`,
+        [projectRow.rows[0].id, teamId]
+      );
+      const contact = await client.query(
+        `INSERT INTO client_contacts (team_id, client_id, name, email, role) VALUES ($1, $2, 'Admin', $3, 'admin') RETURNING id`,
+        [teamId, clientRow.rows[0].id, `preview-sql-${suffix.toLowerCase()}@example.test`]
+      );
+      const row = { id: projectRow.rows[0].id, client_id: clientRow.rows[0].id, team_id: teamId, contact_id: contact.rows[0].id };
 
       const visible = subjectProjectsSql("$1", "$2", "$3");
       const params = [row.contact_id, row.client_id, row.team_id, row.id];

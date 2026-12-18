@@ -44,6 +44,8 @@ const fakeDb = (handlers: Handler[]) => {
 
 // The subject can open exactly this project (assigned, portal on).
 const PROJECT_ROW = [/FROM projects p\s+JOIN project_client_settings/, createQueryResult([{ id: "project-1" }])] as Handler;
+// The project keeps its own client milestones. With no setting, milestones are the project's phases.
+const MANUAL_MILESTONES = [/SELECT milestone_source FROM project_client_settings/, createQueryResult([{ milestone_source: "manual" }])] as Handler;
 
 describe("project scope", () => {
   it("answers 404 for a project the user is not assigned to, never 403", async () => {
@@ -121,6 +123,7 @@ describe("client payloads are allow-lists", () => {
   it("never returns a milestone's internal note, even if the row carries it", async () => {
     const db = fakeDb([
       PROJECT_ROW,
+      MANUAL_MILESTONES,
       [
         /FROM client_portal_milestones m/,
         createQueryResult([
@@ -161,6 +164,7 @@ describe("client payloads are allow-lists", () => {
   it("only shows a completion note once the milestone is completed", async () => {
     const db = fakeDb([
       PROJECT_ROW,
+      MANUAL_MILESTONES,
       [
         /FROM client_portal_milestones m/,
         createQueryResult([
