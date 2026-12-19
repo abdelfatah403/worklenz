@@ -58,7 +58,7 @@
   "createddateColumn": "Data utworzenia",
   "lastUpdatedColumn": "Ostatnia aktualizacja",
   "lastupdatedColumn": "Ostatnia aktualizacja",
-  "reporterColumn": "Reporter",
+  "reporterColumn": "Obserwujący",
   "moveColumnHandle": "Przesuń kolumnę",
   "resizeColumn": "Zmień szerokość kolumny {{column}}",
   "dueTimeColumn": "Termin",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "Nie można ustawić daty z przeszłości",
   "deadlineOverdue": "Po terminie",
   "deadlineDueToday": "Termin dzisiaj",
-  "parentTaskBreadcrumb": "Podzadanie zadania {{name}}"
+  "parentTaskBreadcrumb": "Podzadanie zadania {{name}}",
+  "addReporters": "Dodaj obserwujących",
+  "searchReporters": "Szukaj osób w tym projekcie",
+  "assigneeTag": "Wykonawca",
+  "reportersHint": "Obserwujący dostają powiadomienia o zmianach statusu i komentarzach.",
+  "noReportersFound": "Nikogo nie znaleziono",
+  "reportersLoadFailed": "Nie udało się wczytać osób z tego projektu",
+  "reportersUpdateFailed": "Nie udało się zmienić obserwujących"
 }

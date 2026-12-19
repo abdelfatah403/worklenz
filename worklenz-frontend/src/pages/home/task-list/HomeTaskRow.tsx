@@ -11,7 +11,7 @@ import { decodeHtmlEntities } from '@/utils/html-entities';
 import { formatShortDate, formatWeekdayDate } from '../home-widgets/homeDates';
 import { HomeTimerButton } from '../home-widgets/HomeTimerButton';
 import { StatusRing } from '../home-widgets/StatusRing';
-import { HomeTaskPeople } from './HomeTaskPeople';
+import { HomeTaskAvatars, HomeTaskPeople } from './HomeTaskPeople';
 import { PriorityBars } from './PriorityBars';
 
 interface HomeTaskRowProps {
@@ -98,9 +98,14 @@ export const HomeTaskRow: React.FC<HomeTaskRowProps> = React.memo(({ task, isDar
       </div>
 
       {people && (
-        <div className="home-task__people" onClick={stopPropagation}>
-          <HomeTaskPeople task={task} isDarkMode={isDarkMode} canAssign={people === 'assign'} />
-        </div>
+        <>
+          <div className="home-task__people" onClick={stopPropagation}>
+            <HomeTaskPeople task={task} isDarkMode={isDarkMode} canAssign={people === 'assign'} />
+          </div>
+          <div className="home-task__reporters">
+            {!!task.reporters?.length && <HomeTaskAvatars people={task.reporters} isDarkMode={isDarkMode} />}
+          </div>
+        </>
       )}
 
       <div className="home-task__status" onClick={stopPropagation}>

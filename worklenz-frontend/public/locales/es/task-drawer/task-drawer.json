@@ -94,7 +94,8 @@
       "moreFields_other": "{{count}} campos más",
       "fewerFields": "Menos campos",
       "hoursShort": "h",
-      "minutesShort": "min"
+      "minutesShort": "min",
+      "reporters": "Informados"
     },
     "customFields": {
       "title": "Campos personalizados",

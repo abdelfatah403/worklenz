@@ -11,7 +11,6 @@ const inDays = (days: number) => dayjs().add(days, 'day').format('YYYY-MM-DD');
 
 const mocks = vi.hoisted(() => ({
   listQuery: vi.fn(),
-  unassignedQuery: vi.fn(),
   tasks: [] as unknown[],
   total: undefined as number | undefined,
   overview: undefined as unknown,
@@ -31,10 +30,6 @@ vi.mock('@/api/home-page/home-page.api.service', () => {
     useGetMyTasksOverviewQuery: () => ({ data: { body: mocks.overview } }),
     useGetMyTasksQuery: (args: unknown, options: { skip?: boolean }) => {
       if (!options.skip) mocks.listQuery(args);
-      return list();
-    },
-    useGetUnassignedTasksQuery: (args: unknown, options: { skip?: boolean }) => {
-      if (!options.skip) mocks.unassignedQuery(args);
       return list();
     },
     useGetTaskFilterOptionsQuery: () => ({
@@ -105,7 +100,7 @@ describe('HomeMyTasksView', () => {
     mocks.tasks = [task('Old task', inDays(-3)), task('Now task', inDays(0)), task('Someday task', null)];
     mocks.overview = {
       today: inDays(0),
-      counts: { assigned_to_me: 3, assigned_by_me: 6, unassigned: 2, all: 9 },
+      counts: { assigned_to_me: 3, assigned_by_me: 6, reporter: 2, all: 9 },
       due: [
         { day: 'late', project_color: null, count: 1 },
         { day: inDays(0), project_color: null, count: 1 },
@@ -177,10 +172,21 @@ describe('HomeMyTasksView', () => {
     expect(stripCell(/^Late:/)).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('asks the other endpoint for unassigned tasks', async () => {
+  it('has a tab for the tasks the user is a reporter of', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /Unassigned/ }));
-    expect(mocks.unassignedQuery).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /^I'm a reporter/ }));
+    expect(lastListArgs().tasks_group_by).toBe(3);
+  });
+
+  it('finds tasks nobody has with the assignee filter, and drops it where it can match nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Assignee' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Unassigned' }));
+    expect(lastListArgs()).toMatchObject({ tasks_group_by: 2, assigneeIds: ['none'] });
+
+    await user.click(screen.getByRole('button', { name: /^Assigned by me/ }));
+    expect(lastListArgs()).toMatchObject({ tasks_group_by: 1, assigneeIds: undefined });
   });
 
   it('lists one day when it is clicked, and every day again when it is clicked once more', async () => {

@@ -19,6 +19,7 @@ import { useFetchTimeOffQuery, TimeOffEntry } from '@/api/schedule/scheduleApi';
 import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
 import { fetchTask, setSelectedTaskId, setShowTaskDrawer } from '@/features/task-drawer/task-drawer.slice';
 import { setProjectId } from '@/features/project/project.slice';
+import { isHomeAssignedGroup, type HomeAssignedGroup } from '@/features/home-page/homePreferences.slice';
 import { IHomeCalendarTask } from '@/types/home/home-page.types';
 import type { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import HomeAddTaskModal from '@/pages/home/task-list/HomeAddTaskModal';
@@ -272,9 +273,9 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
     selectDay(dayjs());
   };
 
-  const setMode = (mode: 'to' | 'by') =>
-    dispatch(setHomeTasksConfig({ ...homeTasksConfig, tasks_group_by: mode === 'by' ? 1 : 0 }));
-  const mode = homeTasksConfig.tasks_group_by === 1 ? 'by' : 'to';
+  const setGroup = (group: HomeAssignedGroup) =>
+    dispatch(setHomeTasksConfig({ ...homeTasksConfig, tasks_group_by: group }));
+  const group = isHomeAssignedGroup(homeTasksConfig.tasks_group_by) ? homeTasksConfig.tasks_group_by : 0;
 
   /** Drop a task on a day: new deadline at once here, saved over the socket, reloaded shortly after. */
   const moveTask = (taskId: string, day: string) => {
@@ -717,11 +718,14 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
 
       <div className="hcal-bar">
         <div className="my-tasks__views" role="group">
-          <button type="button" aria-pressed={mode === 'to'} onClick={() => setMode('to')}>
+          <button type="button" aria-pressed={group === 0} onClick={() => setGroup(0)}>
             {t('tasks.assignedToMe', { defaultValue: 'Assigned to me' })}
           </button>
-          <button type="button" aria-pressed={mode === 'by'} onClick={() => setMode('by')}>
+          <button type="button" aria-pressed={group === 1} onClick={() => setGroup(1)}>
             {t('tasks.assignedByMe', { defaultValue: 'Assigned by me' })}
+          </button>
+          <button type="button" aria-pressed={group === 3} onClick={() => setGroup(3)}>
+            {t('myTasksView.sideReporter', { defaultValue: "I'm a reporter" })}
           </button>
         </div>
         <div className="hcal-filters">

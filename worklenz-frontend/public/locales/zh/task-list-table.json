@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "不能设置过去的日期",
   "deadlineOverdue": "已逾期",
   "deadlineDueToday": "今天到期",
-  "parentTaskBreadcrumb": "{{name}} 的子任务"
+  "parentTaskBreadcrumb": "{{name}} 的子任务",
+  "addReporters": "添加报告人",
+  "searchReporters": "搜索此项目的成员",
+  "assigneeTag": "负责人",
+  "reportersHint": "报告人会收到状态变更和评论的通知。",
+  "noReportersFound": "未找到成员",
+  "reportersLoadFailed": "无法加载此项目的成员",
+  "reportersUpdateFailed": "无法更改报告人"
 }

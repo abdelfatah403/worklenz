@@ -58,7 +58,7 @@
   "createddateColumn": "Created Date",
   "lastUpdatedColumn": "Last Updated",
   "lastupdatedColumn": "Last Updated",
-  "reporterColumn": "Reporter",
+  "reporterColumn": "Reporters",
   "moveColumnHandle": "Move column",
   "resizeColumn": "Resize {{column}} column",
   "dueTimeColumn": "Due Time",
@@ -398,5 +398,12 @@
   "pastDateNotAllowed": "You can't set a date in the past",
   "deadlineOverdue": "Overdue",
   "deadlineDueToday": "Due today",
-  "parentTaskBreadcrumb": "Subtask of {{name}}"
+  "parentTaskBreadcrumb": "Subtask of {{name}}",
+  "addReporters": "Add reporters",
+  "searchReporters": "Search people in this project",
+  "assigneeTag": "Assignee",
+  "reportersHint": "Reporters hear about status changes and comments.",
+  "noReportersFound": "Nobody found",
+  "reportersLoadFailed": "Could not load the people of this project",
+  "reportersUpdateFailed": "Could not change the reporters"
 }

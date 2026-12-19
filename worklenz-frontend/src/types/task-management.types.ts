@@ -1,3 +1,4 @@
+import type { ITaskReporter } from '@/types/tasks/task-reporter.types';
 import { TaskApprovalState } from '@/types/tasks/task-approval.types';
 import { InlineMember } from './teamMembers/inlineMember.types';
 import { EntityState } from '@reduxjs/toolkit';
@@ -71,7 +72,9 @@ export interface Task {
   priority_sort_order?: number; // Sort order when grouped by priority
   phase_sort_order?: number; // Sort order when grouped by phase
   member_sort_order?: number; // Sort order when grouped by members
-  reporter?: string; // Reporter field
+  reporter?: string; // Name of the task's creator
+  /** The people who follow the task. */
+  reporters?: ITaskReporter[];
   timeTracking?: {
     // Time tracking information
     logged?: number;

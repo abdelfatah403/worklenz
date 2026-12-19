@@ -33,5 +33,8 @@
   "meetingCancelled": "<b>{{host}}</b> cancelled <b>{{title}}</b>",
   "meetingStarted": "<b>{{host}}</b> started <b>{{title}}</b>. Join now",
   "meetingReminder": "<b>{{title}}</b> starts in {{minutes}} min",
-  "meetingStartingNow": "<b>{{title}}</b> is starting now"
+  "meetingStartingNow": "<b>{{title}}</b> is starting now",
+  "taskReporterAdded": "<strong>{{user}}</strong> added you as a reporter on <strong>{{task}}</strong>",
+  "taskStatusChanged": "<strong>{{user}}</strong> moved <strong>{{task}}</strong> from <strong>{{from}}</strong> to <strong>{{to}}</strong>",
+  "taskStatusSet": "<strong>{{user}}</strong> moved <strong>{{task}}</strong> to <strong>{{to}}</strong>"
 }

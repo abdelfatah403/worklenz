@@ -21,18 +21,18 @@ const DEFAULT_FIELDS: TaskListField[] = [
   { key: 'PROGRESS', label: 'Progress', visible: true, order: 3 },
   { key: 'STATUS', label: 'Status', visible: true, order: 4 },
   { key: 'ASSIGNEES', label: 'Assignees', visible: true, order: 5 },
-  { key: 'LABELS', label: 'Labels', visible: true, order: 6 },
-  { key: 'PHASE', label: 'Phase', visible: true, order: 7 },
-  { key: 'PRIORITY', label: 'Priority', visible: true, order: 8 },
-  { key: 'TIME_TRACKING', label: 'Time', visible: true, order: 9 },
-  { key: 'ESTIMATION', label: 'Estimation', visible: false, order: 10 },
-  { key: 'START_DATE', label: 'Start Date', visible: false, order: 11 },
-  { key: 'DUE_DATE', label: 'Deadline', visible: true, order: 12 },
-  { key: 'DUE_TIME', label: 'Due Time', visible: false, order: 13 },
-  { key: 'COMPLETED_DATE', label: 'Completed Date', visible: false, order: 14 },
-  { key: 'CREATED_DATE', label: 'Created Date', visible: false, order: 15 },
-  { key: 'LAST_UPDATED', label: 'Last Updated', visible: false, order: 16 },
-  { key: 'REPORTER', label: 'Reporter', visible: false, order: 17 },
+  { key: 'REPORTER', label: 'Reporters', visible: true, order: 6 },
+  { key: 'LABELS', label: 'Labels', visible: true, order: 7 },
+  { key: 'PHASE', label: 'Phase', visible: true, order: 8 },
+  { key: 'PRIORITY', label: 'Priority', visible: true, order: 9 },
+  { key: 'TIME_TRACKING', label: 'Time', visible: true, order: 10 },
+  { key: 'ESTIMATION', label: 'Estimation', visible: false, order: 11 },
+  { key: 'START_DATE', label: 'Start Date', visible: false, order: 12 },
+  { key: 'DUE_DATE', label: 'Deadline', visible: true, order: 13 },
+  { key: 'DUE_TIME', label: 'Due Time', visible: false, order: 14 },
+  { key: 'COMPLETED_DATE', label: 'Completed Date', visible: false, order: 15 },
+  { key: 'CREATED_DATE', label: 'Created Date', visible: false, order: 16 },
+  { key: 'LAST_UPDATED', label: 'Last Updated', visible: false, order: 17 },
   { key: 'ATTACHMENTS', label: 'Attachments', visible: false, order: 18 },
   { key: 'COMMENTS', label: 'Latest Comment', visible: false, order: 19 },
 ];
@@ -48,7 +48,12 @@ const getLocalStorageKey = (projectId: string | null) => {
  * Fields panel. New fields always start hidden.
  */
 function mergeWithDefaultFields(fields: TaskListField[]): TaskListField[] {
-  const merged = fields.map(field => ({ ...field }));
+  // The order is ours, not a saved preference: a moved column moves for everyone.
+  const defaultOrders = new Map(DEFAULT_FIELDS.map(field => [field.key, field.order]));
+  const merged = fields.map(field => ({
+    ...field,
+    order: defaultOrders.get(field.key) ?? field.order,
+  }));
   const knownKeys = new Set(merged.map(field => field.key));
 
   DEFAULT_FIELDS.forEach(defaultField => {

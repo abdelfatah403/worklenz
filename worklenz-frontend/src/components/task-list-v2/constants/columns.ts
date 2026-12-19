@@ -80,6 +80,7 @@ export const BASE_COLUMNS: ColumnConfig[] = [
   { id: 'approval', label: 'approvalColumn', width: '170px', key: APPROVAL_COLUMN_KEY, minWidth: '140px' },
   { id: 'epic', label: 'epicColumn', width: '180px', key: 'EPIC' },
   { id: 'assignees', label: 'assigneesColumn', width: '150px', key: COLUMN_KEYS.ASSIGNEES },
+  { id: 'reporter', label: 'reporterColumn', width: '120px', key: COLUMN_KEYS.REPORTER },
   {
     id: 'labels',
     label: 'labelsColumn',
@@ -108,7 +109,6 @@ export const BASE_COLUMNS: ColumnConfig[] = [
   },
   { id: 'createdDate', label: 'createdDateColumn', width: '140px', key: COLUMN_KEYS.CREATED_DATE },
   { id: 'lastUpdated', label: 'lastUpdatedColumn', width: '140px', key: COLUMN_KEYS.LAST_UPDATED },
-  { id: 'reporter', label: 'reporterColumn', width: '120px', key: COLUMN_KEYS.REPORTER },
   {
     id: 'attachments',
     label: 'attachmentsColumn',

@@ -18,7 +18,12 @@ import { MAX_ROWS, useRowsViewport } from '../home-widgets/useRowsViewport';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
-import { selectHomeSort, type HomeSortField } from '@/features/home-page/homePreferences.slice';
+import {
+  isHomeAssignedGroup,
+  selectHomeSort,
+  type HomeAssignedGroup,
+  type HomeSortField,
+} from '@/features/home-page/homePreferences.slice';
 import { IMyTask } from '@/types/home/my-tasks.types';
 import homePageApi, {
   useGetMyTasksQuery,
@@ -145,13 +150,15 @@ const TasksList: React.FC = React.memo(() => {
     none: t('tasks.noDueDate', { defaultValue: 'No deadline' }),
   };
 
-  const groupByLabels = [
-    t('tasks.assignedToMe', { defaultValue: 'Assigned to me' }),
-    t('tasks.assignedByMe', { defaultValue: 'Assigned by me' }),
+  const assignedGroups: { value: HomeAssignedGroup; label: string }[] = [
+    { value: 0, label: t('tasks.assignedToMe', { defaultValue: 'Assigned to me' }) },
+    { value: 1, label: t('tasks.assignedByMe', { defaultValue: 'Assigned by me' }) },
+    { value: 3, label: t('myTasksView.sideReporter', { defaultValue: "I'm a reporter" }) },
   ];
-  const groupBy = homeTasksConfig.tasks_group_by === 1 ? 1 : 0;
+  const groupBy = isHomeAssignedGroup(homeTasksConfig.tasks_group_by) ? homeTasksConfig.tasks_group_by : 0;
+  const isReporterGroup = groupBy === 3;
 
-  const handleGroupByChange = (value: number) =>
+  const handleGroupByChange = (value: HomeAssignedGroup) =>
     dispatch(setHomeTasksConfig({ ...homeTasksConfig, tasks_group_by: value }));
 
   const renderRows = (rows: IMyTask[]) => (
@@ -180,9 +187,11 @@ const TasksList: React.FC = React.memo(() => {
               ? t('tasks.noPinnedTasks', {
                   defaultValue: 'No pinned tasks yet. Hover over any task and click the pin icon to keep it here.',
                 })
-              : t('tasks.noTasks', { defaultValue: 'No tasks to show.' })}
+              : isReporterGroup && homeTasksConfig.current_tab === 'All'
+                ? t('myTasksView.emptyReporter', { defaultValue: "Tasks you're a reporter on will show here." })
+                : t('tasks.noTasks', { defaultValue: 'No tasks to show.' })}
           </p>
-          {!isPinnedTab && (
+          {!isPinnedTab && !isReporterGroup && (
             <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={handleOpenCreateTask}>
               {t('tasks.addTaskButton', { defaultValue: 'Add Task' })}
             </Button>
@@ -223,7 +232,7 @@ const TasksList: React.FC = React.memo(() => {
         <ListView
           refetch={refetch}
           hasCounts={selectedProjectIds.length === 0 && selectedPriorityIds.length === 0}
-          groupByLabels={groupByLabels}
+          groups={assignedGroups}
           groupBy={groupBy}
           onGroupByChange={handleGroupByChange}
         />
@@ -235,12 +244,12 @@ const TasksList: React.FC = React.memo(() => {
             placement="bottomRight"
             menu={{
               selectedKeys: [String(groupBy)],
-              items: groupByLabels.map((label, key) => ({ key: String(key), label })),
-              onClick: ({ key }) => handleGroupByChange(Number(key)),
+              items: assignedGroups.map(({ value, label }) => ({ key: String(value), label })),
+              onClick: ({ key }) => handleGroupByChange(Number(key) as HomeAssignedGroup),
             }}
           >
             <button type="button" className="home-tasks__select home-tasks__group-select">
-              {groupByLabels[groupBy]}
+              {assignedGroups.find(({ value }) => value === groupBy)?.label}
               <ChevronDown size={16} aria-hidden />
             </button>
           </Dropdown>

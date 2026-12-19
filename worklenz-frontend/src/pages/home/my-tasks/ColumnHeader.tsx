@@ -41,6 +41,9 @@ export const ColumnHeader: React.FC<ColumnHeaderProps> = ({ sort, onSortChange }
       <div className="my-tasks__column home-task__people" role="columnheader">
         <span>{t('myTasksView.columnAssignee', { defaultValue: 'Assignee' })}</span>
       </div>
+      <div className="my-tasks__column home-task__reporters" role="columnheader">
+        <span>{t('myTasksView.columnReporters', { defaultValue: 'Reporters' })}</span>
+      </div>
       {column('status', t('tasks.status', { defaultValue: 'Status' }), 'home-task__status')}
       {column('priority', t('tasks.priority', { defaultValue: 'Priority' }), 'home-task__priority')}
       {column('end_date', t('tasks.dueDate', { defaultValue: 'Deadline' }), 'home-task__deadline')}

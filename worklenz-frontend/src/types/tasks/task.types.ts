@@ -1,3 +1,4 @@
+import type { ITaskReporter } from '@/types/tasks/task-reporter.types';
 import { IUser } from '../auth/login.types';
 import { ITaskLabel } from '../label.type';
 import { IProject } from '../project/project.types';
@@ -127,7 +128,10 @@ export interface ITaskViewModel extends ITask {
   release_id?: string | null;
   created_from_now?: string;
   updated_from_now?: string;
+  /** Name of the task's creator. */
   reporter?: string;
+  /** The people who follow the task. */
+  reporters?: ITaskReporter[];
   status_color?: string;
   status_color_dark?: string;
   attachments_count?: number;

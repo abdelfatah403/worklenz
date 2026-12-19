@@ -487,7 +487,7 @@ export const ExampleTaskRows = ({
                   case 'lastUpdated':
                     return <DateColumn width={column.width} formattedDate="" />;
                   case 'reporter':
-                    return <ReporterColumn width={column.width} reporter="" />;
+                    return <ReporterColumn width={column.width} reporters={[]} disabled />;
                   default:
                     return (
                       <div

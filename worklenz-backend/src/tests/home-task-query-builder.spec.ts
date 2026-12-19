@@ -117,6 +117,19 @@ describe("buildTaskFilterClauses", () => {
     ]);
   });
 
+  it("finds tasks that nobody has, alone or next to chosen people", () => {
+    const nobody = "NOT EXISTS (SELECT 1 FROM tasks_assignees ta2 WHERE ta2.task_id = t.id)";
+    const values: unknown[] = [];
+    expect(buildTaskFilterClauses({ assignee_ids: "none" }, values, 3, 3)).toBe(`AND ${nobody}`);
+    expect(values).toEqual([]);
+
+    expect(buildTaskFilterClauses({ assignee_ids: ["none", VALID_UUID_1] }, values, 3, 3)).toBe(
+      "AND (EXISTS (SELECT 1 FROM tasks_assignees ta2 WHERE ta2.task_id = t.id AND ta2.team_member_id = ANY($4))"
+      + ` OR ${nobody})`
+    );
+    expect(values).toEqual([[VALID_UUID_1]]);
+  });
+
   it("shifts every $N when paramOffset changes, without touching values", () => {
     const values: unknown[] = [];
     const clause = buildTaskFilterClauses({ status: ["todo"] }, values, 5, 3);

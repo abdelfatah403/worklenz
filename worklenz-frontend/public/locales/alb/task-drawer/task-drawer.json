@@ -93,7 +93,8 @@
       "moreFields_other": "{{count}} fusha më shumë",
       "fewerFields": "Më pak fusha",
       "hoursShort": "orë",
-      "minutesShort": "min"
+      "minutesShort": "min",
+      "reporters": "Raportuesit"
     },
     "customFields": {
       "title": "Fusha të personalizuara",

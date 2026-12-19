@@ -1,3 +1,4 @@
+import type { ITaskReporter } from '@/types/tasks/task-reporter.types';
 import {
   createSlice,
   createEntityAdapter,
@@ -248,6 +249,7 @@ export const fetchTasks = createAsyncThunk(
             has_subscribers: task.has_subscribers || false,
             schedule_id: task.schedule_id || null,
             reporter: task.reporter || undefined,
+            reporters: task.reporters || [],
           };
         })
       );
@@ -446,6 +448,7 @@ export const fetchTasksV3 = createAsyncThunk(
           has_subscribers: task.has_subscribers || false,
           schedule_id: task.schedule_id || null,
           reporter: task.reporter || undefined,
+          reporters: task.reporters || [],
         };
 
         return transformedTask;
@@ -1384,6 +1387,14 @@ const taskManagementSlice = createSlice({
       task.attachments = attachments;
       task.attachments_count = attachments.length;
     },
+    /** The people who follow a task changed (picker, or another client). */
+    setTaskReporters: (
+      state,
+      action: PayloadAction<{ taskId: string; reporters: ITaskReporter[] }>
+    ) => {
+      const task = state.entities[action.payload.taskId];
+      if (task) task.reporters = action.payload.reporters;
+    },
   },
   extraReducers: builder => {
     builder
@@ -1514,6 +1525,7 @@ const taskManagementSlice = createSlice({
               schedule_id: subtask.schedule_id || null,
               approval_state: subtask.approval_state || 'none',
               reporter: subtask.reporter || undefined, // Add reporter field mapping
+              reporters: subtask.reporters || [],
             };
           });
 
@@ -1669,6 +1681,7 @@ export const {
   updateTaskCounts,
   setTaskLatestComment,
   setTaskAttachments,
+  setTaskReporters,
 } = taskManagementSlice.actions;
 
 // Export the selectors

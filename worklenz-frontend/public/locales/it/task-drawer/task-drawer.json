@@ -93,7 +93,8 @@
       "moreFields_other": "{{count}} altri campi",
       "fewerFields": "Meno campi",
       "hoursShort": "h",
-      "minutesShort": "min"
+      "minutesShort": "min",
+      "reporters": "Referenti"
     },
     "customFields": {
       "title": "Campi personalizzati",

@@ -50,6 +50,7 @@ export const MyTasksListSkeleton: React.FC<{ rows?: number }> = ({ rows = 10 }) 
           <div className="home-task__people">
             <Bone w={22} h={22} r={11} />
           </div>
+          <div className="home-task__reporters" />
           <div className="home-task__status">
             <Bone w={index % 3 ? 70 : 58} h={10} />
           </div>

@@ -3,6 +3,7 @@ import { IO } from "../../shared/io";
 import { SocketEvents } from "../../socket.io/events";
 import { TASK_STATUS_COLOR_ALPHA } from "../../shared/constants";
 import { log_error } from "../../shared/utils";
+import { withStatusNotifications } from "../tasks/task-reporters.service";
 import TasksControllerV2 from "../../controllers/tasks-controller-v2";
 import {
   insertToActivityLogs,
@@ -128,11 +129,9 @@ async function applyStatusTransition(
   actorId: string,
   source: string,
 ): Promise<void> {
-  const result = await db.query(`SELECT handle_on_task_status_change($1, $2, $3) AS res;`, [
-    actorId,
-    context.id,
-    statusId,
-  ]);
+  const result = await withStatusNotifications([context.id], actorId, () =>
+    db.query(`SELECT handle_on_task_status_change($1, $2, $3) AS res;`, [actorId, context.id, statusId])
+  );
   const change = result.rows[0].res;
 
   if (change.status_category?.is_done) {

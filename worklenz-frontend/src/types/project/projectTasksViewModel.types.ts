@@ -2,6 +2,7 @@ import { InlineMember } from '../teamMembers/inlineMember.types';
 import { ITaskLabel } from '../tasks/taskLabel.types';
 import { ITaskStatusViewModel } from '../tasks/taskStatusGetResponse.types';
 import { IssueType } from './softwareIssue.types';
+import type { ITaskReporter } from '../tasks/task-reporter.types';
 
 export interface ITaskAssignee {
   team_member_id?: string | null;
@@ -29,6 +30,8 @@ export interface IProjectTask {
   assignees?: ITaskAssignee[];
   names?: InlineMember[];
   reporter?: string;
+  /** The people who follow the task. */
+  reporters?: ITaskReporter[];
   status?: string;
   status_id?: string;
   status_color?: string;

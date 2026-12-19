@@ -58,7 +58,7 @@
   "createddateColumn": "Data e Krijimit",
   "lastUpdatedColumn": "Përditësuar Së Fundi",
   "lastupdatedColumn": "Përditësuar Së Fundi",
-  "reporterColumn": "Raportuesi",
+  "reporterColumn": "Raportuesit",
   "moveColumnHandle": "Zhvendos kolonën",
   "resizeColumn": "Ndrysho madhësinë e kolonës {{column}}",
   "dueTimeColumn": "Koha e Afatit",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "Nuk mund të caktoni një datë në të kaluarën",
   "deadlineOverdue": "Me vonesë",
   "deadlineDueToday": "Afati është sot",
-  "parentTaskBreadcrumb": "Nëndetyrë e {{name}}"
+  "parentTaskBreadcrumb": "Nëndetyrë e {{name}}",
+  "addReporters": "Shto raportues",
+  "searchReporters": "Kërko persona në këtë projekt",
+  "assigneeTag": "I caktuar",
+  "reportersHint": "Raportuesit njoftohen për ndryshimet e statusit dhe komentet.",
+  "noReportersFound": "Nuk u gjet askush",
+  "reportersLoadFailed": "Personat e këtij projekti nuk u ngarkuan dot",
+  "reportersUpdateFailed": "Raportuesit nuk u ndryshuan dot"
 }

@@ -13,6 +13,7 @@ import { canUserEditTask, isAssigneeScopeEditRestrictedForTask } from "../../sha
 import { ISocketSession } from "../../interfaces/socket-session";
 import { IPassportSession } from "../../interfaces/passport-session";
 import { withAutoStartDate } from "../../services/tasks/task-auto-start.service";
+import { withStatusNotifications } from "../../services/tasks/task-reporters.service";
 import {
   changesPriorityOrPhase,
   emitTaskChangeRejected,
@@ -183,11 +184,19 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
       // Use the simple bulk update function with group_by parameter
       const q = `SELECT update_task_sort_orders_bulk($1, $2);`;
       // A drop on a "doing" status column can set the start date automatically (database trigger).
-      await withAutoStartDate(
-        (data.group_by || GroupBy.STATUS) === GroupBy.STATUS ? data.task_updates.map(update => update.task_id) : [],
+      // The status is saved here, so this is also where its assignees and reporters are told.
+      const statusTaskIds =
+        (data.group_by || GroupBy.STATUS) === GroupBy.STATUS ? data.task_updates.map(update => update.task_id) : [];
+      await withStatusNotifications(
+        statusTaskIds,
         userId,
-        () => db.query(q, [JSON.stringify(data.task_updates), data.group_by || "status"]),
-        socket
+        () => withAutoStartDate(
+          statusTaskIds,
+          userId,
+          () => db.query(q, [JSON.stringify(data.task_updates), data.group_by || "status"]),
+          socket
+        ),
+        { assignees: "tell" }
       );
       await emitSortOrderChange(data, socket);
       

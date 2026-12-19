@@ -35,7 +35,7 @@ import { loadSettings, saveSettings } from './my-tasks/myTasksSettings';
 import { TaskDeadlineDnd } from './my-tasks/TaskDeadlineDnd';
 import { TaskStrip } from './my-tasks/TaskStrip';
 import { isDayKey, type StripKey } from './my-tasks/stripColumns';
-import { getViewGroupBy, useMoveTask, useMyTasks, type MyTaskFilters } from './my-tasks/useMyTasks';
+import { getViewGroupBy, NO_ASSIGNEE, useMoveTask, useMyTasks, type MyTaskFilters } from './my-tasks/useMyTasks';
 import HomeAddTaskModal from './task-list/HomeAddTaskModal';
 import './home-overview.css';
 import './my-tasks/my-tasks.css';
@@ -46,10 +46,11 @@ const GROUPINGS: MyTaskGrouping[] = ['none', 'deadline', 'project', 'status', 'p
 const NO_FILTERS: MyTaskFilters = { search: '', statuses: [], priorityIds: [], projectIds: [], assigneeIds: [] };
 
 /** What a link to this page can open it on, such as `?filter=assigned-by-me`. */
-const LINKED_VIEWS: Record<string, { view: MyTasksViewId; stripKey?: StripKey }> = {
+const LINKED_VIEWS: Record<string, { view: MyTasksViewId; stripKey?: StripKey; assigneeIds?: string[] }> = {
   'assigned-me': { view: 'assigned_to_me' },
   'assigned-by-me': { view: 'assigned_by_me' },
-  unassigned: { view: 'unassigned' },
+  reporter: { view: 'reporter' },
+  unassigned: { view: 'all', assigneeIds: [NO_ASSIGNEE] },
   overdue: { view: 'assigned_to_me', stripKey: 'late' },
   'no-due': { view: 'assigned_to_me', stripKey: 'none' },
 };
@@ -71,7 +72,11 @@ const HomeMyTasksView: React.FC = () => {
   const [stripKey, setStripKey] = useState<StripKey | null>(linked?.stripKey ?? null);
   const [grouping, setGrouping] = useState<MyTaskGrouping>(saved.grouping);
   const [sort, setSort] = useState<MyTaskSort>(saved.sort);
-  const [filters, setFilters] = useState<MyTaskFilters>({ ...saved.filters, search: '' });
+  const [filters, setFilters] = useState<MyTaskFilters>({
+    ...saved.filters,
+    ...(linked?.assigneeIds && { assigneeIds: linked.assigneeIds }),
+    search: '',
+  });
   const [folded, setFolded] = useState(saved.folded);
   const [searchText, setSearchText] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -147,10 +152,16 @@ const HomeMyTasksView: React.FC = () => {
       projects: projects.map(p => ({ value: p.project_id, label: decodeHtmlEntities(p.project_name) })),
       // Every project has statuses of its own, so they are matched by name.
       statuses: statuses.map(s => ({ value: s.name.toLowerCase(), label: s.name })),
-      assignees: assignees.map(a => ({ value: a.team_member_id, label: a.name })),
+      assignees: [
+        // A task the user assigned to someone always has people.
+        ...(view === 'assigned_by_me'
+          ? []
+          : [{ value: NO_ASSIGNEE, label: t('myTasksView.sideUnassigned', { defaultValue: 'Unassigned' }) }]),
+        ...assignees.map(a => ({ value: a.team_member_id, label: a.name })),
+      ],
       priorities: priorities.map(p => ({ value: p.id || '', label: p.name || '' })),
     };
-  }, [filterOptions?.body, priorities]);
+  }, [filterOptions?.body, priorities, view, t]);
 
   // A saved filter for a project or person that is gone would hide every task without showing why.
   // Checked once, when the page opens: later, a tab with fewer choices must not drop a filter.
@@ -173,7 +184,7 @@ const HomeMyTasksView: React.FC = () => {
     { id: 'all', label: t('tasks.all', { defaultValue: 'All' }) },
     { id: 'assigned_to_me', label: t('tasks.assignedToMe', { defaultValue: 'Assigned to me' }) },
     { id: 'assigned_by_me', label: t('tasks.assignedByMe', { defaultValue: 'Assigned by me' }) },
-    { id: 'unassigned', label: t('myTasksView.sideUnassigned', { defaultValue: 'Unassigned' }) },
+    { id: 'reporter', label: t('myTasksView.sideReporter', { defaultValue: "I'm a reporter" }) },
   ];
   const groupingLabels: Record<MyTaskGrouping, string> = {
     none: t('myTasksView.groupNone', { defaultValue: 'None' }),
@@ -192,8 +203,8 @@ const HomeMyTasksView: React.FC = () => {
     return formatWeekdayDate(dayjs(key, 'YYYY-MM-DD'));
   };
 
-  // Assigned to me is only the user; unassigned tasks have nobody. Neither has anyone to choose.
-  const hasAssignees = view === 'all' || view === 'assigned_by_me';
+  // Assigned to me is only the user: there is nobody to choose.
+  const hasAssignees = view !== 'assigned_to_me';
   const filterFields = [
     { icon: CircleDotDashed, title: groupingLabels.status, options: options.statuses, value: filters.statuses, onChange: (statuses: string[]) => changeFilters({ statuses }) },
     { icon: ChartNoAxesColumnIncreasing, title: groupingLabels.priority, options: options.priorities, value: filters.priorityIds, onChange: (priorityIds: string[]) => changeFilters({ priorityIds }) },
@@ -231,11 +242,13 @@ const HomeMyTasksView: React.FC = () => {
           <p>
             {hasFilters
               ? t('myTasksView.emptyFilteredTitle', { defaultValue: 'No matching tasks' })
-              : t('myTasksView.emptySubtitle', { defaultValue: 'Create your first task to get started.' })}
+              : view === 'reporter'
+                ? t('myTasksView.emptyReporter', { defaultValue: "Tasks you're a reporter on will show here." })
+                : t('myTasksView.emptySubtitle', { defaultValue: 'Create your first task to get started.' })}
           </p>
           {hasFilters ? (
             <Button onClick={clearFilters}>{t('myTasksView.clearFilters', { defaultValue: 'Clear filters' })}</Button>
-          ) : (
+          ) : view === 'reporter' ? null : (
             <Button type="primary" icon={<Plus size={16} aria-hidden />} onClick={() => addTask(null)}>
               {addTaskLabel}
             </Button>
@@ -255,8 +268,7 @@ const HomeMyTasksView: React.FC = () => {
           setSort(next);
           restart();
         }}
-        canPin={view !== 'unassigned'}
-        canAssign={view === 'unassigned'}
+        canAssign={view === 'all' && filters.assigneeIds.includes(NO_ASSIGNEE)}
         refetch={refetch}
         onAddTask={addTask}
         hasMore={tasks.length < total}
@@ -336,8 +348,10 @@ const HomeMyTasksView: React.FC = () => {
                 onClick={() => {
                   setView(id);
                   // A filter that can't be seen there would narrow the list without anyone knowing.
-                  if (id === 'assigned_to_me' || id === 'unassigned') changeFilters({ assigneeIds: [] });
-                  else restart();
+                  if (id === 'assigned_to_me') changeFilters({ assigneeIds: [] });
+                  else if (id === 'assigned_by_me') {
+                    changeFilters({ assigneeIds: filters.assigneeIds.filter(value => value !== NO_ASSIGNEE) });
+                  } else restart();
                 }}
               >
                 {label}

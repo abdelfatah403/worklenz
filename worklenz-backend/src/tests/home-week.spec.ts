@@ -82,7 +82,7 @@ describe("My Tasks overview", () => {
     expect((await overviewFor({ time_zone: "UTC" })).days).toMatch(ASSIGNEE_ONLY);
     expect((await overviewFor({ time_zone: "UTC", view: "nonsense" })).days).toMatch(ASSIGNEE_ONLY);
     expect((await overviewFor({ time_zone: "UTC", view: "assigned_by_me" })).days).toContain("assigned_by = $2");
-    expect((await overviewFor({ time_zone: "UTC", view: "unassigned" })).days).toContain("t.reporter_id = $2");
+    expect((await overviewFor({ time_zone: "UTC", view: "reporter" })).days).toContain("FROM task_reporters");
   });
 
   it("applies the list's filters to every tab's count and to the days", async () => {
@@ -93,7 +93,7 @@ describe("My Tasks overview", () => {
 });
 
 describe("My Tasks: All", () => {
-  it("includes the tasks the caller added without people, which are in no other tab but Unassigned", async () => {
+  it("includes the tasks the caller added without people, which are in no other tab", async () => {
     mockedQuery.mockReset();
     mockedQuery.mockResolvedValue(createQueryResult([{ today: "2026-12-16", counts: {}, due: [] }]));
     await HomePageController.getMyTasksOverview(createMockRequest({ user, query: { view: "all", time_zone: "UTC" } }), mockResponse());

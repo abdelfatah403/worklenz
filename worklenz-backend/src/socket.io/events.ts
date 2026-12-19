@@ -148,4 +148,7 @@ export enum SocketEvents {
   // was refused (payload: code, message, task_id, field), and a task's approval changed.
   TASK_CHANGE_REJECTED,
   TASK_APPROVAL_CHANGE,
+
+  // The reporters of a task changed (appended last to keep numeric values): { task_id, reporters }.
+  TASK_REPORTERS_CHANGE,
 }

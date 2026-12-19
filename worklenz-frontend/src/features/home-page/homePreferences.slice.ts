@@ -25,7 +25,12 @@ export type { HomePriorityTab };
 export { HOME_PRIORITY_TABS };
 export type HomeSortField = 'name' | 'project_name' | 'end_date' | 'priority' | 'status';
 export type HomeSortOrder = 'asc' | 'desc';
-export type HomeAssignedGroup = 0 | 1;
+/** `group_by` of GET /home/tasks: assigned to me, assigned by me, or the tasks I am a reporter of. */
+export const HOME_ASSIGNED_GROUPS = [0, 1, 3] as const;
+export type HomeAssignedGroup = (typeof HOME_ASSIGNED_GROUPS)[number];
+
+export const isHomeAssignedGroup = (value: unknown): value is HomeAssignedGroup =>
+  (HOME_ASSIGNED_GROUPS as readonly unknown[]).includes(value);
 
 export const HOME_SORT_FIELDS: readonly HomeSortField[] = [
   'name',
@@ -66,7 +71,7 @@ export const DEFAULT_HOME_SELECTIONS: HomeSelections = {
   sort: null,
 };
 
-/** The assigned-to-me/by-me group the table should open on. */
+/** The group the table should open on. */
 export const resolveInitialAssignedGroup = (selections: HomeSelections): HomeAssignedGroup =>
   selections.pinnedAssignedGroup ?? selections.assignedGroup;
 
@@ -96,8 +101,8 @@ export const sanitizeHomePreferences = (raw: unknown): HomePreferences => {
     tabs: resolveHomeTabs(doc.tabs),
     selections: {
       period: sel.period === 'today' ? 'today' : 'week',
-      assignedGroup: sel.assignedGroup === 1 ? 1 : 0,
-      pinnedAssignedGroup: sel.pinnedAssignedGroup === 0 || sel.pinnedAssignedGroup === 1 ? sel.pinnedAssignedGroup : null,
+      assignedGroup: isHomeAssignedGroup(sel.assignedGroup) ? sel.assignedGroup : 0,
+      pinnedAssignedGroup: isHomeAssignedGroup(sel.pinnedAssignedGroup) ? sel.pinnedAssignedGroup : null,
       priorityTab: isOneOf(HOME_PRIORITY_TABS, sel.priorityTab) ? sel.priorityTab : 'All',
       sort:
         sort && isOneOf(HOME_SORT_FIELDS, sort.field)
@@ -116,7 +121,7 @@ export interface HomeCustomization {
   layout: HomeLayout;
   tabs: HomeTabsConfig;
   sort: HomeSort | null;
-  /** The assigned-to-me/by-me group the table opens on; null = the one last used. */
+  /** The group the table opens on; null = the one last used. */
   assignedDefault: HomeAssignedGroup | null;
 }
 

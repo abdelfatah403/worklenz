@@ -436,6 +436,8 @@ describe('pinned assigned-to-me/by-me default', () => {
     const pinnedBy = sanitizeHomePreferences({ selections: { pinnedAssignedGroup: 1 } });
     expect(pinnedBy.selections.pinnedAssignedGroup).toBe(1);
     expect(sanitizeHomePreferences({ selections: { pinnedAssignedGroup: 0 } }).selections.pinnedAssignedGroup).toBe(0);
+    const reporter = sanitizeHomePreferences({ selections: { assignedGroup: 3, pinnedAssignedGroup: 3 } }).selections;
+    expect([reporter.assignedGroup, reporter.pinnedAssignedGroup]).toEqual([3, 3]);
     expect(sanitizeHomePreferences({ selections: { pinnedAssignedGroup: 'x' } }).selections.pinnedAssignedGroup).toBeNull();
   });
 

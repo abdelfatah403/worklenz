@@ -58,7 +58,7 @@
   "createddateColumn": "Data di creazione",
   "lastUpdatedColumn": "Ultimo aggiornamento",
   "lastupdatedColumn": "Ultimo aggiornamento",
-  "reporterColumn": "Reporter",
+  "reporterColumn": "Referenti",
   "moveColumnHandle": "Sposta colonna",
   "resizeColumn": "Ridimensiona la colonna {{column}}",
   "dueTimeColumn": "Tempo dovuto",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "Non puoi impostare una data nel passato",
   "deadlineOverdue": "In ritardo",
   "deadlineDueToday": "Scade oggi",
-  "parentTaskBreadcrumb": "Sottoattività di {{name}}"
+  "parentTaskBreadcrumb": "Sottoattività di {{name}}",
+  "addReporters": "Aggiungi referenti",
+  "searchReporters": "Cerca persone in questo progetto",
+  "assigneeTag": "Assegnatario",
+  "reportersHint": "I referenti ricevono avvisi su cambi di stato e commenti.",
+  "noReportersFound": "Nessuno trovato",
+  "reportersLoadFailed": "Impossibile caricare le persone di questo progetto",
+  "reportersUpdateFailed": "Impossibile modificare i referenti"
 }

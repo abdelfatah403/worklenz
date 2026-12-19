@@ -218,15 +218,6 @@ const api = createApi({
     updateHomePreferences: builder.mutation<IServerResponse<IHomePreferencesResponse>, HomePreferences>({
       query: body => ({ url: `${rootUrl}/preferences`, method: 'PUT', body }),
     }),
-    getUnassignedTasks: builder.query<IServerResponse<IHomeTasksModel>, MyTasksFilterArgs & MyTasksListArgs>({
-      query: params =>
-        `${rootUrl}/unassigned-tasks${toQueryString(
-          { ...toFilterParams(params), ...toListParams(params) },
-          { arrayFormat: 'brackets' }
-        )}`,
-      providesTags: ['myTasks'],
-      keepUnusedDataFor: 60,
-    }),
     getMyTasksOverview: builder.query<IServerResponse<IMyTasksOverview>, MyTasksFilterArgs & { view: MyTasksViewId }>({
       query: ({ view, ...filters }) =>
         `${rootUrl}/tasks/overview${toQueryString({ view, ...toFilterParams(filters) }, { arrayFormat: 'brackets' })}`,
@@ -336,9 +327,6 @@ export const applyDeadlineToCachedTasks = (
   for (const arg of api.util.selectCachedArgsForQuery(state, 'getMyTasks')) {
     dispatch(api.util.updateQueryData('getMyTasks', arg, setDeadline));
   }
-  for (const arg of api.util.selectCachedArgsForQuery(state, 'getUnassignedTasks')) {
-    dispatch(api.util.updateQueryData('getUnassignedTasks', arg, setDeadline));
-  }
 };
 
 export const {
@@ -348,7 +336,6 @@ export const {
   useUpdateHomePreferencesMutation,
   useCreatePersonalTaskMutation,
   useGetMyTasksQuery,
-  useGetUnassignedTasksQuery,
   useGetMyTasksOverviewQuery,
   useGetTaskFilterOptionsQuery,
   useGetTaskStatsQuery,

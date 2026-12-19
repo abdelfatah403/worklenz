@@ -26,6 +26,7 @@ import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
 import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 import { FieldLock } from '@/components/task-approval/FieldLock';
 import { TaskApprovalControl } from '@/components/task-approval/TaskApprovalControl';
+import { TaskReportersPicker } from '@/components/task-reporters/TaskReportersPicker';
 
 const FORM_INITIAL_VALUES = {
   priority: 'medium',
@@ -161,6 +162,18 @@ const TaskDetailsForm = ({
     </FieldLock>
   );
 
+  const reportersField = taskFormViewModel?.task?.id && (
+    <FieldLock isLocked={isFieldLocked}>
+      <Form.Item label={t('taskInfoTab.details.reporters', { defaultValue: 'Reporters' })}>
+        <TaskReportersPicker
+          taskId={taskFormViewModel.task.id}
+          reporters={taskFormViewModel.task.reporters || []}
+          disabled={isReadOnly || isFieldLocked}
+        />
+      </Form.Item>
+    </FieldLock>
+  );
+
   useEffect(() => {
     if (!taskFormViewModel) {
       form.resetFields();
@@ -248,6 +261,7 @@ const TaskDetailsForm = ({
           disabled={isReadOnly}
         >
           {assigneeField}
+          {reportersField}
           {phaseField}
           {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
           {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
@@ -290,6 +304,7 @@ const TaskDetailsForm = ({
         disabled={isReadOnly}
       >
         {assigneeField}
+        {reportersField}
         {task && (
           <FieldLock isLocked={isFieldLocked}>
             <TaskDrawerLabels task={task} t={t} isGuest={isGuest || isFieldLocked} />

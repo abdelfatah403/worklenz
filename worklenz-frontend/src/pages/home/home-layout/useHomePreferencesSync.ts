@@ -7,6 +7,7 @@ import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
 import {
   HOME_PREFERENCES_VERSION,
   hydrateHomePreferences,
+  isHomeAssignedGroup,
   resolveInitialAssignedGroup,
   selectHomeTabs,
   setHomeSelections,
@@ -38,7 +39,7 @@ const LEGACY_IMPORT_MAX = 25;
  * to the server until that first GET has succeeded, so a stale cache can never overwrite it.
  * Changes are saved to the server after a short pause, and flushed if the page is left sooner.
  *
- * The active tab and the assigned-to-me/by-me toggle live in `homeTasksConfig` (other cards read
+ * The active tab and the assigned-to-me/by-me/reporter choice live in `homeTasksConfig` (other cards read
  * it), so they are copied in on load and mirrored back into the preferences when they change.
  */
 export const useHomePreferencesSync = (): boolean => {
@@ -147,7 +148,7 @@ export const useHomePreferencesSync = (): boolean => {
   }, [dispatch, isHydrated, isServerSynced, isServerFetching, isServerLoaded, serverResponse, seedTasksConfig, sendToServer, userKey]);
 
   const currentTab = homeTasksConfig.current_tab;
-  const assignedGroup = homeTasksConfig.tasks_group_by === 1 ? 1 : 0;
+  const assignedGroup = isHomeAssignedGroup(homeTasksConfig.tasks_group_by) ? homeTasksConfig.tasks_group_by : 0;
   useEffect(() => {
     if (!isHydrated || hydratedUserKeyRef.current !== userKey || !isHomePriorityTab(currentTab)) return;
     if (currentTab !== selections.priorityTab || assignedGroup !== selections.assignedGroup) {

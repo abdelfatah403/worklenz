@@ -11,7 +11,7 @@ interface CustomizeAssignedPanelProps {
 
 const LAST_USED_VALUE = 'last';
 
-/** Which list the task table opens on: assigned to me, assigned by me, or whichever was used last. */
+/** Which list the task table opens on: assigned to me, assigned by me, reporter, or whichever was used last. */
 export const CustomizeAssignedPanel: React.FC<CustomizeAssignedPanelProps> = ({ assignedDefault, onChange }) => {
   const { t } = useTranslation('home');
   const label = t('customize.assignedDefault', { defaultValue: 'Open the table on' });
@@ -34,6 +34,7 @@ export const CustomizeAssignedPanel: React.FC<CustomizeAssignedPanelProps> = ({ 
           </Radio>
           <Radio value={0}>{t('tasks.assignedToMe', { defaultValue: 'Assigned to me' })}</Radio>
           <Radio value={1}>{t('tasks.assignedByMe', { defaultValue: 'Assigned by me' })}</Radio>
+          <Radio value={3}>{t('myTasksView.sideReporter', { defaultValue: "I'm a reporter" })}</Radio>
         </Flex>
       </Radio.Group>
     </div>

@@ -18,7 +18,9 @@ import {
   buildMemberVisibleTasksSql,
   buildTeamLeadReportsSql,
   buildTaskGrantedSql,
+  buildTaskInMemberAssignedPhasesSql,
   buildTaskIsParentOfGrantedSql,
+  buildTaskReporterSql,
   buildUserEffectiveOverrideLevelSql,
   toAccessOverrideLevel,
 } from "./project-access-overrides";
@@ -37,6 +39,7 @@ export { buildMemberVisibleTasksSql } from "./project-access-overrides";
  *   the parent is not shown just for context.
  *   How the person joined the project (Members tab, or by being assigned to a task or phase) makes no
  *   difference.
+ * - Reporter of a task (task_reporters): also sees that task and may comment on it, read-only otherwise.
  *
  * Surface scope:
  * IN SCOPE — List, Board, Roadmap/Gantt, Calendar, in-project search/quick-find,
@@ -227,8 +230,9 @@ export const buildScopeVisibleTasksClause = (
 
 /**
  * TVR-13: true when the member sees the task only as the parent of a subtask granted to them by a
- * 'tasks' access override (not assigned or granted itself). Used as a SELECT expression when the
- * assignee-scope filter applies. (The parent of an assigned subtask is no longer shown at all.)
+ * 'tasks' access override (not assigned or granted itself), or only as its reporter. Used as a SELECT
+ * expression when the assignee-scope filter applies. (The parent of an assigned subtask is no longer
+ * shown at all.)
  */
 export const buildAssigneeScopeReadonlyExpression = (
   taskIdExpression: string,
@@ -243,7 +247,18 @@ export const buildAssigneeScopeReadonlyExpression = (
         AND team_member_id = ${p}
     )
     AND NOT ${buildTaskGrantedSql(taskIdExpression, p)}
-    AND ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}
+    AND (
+      ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}
+      OR (
+        ${buildTaskReporterSql(taskIdExpression, p)}
+        AND NOT EXISTS (
+          SELECT 1 FROM tasks_assignees
+          WHERE task_id = ${taskIdExpression}
+            AND team_member_id IN (${buildTeamLeadReportsSql(p)})
+        )
+        AND NOT ${buildTaskInMemberAssignedPhasesSql(taskIdExpression, p)}
+      )
+    )
   )`;
 };
 
@@ -544,6 +559,8 @@ export interface ITaskAccessRow {
   is_task_granted: boolean;
   /** Parent of a subtask granted to them by a 'tasks' override (context, read-only). */
   is_parent_of_visible_subtask: boolean;
+  /** Reporter of the task (task_reporters): sees it and may comment, read-only otherwise. */
+  is_task_reporter?: boolean;
 }
 
 /**
@@ -575,7 +592,8 @@ export const buildTaskAccessColumnsSql = (userIdExpression: string): string => `
             AND (ta.team_member_id = tm.id OR ta.team_member_id IN (${buildTeamLeadReportsSql("tm.id")}))
         ) AS is_directly_assigned,
         (tm.id IS NOT NULL AND ${buildTaskGrantedSql("t.id", "tm.id")}) AS is_task_granted,
-        (tm.id IS NOT NULL AND ${buildTaskIsParentOfGrantedSql("t.id", "tm.id")}) AS is_parent_of_visible_subtask`;
+        (tm.id IS NOT NULL AND ${buildTaskIsParentOfGrantedSql("t.id", "tm.id")}) AS is_parent_of_visible_subtask,
+        (tm.id IS NOT NULL AND ${buildTaskReporterSql("t.id", "tm.id")}) AS is_task_reporter`;
 
 const TASK_ACCESS_FROM_SQL = `
       FROM tasks t
@@ -601,7 +619,10 @@ export const taskViewFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
   if (override === ACCESS_OVERRIDE_LEVELS.WHOLE_PROJECT) return "visible";
   if (row.is_phase_only === true) return row.in_assigned_phase === true ? "visible" : "hidden";
   const isVisible =
-    row.is_directly_assigned === true || row.is_task_granted === true || row.is_parent_of_visible_subtask === true;
+    row.is_directly_assigned === true ||
+    row.is_task_granted === true ||
+    row.is_parent_of_visible_subtask === true ||
+    row.is_task_reporter === true;
   if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return isVisible ? "visible" : "hidden";
   if (sessionExempt || isRoleOrSettingExempt(row)) return "visible";
   // Team Leads and Members: their own tasks (a Team Lead also their team's) and every task of the
@@ -624,6 +645,11 @@ export const taskEditFromRow = (row: ITaskAccessRow | undefined, sessionExempt: 
   return row.is_directly_assigned === true || row.in_assigned_phase === true;
 };
 
+/** Whether the user may comment on the task (pure): whoever may change it, and its reporters. */
+export const taskCommentFromRow = (row: ITaskAccessRow | undefined, sessionExempt: boolean): boolean =>
+  taskEditFromRow(row, sessionExempt) ||
+  (row?.is_task_reporter === true && taskViewFromRow(row, sessionExempt) === "visible");
+
 /** Parent-context read-only flag for one task (pure; false when they may edit it or cannot see it). */
 export const taskReadonlyFromRow = (row: ITaskAccessRow | undefined, sessionExempt: boolean): boolean => {
   if (!row) return false;
@@ -632,12 +658,13 @@ export const taskReadonlyFromRow = (row: ITaskAccessRow | undefined, sessionExem
   // Phase-scoped viewers work on every task of their phases; other tasks are not visible at all.
   if (row.is_phase_only === true) return false;
   const isOwn = row.is_directly_assigned === true || row.is_task_granted === true;
-  if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return !isOwn && row.is_parent_of_visible_subtask === true;
+  const isViewerOnly = row.is_parent_of_visible_subtask === true || row.is_task_reporter === true;
+  if (override === ACCESS_OVERRIDE_LEVELS.TASKS) return !isOwn && isViewerOnly;
   if (sessionExempt || isRoleOrSettingExempt(row)) return false;
   return (
     !isOwn &&
     row.in_assigned_phase !== true &&
-    row.is_parent_of_visible_subtask === true
+    isViewerOnly
   );
 };
 
@@ -790,6 +817,40 @@ export const canUserEditTask = async (
 ): Promise<boolean> => {
   if (!taskId) return false;
   return canUserEditTasks(userId, [taskId], session, client);
+};
+
+/** Whether the user may comment on a task: whoever may change it, and its reporters (view-only otherwise). */
+export const canUserCommentOnTask = async (
+  userId: string | null | undefined,
+  taskId: string | null | undefined,
+  session?: IPassportSession | null
+): Promise<boolean> => {
+  if (!userId || !taskId) return false;
+  if (isSessionExemptForProject(session)) return true;
+
+  try {
+    const result = await db.query(
+      `
+      SELECT ${buildTaskAccessColumnsSql("$1")}
+      ${TASK_ACCESS_FROM_SQL}
+      LEFT JOIN team_members tm
+        ON tm.team_id = p.team_id
+       AND tm.user_id = $1
+      LEFT JOIN roles r ON r.id = tm.role_id
+      WHERE t.id = $2
+      LIMIT 1;
+      `,
+      [userId, taskId]
+    );
+    return taskCommentFromRow(result.rows[0] as ITaskAccessRow | undefined, isAssigneeScopeSessionExempt(session));
+  } catch (error) {
+    // Fail closed: deny access + log on DB error (IDOR prevention)
+    console.error(
+      `[SECURITY] Database error in canUserCommentOnTask for userId=${userId}, taskId=${taskId}:`,
+      error
+    );
+    return false;
+  }
 };
 
 /** Inverse of canUserEditTask for socket/API early-returns. */

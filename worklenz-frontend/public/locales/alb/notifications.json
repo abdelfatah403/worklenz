@@ -33,5 +33,8 @@
   "meetingCancelled": "<b>{{host}}</b> anuloi <b>{{title}}</b>",
   "meetingStarted": "<b>{{host}}</b> nisi <b>{{title}}</b>. Hyni tani",
   "meetingReminder": "<b>{{title}}</b> fillon pas {{minutes}} min",
-  "meetingStartingNow": "<b>{{title}}</b> po fillon tani"
+  "meetingStartingNow": "<b>{{title}}</b> po fillon tani",
+  "taskReporterAdded": "<strong>{{user}}</strong> ju shtoi si raportues te <strong>{{task}}</strong>",
+  "taskStatusChanged": "<strong>{{user}}</strong> zhvendosi <strong>{{task}}</strong> nga <strong>{{from}}</strong> te <strong>{{to}}</strong>",
+  "taskStatusSet": "<strong>{{user}}</strong> zhvendosi <strong>{{task}}</strong> te <strong>{{to}}</strong>"
 }

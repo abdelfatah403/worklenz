@@ -39,6 +39,7 @@ import {
   paramTaskId,
 } from "../../middlewares/task-edit-restrictions";
 import TaskApprovalController from "../../controllers/task-approval-controller";
+import TaskReportersController from "../../controllers/task-reporters-controller";
 import { verifyTaskCreationAccess } from "../../middlewares/verify-task-creation-access";
 
 const tasksApiRouter = express.Router();
@@ -131,6 +132,12 @@ tasksApiRouter.post("/move-project", moveTaskProjectValidator, verifyMoveProject
 // changing it is decided per task in the controller (task-edit-restrictions.ts).
 tasksApiRouter.get("/:id/approval", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskApprovalController.get));
 tasksApiRouter.put("/:id/approval", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskApprovalController.update));
+
+// Reporters: people who follow the task. Anyone who sees the task sees them; changing them follows the
+// same rules as changing the assignees.
+tasksApiRouter.get("/:id/reporters", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskReportersController.get));
+tasksApiRouter.put("/:id/reporters/:teamMemberId", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, paramTaskId()), safeControllerFunction(TaskReportersController.add));
+tasksApiRouter.delete("/:id/reporters/:teamMemberId", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), denyRestrictedTaskField(RESTRICTED_TASK_FIELDS.ASSIGNEES, paramTaskId()), safeControllerFunction(TaskReportersController.remove));
 
 // Add custom column value update route
 tasksApiRouter.put("/:taskId/custom-column", verifyNonGuestTaskAccess('params', 'taskId'), TasksControllerV2.updateCustomColumnValue);

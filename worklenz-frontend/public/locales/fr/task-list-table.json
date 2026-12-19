@@ -58,7 +58,7 @@
   "createddateColumn": "Date de création",
   "lastUpdatedColumn": "Dernière mise à jour",
   "lastupdatedColumn": "Dernière mise à jour",
-  "reporterColumn": "Journaliste",
+  "reporterColumn": "Rapporteurs",
   "moveColumnHandle": "Déplacer la colonne",
   "resizeColumn": "Redimensionner la colonne {{column}}",
   "dueTimeColumn": "Délai",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "Vous ne pouvez pas définir une date dans le passé",
   "deadlineOverdue": "En retard",
   "deadlineDueToday": "À rendre aujourd'hui",
-  "parentTaskBreadcrumb": "Sous-tâche de {{name}}"
+  "parentTaskBreadcrumb": "Sous-tâche de {{name}}",
+  "addReporters": "Ajouter des rapporteurs",
+  "searchReporters": "Rechercher dans ce projet",
+  "assigneeTag": "Responsable",
+  "reportersHint": "Les rapporteurs sont avertis des changements de statut et des commentaires.",
+  "noReportersFound": "Personne trouvé",
+  "reportersLoadFailed": "Impossible de charger les personnes de ce projet",
+  "reportersUpdateFailed": "Impossible de modifier les rapporteurs"
 }

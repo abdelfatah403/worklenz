@@ -93,7 +93,8 @@
       "moreFields_other": "另外 {{count}} 个字段",
       "fewerFields": "收起字段",
       "hoursShort": "小时",
-      "minutesShort": "分钟"
+      "minutesShort": "分钟",
+      "reporters": "报告人"
     },
     "customFields": {
       "title": "自定义字段",

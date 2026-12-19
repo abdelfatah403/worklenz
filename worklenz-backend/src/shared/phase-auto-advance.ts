@@ -5,6 +5,7 @@ import { TASK_STATUS_COLOR_ALPHA } from "./constants";
 import { getColor, log_error } from "./utils";
 import { getAssignees } from "../socket.io/commands/on-quick-assign-or-remove";
 import { NotificationsService } from "../services/notifications/notifications.service";
+import { withStatusNotifications } from "../services/tasks/task-reporters.service";
 import WorklenzControllerBase from "../controllers/worklenz-controller-base";
 import { getLoggedInUserIdFromSocket } from "../socket.io/util";
 
@@ -337,7 +338,9 @@ export async function autoAdvanceToNextPhase(
     const reporterUserId = getLoggedInUserIdFromSocket(socket);
 
     // Atomic move + assign + status reset
-    const { todoStatusId } = await moveTaskToNextPhaseAndAssign(taskId, next, reporterUserId);
+    const { todoStatusId } = await withStatusNotifications([taskId], reporterUserId, () =>
+      moveTaskToNextPhaseAndAssign(taskId, next, reporterUserId)
+    );
 
     // ST-3: Check if move was successful
     if (!todoStatusId) {

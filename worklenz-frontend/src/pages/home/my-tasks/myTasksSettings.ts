@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: MyTasksSettings = {
   folded: {},
 };
 
-const VIEWS: MyTasksViewId[] = ['all', 'assigned_to_me', 'assigned_by_me', 'unassigned'];
+const VIEWS: MyTasksViewId[] = ['all', 'assigned_to_me', 'assigned_by_me', 'reporter'];
 const GROUPINGS: MyTaskGrouping[] = ['none', 'deadline', 'project', 'status', 'priority'];
 const SORT_FIELDS: MyTaskSortField[] = ['name', 'project_name', 'status', 'priority', 'end_date'];
 /** Enough folded groups for every project someone works on, without the list growing forever. */

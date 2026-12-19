@@ -93,7 +93,8 @@
       "moreFields_other": "{{count}} weitere Felder",
       "fewerFields": "Weniger Felder",
       "hoursShort": "Std.",
-      "minutesShort": "Min."
+      "minutesShort": "Min.",
+      "reporters": "Berichtsempfänger"
     },
     "customFields": {
       "title": "Benutzerdefinierte Felder",

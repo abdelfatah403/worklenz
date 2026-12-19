@@ -4,7 +4,7 @@ import { useGetTaskStatsQuery } from '@/api/home-page/home-page.api.service';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { setHomeTasksConfig } from '@/features/home-page/home-page.slice';
-import { selectHomeTabs } from '@/features/home-page/homePreferences.slice';
+import { selectHomeTabs, type HomeAssignedGroup } from '@/features/home-page/homePreferences.slice';
 import { Dropdown } from '@/shared/antd-imports';
 import PillToggle from '../PillToggle';
 import { HOME_TIME_ZONE } from '../home-widgets/homeDates';
@@ -14,13 +14,13 @@ interface ListViewProps {
   refetch: () => void;
   /** Counts cover every task in a tab, so they are left off while the list is filtered. */
   hasCounts: boolean;
-  groupByLabels: string[];
-  groupBy: number;
-  onGroupByChange: (groupBy: number) => void;
+  groups: { value: HomeAssignedGroup; label: string }[];
+  groupBy: HomeAssignedGroup;
+  onGroupByChange: (groupBy: HomeAssignedGroup) => void;
 }
 
 /** The tabs of the Priorities list: pills where there is room, one dropdown where there is not. */
-const ListView = ({ refetch, hasCounts, groupByLabels, groupBy, onGroupByChange }: ListViewProps) => {
+const ListView = ({ refetch, hasCounts, groups, groupBy, onGroupByChange }: ListViewProps) => {
   const { t } = useTranslation('home');
   const dispatch = useAppDispatch();
 
@@ -79,17 +79,19 @@ const ListView = ({ refetch, hasCounts, groupByLabels, groupBy, onGroupByChange 
           items: [
             ...options.map(({ value, label }) => ({ key: value as string, label })),
             { type: 'divider' },
-            ...groupByLabels.map((label, index) => ({ key: `group:${index}`, label })),
+            ...groups.map(({ value, label }) => ({ key: `group:${value}`, label })),
           ],
           onClick: ({ key }) =>
             key.startsWith('group:')
-              ? onGroupByChange(Number(key.slice('group:'.length)))
+              ? onGroupByChange(Number(key.slice('group:'.length)) as HomeAssignedGroup)
               : handleChange(key as HomePriorityTab),
         }}
       >
         <button type="button" className="home-tasks__select home-tasks__tab-select">
           {options.find(option => option.value === current)?.name}
-          {groupBy === 1 && <span className="home-tasks__by-me">· {groupByLabels[1]}</span>}
+          {groupBy !== 0 && (
+            <span className="home-tasks__by-me">· {groups.find(({ value }) => value === groupBy)?.label}</span>
+          )}
           <ChevronDown size={16} aria-hidden />
         </button>
       </Dropdown>

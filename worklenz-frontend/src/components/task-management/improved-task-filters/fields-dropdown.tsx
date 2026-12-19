@@ -81,7 +81,7 @@ export const FieldsDropdown: React.FC<FieldsDropdownProps> = ({
         COMPLETED_DATE: 'Completed Date',
         CREATED_DATE: 'Created Date',
         LAST_UPDATED: 'Last Updated',
-        REPORTER: 'Reporter',
+        REPORTER: 'Reporters',
       };
 
       const translationKey = keyMappings[fieldKey];

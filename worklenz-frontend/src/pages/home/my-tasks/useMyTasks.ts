@@ -5,7 +5,6 @@ import homePageApi, {
   applyDeadlineToCachedTasks,
   useGetMyTasksOverviewQuery,
   useGetMyTasksQuery,
-  useGetUnassignedTasksQuery,
 } from '@/api/home-page/home-page.api.service';
 import { useSetTaskDeadline } from '@/components/home-tasks/taskDatePicker/useSetTaskDeadline';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -34,13 +33,17 @@ interface MyTasksParams {
   size: number;
 }
 
-/** `group_by` of GET /home/tasks. Unassigned tasks have an endpoint of their own. */
-const GROUP_BY: Record<Exclude<MyTasksViewId, 'unassigned'>, number> = {
+/** In the assignee filter: tasks that nobody has. The server knows it by this name. */
+export const NO_ASSIGNEE = 'none';
+
+/** `group_by` of GET /home/tasks. */
+const GROUP_BY: Record<MyTasksViewId, number> = {
   assigned_to_me: 0,
   assigned_by_me: 1,
   all: 2,
+  reporter: 3,
 };
-export const getViewGroupBy = (view: MyTasksViewId): number => (view === 'unassigned' ? GROUP_BY.all : GROUP_BY[view]);
+export const getViewGroupBy = (view: MyTasksViewId): number => GROUP_BY[view];
 
 const QUERY_OPTIONS = { refetchOnMountOrArgChange: true };
 /** Long enough for the server to have handled a new deadline. */
@@ -50,7 +53,6 @@ const orUndefined = (values: string[]) => (values.length > 0 ? values : undefine
 
 /** The tasks of the My Tasks page, and the counts shown around them. */
 export const useMyTasks = ({ view, filters, grouping, sort, stripKey, size }: MyTasksParams) => {
-  const isUnassigned = view === 'unassigned';
   const filterArgs = {
     time_zone: HOME_TIME_ZONE,
     status: orUndefined(filters.statuses),
@@ -63,7 +65,7 @@ export const useMyTasks = ({ view, filters, grouping, sort, stripKey, size }: My
 
   const today = overview.data?.body?.today ?? dayjs().format('YYYY-MM-DD');
   const listArgs = { ...filterArgs, ...getListSort(grouping, sort), ...getStripFilter(stripKey, today), index: 1, size };
-  const assigned = useGetMyTasksQuery(
+  const { data, currentData, isError, refetch } = useGetMyTasksQuery(
     {
       ...listArgs,
       tasks_group_by: getViewGroupBy(view),
@@ -72,10 +74,8 @@ export const useMyTasks = ({ view, filters, grouping, sort, stripKey, size }: My
       is_calendar_view: false,
       selected_date: null,
     },
-    { ...QUERY_OPTIONS, skip: isUnassigned }
+    QUERY_OPTIONS
   );
-  const unassigned = useGetUnassignedTasksQuery(listArgs, { ...QUERY_OPTIONS, skip: !isUnassigned });
-  const { data, currentData, isError, refetch } = isUnassigned ? unassigned : assigned;
 
   return {
     overview: overview.data?.body,

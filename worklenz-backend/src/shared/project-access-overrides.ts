@@ -247,6 +247,17 @@ export const buildTeamLeadReportsSql = (teamMemberIdExpression: string): string 
     FROM team_lead_managed_members tlmm
     WHERE tlmm.manager_id = ${teamMemberIdExpression}`;
 
+/**
+ * SQL boolean: the team member is a reporter of the task (task_reporters). A reporter follows the task:
+ * they see it and may comment, but being a reporter gives no right to change it.
+ */
+export const buildTaskReporterSql = (taskIdExpression: string, teamMemberIdExpression: string): string => `(
+  ${taskIdExpression} IN (
+    SELECT trep.task_id FROM task_reporters trep
+    WHERE trep.team_member_id = ${teamMemberIdExpression}
+  )
+)`;
+
 export const buildMemberVisibleTasksSql = (
   taskIdExpression: string,
   teamMemberIdExpression: string,
@@ -259,6 +270,7 @@ export const buildMemberVisibleTasksSql = (
       WHERE team_member_id = ${p}
          OR team_member_id IN (${buildTeamLeadReportsSql(p)})
     )
+    OR ${buildTaskReporterSql(taskIdExpression, p)}
     OR ${buildTaskGrantedSql(taskIdExpression, p)}
     OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}${
       includeAssignedPhases ? `

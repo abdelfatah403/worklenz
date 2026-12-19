@@ -13,6 +13,7 @@ import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../au
 import { checkPhaseCompletionGuard } from "../../shared/phase-completion-guard";
 import { recordTaskStatusHistory } from "../../services/reporting-analytics/task-status-history.service";
 import { withAutoStartDate } from "../../services/tasks/task-auto-start.service";
+import { notifyStatusChange } from "../../services/tasks/task-reporters.service";
 import { emitDoneBlocked, getDoneBlocker } from "../../shared/task-edit-restrictions";
 
 export async function on_task_status_change(_io: Server, socket: Socket, data?: string) {
@@ -93,7 +94,7 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
     changeResponse.color_code = changeResponse.color_code + TASK_STATUS_COLOR_ALPHA;
 
     // notify to all task members of the change
-    for (const member of changeResponse.members || []) {
+    for (const member of changeResponse.message ? changeResponse.members || [] : []) {
       if (member.user_id === userId) continue;
       NotificationsService.createNotification({
         userId: member.user_id,
@@ -104,6 +105,12 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
         projectId: changeResponse.project_id
       });
     }
+
+    // The assignees were told above; now the reporters (who are not assignees too).
+    void notifyStatusChange(
+      { taskId: body.task_id, oldStatusId: taskData.status_id, newStatusId: body.status_id, actorId: userId },
+      { assignees: "skip" }
+    );
 
     // Check if the new status is in a "done" category
     if (changeResponse.status_category?.is_done) {

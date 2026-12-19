@@ -65,6 +65,9 @@ export interface TaskFilterQuery {
   due_to?: unknown;
 }
 
+/** In `assignee_ids`: tasks that nobody has. */
+export const NO_ASSIGNEE = "none";
+
 /** The filters that may hold several values. */
 const LIST_FILTERS = ["status", "priority_ids", "project_ids", "assignee_ids"] as const;
 
@@ -118,9 +121,16 @@ export function buildTaskFilterClauses(
   }
 
   const assigneeIds = toUuidArray(query.assignee_ids);
+  const assigneeMatches: string[] = [];
   if (assigneeIds.length) {
     values.push(assigneeIds);
-    clauses.push(`EXISTS (SELECT 1 FROM tasks_assignees ta2 WHERE ta2.task_id = t.id AND ta2.team_member_id = ANY($${nextParam()}))`);
+    assigneeMatches.push(`EXISTS (SELECT 1 FROM tasks_assignees ta2 WHERE ta2.task_id = t.id AND ta2.team_member_id = ANY($${nextParam()}))`);
+  }
+  if (toArray(query.assignee_ids).includes(NO_ASSIGNEE)) {
+    assigneeMatches.push(`NOT EXISTS (SELECT 1 FROM tasks_assignees ta2 WHERE ta2.task_id = t.id)`);
+  }
+  if (assigneeMatches.length) {
+    clauses.push(assigneeMatches.length > 1 ? `(${assigneeMatches.join(" OR ")})` : assigneeMatches[0]);
   }
 
   const search = ((query.search as string) || "").trim();

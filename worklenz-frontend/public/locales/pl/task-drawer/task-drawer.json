@@ -95,7 +95,8 @@
       "moreFields_other": "{{count}} pola więcej",
       "fewerFields": "Mniej pól",
       "hoursShort": "godz.",
-      "minutesShort": "min"
+      "minutesShort": "min",
+      "reporters": "Obserwujący"
     },
     "customFields": {
       "title": "Pola niestandardowe",

@@ -13,6 +13,7 @@ import { isValidUuid } from "../shared/validation-helpers";
 import { SocketEvents } from "../socket.io/events";
 import ProjectCopyService from "../services/project-copy.service";
 import TaskClipboardService, { IClipboardServiceResponse } from "../services/task-clipboard.service";
+import { withStatusNotifications } from "../services/tasks/task-reporters.service";
 import TaskUndoService, { parseRestoreValuesPayload, parseTaskIds } from "../services/task-undo.service";
 import TasksControllerV2 from "./tasks-controller-v2";
 
@@ -39,7 +40,13 @@ export default class ClipboardController extends WorklenzControllerBase {
   public static async pasteTasks(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const parsed = parsePasteTasksPayload(req.body);
     if (!parsed.ok) return ClipboardController.invalid(res, parsed.message);
-    return ClipboardController.finish(req, res, await TaskClipboardService.pasteTasks(parsed.value, req.user));
+    // Cut and paste can move the tasks to another status column.
+    const movedIds = parsed.value.mode === "cut" ? parsed.value.task_ids : [];
+    return ClipboardController.finish(req, res, await withStatusNotifications(
+      movedIds,
+      req.user?.id,
+      () => TaskClipboardService.pasteTasks(parsed.value, req.user)
+    ));
   }
 
   @HandleExceptions()
@@ -74,7 +81,11 @@ export default class ClipboardController extends WorklenzControllerBase {
   public static async restoreValues(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const parsed = parseRestoreValuesPayload(req.body);
     if (!parsed.ok) return ClipboardController.invalid(res, parsed.message);
-    return ClipboardController.finish(req, res, await TaskUndoService.restoreValues(parsed.value, req.user));
+    return ClipboardController.finish(req, res, await withStatusNotifications(
+      parsed.value.tasks.map(task => task.id),
+      req.user?.id,
+      () => TaskUndoService.restoreValues(parsed.value, req.user)
+    ));
   }
 
   @HandleExceptions()

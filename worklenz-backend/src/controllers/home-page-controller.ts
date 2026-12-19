@@ -34,6 +34,9 @@ export default class HomePageController extends WorklenzControllerBase {
   private static readonly GROUP_BY_ASSIGNED_TO_ME = "0";
   private static readonly GROUP_BY_ASSIGN_BY_ME = "1";
   private static readonly GROUP_BY_ALL = "2";
+  private static readonly GROUP_BY_REPORTER = "3";
+  /** Tasks the caller created that nobody has yet ($2 user). */
+  private static readonly CREATED_UNASSIGNED = `(t.reporter_id = $2 AND NOT EXISTS(SELECT 1 FROM tasks_assignees WHERE task_id = t.id))`;
   private static readonly ALL_TAB = "All";
   private static readonly TODAY_TAB = "Today";
   private static readonly UPCOMING_TAB = "Upcoming";
@@ -66,18 +69,21 @@ export default class HomePageController extends WorklenzControllerBase {
   private static getAssigneeScopeClauseForUser(user: IWorkLenzRequest["user"]): string {
     // TVR-17: Owner / Admin / Team Lead / Guest skip the assignee filter; only Owner / Admin also
     // skip access overrides (project-access-overrides.ts).
-    return buildMultiProjectAssigneeScopeClause(
+    const clause = buildMultiProjectAssigneeScopeClause(
       "t.id",
       2,
       isAssigneeScopeSessionExempt(user),
       hasTeamAdminPrivileges(user)
     );
+    // Someone's own task that nobody has yet stays in their lists, or they would lose track of it.
+    return clause && `AND (${clause.replace(/^\s*AND\s+/, "")} OR ${this.CREATED_UNASSIGNED})`;
   }
 
   private static isValidGroup(groupBy: string) {
     return groupBy === this.GROUP_BY_ASSIGNED_TO_ME
       || groupBy === this.GROUP_BY_ASSIGN_BY_ME
-      || groupBy === this.GROUP_BY_ALL;
+      || groupBy === this.GROUP_BY_ALL
+      || groupBy === this.GROUP_BY_REPORTER;
   }
 
   private static isValidView(currentView: string) {
@@ -147,7 +153,11 @@ export default class HomePageController extends WorklenzControllerBase {
                         INNER JOIN team_lead_managed_members tlmm ON tlmm.managed_member_id = ta.team_member_id
                         WHERE tlmm.manager_id = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1 AND active = TRUE LIMIT 1))`;
 
-    const createdUnassigned = `(t.reporter_id = $2 AND NOT EXISTS(SELECT 1 FROM tasks_assignees WHERE task_id = t.id))`;
+    // Tasks the caller follows as a reporter, without being an assignee.
+    const followedAsReporter = `t.id IN (
+                        SELECT task_id
+                        FROM task_reporters
+                        WHERE team_member_id = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1 AND active = TRUE LIMIT 1))`;
 
     switch (groupBy) {
       // tasks_assignees has no team_id column — team scoping for this branch
@@ -158,9 +168,12 @@ export default class HomePageController extends WorklenzControllerBase {
                     FROM tasks_assignees
                     WHERE assigned_by = $2)`;
 
+      case this.GROUP_BY_REPORTER:
+        return `AND ${followedAsReporter}`;
+
       // "All" = tasks assigned to me OR tasks I assigned to someone else OR tasks I created that
-      // nobody has yet (plus project tasks & managed team tasks for Team Leads). Without the last
-      // part, a task added without people would show up nowhere but the Unassigned tab.
+      // nobody has yet OR tasks I am a reporter of (plus project tasks & managed team tasks for Team Leads). Without the last
+      // part, a task added without people would show up nowhere.
       case this.GROUP_BY_ALL:
         if (isTeamLead) {
           return `AND (${teamLeadExpandedPredicate}
@@ -168,7 +181,8 @@ export default class HomePageController extends WorklenzControllerBase {
                         SELECT task_id
                         FROM tasks_assignees
                         WHERE assigned_by = $2)
-                  OR ${createdUnassigned})`;
+                  OR ${this.CREATED_UNASSIGNED}
+                  OR ${followedAsReporter})`;
         }
         return `AND (t.id IN (
                         SELECT task_id
@@ -178,7 +192,8 @@ export default class HomePageController extends WorklenzControllerBase {
                         SELECT task_id
                         FROM tasks_assignees
                         WHERE assigned_by = $2)
-                  OR ${createdUnassigned})`;
+                  OR ${this.CREATED_UNASSIGNED}
+                  OR ${followedAsReporter})`;
 
       case this.GROUP_BY_ASSIGNED_TO_ME:
       default:
@@ -240,6 +255,14 @@ export default class HomePageController extends WorklenzControllerBase {
              t.updated_at,
              (SELECT COUNT('*')::INT FROM tasks WHERE parent_task_id = t.id) AS sub_tasks_count,
              (SELECT get_task_assignees(t.id)) AS assignees,
+             (SELECT COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
+                       'team_member_id', tr.team_member_id,
+                       'name', COALESCE(u.name, ''),
+                       'avatar_url', u.avatar_url) ORDER BY tr.created_at, u.name), '[]'::JSON)
+              FROM task_reporters tr
+                     JOIN team_members tm ON tm.id = tr.team_member_id
+                     LEFT JOIN users u ON u.id = tm.user_id
+              WHERE tr.task_id = t.id) AS reporters,
              ps.project_statuses`;
   }
 
@@ -297,7 +320,7 @@ export default class HomePageController extends WorklenzControllerBase {
       ${limitClause}`;
 
     const result = await db.query(q, params);
-    this.stampAssigneeColors(result.rows);
+    this.stampPeopleColors(result.rows);
     return result.rows;
   }
 
@@ -342,7 +365,7 @@ export default class HomePageController extends WorklenzControllerBase {
       ${limitClause}`;
 
     const result = await db.query(q, [teamId, userId, timeZone, ...extraParams]);
-    this.stampAssigneeColors(result.rows);
+    this.stampPeopleColors(result.rows);
     return result.rows;
   }
 
@@ -415,7 +438,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const views = {
       assigned_to_me: inGroup(this.GROUP_BY_ASSIGNED_TO_ME),
       assigned_by_me: inGroup(this.GROUP_BY_ASSIGN_BY_ME),
-      unassigned: this.UNASSIGNED_TASKS_BASE_WHERE,
+      reporter: inGroup(this.GROUP_BY_REPORTER),
       all: inGroup(this.GROUP_BY_ALL),
     };
     const view = Object.keys(views).find(name => name === req.query.view) as keyof typeof views | undefined;
@@ -521,12 +544,12 @@ export default class HomePageController extends WorklenzControllerBase {
     }));
   }
 
-  private static stampAssigneeColors(tasks: { assignees?: { name?: string; color_code?: string }[] }[]) {
+  /** Gives the assignees and reporters of each task the colour of their avatar. */
+  private static stampPeopleColors(tasks: Partial<Record<"assignees" | "reporters", { name?: string; color_code?: string }[]>>[]) {
     for (const task of tasks) {
-      if (Array.isArray(task.assignees)) {
-        for (const assignee of task.assignees) {
-          assignee.color_code = getColor(assignee.name);
-        }
+      for (const people of [task.assignees, task.reporters]) {
+        if (!Array.isArray(people)) continue;
+        for (const person of people) person.color_code = getColor(person.name);
       }
     }
   }
@@ -1146,7 +1169,7 @@ export default class HomePageController extends WorklenzControllerBase {
       ORDER BY t.end_date ASC`;
 
     const result = await db.query(q, [teamId, userId, startDate, endDate]);
-    this.stampAssigneeColors(result.rows);
+    this.stampPeopleColors(result.rows);
     res.set("Cache-Control", "no-store");
     return res.status(200).send(new ServerResponse(true, result.rows));
   }

@@ -52,6 +52,7 @@ import { getKey, getRootDir, uploadBase64 } from "../shared/s3";
 import { isRestrictedFromProPlanFeatures } from "../middlewares/subscription-middleware";
 import { isEnforceMode, teamCanUseFeature } from "../shared/entitlements/gates";
 import { withAutoStartDate } from "../services/tasks/task-auto-start.service";
+import { getTaskReporters, withStatusNotifications } from "../services/tasks/task-reporters.service";
 import { checkTaskDatesNotInPast } from "../shared/task-past-date-guard";
 
 export default class TasksController extends TasksControllerBase {
@@ -366,13 +367,18 @@ export default class TasksController extends TasksControllerBase {
   ) {
     try {
       const q2 = "SELECT handle_on_task_status_change($1, $2, $3) AS res;";
-      const results1 = await withAutoStartDate(
+      // Assignees are told below, reporters by withStatusNotifications.
+      const results1 = await withStatusNotifications(
         [taskId],
         userId,
-        () => db.query(q2, [userId, taskId, statusId])
+        () => withAutoStartDate([taskId], userId, () => db.query(q2, [userId, taskId, statusId])),
+        { assignees: "skip" }
       );
       const [d] = results1.rows;
       const changeResponse = d.res;
+
+      // The status was already the new one: nothing happened, so there is nothing to tell.
+      if (!changeResponse.message) return;
 
       // notify to all task members of the change
       for (const member of changeResponse.members || []) {
@@ -474,13 +480,13 @@ export default class TasksController extends TasksControllerBase {
     }
 
     const q = `SELECT update_task_status($1, $2, $3, $4, $5) AS status;`;
-    const result = await db.query(q, [
+    const result = await withStatusNotifications([task_id], req.user?.id, () => db.query(q, [
       task_id,
       project_id,
       status_id,
       from_index,
       to_index,
-    ]);
+    ]));
     const [data] = result.rows;
     if (data?.status) return res.status(200).send(new ServerResponse(true, {}));
 
@@ -1083,6 +1089,9 @@ export default class TasksController extends TasksControllerBase {
     // even if helper transformations overwrite task properties.
     t.custom_column_values = customColumnValues;
 
+    // The people who follow the task; t.reporter is the name of its creator.
+    t.reporters = t.id ? await getTaskReporters(t.id) : [];
+
     // TVR-13: parent of assigned-only subtask is viewable but not editable
     t.assignee_scope_readonly = await isAssigneeScopeReadonlyForTask(
       req.user?.id,
@@ -1168,10 +1177,9 @@ export default class TasksController extends TasksControllerBase {
   ): Promise<IWorkLenzResponse> {
     const q = `SELECT bulk_change_tasks_status($1, $2) AS task;`;
     const bulkTasks = Array.isArray(req.body?.tasks) ? (req.body.tasks as Array<{ id?: string }>) : [];
-    const result = await withAutoStartDate(
-      bulkTasks.map(task => task?.id),
-      req.user?.id,
-      () => db.query(q, [JSON.stringify(req.body), req.user?.id])
+    const bulkIds = bulkTasks.map(task => task?.id);
+    const result = await withStatusNotifications(bulkIds, req.user?.id, () =>
+      withAutoStartDate(bulkIds, req.user?.id, () => db.query(q, [JSON.stringify(req.body), req.user?.id]))
     );
     const [data] = result.rows;
 
@@ -1214,7 +1222,7 @@ export default class TasksController extends TasksControllerBase {
 
     if (req.body.phase_id && req.body.phase_id !== UNMAPPED) {
       const taskIds = (req.body.tasks as Array<{ id: string }>).map(task => task.id);
-      await advanceBacklogIssuesToTodo(taskIds);
+      await withStatusNotifications(taskIds, req.user?.id, () => advanceBacklogIssuesToTodo(taskIds));
     }
 
     TasksController.notifyProjectUpdates(

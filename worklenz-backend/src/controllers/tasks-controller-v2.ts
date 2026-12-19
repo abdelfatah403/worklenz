@@ -990,6 +990,21 @@ export default class TasksControllerV2 extends TasksControllerBase {
         ) r
         GROUP BY r.task_id
       )`,
+      // The people who follow the task (task_reporters); t.reporter_id is who created it.
+      `reporters_agg AS (
+        SELECT tr.task_id,
+               JSON_AGG(JSON_BUILD_OBJECT(
+                 'team_member_id', tr.team_member_id,
+                 'user_id', u.id,
+                 'name', COALESCE(u.name, ''),
+                 'avatar_url', u.avatar_url
+               ) ORDER BY tr.created_at, u.name) AS reporters
+        FROM task_reporters tr
+        INNER JOIN team_members tm ON tm.id = tr.team_member_id
+        LEFT JOIN users u ON u.id = tm.user_id
+        WHERE tr.task_id IN (SELECT id FROM base)
+        GROUP BY tr.task_id
+      )`,
     ];
 
     const q = `
@@ -1057,6 +1072,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
                : "NULL AS latest_comment_id, NULL AS latest_comment, NULL AS latest_comment_at, NULL AS latest_comment_author"},
              CASE WHEN t.archived IS FALSE AND stsc.is_done IS TRUE THEN 1 ELSE 0 END AS parent_task_completed,
              COALESCE(asg.assignees, '[]'::JSON) AS assignees,
+             COALESCE(rep.reporters, '[]'::JSON) AS reporters,
              COALESCE(cca.completed_sub_tasks, 0) AS completed_sub_tasks,
              lbl.labels,
              COALESCE(stsc.is_done IS TRUE AND ts.project_id = t.project_id, FALSE) AS is_complete,
@@ -1114,6 +1130,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       ) tph ON TRUE
       LEFT JOIN project_phases pph ON pph.id = tph.phase_id
       LEFT JOIN assignees_agg asg ON asg.task_id = t.id
+      LEFT JOIN reporters_agg rep ON rep.task_id = t.id
       LEFT JOIN LATERAL (
         SELECT COALESCE(JSON_AGG(rec), '[]'::JSON) AS labels
         FROM (SELECT tl.label_id AS id, tml.name, tml.color_code
@@ -2582,6 +2599,10 @@ export default class TasksControllerV2 extends TasksControllerBase {
         has_dependencies: !!task.has_dependencies,
         schedule_id: task.schedule_id || null,
         reporter: task.reporter || null,
+        reporters: (task.reporters || []).map((person: { name: string }) => ({
+          ...person,
+          color_code: getColor(person.name),
+        })),
       };
     });
 

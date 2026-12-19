@@ -33,5 +33,8 @@
   "meetingCancelled": "<b>{{host}}</b> 取消了 <b>{{title}}</b>",
   "meetingStarted": "<b>{{host}}</b> 已开始 <b>{{title}}</b>，立即加入",
   "meetingReminder": "<b>{{title}}</b> 将在 {{minutes}} 分钟后开始",
-  "meetingStartingNow": "<b>{{title}}</b> 即将开始"
+  "meetingStartingNow": "<b>{{title}}</b> 即将开始",
+  "taskReporterAdded": "<strong>{{user}}</strong> 将你设为 <strong>{{task}}</strong> 的报告人",
+  "taskStatusChanged": "<strong>{{user}}</strong> 将 <strong>{{task}}</strong> 从 <strong>{{from}}</strong> 移至 <strong>{{to}}</strong>",
+  "taskStatusSet": "<strong>{{user}}</strong> 将 <strong>{{task}}</strong> 移至 <strong>{{to}}</strong>"
 }

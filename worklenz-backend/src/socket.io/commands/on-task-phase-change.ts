@@ -9,6 +9,7 @@ import {getColor} from "../../shared/utils";
 import { getTaskPhaseDetails, logPhaseChange } from "../../services/activity-logs/activity-logs.service";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
 import { advanceBacklogIssuesToTodo } from "../../shared/software-sprint-utils";
+import { withStatusNotifications } from "../../services/tasks/task-reporters.service";
 import { RESTRICTED_TASK_FIELDS, rejectRestrictedFieldChangeSocket } from "../../shared/task-edit-restrictions";
 
 // Phase assignees are NOT added to the tasks of their phase. A phase assignee stays responsible for the
@@ -42,7 +43,11 @@ export async function on_task_phase_change(_io: Server, socket: Socket, body?: a
 
     if (phaseId) {
       try {
-        await advanceBacklogIssuesToTodo([body.task_id]);
+        await withStatusNotifications(
+          [body.task_id],
+          getLoggedInUserIdFromSocket(socket),
+          () => advanceBacklogIssuesToTodo([body.task_id])
+        );
       } catch (advanceError) {
         log_error(advanceError);
       }

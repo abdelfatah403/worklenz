@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/shared/antd-imports';
 import { Task } from '@/types/task-management.types';
 import { InlineMember } from '@/types/teamMembers/inlineMember.types';
+import type { ITaskReporter } from '@/types/tasks/task-reporter.types';
+import { TaskReportersPicker } from '@/components/task-reporters/TaskReportersPicker';
 import AssigneeSelector from '@/components/AssigneeSelector';
 import { format } from 'date-fns';
 import AvatarGroup from '../../AvatarGroup';
@@ -828,32 +830,20 @@ DateColumn.displayName = 'DateColumn';
 
 interface ReporterColumnProps {
   width: string;
-  reporter: string;
+  taskId?: string;
+  reporters: ITaskReporter[];
+  disabled?: boolean;
 }
 
-export const ReporterColumn: React.FC<ReporterColumnProps> = memo(({ width, reporter }) => (
+/** The people who follow the task, changed from here like the assignees. */
+export const ReporterColumn: React.FC<ReporterColumnProps> = memo(({ width, taskId, reporters, disabled = false }) => (
   <div
-    className="flex items-center justify-center px-2 border-r border-gray-200 dark:border-gray-700 overflow-x-auto overflow-y-hidden single-line-scroll"
-    style={{ 
-      width,
-      scrollbarWidth: 'none',
-      msOverflowStyle: 'none',
-      WebkitOverflowScrolling: 'touch',
-      whiteSpace: 'nowrap',
-      flexShrink: 0,
-    }}
+    className="flex items-center px-2 border-r border-gray-200 dark:border-gray-700 overflow-hidden"
+    style={{ width, flexShrink: 0 }}
   >
-    {reporter ? (
-      <span
-        className="text-sm text-gray-500 dark:text-gray-400"
-        style={{ whiteSpace: 'nowrap' }}
-        title={safeTextDisplay(reporter)}
-      >
-        {safeTextDisplay(reporter)}
-      </span>
-    ) : (
-      <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">-</span>
-    )}
+    {taskId ? (
+      <TaskReportersPicker taskId={taskId} reporters={reporters} disabled={disabled} variant="list" />
+    ) : null}
   </div>
 ));
 

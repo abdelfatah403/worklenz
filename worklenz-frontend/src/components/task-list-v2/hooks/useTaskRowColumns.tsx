@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { Task } from '@/types/task-management.types';
+import type { ITaskReporter } from '@/types/tasks/task-reporter.types';
 import {
   DragHandleColumn,
   CheckboxColumn,
@@ -103,6 +104,9 @@ interface UseTaskRowColumnsProps {
   isGuest?: boolean;
 
 }
+
+/** One empty list for every task without reporters, so their cells do not draw again. */
+const NO_REPORTERS: ITaskReporter[] = [];
 
 export const useTaskRowColumns = ({
   task,
@@ -451,7 +455,14 @@ export const useTaskRowColumns = ({
             return <DateColumn width={width} formattedDate={formattedDates.updated} />;
 
           case 'reporter':
-            return <ReporterColumn width={width} reporter={task.reporter || ''} />;
+            return (
+              <ReporterColumn
+                width={width}
+                taskId={task.id}
+                reporters={task.reporters ?? NO_REPORTERS}
+                disabled={!canCreateTask || isLockedCellReadOnly}
+              />
+            );
 
           case 'comments':
             return <CommentsColumn width={width} task={task} onOpenComment={openLatestComment} />;

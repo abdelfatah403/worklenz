@@ -8,6 +8,7 @@ import {log_error} from "../shared/utils";
 import {NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE} from "../shared/guest-access-sql";
 import {
   canUserAccessTaskDetail,
+  canUserCommentOnTask,
   canUserEditTask,
   TASK_ASSIGNEE_READONLY_CODE,
   TASK_ASSIGNEE_RESTRICTED_CODE,
@@ -22,6 +23,8 @@ export interface VerifyTaskAccessOptions {
    * Other task APIs allow notification/mention proof without that query param so the drawer works.
    */
   requireNotificationLink?: boolean;
+  /** Comment routes: a reporter of the task may comment although the task is read-only for them. */
+  allowReporterComment?: boolean;
 }
 
 const getNotificationLinkFrom = (req: IWorkLenzRequest): string | null => {
@@ -280,7 +283,9 @@ export default function verifyTaskAccess(
 
       // TVR-13: parent-context (and other non-assignee) viewers may not mutate
       if (!isReadOnlyHttpMethod(req.method)) {
-        const mayEdit = await canUserEditTask(userId, taskId, accessUser);
+        const mayEdit = options?.allowReporterComment
+          ? await canUserCommentOnTask(userId, taskId, accessUser)
+          : await canUserEditTask(userId, taskId, accessUser);
         if (!mayEdit) {
           return denyAssigneeReadonly(res);
         }
@@ -574,7 +579,8 @@ export function verifyTaskAccessViaComment(
           if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.COMMENT)).allowed) {
             return res.status(403).send(new ServerResponse(false, null, "You do not have permission to comment on this task"));
           }
-          const mayEdit = await canUserEditTask(userId, taskId, req.user);
+          // A reporter may comment too; editing a comment is limited to its author in the controller.
+          const mayEdit = await canUserCommentOnTask(userId, taskId, req.user);
           if (!mayEdit) {
             return denyAssigneeReadonly(res);
           }

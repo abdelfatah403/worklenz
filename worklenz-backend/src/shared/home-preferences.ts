@@ -7,6 +7,13 @@
 // (worklenz-frontend/src/pages/home/home-layout/homeLayout.ts and homeTabs.ts). Keep them in step.
 
 export const HOME_PREFERENCES_VERSION = 1;
+
+/** `group_by` of GET /home/tasks: assigned to me, assigned by me, or the tasks I am a reporter of. */
+const ASSIGNED_GROUPS = [0, 1, 3] as const;
+type HomeAssignedGroup = (typeof ASSIGNED_GROUPS)[number];
+
+const isAssignedGroup = (value: unknown): value is HomeAssignedGroup =>
+  (ASSIGNED_GROUPS as readonly unknown[]).includes(value);
 /** Upper bound on the serialized document. A real document is well under 1 KB. */
 export const HOME_PREFERENCES_MAX_BYTES = 4096;
 
@@ -57,8 +64,8 @@ export interface HomePreferencesDocument {
   continueTabs: { hidden: string[] };
   selections: {
     period: (typeof PERIODS)[number];
-    assignedGroup: 0 | 1;
-    pinnedAssignedGroup: 0 | 1 | null;
+    assignedGroup: HomeAssignedGroup;
+    pinnedAssignedGroup: HomeAssignedGroup | null;
     priorityTab: (typeof TAB_IDS)[number];
     sort: { field: (typeof SORT_FIELDS)[number]; order: (typeof SORT_ORDERS)[number] } | null;
   };
@@ -167,10 +174,10 @@ function validateSelections(raw: unknown): { error: string } | { value: HomePref
   }
 
   if (!isOneOf(PERIODS, raw.period)) return { error: "selections.period is invalid" };
-  if (raw.assignedGroup !== 0 && raw.assignedGroup !== 1) return { error: "selections.assignedGroup is invalid" };
+  if (!isAssignedGroup(raw.assignedGroup)) return { error: "selections.assignedGroup is invalid" };
   // Added after the first version of the document; absent means no pinned default.
   const pinnedAssignedGroup = raw.pinnedAssignedGroup ?? null;
-  if (pinnedAssignedGroup !== null && pinnedAssignedGroup !== 0 && pinnedAssignedGroup !== 1) {
+  if (pinnedAssignedGroup !== null && !isAssignedGroup(pinnedAssignedGroup)) {
     return { error: "selections.pinnedAssignedGroup is invalid" };
   }
   if (!isOneOf(TAB_IDS, raw.priorityTab)) return { error: "selections.priorityTab is invalid" };

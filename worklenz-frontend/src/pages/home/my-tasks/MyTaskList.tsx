@@ -33,7 +33,6 @@ interface MyTaskListProps {
   onSortChange: (sort: MyTaskSort) => void;
   folded: Record<string, boolean>;
   onToggleFold: (key: string, isFolded: boolean) => void;
-  canPin: boolean;
   /** Tasks without people show a button to choose someone. */
   canAssign: boolean;
   refetch: () => void;
@@ -51,7 +50,6 @@ export const MyTaskList: React.FC<MyTaskListProps> = ({
   onSortChange,
   folded,
   onToggleFold,
-  canPin,
   canAssign,
   refetch,
   onAddTask,
@@ -80,7 +78,7 @@ export const MyTaskList: React.FC<MyTaskListProps> = ({
             isDarkMode={isDarkMode}
             people={canAssign ? 'assign' : 'show'}
             onOpen={openTask}
-            onTogglePin={canPin ? togglePin : undefined}
+            onTogglePin={togglePin}
           />
         </DraggableTask>
       ))}

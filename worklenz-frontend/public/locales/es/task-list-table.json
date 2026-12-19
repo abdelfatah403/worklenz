@@ -58,7 +58,7 @@
   "createddateColumn": "Fecha de creación",
   "lastUpdatedColumn": "Última actualización",
   "lastupdatedColumn": "Última actualización",
-  "reporterColumn": "Reportador",
+  "reporterColumn": "Informados",
   "moveColumnHandle": "Mover columna",
   "resizeColumn": "Cambiar el tamaño de la columna {{column}}",
   "dueTimeColumn": "Hora de vencimiento",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "No puedes establecer una fecha en el pasado",
   "deadlineOverdue": "Vencida",
   "deadlineDueToday": "Vence hoy",
-  "parentTaskBreadcrumb": "Subtarea de {{name}}"
+  "parentTaskBreadcrumb": "Subtarea de {{name}}",
+  "addReporters": "Añadir informados",
+  "searchReporters": "Buscar personas de este proyecto",
+  "assigneeTag": "Responsable",
+  "reportersHint": "Los informados reciben avisos de cambios de estado y comentarios.",
+  "noReportersFound": "No se encontró a nadie",
+  "reportersLoadFailed": "No se pudieron cargar las personas de este proyecto",
+  "reportersUpdateFailed": "No se pudieron cambiar los informados"
 }

@@ -80,6 +80,13 @@ describe("Home 'Assigned to me' for Team Leads", () => {
     }
   });
 
+  it("shows the tasks someone is a reporter of under 'All' (group 2) only", async () => {
+    for (const user of [teamLeadUser, memberUser]) {
+      for (const sql of await collectSql(user, "2")) expect(sql).toMatch(/FROM task_reporters/);
+      for (const sql of await collectSql(user, "0")) expect(sql).not.toMatch(/WHERE.*FROM task_reporters|IN \(\s*SELECT task_id\s+FROM task_reporters/);
+    }
+  });
+
   it("keeps 'All' (group 2) unchanged for plain members", async () => {
     for (const sql of await collectSql(memberUser, "2")) {
       expect(sql).not.toMatch(PROJECT_MEMBERSHIP);

@@ -607,7 +607,7 @@
 }
 
 .my-tasks .home-task {
-  grid-template-columns: 18px minmax(0, 1fr) auto 200px 78px 112px 96px 128px;
+  grid-template-columns: 18px minmax(0, 1fr) auto 200px 78px 84px 112px 96px 128px;
   min-height: 44px;
 }
 
@@ -689,13 +689,14 @@
   contain-intrinsic-size: auto 44px;
 }
 
-.my-tasks .home-task__people {
+.my-tasks .home-task__people,
+.my-tasks .home-task__reporters {
   min-width: 0;
 }
 
 @container (max-width: 960px) {
   .my-tasks .home-task {
-    grid-template-columns: 18px minmax(0, 1fr) auto 24px 78px 108px 22px 122px;
+    grid-template-columns: 18px minmax(0, 1fr) auto 24px 78px 84px 108px 22px 122px;
   }
 
   .my-tasks .home-task__project span,
@@ -707,6 +708,17 @@
   .my-tasks__column.home-task__project,
   .my-tasks__column.home-task__priority {
     visibility: hidden;
+  }
+}
+
+/* No room for both: the assignees stay. */
+@container (max-width: 780px) {
+  .my-tasks .home-task {
+    grid-template-columns: 18px minmax(0, 1fr) auto 24px 78px 108px 22px 122px;
+  }
+
+  .my-tasks .home-task__reporters {
+    display: none;
   }
 }
 

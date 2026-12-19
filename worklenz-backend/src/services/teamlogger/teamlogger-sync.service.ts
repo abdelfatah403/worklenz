@@ -1,6 +1,7 @@
 import db from "../../config/db";
 import { IO } from "../../shared/io";
 import { SocketEvents } from "../../socket.io/events";
+import { withStatusNotifications } from "../tasks/task-reporters.service";
 import { TASK_STATUS_COLOR_ALPHA } from "../../shared/constants";
 import { log_error } from "../../shared/utils";
 import TasksControllerV2 from "../../controllers/tasks-controller-v2";
@@ -108,7 +109,9 @@ interface IProjectRow {
 
 /** Same steps as a status change from the board, without a socket of its own (see github-automation). */
 async function moveWorklenzTask(task: IWlTask, projectId: string, statusId: string, actorId: string) {
-  const result = await db.query(`SELECT handle_on_task_status_change($1, $2, $3) AS res;`, [actorId, task.id, statusId]);
+  const result = await withStatusNotifications([task.id], actorId, () =>
+    db.query(`SELECT handle_on_task_status_change($1, $2, $3) AS res;`, [actorId, task.id, statusId])
+  );
   const change = result.rows[0].res;
 
   if (change.status_category?.is_done) {

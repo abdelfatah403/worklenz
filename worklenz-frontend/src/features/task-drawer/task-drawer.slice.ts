@@ -1,3 +1,4 @@
+import type { ITaskReporter } from '@/types/tasks/task-reporter.types';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
@@ -235,6 +236,16 @@ const taskDrawerSlice = createSlice({
       const task = state.taskFormViewModel?.task;
       if (task && task.id === action.payload.taskId) {
         task.approval_state = action.payload.approvalState;
+      }
+    },
+    /** The people who follow a task changed (picker, or another client). */
+    setTaskReporters: (
+      state,
+      action: PayloadAction<{ taskId: string; reporters: ITaskReporter[] }>
+    ) => {
+      const task = state.taskFormViewModel?.task;
+      if (task && task.id === action.payload.taskId) {
+        task.reporters = action.payload.reporters;
       }
     },
     setLoadingTask: (state, action) => {
@@ -590,6 +601,7 @@ const taskDrawerSlice = createSlice({
 
 export const {
   setTaskApprovalState,
+  setTaskReporters,
   setSelectedTaskId,
   setShowTaskDrawer,
   setTaskFormViewModel,

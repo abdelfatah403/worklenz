@@ -58,7 +58,7 @@
   "createddateColumn": "Erstellungsdatum",
   "lastUpdatedColumn": "Zuletzt aktualisiert",
   "lastupdatedColumn": "Zuletzt aktualisiert",
-  "reporterColumn": "Melder",
+  "reporterColumn": "Berichtsempfänger",
   "moveColumnHandle": "Spalte verschieben",
   "resizeColumn": "Größe der Spalte {{column}} ändern",
   "dueTimeColumn": "Fällige Zeit",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "Sie können kein Datum in der Vergangenheit festlegen",
   "deadlineOverdue": "Überfällig",
   "deadlineDueToday": "Heute fällig",
-  "parentTaskBreadcrumb": "Unteraufgabe von {{name}}"
+  "parentTaskBreadcrumb": "Unteraufgabe von {{name}}",
+  "addReporters": "Berichtsempfänger hinzufügen",
+  "searchReporters": "Personen in diesem Projekt suchen",
+  "assigneeTag": "Zuständig",
+  "reportersHint": "Berichtsempfänger erfahren von Statusänderungen und Kommentaren.",
+  "noReportersFound": "Niemand gefunden",
+  "reportersLoadFailed": "Die Personen dieses Projekts konnten nicht geladen werden",
+  "reportersUpdateFailed": "Die Berichtsempfänger konnten nicht geändert werden"
 }

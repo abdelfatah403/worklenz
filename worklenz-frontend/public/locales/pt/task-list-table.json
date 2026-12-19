@@ -58,7 +58,7 @@
   "createddateColumn": "Data de Criação",
   "lastUpdatedColumn": "Última Atualização",
   "lastupdatedColumn": "Última Atualização",
-  "reporterColumn": "Reportador",
+  "reporterColumn": "Relatores",
   "moveColumnHandle": "Mover coluna",
   "resizeColumn": "Redimensionar a coluna {{column}}",
   "dueTimeColumn": "Hora de Vencimento",
@@ -401,5 +401,12 @@
   "pastDateNotAllowed": "Não é possível definir uma data no passado",
   "deadlineOverdue": "Atrasada",
   "deadlineDueToday": "Vence hoje",
-  "parentTaskBreadcrumb": "Subtarefa de {{name}}"
+  "parentTaskBreadcrumb": "Subtarefa de {{name}}",
+  "addReporters": "Adicionar relatores",
+  "searchReporters": "Buscar pessoas neste projeto",
+  "assigneeTag": "Responsável",
+  "reportersHint": "Os relatores são avisados sobre mudanças de status e comentários.",
+  "noReportersFound": "Ninguém encontrado",
+  "reportersLoadFailed": "Não foi possível carregar as pessoas deste projeto",
+  "reportersUpdateFailed": "Não foi possível alterar os relatores"
 }

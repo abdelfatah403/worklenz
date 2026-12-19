@@ -12,6 +12,8 @@ import {
   FolderOutlined,
   ProfileOutlined,
   RocketOutlined,
+  ArrowRightOutlined,
+  UserAddOutlined,
   TeamOutlined,
   Tooltip,
   theme,
@@ -70,6 +72,13 @@ const KIND_ICONS: Record<NotificationKind, React.ReactNode> = {
   release: <RocketOutlined />,
   client: <ProfileOutlined />,
   other: <BellOutlined />,
+};
+
+/** A clearer badge for some task notifications (they still filter as tasks). */
+const getKindIcon = (notification: IWorklenzNotification, kind: NotificationKind): React.ReactNode => {
+  if (notification.notification_type_key === 'TASK_REPORTER_ADDED') return <UserAddOutlined />;
+  if (notification.notification_type_key === 'TASK_STATUS_CHANGED') return <ArrowRightOutlined />;
+  return KIND_ICONS[kind];
 };
 
 interface NotificationItemProps {
@@ -168,7 +177,7 @@ const NotificationItem = ({
           className="wl-notif-row__badge"
           style={{ background: badgeColors[kind], borderColor: token.colorBgElevated }}
         >
-          {KIND_ICONS[kind]}
+          {getKindIcon(notification, kind)}
         </span>
       </div>
 

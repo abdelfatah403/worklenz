@@ -6,6 +6,7 @@ import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { NotificationsService } from "../services/notifications/notifications.service";
+import { getReporterRecipients } from "../services/tasks/task-reporters.service";
 import { escapeRegExp, humanFileSize, log_error, megabytesToBytes, sanitizeCommentContent, sanitizePlainText } from "../shared/utils";
 import { HTML_TAG_REGEXP, S3_URL } from "../shared/constants";
 import { getBaseUrl } from "../cron_jobs/helpers";
@@ -231,7 +232,20 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     const assignees = await getAssignees(req.body.task_id);
     const commentMessage = `<b>${safeName}</b> added a comment on <b>${response.task_name}</b> (${response.team_name})`;
 
-    for (const member of assignees || []) {
+    // Reporters hear about every comment too. Someone who is an assignee or is mentioned is told once.
+    const mentionedIds = (mentions || [])
+      .map((mention: { team_member_id?: string } | null) => mention?.team_member_id)
+      .filter((id: string | undefined): id is string => !!id);
+    const mentionedUsers = mentionedIds.length
+      ? await db.query(`SELECT user_id FROM team_members WHERE id = ANY($1::UUID[])`, [mentionedIds])
+      : { rows: [] };
+    const reporters = await getReporterRecipients(req.body.task_id, [
+      req.user?.id,
+      ...(assignees || []).map(member => member.user_id),
+      ...mentionedUsers.rows.map((row: { user_id: string | null }) => row.user_id),
+    ]);
+
+    for (const member of [...(assignees || []), ...reporters]) {
       if (member.user_id && member.user_id === req.user?.id) continue;
 
       void NotificationsService.createNotification({
@@ -785,9 +799,22 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     const assignees = await getAssignees(task_id);
     const safeName = sanitizePlainText(req.user?.name || "Unknown User");
-    const commentMessage = `<b>${safeName}</b> added a new attachment as a comment on <b>${commentId.task_name}</b> (${commentId.team_name})`;
+    const contextResult = await db.query(
+      `SELECT t.name AS task_name, t.project_id, p.name AS project_name, te.name AS team_name
+       FROM tasks t
+              JOIN projects p ON p.id = t.project_id
+              JOIN teams te ON te.id = p.team_id
+       WHERE t.id = $1`,
+      [task_id]
+    );
+    const context = contextResult.rows[0] || {};
+    const commentMessage = `<b>${safeName}</b> added a new attachment as a comment on <b>${sanitizePlainText(context.task_name || "")}</b> (${sanitizePlainText(context.team_name || "")})`;
+    const reporters = await getReporterRecipients(task_id, [
+      req.user?.id,
+      ...(assignees || []).map(member => member.user_id),
+    ]);
 
-    for (const member of assignees || []) {
+    for (const member of [...(assignees || []), ...reporters]) {
       if (member.user_id && member.user_id === req.user?.id) continue;
 
       void NotificationsService.createNotification({
@@ -796,7 +823,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         socketId: member.socket_id,
         message: commentMessage,
         taskId: task_id,
-        projectId: commentId.project_id
+        projectId: context.project_id ?? null,
+        commentId,
       });
 
       if (member.email_notifications_enabled)
@@ -805,12 +833,12 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           receiverEmail: member.email,
           receiverName: member.name,
           content: req.body.content,
-          commentId: commentId.id,
-          projectId: commentId.project_id,
+          commentId,
+          projectId: context.project_id,
           taskId: task_id,
-          teamName: commentId.team_name,
-          projectName: commentId.project_name,
-          taskName: commentId.task_name
+          teamName: context.team_name,
+          projectName: context.project_name,
+          taskName: context.task_name
         });
     }
 

@@ -42,7 +42,7 @@ export interface IHomeTasksModel {
   in_progress: number;
 }
 
-export type MyTasksViewId = 'assigned_to_me' | 'assigned_by_me' | 'unassigned' | 'all';
+export type MyTasksViewId = 'assigned_to_me' | 'assigned_by_me' | 'reporter' | 'all';
 
 /** The numbers around the My Tasks list. */
 export interface IMyTasksOverview {

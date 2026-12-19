@@ -38,6 +38,13 @@ describe("validateHomePreferences", () => {
     expect(result.ok && result.value).toEqual(doc);
   });
 
+  it("accepts the tasks someone is a reporter of as the list to open on", () => {
+    const doc = clone();
+    doc.selections.assignedGroup = 3;
+    doc.selections.pinnedAssignedGroup = 3;
+    expect(validateHomePreferences(doc).ok).toBe(true);
+  });
+
   it("treats a missing pinnedAssignedGroup as none, for documents saved before it existed", () => {
     const doc = clone();
     delete doc.selections.pinnedAssignedGroup;

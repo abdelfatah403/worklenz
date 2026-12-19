@@ -94,7 +94,8 @@
       "moreFields_other": "{{count}} champs de plus",
       "fewerFields": "Moins de champs",
       "hoursShort": "h",
-      "minutesShort": "min"
+      "minutesShort": "min",
+      "reporters": "Rapporteurs"
     },
     "customFields": {
       "title": "Champs personnalisés",
