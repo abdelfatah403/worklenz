@@ -449,7 +449,11 @@
     "noMatches": "Askush nuk përputhet me këto filtra",
     "showEveryone": "Shfaq të gjithë",
     "columnDueToday": "Për sot",
-    "columnLate": "Me vonesë"
+    "columnLate": "Me vonesë",
+    "openLate": "Hap detyrat e vonuara",
+    "lateTitle_one": "{{count}} detyrë e vonuar",
+    "lateTitle_other": "{{count}} detyra të vonuara",
+    "lateMore": "+{{count}} të tjera"
   },
   "greeting": {
     "today": "Sot",

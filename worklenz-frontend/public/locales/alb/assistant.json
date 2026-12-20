@@ -44,5 +44,12 @@
   "briefToday": "Afati sot",
   "briefWaiting": "Të presin ty",
   "briefNothing": "Asgjë këtu",
-  "downloadCsv": "Shkarko CSV"
+  "downloadCsv": "Shkarko CSV",
+  "briefTitle": "Dita juaj",
+  "briefOverdueNone": "Gjithçka në kohë",
+  "briefOverdueSome": "Kaluar afati",
+  "briefTodayNone": "Një ditë e lirë",
+  "briefTodaySome": "Për t'u përfunduar sot",
+  "briefWaitingSome": "Presin përgjigjen tuaj",
+  "briefOpen": "Hap"
 }

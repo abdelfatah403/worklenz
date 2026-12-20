@@ -449,7 +449,11 @@
     "noMatches": "没有符合筛选条件的成员",
     "showEveryone": "显示所有人",
     "columnDueToday": "今天到期",
-    "columnLate": "逾期"
+    "columnLate": "逾期",
+    "openLate": "打开逾期任务",
+    "lateTitle_one": "{{count}} 个逾期任务",
+    "lateTitle_other": "{{count}} 个逾期任务",
+    "lateMore": "另有 {{count}} 个"
   },
   "greeting": {
     "today": "今天",

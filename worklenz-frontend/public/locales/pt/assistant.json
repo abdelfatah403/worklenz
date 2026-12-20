@@ -44,5 +44,12 @@
   "briefToday": "Vencem hoje",
   "briefWaiting": "Esperando por você",
   "briefNothing": "Nada aqui",
-  "downloadCsv": "Baixar CSV"
+  "downloadCsv": "Baixar CSV",
+  "briefTitle": "O seu dia",
+  "briefOverdueNone": "Tudo dentro do prazo",
+  "briefOverdueSome": "Com o prazo ultrapassado",
+  "briefTodayNone": "Um dia livre",
+  "briefTodaySome": "Para concluir hoje",
+  "briefWaitingSome": "Aguardam a sua resposta",
+  "briefOpen": "Abrir"
 }

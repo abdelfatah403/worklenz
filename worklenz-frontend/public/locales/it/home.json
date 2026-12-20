@@ -449,7 +449,11 @@
     "noMatches": "Nessuno corrisponde a questi filtri",
     "showEveryone": "Mostra tutti",
     "columnDueToday": "Scadenza oggi",
-    "columnLate": "In ritardo"
+    "columnLate": "In ritardo",
+    "openLate": "Apri le attività in ritardo",
+    "lateTitle_one": "{{count}} attività in ritardo",
+    "lateTitle_other": "{{count}} attività in ritardo",
+    "lateMore": "+{{count}} altre"
   },
   "greeting": {
     "today": "Oggi",

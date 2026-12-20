@@ -481,7 +481,13 @@
     "noMatches": "Nikt nie pasuje do tych filtrów",
     "showEveryone": "Pokaż wszystkich",
     "columnDueToday": "Na dziś",
-    "columnLate": "Po terminie"
+    "columnLate": "Po terminie",
+    "openLate": "Otwórz zadania po terminie",
+    "lateTitle_one": "{{count}} zadanie po terminie",
+    "lateTitle_few": "{{count}} zadania po terminie",
+    "lateTitle_many": "{{count}} zadań po terminie",
+    "lateTitle_other": "{{count}} zadania po terminie",
+    "lateMore": "+{{count}} więcej"
   },
   "greeting": {
     "today": "Dzisiaj",

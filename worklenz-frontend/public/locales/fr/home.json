@@ -465,7 +465,12 @@
     "noMatches": "Personne ne correspond à ces filtres",
     "showEveryone": "Afficher tout le monde",
     "columnDueToday": "Pour aujourd'hui",
-    "columnLate": "En retard"
+    "columnLate": "En retard",
+    "openLate": "Ouvrir les tâches en retard",
+    "lateTitle_one": "{{count}} tâche en retard",
+    "lateTitle_many": "{{count}} tâches en retard",
+    "lateTitle_other": "{{count}} tâches en retard",
+    "lateMore": "+{{count}} de plus"
   },
   "greeting": {
     "today": "Aujourd'hui",

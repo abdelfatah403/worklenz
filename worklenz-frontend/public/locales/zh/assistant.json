@@ -44,5 +44,12 @@
   "briefToday": "今天到期",
   "briefWaiting": "等你处理",
   "briefNothing": "暂无",
-  "downloadCsv": "下载 CSV"
+  "downloadCsv": "下载 CSV",
+  "briefTitle": "你的一天",
+  "briefOverdueNone": "全部按时",
+  "briefOverdueSome": "已逾期",
+  "briefTodayNone": "空闲的一天",
+  "briefTodaySome": "今天要完成",
+  "briefWaitingSome": "等待你的回复",
+  "briefOpen": "打开"
 }
