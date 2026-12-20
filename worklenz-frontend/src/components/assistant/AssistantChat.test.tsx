@@ -124,10 +124,17 @@ describe('structured answers', () => {
     });
     render(<AssistantChat mode="home" autoSummary {...props} />);
     expect(await screen.findByText('Render lobby')).toBeInTheDocument();
-    expect(screen.getByText('Overdue')).toBeInTheDocument();
-    expect(screen.getByText('Nothing here')).toBeInTheDocument();
+    // The board: a number for each group, and what an empty group means.
+    expect(screen.getByText('Your day')).toBeInTheDocument();
+    expect(screen.getAllByText('Overdue').length).toBeGreaterThan(0);
+    expect(screen.getByText('A free day')).toBeInTheDocument();
+    expect(screen.getByText('ابدأ بالـ lobby')).toBeInTheDocument();
+    // The list under it: one row per item, its project and due date.
+    expect(screen.getByText('The Vie · 2026-12-15')).toBeInTheDocument();
+    expect(screen.getByText('Review facade')).toBeInTheDocument();
     // A link that is not a web address is not made clickable.
     expect(screen.getByText('Render lobby').closest('a')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
 
     render(<AssistantChat mode="reports" {...props} />);
     fireEvent.click(await screen.findByText('What is overdue?'));
@@ -138,6 +145,18 @@ describe('structured answers', () => {
 });
 
 describe('chatLines', () => {
+  it('gives an item with a web link an Open button', async () => {
+    const brief = '```brief\n{"overdue":[],"today":[],"waiting":[{"title":"Jaddah Projects · 8 comments","detail":"alisabbour","url":"https://voomteam.com/worklenz/projects/1"}]}\n```';
+    api.chat.mockImplementation(async (request, onEvent) => {
+      onEvent({ type: 'done', reply: brief, pending: null, messages: [...request.messages, { role: 'assistant', content: [{ type: 'text', text: brief }] }] });
+    });
+    render(<AssistantChat mode="home" autoSummary {...props} />);
+    const open = await screen.findByRole('link', { name: 'Open' });
+    expect(open.getAttribute('href')).toBe('https://voomteam.com/worklenz/projects/1');
+    expect(screen.getByText('Need your reply')).toBeInTheDocument();
+    expect(screen.getByText('J')).toBeInTheDocument();
+  });
+
   it('hides tool calls and results from the person', () => {
     const lines = chatLines([
       { role: 'user', content: 'hi' },

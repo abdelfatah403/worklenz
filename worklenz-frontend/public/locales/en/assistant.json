@@ -44,5 +44,12 @@
   "briefToday": "Due today",
   "briefWaiting": "Waiting for you",
   "briefNothing": "Nothing here",
-  "downloadCsv": "Download CSV"
+  "downloadCsv": "Download CSV",
+  "briefTitle": "Your day",
+  "briefOverdueNone": "All on time",
+  "briefOverdueSome": "Past their due date",
+  "briefTodayNone": "A free day",
+  "briefTodaySome": "To finish today",
+  "briefWaitingSome": "Need your reply",
+  "briefOpen": "Open"
 }

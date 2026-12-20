@@ -1,10 +1,9 @@
-import React, { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown, { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Button, Tooltip, Typography, message, theme } from '@/shared/antd-imports';
 import {
-  ArrowUpOutlined,
   CheckCircleFilled,
   CheckOutlined,
   CloseOutlined,
@@ -13,6 +12,8 @@ import {
   PlusOutlined,
   ReloadOutlined,
   RobotOutlined,
+  SendOutlined,
+  StarOutlined,
   UpOutlined,
 } from '@ant-design/icons';
 
@@ -102,9 +103,24 @@ const answerDirection = (text: string): 'rtl' | 'ltr' => {
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
   return arabic > latin * 0.5 ? 'rtl' : 'ltr';
 };
+/** An answer that holds the day board (```brief```) is shown across the thread, not in a bubble. */
+const BOARD = /```brief\b/;
+/** Whether a theme colour is dark (the app's dark mode), from its brightness. */
+const isDarkColor = (color: string) => {
+  const hex = /^#([0-9a-f]{6})/i.exec(color)?.[1];
+  const rgb = hex
+    ? [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16))
+    : (/rgba?\(([^)]+)\)/.exec(color)?.[1].split(',').slice(0, 3).map(Number) ?? [255, 255, 255]);
+  const [r, g, b] = rgb;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 110;
+};
 const isIdField = (name: string) => name === 'id' || name.endsWith('_id') || name.endsWith('_ids');
 const fieldValue = (value: unknown) =>
-  typeof value === 'string' ? value : Array.isArray(value) ? value.join(', ') : JSON.stringify(value);
+  typeof value === 'string'
+    ? value
+    : Array.isArray(value)
+      ? value.join(', ')
+      : JSON.stringify(value);
 
 /**
  * Worklenz Assistant chat. The conversation lives in this browser for the day; each turn goes to
@@ -146,7 +162,11 @@ export const AssistantChat = ({
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const lastRequest = useRef<{ messages: IAssistantMessage[]; pending?: IAssistantPending | null; decisions?: Record<string, boolean> } | null>(null);
+  const lastRequest = useRef<{
+    messages: IAssistantMessage[];
+    pending?: IAssistantPending | null;
+    decisions?: Record<string, boolean>;
+  } | null>(null);
   const summaryStarted = useRef(false);
 
   useEffect(() => {
@@ -210,7 +230,9 @@ export const AssistantChat = ({
       const onEvent = (event: AssistantEvent) => {
         // Each step is shown once, in order: what the assistant looked at, then writing the answer.
         if (event.type === 'status')
-          setSteps(previous => (previous[previous.length - 1] === event.text ? previous : [...previous, event.text]));
+          setSteps(previous =>
+            previous[previous.length - 1] === event.text ? previous : [...previous, event.text]
+          );
         if (event.type === 'done') {
           finished = true;
           setMessages(event.messages);
@@ -231,7 +253,13 @@ export const AssistantChat = ({
       };
       try {
         await assistantApiService.chat(
-          { mode, messages: next, pending: extra.pending ?? null, decisions: extra.decisions, today: day },
+          {
+            mode,
+            messages: next,
+            pending: extra.pending ?? null,
+            decisions: extra.decisions,
+            today: day,
+          },
           onEvent,
           controller.signal
         );
@@ -245,7 +273,8 @@ export const AssistantChat = ({
           return;
         }
       } catch {
-        if (!controller.signal.aborted) setError(t('failed', { defaultValue: 'The assistant could not answer right now.' }));
+        if (!controller.signal.aborted)
+          setError(t('failed', { defaultValue: 'The assistant could not answer right now.' }));
       } finally {
         if (abortRef.current === controller) {
           setBusy(false);
@@ -307,24 +336,13 @@ export const AssistantChat = ({
 
   const lines = chatLines(messages);
   const isEmpty = lines.length === 0 && !busy && !pending;
-  const style = {
-    '--assistant-accent': token.colorPrimary,
-    '--assistant-accent-soft': token.colorPrimaryBg,
-    '--assistant-border': token.colorBorderSecondary,
-    '--assistant-border-strong': token.colorBorder,
-    '--assistant-success': token.colorSuccess,
-    '--assistant-danger': token.colorError,
-    '--assistant-surface': token.colorBgContainer,
-    '--assistant-subtle': token.colorFillQuaternary,
-    '--assistant-text': token.colorText,
-    '--assistant-muted': token.colorTextSecondary,
-    '--assistant-warning-bg': token.colorWarningBg,
-    '--assistant-warning-border': token.colorWarningBorder,
-    '--assistant-radius': `${token.borderRadiusLG}px`,
-  } as CSSProperties;
+  // The colours follow the app's theme, like the project chat: a dark page gets the dark palette.
+  const dark = isDarkColor(token.colorBgContainer);
 
   return (
-    <section className={`assistant-chat assistant-chat--${mode}${collapsed ? ' assistant-chat--collapsed' : ''}`} style={style}>
+    <section
+      className={`assistant-chat assistant-chat--${mode}${dark ? ' assistant-chat--dark' : ''}${collapsed ? ' assistant-chat--collapsed' : ''}`}
+    >
       <header className="assistant-chat__header">
         <span className="assistant-chat__mark" aria-hidden>
           <RobotOutlined />
@@ -340,18 +358,34 @@ export const AssistantChat = ({
         <div className="assistant-chat__actions">
           {messages.length > 0 && !collapsed && (
             <Tooltip title={t('newChat', { defaultValue: 'New chat' })}>
-              <Button type="text" size="small" icon={<PlusOutlined />} onClick={restart} aria-label={t('newChat', { defaultValue: 'New chat' })} />
+              <Button
+                type="text"
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={restart}
+                aria-label={t('newChat', { defaultValue: 'New chat' })}
+              />
             </Tooltip>
           )}
           {collapsible && (
-            <Tooltip title={collapsed ? t('expand', { defaultValue: 'Open' }) : t('collapse', { defaultValue: 'Fold' })}>
+            <Tooltip
+              title={
+                collapsed
+                  ? t('expand', { defaultValue: 'Open' })
+                  : t('collapse', { defaultValue: 'Fold' })
+              }
+            >
               <Button
                 type="text"
                 size="small"
                 icon={collapsed ? <DownOutlined /> : <UpOutlined />}
                 onClick={toggleCollapsed}
                 aria-expanded={!collapsed}
-                aria-label={collapsed ? t('expand', { defaultValue: 'Open' }) : t('collapse', { defaultValue: 'Fold' })}
+                aria-label={
+                  collapsed
+                    ? t('expand', { defaultValue: 'Open' })
+                    : t('collapse', { defaultValue: 'Fold' })
+                }
               />
             </Tooltip>
           )}
@@ -360,122 +394,149 @@ export const AssistantChat = ({
 
       {!collapsed && (
         <>
-          <div className="assistant-chat__list" ref={listRef} aria-live="polite">
-            {isEmpty && (
-              <div className="assistant-chat__empty">
-                <Typography.Text className="assistant-chat__welcome">{welcome}</Typography.Text>
-                <div className="assistant-chat__suggestions">
-                  {suggestions.map(item => (
-                    <button type="button" key={item.text} className="assistant-chat__suggestion" onClick={() => ask(item.text)}>
-                      <span className="assistant-chat__suggestion-text">{item.text}</span>
-                      <span className="assistant-chat__suggestion-hint">{item.hint}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {lines.map((line, index) =>
-              line.kind === 'user' ? (
-                <div key={index} className="assistant-chat__row assistant-chat__row--user">
-                  <div dir="auto" className={`assistant-chat__bubble${line.summary ? ' assistant-chat__bubble--summary' : ''}`}>
-                    {line.summary ? t('dailySummary', { defaultValue: "Today's summary" }) : line.text}
+          <div className="assistant-chat__thread">
+            <div className="assistant-chat__list" ref={listRef} aria-live="polite">
+              {isEmpty && (
+                <div className="assistant-chat__empty">
+                  <Typography.Text className="assistant-chat__welcome">{welcome}</Typography.Text>
+                  <div className="assistant-chat__suggestions">
+                    {suggestions.map(item => (
+                      <button
+                        type="button"
+                        key={item.text}
+                        className="assistant-chat__suggestion"
+                        onClick={() => ask(item.text)}
+                      >
+                        <span className="assistant-chat__suggestion-text">{item.text}</span>
+                        <span className="assistant-chat__suggestion-hint">{item.hint}</span>
+                      </button>
+                    ))}
                   </div>
                 </div>
-              ) : (
-                <div key={index} className="assistant-chat__row">
+              )}
+
+              {lines.map((line, index) =>
+                line.kind === 'user' ? (
+                  line.summary ? (
+                    <div key={index} className="assistant-chat__day">
+                      {t('dailySummary', { defaultValue: "Today's summary" })}
+                    </div>
+                  ) : (
+                    <div key={index} className="assistant-chat__row assistant-chat__row--user">
+                      <div dir="auto" className="assistant-chat__bubble">
+                        {line.text}
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <div
+                    key={index}
+                    className={`assistant-chat__row${BOARD.test(line.text) ? ' assistant-chat__row--board' : ''}`}
+                  >
+                    <span className="assistant-chat__avatar" aria-hidden>
+                      <RobotOutlined />
+                    </span>
+                    <div className="assistant-chat__answer" dir={answerDirection(line.text)}>
+                      <span className="assistant-chat__author">{title}</span>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                        {line.text}
+                      </ReactMarkdown>
+                      <div className="assistant-chat__answer-tools">
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<CopyOutlined />}
+                          onClick={() => void copy(line.text)}
+                        >
+                          {t('copy', { defaultValue: 'Copy' })}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              )}
+
+              {pending && !busy && (
+                <div
+                  className="assistant-chat__confirm"
+                  role="group"
+                  aria-label={t('confirmTitle', {
+                    defaultValue: 'Make these changes in Worklenz?',
+                  })}
+                >
+                  <Typography.Text strong>
+                    {t('confirmTitle', { defaultValue: 'Make these changes in Worklenz?' })}
+                  </Typography.Text>
+                  {pending.writes.map(write => {
+                    const fields = Object.entries(write.input).filter(
+                      ([name]) => name !== 'idempotency_key'
+                    );
+                    const shown = fields.filter(([name]) => !isIdField(name));
+                    return (
+                      <div key={write.id} className="assistant-chat__change">
+                        <span className="assistant-chat__change-title">{write.title}</span>
+                        {shown.length > 0 && (
+                          <dl className="assistant-chat__fields">
+                            {shown.map(([name, value]) => (
+                              <div key={name}>
+                                <dt>{fieldLabel(name)}</dt>
+                                <dd dir="auto">{fieldValue(value)}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="assistant-chat__confirm-actions">
+                    <Button type="primary" icon={<CheckOutlined />} onClick={() => decide(true)}>
+                      {t('confirm', { defaultValue: 'Confirm' })}
+                    </Button>
+                    <Button icon={<CloseOutlined />} onClick={() => decide(false)}>
+                      {t('cancel', { defaultValue: 'Cancel' })}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {busy && (
+                <div className="assistant-chat__row">
                   <span className="assistant-chat__avatar" aria-hidden>
                     <RobotOutlined />
                   </span>
-                  <div className="assistant-chat__answer" dir={answerDirection(line.text)}>
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-                      {line.text}
-                    </ReactMarkdown>
-                    <div className="assistant-chat__answer-tools">
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<CopyOutlined />}
-                        onClick={() => void copy(line.text)}
-                      >
-                        {t('copy', { defaultValue: 'Copy' })}
-                      </Button>
-                    </div>
-                  </div>
+                  <ol className="assistant-chat__steps" role="status" aria-live="polite">
+                    {steps.map((step, index) =>
+                      index < steps.length - 1 ? (
+                        <li key={index} className="assistant-chat__step assistant-chat__step--done">
+                          <CheckCircleFilled aria-hidden />
+                          <span>{step}</span>
+                        </li>
+                      ) : (
+                        <li key={index} className="assistant-chat__step">
+                          <span className="assistant-chat__dots" aria-hidden>
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                          <span>{step}</span>
+                        </li>
+                      )
+                    )}
+                  </ol>
                 </div>
-              )
-            )}
+              )}
 
-            {pending && !busy && (
-              <div className="assistant-chat__confirm" role="group" aria-label={t('confirmTitle', { defaultValue: 'Make these changes in Worklenz?' })}>
-                <Typography.Text strong>{t('confirmTitle', { defaultValue: 'Make these changes in Worklenz?' })}</Typography.Text>
-                {pending.writes.map(write => {
-                  const fields = Object.entries(write.input).filter(([name]) => name !== 'idempotency_key');
-                  const shown = fields.filter(([name]) => !isIdField(name));
-                  return (
-                    <div key={write.id} className="assistant-chat__change">
-                      <span className="assistant-chat__change-title">{write.title}</span>
-                      {shown.length > 0 && (
-                        <dl className="assistant-chat__fields">
-                          {shown.map(([name, value]) => (
-                            <div key={name}>
-                              <dt>{fieldLabel(name)}</dt>
-                              <dd dir="auto">{fieldValue(value)}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      )}
-                    </div>
-                  );
-                })}
-                <div className="assistant-chat__confirm-actions">
-                  <Button type="primary" icon={<CheckOutlined />} onClick={() => decide(true)}>
-                    {t('confirm', { defaultValue: 'Confirm' })}
-                  </Button>
-                  <Button icon={<CloseOutlined />} onClick={() => decide(false)}>
-                    {t('cancel', { defaultValue: 'Cancel' })}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {busy && (
-              <div className="assistant-chat__row">
-                <span className="assistant-chat__avatar" aria-hidden>
-                  <RobotOutlined />
-                </span>
-                <ol className="assistant-chat__steps" role="status" aria-live="polite">
-                  {steps.map((step, index) =>
-                    index < steps.length - 1 ? (
-                      <li key={index} className="assistant-chat__step assistant-chat__step--done">
-                        <CheckCircleFilled aria-hidden />
-                        <span>{step}</span>
-                      </li>
-                    ) : (
-                      <li key={index} className="assistant-chat__step">
-                        <span className="assistant-chat__dots" aria-hidden>
-                          <i />
-                          <i />
-                          <i />
-                        </span>
-                        <span>{step}</span>
-                      </li>
-                    )
+              {error && !busy && (
+                <div className="assistant-chat__error" role="alert">
+                  <Typography.Text type="danger">{error}</Typography.Text>
+                  {lastRequest.current && (
+                    <Button size="small" icon={<ReloadOutlined />} onClick={retry}>
+                      {t('retry', { defaultValue: 'Try again' })}
+                    </Button>
                   )}
-                </ol>
-              </div>
-            )}
-
-            {error && !busy && (
-              <div className="assistant-chat__error" role="alert">
-                <Typography.Text type="danger">{error}</Typography.Text>
-                {lastRequest.current && (
-                  <Button size="small" icon={<ReloadOutlined />} onClick={retry}>
-                    {t('retry', { defaultValue: 'Try again' })}
-                  </Button>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </div>
 
           <form
@@ -485,33 +546,42 @@ export const AssistantChat = ({
               ask(draft);
             }}
           >
-            <textarea
-              ref={inputRef}
-              dir="auto"
-              rows={1}
-              value={draft}
-              maxLength={4000}
-              onChange={event => {
-                setDraft(event.target.value);
-                event.target.style.height = 'auto';
-                event.target.style.height = `${Math.min(event.target.scrollHeight, 140)}px`;
-              }}
-              onKeyDown={event => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  ask(draft);
+            <div className="assistant-chat__field">
+              <StarOutlined aria-hidden />
+              <textarea
+                ref={inputRef}
+                dir="auto"
+                rows={1}
+                value={draft}
+                maxLength={4000}
+                onChange={event => {
+                  setDraft(event.target.value);
+                  event.target.style.height = 'auto';
+                  event.target.style.height = `${Math.min(event.target.scrollHeight, 140)}px`;
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    ask(draft);
+                  }
+                }}
+                placeholder={
+                  pending
+                    ? t('answerFirst', { defaultValue: 'Confirm or cancel the change first' })
+                    : placeholder
                 }
-              }}
-              placeholder={pending ? t('answerFirst', { defaultValue: 'Confirm or cancel the change first' }) : placeholder}
-              disabled={busy || Boolean(pending)}
-              aria-label={placeholder}
-            />
-            <Tooltip title={t('sendHint', { defaultValue: 'Enter to send · Shift+Enter for a new line' })}>
+                disabled={busy || Boolean(pending)}
+                aria-label={placeholder}
+              />
+            </div>
+            <Tooltip
+              title={t('sendHint', { defaultValue: 'Enter to send · Shift+Enter for a new line' })}
+            >
               <Button
                 htmlType="submit"
                 type="primary"
                 shape="circle"
-                icon={<ArrowUpOutlined />}
+                icon={<SendOutlined />}
                 disabled={busy || Boolean(pending) || !draft.trim()}
                 aria-label={t('send', { defaultValue: 'Send' })}
               />
