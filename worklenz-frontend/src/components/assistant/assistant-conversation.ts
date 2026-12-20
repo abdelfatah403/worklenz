@@ -8,7 +8,8 @@ export const dailySummaryPrompt = (): string =>
   'fenced block in the "brief" format: {"overdue": [...], "today": [...], "waiting": [...], "note": "..."}, where each ' +
   'item is {"title", "project", "due", "detail", "url"} (leave out what you do not know). "overdue": my late tasks, ' +
   'most late first. "today": due today. "waiting": notifications or to-dos that need me. "note": one short sentence ' +
-  'in Egyptian Arabic with the single most important thing to do first. Nothing else outside the block.';
+  'in Egyptian Arabic with the single most important thing to do first. Nothing else outside the block. Open the ' +
+  'block with ```brief exactly, and keep it valid JSON (double quotes, no comma before a closing bracket).';
 
 /** One line of the chat as the person sees it. */
 export type ChatLine =

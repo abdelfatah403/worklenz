@@ -1,10 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import AssistantChat from '@/components/assistant/AssistantChat';
 import { useAuthService } from '@/hooks/useAuth';
+import { HomeWidgetMenuButton } from '../home-widgets/HomeWidgetMenuButton';
+import { useHomeWidget } from '../home-widgets/HomeWidgetContext';
 
-/** Home: an assistant for each person's own work, with a short summary of the day. */
+/** Home: an assistant for each person's own work, with a short summary of the day. A widget: it can be moved,
+ * removed (its "..." menu, or dragged by its header) and made taller or shorter from its bottom edge. */
 const HomeAssistant = () => {
   const { t } = useTranslation('assistant');
+  const widget = useHomeWidget();
   const firstName = useAuthService().getCurrentSession()?.name?.split(' ')[0] ?? '';
   return (
     <div className="home-assistant">
@@ -12,10 +16,16 @@ const HomeAssistant = () => {
         mode="home"
         autoSummary
         collapsible
+        resizable
+        headerExtra={widget ? <HomeWidgetMenuButton /> : null}
         title={t('homeTitle', { defaultValue: 'Assistant' })}
-        subtitle={t('homeSubtitle', { defaultValue: 'Your day at a glance. It sees and changes only what you can.' })}
+        subtitle={t('homeSubtitle', {
+          defaultValue: 'Your day at a glance. It sees and changes only what you can.',
+        })}
         welcome={t('homeWelcome', { name: firstName, defaultValue: 'What do you need, {{name}}?' })}
-        placeholder={t('homePlaceholder', { defaultValue: 'Ask for an update, a new task or project, or what to do next…' })}
+        placeholder={t('homePlaceholder', {
+          defaultValue: 'Ask for an update, a new task or project, or what to do next…',
+        })}
         suggestions={[
           {
             text: t('homeSuggestionNext', { defaultValue: 'What should I work on now?' }),

@@ -3,6 +3,7 @@
 // around inside it.
 
 export type HomeWidgetId =
+  | 'assistant'
   | 'week'
   | 'next-up'
   | 'priorities'
@@ -72,6 +73,17 @@ export const HOME_HEADER_SECTIONS: readonly HomeHeaderDefinition[] = [
 export const HOME_COLUMNS: readonly HomeColumn[] = ['main', 'side'];
 
 export const HOME_WIDGETS: readonly HomeWidgetDefinition[] = [
+  {
+    id: 'assistant',
+    titleKey: 'customize.widgets.assistant',
+    titleDefault: 'Assistant',
+    descriptionKey: 'widgets.descriptions.assistant',
+    descriptionDefault: 'Your day at a glance, and an AI chat that can update your work.',
+    defaultColumn: 'main',
+    allowedColumns: ['main', 'side'],
+    canHide: true,
+    isOptional: false,
+  },
   {
     id: 'week',
     titleKey: 'customize.widgets.week',

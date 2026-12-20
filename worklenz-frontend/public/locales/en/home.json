@@ -537,7 +537,8 @@
       "needsYou": "Needs you",
       "time": "Time this week",
       "teamToday": "Team today",
-      "waiting": "Waiting on others"
+      "waiting": "Waiting on others",
+      "assistant": "Assistant"
     },
     "tabs": {
       "layout": "Layout",
@@ -591,7 +592,8 @@
       "needsYou": "Unread comments and messages, with a reply box right there.",
       "time": "The hours you logged each day, next to your planned hours.",
       "teamToday": "Who is working on what, who is behind and who is off today.",
-      "waiting": "Tasks you handed over or that hold you up, with a button to send a reminder."
+      "waiting": "Tasks you handed over or that hold you up, with a button to send a reminder.",
+      "assistant": "Your day at a glance, and an AI chat that can update your work."
     },
     "drag": {
       "pickedUp": "Picked up {{name}}.",

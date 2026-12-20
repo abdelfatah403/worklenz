@@ -34,7 +34,7 @@ import {
   lastQuestion,
 } from './assistant-conversation';
 import { BriefCard, ChartBlock, KpiRow, TableBlock } from './AssistantBlocks';
-import { readBrief, readChart, readKpis } from './assistant-blocks';
+import { looksLikeBrief, readBrief, readChart, readKpis } from './assistant-blocks';
 import './assistant-chat.css';
 
 interface AssistantChatProps {
@@ -50,13 +50,22 @@ interface AssistantChatProps {
   autoSummary?: boolean;
   /** The panel can be folded to its header; the choice is remembered in this browser. */
   collapsible?: boolean;
+  /** Its height can be dragged from the bottom edge; remembered in this browser. */
+  resizable?: boolean;
+  /** Extra controls at the end of the header (Home: the widget's "..." menu, to move or remove it). */
+  headerExtra?: React.ReactNode;
 }
+
+const MIN_HEIGHT = 220;
+const MAX_HEIGHT = 1400;
+const clampHeight = (value: number) =>
+  Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, value)));
 
 /** The structured blocks of an answer (```brief```, ```kpis```, ```chart```), or ordinary code. */
 const CodeBlock = ({ className, children }: { className?: string; children?: React.ReactNode }) => {
   const language = /language-(\w+)/.exec(className ?? '')?.[1];
   const source = String(children ?? '').trim();
-  if (language === 'brief') {
+  if (language === 'brief' || ((!language || language === 'json') && looksLikeBrief(source))) {
     const brief = readBrief(source);
     if (brief) return <BriefCard brief={brief} />;
   }
@@ -104,7 +113,7 @@ const answerDirection = (text: string): 'rtl' | 'ltr' => {
   return arabic > latin * 0.5 ? 'rtl' : 'ltr';
 };
 /** An answer that holds the day board (```brief```) is shown across the thread, not in a bubble. */
-const BOARD = /```brief\b/;
+const BOARD = /```(?:brief\b|json\s*\{[\s\S]*"(?:overdue|today|waiting)"\s*:)/;
 /** Whether a theme colour is dark (the app's dark mode), from its brightness. */
 const isDarkColor = (color: string) => {
   const hex = /^#([0-9a-f]{6})/i.exec(color)?.[1];
@@ -136,6 +145,8 @@ export const AssistantChat = ({
   welcome,
   autoSummary = false,
   collapsible = false,
+  resizable = false,
+  headerExtra,
 }: AssistantChatProps) => {
   const { t } = useTranslation('assistant');
   const { token } = theme.useToken();
@@ -143,6 +154,24 @@ export const AssistantChat = ({
   const day = localToday();
   const key = storageKey(mode, userId, day);
   const collapseKey = `worklenz-assistant-collapsed:${mode}`;
+  const heightKey = `worklenz-assistant-height:${mode}`;
+  const [height, setHeight] = useState<number | null>(() => {
+    try {
+      const saved = Number(localStorage.getItem(heightKey));
+      return resizable && saved ? clampHeight(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const saveHeight = (value: number) => {
+    const next = clampHeight(value);
+    setHeight(next);
+    try {
+      localStorage.setItem(heightKey, String(next));
+    } catch {
+      // Not remembered: fine.
+    }
+  };
   const stored = useMemo(() => loadConversation(key), [key]);
 
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -332,6 +361,36 @@ export const AssistantChat = ({
     }
   };
 
+  // Dragging the bottom edge sets the height of the messages area (pointer, or arrow keys on the handle).
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const list = listRef.current;
+    if (!list) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startY = event.clientY;
+    const startHeight = list.getBoundingClientRect().height;
+    const handle = event.currentTarget;
+    handle.setPointerCapture?.(event.pointerId);
+    const move = (e: PointerEvent) => setHeight(clampHeight(startHeight + e.clientY - startY));
+    const end = (e: PointerEvent) => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      saveHeight(startHeight + e.clientY - startY);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
+  const resizeByKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const current = height ?? (listRef.current?.getBoundingClientRect().height || 420);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      saveHeight(current + (event.key === 'ArrowDown' ? 40 : -40));
+    }
+  };
+
   if (!enabled) return null;
 
   const lines = chatLines(messages);
@@ -389,13 +448,19 @@ export const AssistantChat = ({
               />
             </Tooltip>
           )}
+          {headerExtra}
         </div>
       </header>
 
       {!collapsed && (
         <>
           <div className="assistant-chat__thread">
-            <div className="assistant-chat__list" ref={listRef} aria-live="polite">
+            <div
+              className="assistant-chat__list"
+              ref={listRef}
+              aria-live="polite"
+              style={height ? { height, maxHeight: 'none' } : undefined}
+            >
               {isEmpty && (
                 <div className="assistant-chat__empty">
                   <Typography.Text className="assistant-chat__welcome">{welcome}</Typography.Text>
@@ -587,6 +652,29 @@ export const AssistantChat = ({
               />
             </Tooltip>
           </form>
+          {resizable && (
+            <div
+              className="assistant-chat__resize"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label={t('resize', { defaultValue: 'Drag to change the height' })}
+              title={t('resize', { defaultValue: 'Drag to change the height' })}
+              tabIndex={0}
+              data-widget-data
+              onPointerDown={startResize}
+              onKeyDown={resizeByKey}
+              onDoubleClick={() => {
+                setHeight(null);
+                try {
+                  localStorage.removeItem(heightKey);
+                } catch {
+                  // fine
+                }
+              }}
+            >
+              <span aria-hidden />
+            </div>
+          )}
         </>
       )}
     </section>

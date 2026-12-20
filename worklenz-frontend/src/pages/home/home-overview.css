@@ -1570,3 +1570,4 @@
   }
 }
 .home-assistant { min-width: 0; margin-bottom: 16px; }
+.home-widget .home-assistant { margin-bottom: 0; }

@@ -88,6 +88,8 @@ const HomeOverviewView: React.FC = () => {
 
   const renderWidgetContent = (id: HomeWidgetId) => {
     switch (id) {
+      case 'assistant':
+        return <HomeAssistant />;
       case 'week':
         return <HomeWeekWidget />;
       case 'next-up':
@@ -134,8 +136,6 @@ const HomeOverviewView: React.FC = () => {
             <AddWidgetButton layout={layout} onAdd={handleAddSection} isDragEnabled={isDesktop} />
           </div>
         </header>
-
-        <HomeAssistant />
 
         {/* Nothing below renders until the saved layout and pins are loaded (a synchronous read
             today), so the page never flashes the default layout or fires a request with the

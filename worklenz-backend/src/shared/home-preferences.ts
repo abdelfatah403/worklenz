@@ -28,6 +28,8 @@ const WIDGETS: Record<string, WidgetRule> = {
   // Sits beside the greeting, so it is only ever in `hidden`. Documents saved before that also list
   // it in the main column, which the client drops (HOME_HEADER_IDS in homeLayout.ts).
   "stat-cards": { allowedColumns: ["main"], canHide: true },
+  // The AI assistant (it was a fixed panel above the widgets before it became one).
+  assistant: { allowedColumns: ["main", "side"], canHide: true },
   week: { allowedColumns: ["main"], canHide: true },
   priorities: { allowedColumns: ["main"], canHide: true },
   "next-up": { allowedColumns: ["main", "side"], canHide: true },
@@ -74,7 +76,7 @@ export interface HomePreferencesDocument {
 export const DEFAULT_HOME_PREFERENCES: HomePreferencesDocument = {
   version: HOME_PREFERENCES_VERSION,
   layout: {
-    columns: { main: ["week", "priorities", "projects"], side: ["next-up", "needs-you", "time", "todo"] },
+    columns: { main: ["assistant", "week", "priorities", "projects"], side: ["next-up", "needs-you", "time", "todo"] },
     hidden: [],
   },
   tabs: { order: [...TAB_IDS], hidden: [] },

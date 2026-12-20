@@ -157,6 +157,45 @@ describe('chatLines', () => {
     expect(screen.getByText('J')).toBeInTheDocument();
   });
 
+  it('shows the day board when the block is marked json or has small JSON slips', async () => {
+    const slips = 'ملخص اليوم:\n\n```json\n{"overdue": [], "today": [], "waiting": [{"title": "Arriva mall-MHD · 8 comments", "detail": "alisabbour\nabubakreid",},],\n"note": "ابدأ بـ Arriva",}\n```';
+    api.chat.mockImplementation(async (request, onEvent) => {
+      onEvent({ type: 'done', reply: slips, pending: null, messages: [...request.messages, { role: 'assistant', content: [{ type: 'text', text: slips }] }] });
+    });
+    const { container } = render(<AssistantChat mode="home" autoSummary {...props} />);
+    expect(await screen.findByText('Arriva mall-MHD · 8 comments')).toBeInTheDocument();
+    expect(screen.getByText('Your day')).toBeInTheDocument();
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('.assistant-chat__row--board')).not.toBeNull();
+  });
+
+  it('keeps ordinary JSON as code', async () => {
+    const code = '```json\n{"a": 1,\n "b": 2}\n```';
+    api.chat.mockImplementation(async (request, onEvent) => {
+      onEvent({ type: 'done', reply: code, pending: null, messages: [...request.messages, { role: 'assistant', content: [{ type: 'text', text: code }] }] });
+    });
+    const { container } = render(<AssistantChat mode="home" autoSummary {...props} />);
+    await waitFor(() => expect(container.querySelector('pre')).not.toBeNull());
+    expect(screen.queryByText('Your day')).toBeNull();
+  });
+
+  it('changes the height from its bottom edge and remembers it', async () => {
+    api.chat.mockImplementation(async (request, onEvent) => {
+      onEvent({ type: 'done', reply: 'Hi.', pending: null, messages: [...request.messages, { role: 'assistant', content: [{ type: 'text', text: 'Hi.' }] }] });
+    });
+    const { container, unmount } = render(<AssistantChat mode="home" autoSummary resizable headerExtra={<span>menu</span>} {...props} />);
+    const handle = await screen.findByRole('separator');
+    expect(screen.getByText('menu')).toBeInTheDocument();
+    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    const list = container.querySelector<HTMLElement>('.assistant-chat__list');
+    expect(list?.style.height).toBe('460px');
+    expect(localStorage.getItem('worklenz-assistant-height:home')).toBe('460');
+    unmount();
+    const again = render(<AssistantChat mode="home" resizable {...props} />);
+    await screen.findByRole('separator');
+    expect(again.container.querySelector<HTMLElement>('.assistant-chat__list')?.style.height).toBe('460px');
+  });
+
   it('hides tool calls and results from the person', () => {
     const lines = chatLines([
       { role: 'user', content: 'hi' },

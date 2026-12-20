@@ -49,13 +49,33 @@ const safeUrl = (value: unknown): string | undefined => {
   }
 };
 
+/** JSON as the model writes it: strict first, then forgiving the slips it makes (a comma before a closing bracket,
+ * a line break inside a string, “curly” quotes around keys, a stray word before the opening brace). */
 const parse = (source: string): unknown => {
-  try {
-    return JSON.parse(source);
-  } catch {
-    return null;
+  const attempts = [
+    source,
+    source
+      .slice(Math.max(0, Math.min(...['{', '['].map(c => source.indexOf(c)).filter(i => i >= 0))))
+      .replace(/[\u201C\u201D](\s*:)/g, '"$1')
+      .replace(/([{,]\s*)[\u201C\u201D]/g, '$1"')
+      .replace(/\r?\n/g, ' ')
+      .replace(/,\s*([}\]])/g, '$1'),
+  ];
+  for (const attempt of attempts) {
+    try {
+      return JSON.parse(attempt);
+    } catch {
+      // try the next, more forgiving form
+    }
   }
+  return null;
 };
+
+/** Whether a block that is not marked ```brief``` is still the day summary (```json``` or no language). */
+export function looksLikeBrief(source: string): boolean {
+  const value = parse(source);
+  return isRecord(value) && ['overdue', 'today', 'waiting'].some(key => Array.isArray(value[key]));
+}
 
 const briefItems = (value: unknown): IBriefItem[] =>
   (Array.isArray(value) ? value : [])

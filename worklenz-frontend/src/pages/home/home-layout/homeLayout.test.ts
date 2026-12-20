@@ -38,13 +38,13 @@ describe('resolveHomeLayout', () => {
     const layout = resolveHomeLayout({
       columns: { main: ['priorities', 'bogus', 'priorities', 'week'], side: ['todo'] },
     });
-    expect(layout.columns.main).toEqual(['priorities', 'projects', 'week']);
+    expect(layout.columns.main).toEqual(['assistant', 'priorities', 'projects', 'week']);
     expect(layout.columns.side).toEqual(['next-up', 'needs-you', 'time', 'todo']);
   });
 
   it('puts back a widget missing from the saved layout, below the one it follows on the default page', () => {
     const layout = resolveHomeLayout({ columns: { main: ['priorities'], side: [] } });
-    expect(layout.columns.main).toEqual(['week', 'priorities', 'projects']);
+    expect(layout.columns.main).toEqual(['assistant', 'week', 'priorities', 'projects']);
     expect(layout.columns.side).toEqual(['next-up', 'needs-you', 'time', 'todo']);
   });
 
@@ -53,7 +53,7 @@ describe('resolveHomeLayout', () => {
       columns: { main: [], side: ['priorities', 'week', 'todo', 'needs-you', 'time'] },
     });
     expect(layout.columns.side).toEqual(['next-up', 'todo', 'needs-you', 'time']);
-    expect(layout.columns.main).toEqual(['week', 'priorities', 'projects']);
+    expect(layout.columns.main).toEqual(['assistant', 'week', 'priorities', 'projects']);
   });
 
   it('keeps saved hidden widgets, Today’s Priorities included, and drops repeats and unknown ids', () => {
@@ -69,8 +69,8 @@ describe('resolveHomeLayout', () => {
 describe('layout editing', () => {
   it('hides and shows a widget without losing its position', () => {
     const hidden = setSectionHidden(DEFAULT_HOME_LAYOUT, 'week', true);
-    expect(getVisibleWidgetIds(hidden, 'main')).toEqual(['priorities', 'projects']);
-    expect(hidden.columns.main).toEqual(['week', 'priorities', 'projects']);
+    expect(getVisibleWidgetIds(hidden, 'main')).toEqual(['assistant', 'priorities', 'projects']);
+    expect(hidden.columns.main).toEqual(['assistant', 'week', 'priorities', 'projects']);
     expect(setSectionHidden(hidden, 'week', false)).toEqual(DEFAULT_HOME_LAYOUT);
   });
 
@@ -83,21 +83,21 @@ describe('layout editing', () => {
 
   it('hides Today’s Priorities like any other widget, and brings it back where it was', () => {
     const hidden = setSectionHidden(DEFAULT_HOME_LAYOUT, 'priorities', true);
-    expect(getVisibleWidgetIds(hidden, 'main')).toEqual(['week', 'projects']);
-    expect(hidden.columns.main).toEqual(['week', 'priorities', 'projects']);
+    expect(getVisibleWidgetIds(hidden, 'main')).toEqual(['assistant', 'week', 'projects']);
+    expect(hidden.columns.main).toEqual(['assistant', 'week', 'priorities', 'projects']);
     expect(setSectionHidden(hidden, 'priorities', false)).toEqual(DEFAULT_HOME_LAYOUT);
   });
 
   it('shifts a widget within its column and stops at the ends', () => {
     const down = shiftWidget(DEFAULT_HOME_LAYOUT, 'priorities', 1);
-    expect(down.columns.main).toEqual(['week', 'projects', 'priorities']);
+    expect(down.columns.main).toEqual(['assistant', 'week', 'projects', 'priorities']);
     expect(shiftWidget(down, 'priorities', 1)).toBe(down);
-    expect(shiftWidget(DEFAULT_HOME_LAYOUT, 'week', -1)).toBe(DEFAULT_HOME_LAYOUT);
+    expect(shiftWidget(DEFAULT_HOME_LAYOUT, 'assistant', -1)).toBe(DEFAULT_HOME_LAYOUT);
   });
 
   it('moves a widget between columns where allowed and rejects it where not', () => {
-    const moved = moveWidgetToIndex(DEFAULT_HOME_LAYOUT, 'todo', 'main', 1);
-    expect(moved.columns.main).toEqual(['week', 'todo', 'priorities', 'projects']);
+    const moved = moveWidgetToIndex(DEFAULT_HOME_LAYOUT, 'todo', 'main', 2);
+    expect(moved.columns.main).toEqual(['assistant', 'week', 'todo', 'priorities', 'projects']);
     expect(moved.columns.side).toEqual(['next-up', 'needs-you', 'time']);
     expect(moveWidgetToIndex(DEFAULT_HOME_LAYOUT, 'priorities', 'side', 0)).toBe(
       DEFAULT_HOME_LAYOUT
@@ -123,7 +123,7 @@ const OPTIONAL_IDS = ['team-today', 'waiting'] as const;
 describe('optional widgets', () => {
   it('are not on the default page, so the default layout is unchanged', () => {
     expect(DEFAULT_HOME_LAYOUT.columns).toEqual({
-      main: ['week', 'priorities', 'projects'],
+      main: ['assistant', 'week', 'priorities', 'projects'],
       side: ['next-up', 'needs-you', 'time', 'todo'],
     });
     expect(DEFAULT_HOME_LAYOUT.hidden).toEqual([]);
@@ -141,7 +141,7 @@ describe('optional widgets', () => {
     const layout = resolveHomeLayout({
       columns: { main: ['week', 'team-today', 'priorities'], side: ['waiting', 'needs-you', 'time', 'todo'] },
     });
-    expect(layout.columns.main).toEqual(['week', 'team-today', 'priorities', 'projects']);
+    expect(layout.columns.main).toEqual(['assistant', 'week', 'team-today', 'priorities', 'projects']);
     expect(layout.columns.side).toEqual(['next-up', 'waiting', 'needs-you', 'time', 'todo']);
   });
 
@@ -184,7 +184,7 @@ describe('addWidget', () => {
     const all = OPTIONAL_IDS.reduce(addWidget, DEFAULT_HOME_LAYOUT);
     const placed = [...all.columns.main, ...all.columns.side];
     expect(new Set(placed).size).toBe(placed.length);
-    expect(placed).toHaveLength(9);
+    expect(placed).toHaveLength(10);
   });
 
   it('does not mutate the layout it is given', () => {
@@ -249,12 +249,13 @@ describe('moveWidgetRelativeTo', () => {
 
   it('moves a widget to another column, next to a target there', () => {
     const moved = moveWidgetRelativeTo(layout, 'team-today', 'main', 'priorities', 'before');
-    expect(moved.columns.main).toEqual(['week', 'team-today', 'priorities', 'projects']);
+    expect(moved.columns.main).toEqual(['assistant', 'week', 'team-today', 'priorities', 'projects']);
     expect(moved.columns.side).toEqual(['next-up', 'needs-you', 'time', 'todo', 'waiting']);
   });
 
   it('moves to the end of a column when there is no target, even an empty one', () => {
     expect(moveWidgetRelativeTo(layout, 'team-today', 'main', null, 'after').columns.main).toEqual([
+      'assistant',
       'week',
       'priorities',
       'projects',
@@ -305,6 +306,7 @@ describe('adding a widget at the spot it is dropped', () => {
       'todo',
     ]);
     expect(dropAt(DEFAULT_HOME_LAYOUT, 'team-today', 'main', 'priorities', 'before').columns.main).toEqual([
+      'assistant',
       'week',
       'team-today',
       'priorities',
@@ -338,7 +340,7 @@ describe('adding a widget at the spot it is dropped', () => {
     const removed = removeWidget(DEFAULT_HOME_LAYOUT, 'needs-you');
     const dropped = dropAt(removed, 'needs-you', 'main', 'priorities', 'before');
     expect(dropped.hidden).toEqual([]);
-    expect(dropped.columns.main).toEqual(['week', 'needs-you', 'priorities', 'projects']);
+    expect(dropped.columns.main).toEqual(['assistant', 'week', 'needs-you', 'priorities', 'projects']);
     expect(dropped.columns.side).toEqual(['next-up', 'time', 'todo']);
   });
 
@@ -367,6 +369,7 @@ describe('getSingleColumnIds', () => {
   it('puts what to do now first and what teammates ask above the projects', () => {
     expect(getSingleColumnIds(DEFAULT_HOME_LAYOUT)).toEqual([
       'next-up',
+      'assistant',
       'week',
       'priorities',
       'needs-you',
@@ -379,6 +382,7 @@ describe('getSingleColumnIds', () => {
   it('leaves out hidden widgets and otherwise keeps the order of the page', () => {
     const withoutProjects = setSectionHidden(DEFAULT_HOME_LAYOUT, 'projects', true);
     expect(getSingleColumnIds(setSectionHidden(withoutProjects, 'next-up', true))).toEqual([
+      'assistant',
       'week',
       'priorities',
       'needs-you',
