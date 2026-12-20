@@ -269,6 +269,32 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
    * right now and how much of their work is late is only shown to owners, admins and their team lead.
    */
   @HandleExceptions()
+  /**
+   * Home > My Team: the projects a teammate is a member of, for the "projects" number on their card. Only projects
+   * the caller can open are listed; `hidden` counts the others, so the number on the card still adds up.
+   */
+  public static async getMemberProjects(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamMemberId = String(req.params.teamMemberId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(teamMemberId)) return res.status(400).send(new ServerResponse(false, null, "Invalid member"));
+
+    const q = `
+      WITH mine AS (SELECT p.id, p.name, p.color_code, ps.name AS status,
+                           ${this.canOpenProject(req.user)} AS can_open,
+                           EXISTS(SELECT 1 FROM archived_projects ap WHERE ap.project_id = p.id AND ap.user_id = $2) AS archived
+                    FROM project_members pm
+                           JOIN projects p ON p.id = pm.project_id
+                           LEFT JOIN sys_project_statuses ps ON ps.id = p.status_id
+                    WHERE pm.team_member_id = $3
+                      AND p.team_id = $1)
+      SELECT COALESCE(JSON_AGG(JSON_BUILD_OBJECT('id', id, 'name', name, 'color', color_code, 'status', status,
+                                                 'archived', archived)
+                               ORDER BY archived, LOWER(name)) FILTER (WHERE can_open), '[]'::JSON) AS projects,
+             (COUNT(*) FILTER (WHERE NOT can_open))::INT AS hidden
+      FROM mine`;
+    const result = await db.query(q, [req.user?.team_id, req.user?.id, teamMemberId]);
+    return this.send(res, result.rows[0] ?? { projects: [], hidden: 0 });
+  }
+
   public static async getTeamToday(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const timeZone = (req.query.time_zone as string) || "UTC";
     const isAdmin = hasTeamAdminPrivileges(req.user);

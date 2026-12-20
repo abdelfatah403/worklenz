@@ -48,6 +48,7 @@ import { fetchBillingInfo } from '@/features/admin-center/admin-center.slice';
 import { HOME_TIME_ZONE } from '../home-widgets/homeDates';
 import { formatElapsed } from './formatElapsed';
 import LateTasks from './LateTasks';
+import MemberProjects from './MemberProjects';
 import '../home-overview.css';
 import './home-my-team.css';
 
@@ -528,10 +529,10 @@ const HomeMyTeam: React.FC = () => {
             <b>{p?.late ?? '–'}</b>
             {t('myTeam.late')}
           </LateTasks>
-          <div>
+          <MemberProjects teamMemberId={m.id} count={m.projects_count ?? 0}>
             <b>{m.projects_count ?? 0}</b>
             {t('myTeam.projects', { count: m.projects_count ?? 0 })}
-          </div>
+          </MemberProjects>
         </div>
         {renderLead(m)}
       </div>
@@ -598,7 +599,11 @@ const HomeMyTeam: React.FC = () => {
                     {p?.late ?? '—'}
                   </LateTasks>
                 </td>
-                <td className="is-num">{m.projects_count ?? 0}</td>
+                <td className="is-num">
+                  <MemberProjects teamMemberId={m.id} count={m.projects_count ?? 0}>
+                    {m.projects_count ?? 0}
+                  </MemberProjects>
+                </td>
                 <td className="is-acts">{renderActions(m)}</td>
               </tr>
             );

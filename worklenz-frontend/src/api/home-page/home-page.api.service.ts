@@ -12,6 +12,7 @@ import {
   IHomeNextUp,
   IHomeProjectProgress,
   IHomeTeammate,
+  IHomeMemberProjects,
   IHomeTimeWeek,
   IHomeWaitingTask,
   IHomeWeek,
@@ -247,6 +248,11 @@ const api = createApi({
       query: params => `${rootUrl}/team-today${toQueryString(params)}`,
       providesTags: ['myTasks'],
     }),
+    /** Home > My Team: the projects of one teammate that the caller can open, and how many others there are. */
+    getHomeMemberProjects: builder.query<IServerResponse<IHomeMemberProjects>, string>({
+      query: teamMemberId => `${rootUrl}/team-member-projects/${encodeURIComponent(teamMemberId)}`,
+      providesTags: ['myTasks'],
+    }),
     getHomeWaiting: builder.query<IServerResponse<IHomeWaitingTask[]>, { time_zone: string }>({
       query: params => `${rootUrl}/waiting${toQueryString(params)}`,
       providesTags: ['myTasks', 'homeWaiting'],
@@ -348,6 +354,7 @@ export const {
   useGetHomeProjectProgressQuery,
   useGetHomeTimeWeekQuery,
   useGetHomeTeamTodayQuery,
+  useLazyGetHomeMemberProjectsQuery,
   useGetHomeWaitingQuery,
   useNudgeHomeTaskMutation,
   useGetClientsLookupQuery,

@@ -176,6 +176,12 @@ export interface IHomeTeammate {
   late_tasks?: IHomeLateTask[];
 }
 
+/** The projects of a teammate (Home > My Team): those the caller can open, and how many others. */
+export interface IHomeMemberProjects {
+  projects: { id: string; name: string; color: string | null; status: string | null; archived: boolean }[];
+  hidden: number;
+}
+
 /** A late task of a teammate, as Home > My Team lists it. */
 export interface IHomeLateTask {
   id: string;
