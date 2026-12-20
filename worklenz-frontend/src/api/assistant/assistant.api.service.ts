@@ -117,7 +117,12 @@ const assistantApiService = {
     }
     if (!response.ok || !response.headers.get('content-type')?.includes('event-stream')) {
       const payload = await response.json().catch(() => null);
-      onEvent({ type: 'error', message: payload?.message || 'The assistant could not answer right now.' });
+      onEvent({
+        type: 'error',
+        message: payload?.message || 'The assistant could not answer right now.',
+        // "conversation": the server could not use the conversation it was sent (AssistantChat then starts again)
+        ...(payload?.body?.code ? { code: String(payload.body.code) } : {}),
+      });
       return;
     }
     await readEvents(response, onEvent);

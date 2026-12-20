@@ -39,7 +39,12 @@ export type AssistantEvent =
   | { type: "done"; messages: IClaudeMessage[]; reply: string; pending: IPendingState | null }
   | { type: "error"; message: string; code?: string };
 
-export class AssistantInputError extends Error {}
+export class AssistantInputError extends Error {
+  /** "conversation": the conversation the browser sent cannot be used (the chat then starts again from the question). */
+  constructor(message: string, public readonly code: string = "invalid") {
+    super(message);
+  }
+}
 
 const MAX_ROUNDS = 12;
 const MAX_CONVERSATION_CHARS = 600_000;
@@ -96,35 +101,103 @@ function systemPrompt(user: IPassportSession, mode: AssistantMode, today: string
   return [...common, ...(mode === "home" ? home : reports)].join("\n");
 }
 
-/** Checks the conversation the browser sends back: only the shapes this chat produces. */
+/**
+ * The blocks of a model answer that the conversation keeps: text and tool calls, in the shape the API takes back.
+ * Anything else the API may add to an answer (thinking, citations, new block types, extra keys such as `caller`)
+ * is left out, so the next turn never carries a block this chat cannot send back.
+ */
+export function keepBlocks(content: unknown): ClaudeBlock[] {
+  if (!Array.isArray(content)) return [];
+  const out: ClaudeBlock[] = [];
+  for (const block of content) {
+    const b = block as { type?: unknown; text?: unknown; id?: unknown; name?: unknown; input?: unknown };
+    if (b?.type === "text" && typeof b.text === "string" && b.text.trim()) out.push({ type: "text", text: b.text });
+    if (b?.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string") {
+      const input = b.input && typeof b.input === "object" && !Array.isArray(b.input) ? (b.input as Record<string, unknown>) : {};
+      out.push({ type: "tool_use", id: b.id, name: b.name, input });
+    }
+  }
+  return out;
+}
+
+/**
+ * Checks the conversation the browser sends back and repairs what a stored conversation can carry by accident
+ * (an empty or unknown block, an answer cut in the middle, a tool call whose result never came back), so one bad
+ * turn does not break the chat for the rest of the day. What could be a forged instruction is still refused:
+ * a role other than user/assistant, and a tool call or tool result in the wrong role.
+ */
 export function readConversation(value: unknown): IClaudeMessage[] {
   if (!Array.isArray(value) || value.length === 0) throw new AssistantInputError("The conversation is empty.");
   if (JSON.stringify(value).length > MAX_CONVERSATION_CHARS) {
     throw new AssistantInputError("This conversation is too long. Start a new one.");
   }
-  return value.map((message): IClaudeMessage => {
+  const read: IClaudeMessage[] = [];
+  for (const message of value) {
     const role = (message as { role?: unknown })?.role;
     const content = (message as { content?: unknown })?.content;
-    if (role !== "user" && role !== "assistant") throw new AssistantInputError("Invalid conversation.");
+    if (role !== "user" && role !== "assistant") throw new AssistantInputError("Invalid conversation.", "conversation");
     if (typeof content === "string") {
-      if (!content.trim()) throw new AssistantInputError("Invalid conversation.");
-      return { role, content };
+      if (content.trim()) read.push({ role, content });
+      continue;
     }
-    if (!Array.isArray(content) || !content.length) throw new AssistantInputError("Invalid conversation.");
-    const blocks = content.map((block): ClaudeBlock => {
-      const type = (block as { type?: unknown })?.type;
-      if (type === "text" && typeof block.text === "string") return { type, text: block.text };
-      if (type === "tool_use" && typeof block.id === "string" && typeof block.name === "string"
-          && block.input && typeof block.input === "object" && role === "assistant") {
-        return { type, id: block.id, name: block.name, input: block.input };
+    if (!Array.isArray(content)) continue;
+    const blocks: ClaudeBlock[] = [];
+    for (const block of content) {
+      const b = block as Record<string, unknown>;
+      const type = b?.type;
+      if (type === "tool_use" && role !== "assistant") throw new AssistantInputError("Invalid conversation.", "conversation");
+      if (type === "tool_result" && role !== "user") throw new AssistantInputError("Invalid conversation.", "conversation");
+      if (type === "text" && typeof b.text === "string" && b.text.trim()) blocks.push({ type, text: b.text });
+      else if (type === "tool_use") blocks.push(...keepBlocks([b]));
+      else if (type === "tool_result" && typeof b.tool_use_id === "string") {
+        const text = typeof b.content === "string" ? b.content : JSON.stringify(b.content ?? "");
+        blocks.push({ type, tool_use_id: b.tool_use_id, content: text || "(no data)", ...(b.is_error ? { is_error: true } : {}) });
       }
-      if (type === "tool_result" && typeof block.tool_use_id === "string" && typeof block.content === "string" && role === "user") {
-        return { type, tool_use_id: block.tool_use_id, content: block.content, ...(block.is_error ? { is_error: true } : {}) };
-      }
-      throw new AssistantInputError("Invalid conversation.");
-    });
-    return { role, content: blocks };
+      // anything else is left out (see keepBlocks)
+    }
+    if (blocks.length) read.push({ role, content: blocks });
+  }
+  return pairToolCalls(read);
+}
+
+/** Every tool call has its result in the next message and every result follows its call; the rest is dropped.
+ *  A tool call in the last message stays: it is the change waiting for the person's confirmation. */
+function pairToolCalls(messages: IClaudeMessage[]): IClaudeMessage[] {
+  const out: IClaudeMessage[] = [];
+  messages.forEach((message, index) => {
+    if (typeof message.content === "string") {
+      out.push(message);
+      return;
+    }
+    let blocks = message.content;
+    if (message.role === "assistant" && index < messages.length - 1) {
+      const next = messages[index + 1];
+      const answered = new Set(
+        typeof next.content === "string" || next.role !== "user"
+          ? []
+          : next.content.filter(b => b.type === "tool_result").map(b => (b as { tool_use_id: string }).tool_use_id)
+      );
+      blocks = blocks.filter(b => b.type !== "tool_use" || answered.has(b.id));
+    }
+    if (message.role === "user") {
+      const prev = out[out.length - 1];
+      const asked = new Set(
+        prev && prev.role === "assistant" && typeof prev.content !== "string"
+          ? prev.content.filter(b => b.type === "tool_use").map(b => (b as { id: string }).id)
+          : []
+      );
+      blocks = blocks.filter(b => b.type !== "tool_result" || asked.has(b.tool_use_id));
+    }
+    if (!blocks.length) return;
+    const prev = out[out.length - 1];
+    if (prev && prev.role === message.role) {
+      // two messages of the same role in a row (one was dropped between them): join them
+      const before = typeof prev.content === "string" ? [{ type: "text", text: prev.content } as ClaudeBlock] : prev.content;
+      out[out.length - 1] = { role: prev.role, content: [...before, ...blocks] };
+    } else out.push({ role: message.role, content: blocks });
   });
+  if (!out.length) throw new AssistantInputError("The conversation is empty.", "conversation");
+  return out;
 }
 
 function toolUses(message: IClaudeMessage | undefined): Array<Extract<ClaudeBlock, { type: "tool_use" }>> {
@@ -213,7 +286,7 @@ export async function runAssistantTurn(turn: IAssistantTurn): Promise<void> {
     }
     messages.push({ role: "user", content: blocks });
   } else if (messages[messages.length - 1]?.role !== "user") {
-    throw new AssistantInputError("Invalid conversation.");
+    throw new AssistantInputError("This conversation has already been answered. Ask a new question.", "conversation");
   }
 
   let inputTokens = 0;
@@ -225,7 +298,8 @@ export async function runAssistantTurn(turn: IAssistantTurn): Promise<void> {
       const response = await callClaude({ system: systemPrompt(user, mode, turn.today), messages, tools });
       inputTokens += response.usage?.input_tokens ?? 0;
       outputTokens += response.usage?.output_tokens ?? 0;
-      const answer: IClaudeMessage = { role: "assistant", content: response.content.length ? response.content : [{ type: "text", text: "…" }] };
+      const kept = keepBlocks(response.content);
+      const answer: IClaudeMessage = { role: "assistant", content: kept.length ? kept : [{ type: "text", text: "…" }] };
       messages.push(answer);
 
       const uses = toolUses(answer);

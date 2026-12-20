@@ -30,6 +30,7 @@ import {
   localToday,
   saveConversation,
   storageKey,
+  lastQuestion,
 } from './assistant-conversation';
 import { BriefCard, ChartBlock, KpiRow, TableBlock } from './AssistantBlocks';
 import { readBrief, readChart, readKpis } from './assistant-blocks';
@@ -190,7 +191,11 @@ export const AssistantChat = ({
   };
 
   const send = useCallback(
-    async (next: IAssistantMessage[], extra: { pending?: IAssistantPending | null; decisions?: Record<string, boolean> } = {}) => {
+    async (
+      next: IAssistantMessage[],
+      extra: { pending?: IAssistantPending | null; decisions?: Record<string, boolean> } = {},
+      fresh = false
+    ): Promise<void> => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -201,6 +206,7 @@ export const AssistantChat = ({
       setMessages(next);
       setPending(null);
       let finished = false;
+      let retryFresh: string | null = null;
       const onEvent = (event: AssistantEvent) => {
         // Each step is shown once, in order: what the assistant looked at, then writing the answer.
         if (event.type === 'status')
@@ -212,6 +218,13 @@ export const AssistantChat = ({
         }
         if (event.type === 'error') {
           finished = true;
+          // The server could not use this conversation (kept in the browser from an earlier turn): start again from
+          // the last question alone, once, instead of showing the same error on every visit today.
+          const question = lastQuestion(next);
+          if (event.code === 'conversation' && !fresh && next.length > 1 && question) {
+            retryFresh = question;
+            return;
+          }
           setError(event.message);
           if (extra.pending) setPending(extra.pending);
         }
@@ -225,6 +238,12 @@ export const AssistantChat = ({
         if (!finished && !controller.signal.aborted) {
           setError(t('interrupted', { defaultValue: 'The answer was interrupted. Try again.' }));
         }
+        if (retryFresh && !controller.signal.aborted) {
+          const question = retryFresh;
+          retryFresh = null;
+          void send([{ role: 'user', content: question }], {}, true);
+          return;
+        }
       } catch {
         if (!controller.signal.aborted) setError(t('failed', { defaultValue: 'The assistant could not answer right now.' }));
       } finally {
@@ -234,6 +253,7 @@ export const AssistantChat = ({
         }
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [day, mode, t]
   );
 

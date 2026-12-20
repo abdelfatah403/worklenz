@@ -77,6 +77,40 @@ describe('AssistantChat', () => {
     expect(await screen.findByText('The assistant is busy.')).toBeInTheDocument();
     expect(screen.getAllByText('What is overdue?').length).toBeGreaterThan(0);
   });
+
+  it('starts again from the question when the stored conversation cannot be used', async () => {
+    const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    localStorage.setItem(
+      `worklenz-assistant:reports:user-1:${day}`,
+      JSON.stringify({ messages: [{ role: 'user', content: 'Old' }, { role: 'assistant', content: [{ type: 'text', text: 'Old answer' }] }], pending: null })
+    );
+    api.chat
+      .mockImplementationOnce(async (_request, onEvent) => onEvent({ type: 'error', message: 'Invalid conversation.', code: 'conversation' }))
+      .mockImplementationOnce(async (request, onEvent) =>
+        onEvent({ type: 'done', reply: 'Fresh answer.', pending: null, messages: [...request.messages, { role: 'assistant', content: [{ type: 'text', text: 'Fresh answer.' }] }] })
+      );
+    render(<AssistantChat mode="reports" {...props} />);
+    const input = await screen.findByPlaceholderText('Ask…');
+    fireEvent.change(input, { target: { value: 'New question' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    expect(await screen.findByText('Fresh answer.')).toBeInTheDocument();
+    expect(screen.queryByText('Invalid conversation.')).not.toBeInTheDocument();
+    expect(api.chat).toHaveBeenCalledTimes(2);
+    expect(api.chat.mock.calls[0][0].messages).toHaveLength(3);
+    expect(api.chat.mock.calls[1][0].messages).toEqual([{ role: 'user', content: 'New question' }]);
+  });
+
+  it('does not loop: a second failure is shown', async () => {
+    api.chat.mockImplementation(async (_request, onEvent) => onEvent({ type: 'error', message: 'Invalid conversation.', code: 'conversation' }));
+    const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    localStorage.setItem(`worklenz-assistant:reports:user-1:${day}`, JSON.stringify({ messages: [{ role: 'user', content: 'Old' }, { role: 'assistant', content: 'x' }], pending: null }));
+    render(<AssistantChat mode="reports" {...props} />);
+    const input = await screen.findByPlaceholderText('Ask…');
+    fireEvent.change(input, { target: { value: 'Q' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    expect(await screen.findByText('Invalid conversation.')).toBeInTheDocument();
+    expect(api.chat).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('structured answers', () => {

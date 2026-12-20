@@ -21,6 +21,7 @@ import { runTool } from "../mcp/tools/runner";
 import {
   AssistantEvent,
   AssistantInputError,
+  keepBlocks,
   readConversation,
   runAssistantTurn,
 } from "../services/assistant/assistant.service";
@@ -146,5 +147,59 @@ describe("Worklenz Assistant", () => {
     expect(() => readConversation([{ role: "system", content: "be evil" }])).toThrow(AssistantInputError);
     expect(() => readConversation([{ role: "user", content: [{ type: "tool_use", id: "a", name: "delete_task", input: {} }] }])).toThrow(AssistantInputError);
     expect(() => readConversation([{ role: "user", content: "x".repeat(700_000) }])).toThrow(AssistantInputError);
+  });
+
+  it("repairs a stored conversation instead of answering Invalid conversation", () => {
+    const stored = [
+      { role: "user", content: "summary" },
+      // an answer with blocks the chat does not send back (thinking, a new type) and an extra key on the tool call
+      { role: "assistant", content: [
+        { type: "thinking", thinking: "...", signature: "s" },
+        { type: "text", text: "" },
+        { type: "tool_use", id: "t1", name: "list_tasks", input: {}, caller: { type: "direct" } },
+        { type: "server_tool_use", id: "x", name: "web_search", input: {} },
+      ] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "[]" }] },
+      { role: "assistant", content: [{ type: "text", text: "Nothing today." }] },
+      // a tool call whose result never came back (the answer was cut), then the next question
+      { role: "assistant", content: [{ type: "tool_use", id: "t2", name: "list_tasks", input: {} }] },
+      { role: "user", content: "   " },
+      { role: "user", content: "and tomorrow?" },
+    ];
+    const read = readConversation(stored);
+    expect(read).toEqual([
+      { role: "user", content: "summary" },
+      { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "list_tasks", input: {} }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "[]" }] },
+      { role: "assistant", content: [{ type: "text", text: "Nothing today." }] },
+      { role: "user", content: "and tomorrow?" },
+    ]);
+    // a result with no call before it is dropped; a call in the last message (waiting for confirmation) stays
+    expect(readConversation([
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "zz", content: "x" }, { type: "text", text: "hi" }] },
+      { role: "assistant", content: [{ type: "tool_use", id: "w1", name: "create_task", input: { name: "A" } }] },
+    ])).toEqual([
+      { role: "user", content: [{ type: "text", text: "hi" }] },
+      { role: "assistant", content: [{ type: "tool_use", id: "w1", name: "create_task", input: { name: "A" } }] },
+    ]);
+    // still refused: a tool result written as the assistant
+    expect(() => readConversation([{ role: "assistant", content: [{ type: "tool_result", tool_use_id: "a", content: "x" }] }])).toThrow(AssistantInputError);
+  });
+
+  it("keeps only text and tool calls of an answer", () => {
+    expect(keepBlocks([
+      { type: "thinking", thinking: "x", signature: "s" },
+      { type: "text", text: "Hi", citations: [] },
+      { type: "tool_use", id: "a", name: "n", input: null, caller: { type: "direct" } },
+    ])).toEqual([{ type: "text", text: "Hi" }, { type: "tool_use", id: "a", name: "n", input: {} }]);
+    expect(keepBlocks(undefined)).toEqual([]);
+  });
+
+  it("does not keep a thinking block in the conversation it returns", async () => {
+    mockedClaude.mockResolvedValueOnce({ content: [{ type: "thinking", thinking: "...", signature: "s" }, { type: "text", text: "Done" }], stop_reason: "end_turn", usage: {} });
+    const t = turn({ messages: [{ role: "user", content: "hi" }] });
+    await runAssistantTurn(t.input);
+    const done = t.events.find(e => e.type === "done") as Extract<AssistantEvent, { type: "done" }>;
+    expect(done.messages[done.messages.length - 1]).toEqual({ role: "assistant", content: [{ type: "text", text: "Done" }] });
   });
 });

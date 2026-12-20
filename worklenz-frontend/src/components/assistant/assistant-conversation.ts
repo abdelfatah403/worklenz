@@ -40,6 +40,15 @@ export function chatLines(messages: IAssistantMessage[]): ChatLine[] {
   return lines;
 }
 
+/** The last question the person typed (or the daily summary request), to start a broken conversation again. */
+export function lastQuestion(messages: IAssistantMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === 'user' && typeof message.content === 'string' && message.content.trim()) return message.content;
+  }
+  return null;
+}
+
 export interface IStoredConversation {
   messages: IAssistantMessage[];
   pending: IAssistantPending | null;

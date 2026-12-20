@@ -48,7 +48,8 @@ export default class AssistantController extends WorklenzControllerBase {
     try {
       messages = readConversation(body.messages);
     } catch (error) {
-      return res.status(400).send(new ServerResponse(false, null, (error as Error).message));
+      const code = error instanceof AssistantInputError ? error.code : "invalid";
+      return res.status(400).send(new ServerResponse(false, { code }, (error as Error).message));
     }
     const pending = isRecord(body.pending) ? (body.pending as unknown as IPendingState) : null;
     const decisions = isRecord(body.decisions)
@@ -84,7 +85,7 @@ export default class AssistantController extends WorklenzControllerBase {
         emit,
       });
     } catch (error) {
-      if (error instanceof AssistantInputError) emit({ type: "error", message: error.message, code: "invalid" });
+      if (error instanceof AssistantInputError) emit({ type: "error", message: error.message, code: error.code });
       else if (error instanceof ClaudeError) {
         log_error(error);
         emit({ type: "error", message: error.status === 429 ? "The assistant is busy. Try again in a minute." : "The assistant could not answer right now. Try again.", code: "ai_service" });
