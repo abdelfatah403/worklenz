@@ -47,6 +47,7 @@ import { canManageUserRole, getSessionRoleName } from '@/utils/role-permissions.
 import { fetchBillingInfo } from '@/features/admin-center/admin-center.slice';
 import { HOME_TIME_ZONE } from '../home-widgets/homeDates';
 import { formatElapsed } from './formatElapsed';
+import LateTasks from './LateTasks';
 import '../home-overview.css';
 import './home-my-team.css';
 
@@ -523,10 +524,10 @@ const HomeMyTeam: React.FC = () => {
             <b>{p?.due_today ?? 0}</b>
             {t('myTeam.dueToday')}
           </div>
-          <div className={p?.late ? 'is-late' : ''}>
+          <LateTasks tasks={p?.late_tasks ?? []} count={p?.late ?? 0} className={p?.late ? 'is-late' : ''}>
             <b>{p?.late ?? '–'}</b>
             {t('myTeam.late')}
-          </div>
+          </LateTasks>
           <div>
             <b>{m.projects_count ?? 0}</b>
             {t('myTeam.projects', { count: m.projects_count ?? 0 })}
@@ -592,7 +593,11 @@ const HomeMyTeam: React.FC = () => {
                   {roleKind(m.role_name) ? '—' : m.current_team_lead_name || t('myTeam.noTeamLead', { defaultValue: 'No team lead' })}
                 </td>
                 <td className="is-num">{p?.due_today ?? '—'}</td>
-                <td className={`is-num${p?.late ? ' is-late' : ''}`}>{p?.late ?? '—'}</td>
+                <td className={`is-num${p?.late ? ' is-late' : ''}`}>
+                  <LateTasks tasks={p?.late_tasks ?? []} count={p?.late ?? 0}>
+                    {p?.late ?? '—'}
+                  </LateTasks>
+                </td>
                 <td className="is-num">{m.projects_count ?? 0}</td>
                 <td className="is-acts">{renderActions(m)}</td>
               </tr>

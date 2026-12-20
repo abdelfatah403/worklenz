@@ -35,6 +35,8 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
   private static readonly TEAM_LIMIT = 30;
   private static readonly TEAM_PAGE_LIMIT = 500;
   private static readonly WAITING_LIMIT = 20;
+  /** Late tasks listed per teammate on Home > My Team (the count stays exact). */
+  private static readonly LATE_TASKS_LIMIT = 20;
   private static readonly COMMENT_NOTIFICATIONS = "('COMMENT_ADDED', 'TASK_COMMENT_MENTION')";
   private static readonly NUDGE_NOTIFICATION = "TASK_NUDGE";
 
@@ -320,9 +322,28 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
              COALESCE(work.due_today, 0) AS due_today,
              CASE WHEN people.sees_work THEN COALESCE(work.late, 0) END AS late,
              timer.info AS timer,
-             time_off.until AS off_until
+             time_off.until AS off_until,
+             COALESCE(late_tasks.list, '[]'::JSON) AS late_tasks
       FROM people
              LEFT JOIN work ON work.team_member_id = people.team_member_id
+             -- The late tasks themselves, oldest first, so the "late" number opens them.
+             LEFT JOIN LATERAL (SELECT JSON_AGG(JSON_BUILD_OBJECT('id', late.id, 'name', late.name,
+                                                                  'project_id', late.project_id,
+                                                                  'project_name', late.project_name,
+                                                                  'end_date', late.end_date)
+                                                ORDER BY late.end_date) AS list
+                                FROM (SELECT t.id, t.name, t.project_id, p.name AS project_name, t.end_date
+                                      FROM tasks_assignees ta
+                                             JOIN tasks t ON t.id = ta.task_id
+                                             JOIN projects p ON p.id = t.project_id
+                                      WHERE people.sees_work
+                                        AND ta.team_member_id = people.team_member_id
+                                        AND ${this.LIVE_TASK}
+                                        AND NOT ${this.IS_DONE}
+                                        ${this.taskScope(req.user)}
+                                        AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE
+                                      ORDER BY t.end_date
+                                      LIMIT ${this.LATE_TASKS_LIMIT}) late) late_tasks ON TRUE
              LEFT JOIN LATERAL (SELECT JSON_BUILD_OBJECT('task_id', t.id, 'task_name', t.name,
                                                          'project_id', t.project_id,
                                                          'started_at', tt.start_time) AS info

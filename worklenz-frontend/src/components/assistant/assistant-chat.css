@@ -302,3 +302,7 @@
 }
 .assistant-chat__row--board .assistant-chat__answer { display: flex; flex-direction: column; }
 .assistant-brief__list { padding: 10px 12px 12px; border-radius: 0 12px 12px 12px; background: var(--ac-theirs); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08); }
+/* Arabic text beside the board sits on the right, like any right-to-left message */
+.assistant-chat__row--board .assistant-chat__answer > p:dir(rtl),
+.assistant-chat__row--board .assistant-chat__answer > ul:dir(rtl),
+.assistant-chat__row--board .assistant-chat__answer > ol:dir(rtl) { align-self: flex-end; text-align: right; }

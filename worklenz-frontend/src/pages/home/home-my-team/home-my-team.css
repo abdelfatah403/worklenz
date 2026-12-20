@@ -741,3 +741,24 @@ button.my-team__stat:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The late number opens the late tasks */
+.my-team__late-btn {
+  flex: 1; display: block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit;
+  cursor: pointer; border-radius: 6px;
+}
+.my-team__nums .my-team__late-btn { color: var(--home-muted); font-size: 11.5px; }
+.my-team__nums .my-team__late-btn.is-late b { color: var(--home-late); }
+.my-team__late-btn:hover b, .my-team__late-btn:focus-visible b { text-decoration: underline; }
+.my-team__late-btn:focus-visible { outline: 2px solid var(--home-late); outline-offset: 2px; }
+.my-team__table td.is-late .my-team__late-btn { display: inline; color: var(--home-late); font-weight: 600; text-align: right; }
+.my-team__late-pop .ant-popover-inner { padding: 10px; }
+.my-team__late-list { display: flex; flex-direction: column; width: 280px; max-height: 320px; overflow-y: auto; }
+.my-team__late-item {
+  display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+  color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.my-team__late-item:hover, .my-team__late-item:focus-visible { background: rgba(127, 127, 127, 0.12); outline: none; }
+.my-team__late-name { font-weight: 500; font-size: 13.5px; overflow-wrap: anywhere; }
+.my-team__late-meta { font-size: 12px; opacity: 0.65; }
+.my-team__late-more { padding: 6px 10px 2px; font-size: 12px; opacity: 0.65; }

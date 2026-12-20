@@ -172,6 +172,17 @@ export interface IHomeTeammate {
   timer: { task_id: string; task_name: string; project_id: string; started_at: string } | null;
   /** The last day of their time off, when today is in it. */
   off_until: string | null;
+  /** Their late tasks, oldest first (at most 20; empty unless `late` is shown). */
+  late_tasks?: IHomeLateTask[];
+}
+
+/** A late task of a teammate, as Home > My Team lists it. */
+export interface IHomeLateTask {
+  id: string;
+  name: string;
+  project_id: string;
+  project_name: string;
+  end_date: string | null;
 }
 
 /** A task someone else has to finish for the user. */
