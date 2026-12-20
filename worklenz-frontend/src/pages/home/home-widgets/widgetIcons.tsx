@@ -8,7 +8,6 @@ import {
   CommentOutlined,
   FieldTimeOutlined,
   ProjectOutlined,
-  RobotOutlined,
   SmileOutlined,
   TeamOutlined,
   ThunderboltOutlined,
@@ -23,7 +22,6 @@ export const HOME_HEADER_ICONS: Record<HomeHeaderId, React.ReactNode> = {
 
 /** One icon per widget, for the "Add widget" menu and the ghost shown while dragging. */
 export const HOME_WIDGET_ICONS: Record<HomeWidgetId, React.ReactNode> = {
-  assistant: <RobotOutlined />,
   week: <CalendarOutlined />,
   'next-up': <ThunderboltOutlined />,
   priorities: <CheckSquareOutlined />,

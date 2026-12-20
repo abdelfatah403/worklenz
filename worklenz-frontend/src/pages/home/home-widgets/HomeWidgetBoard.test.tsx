@@ -57,14 +57,12 @@ const BoardHarness = ({
 };
 
 const shown = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('[data-home-widget-id]')).map(el =>
-    el.getAttribute('data-home-widget-id')
-  );
+  Array.from(container.querySelectorAll('[data-home-widget-id]')).map(el => el.getAttribute('data-home-widget-id'));
 
 const column = (container: HTMLElement, name: 'main' | 'side') =>
-  Array.from(
-    container.querySelectorAll(`[data-home-column="${name}"] > [data-home-widget-id]`)
-  ).map(el => el.getAttribute('data-home-widget-id'));
+  Array.from(container.querySelectorAll(`[data-home-column="${name}"] > [data-home-widget-id]`)).map(el =>
+    el.getAttribute('data-home-widget-id')
+  );
 
 const openMenu = async (user: ReturnType<typeof userEvent.setup>, title: string) =>
   user.click(screen.getByRole('button', { name: `${title} options` }));
@@ -73,7 +71,7 @@ describe('HomeWidgetBoard', () => {
   it('lays the visible widgets out in their two columns, leaving hidden ones off', () => {
     const layout = setSectionHidden(DEFAULT_HOME_LAYOUT, 'needs-you', true);
     const { container } = render(<BoardHarness initial={layout} />);
-    expect(column(container, 'main')).toEqual(['assistant', 'week', 'priorities', 'projects']);
+    expect(column(container, 'main')).toEqual(['week', 'priorities', 'projects']);
     expect(column(container, 'side')).toEqual(['next-up', 'time', 'todo']);
   });
 
@@ -101,9 +99,7 @@ describe('HomeWidgetBoard', () => {
     render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} />);
 
     await openMenu(user, 'Your week');
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
-      'Remove widget',
-    ]);
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove widget']);
     expect(screen.queryByRole('separator')).toBeNull();
   });
 
@@ -127,22 +123,14 @@ describe('HomeWidgetBoard', () => {
     await openMenu(user, 'My todo list');
     await user.click(screen.getByRole('menuitem', { name: /Move to main area/ }));
 
-    expect(column(container, 'main')).toEqual([
-      'todo',
-      'assistant',
-      'week',
-      'priorities',
-      'projects',
-    ]);
+    expect(column(container, 'main')).toEqual(['todo', 'week', 'priorities', 'projects']);
     expect(column(container, 'side')).toEqual(['next-up', 'needs-you', 'time']);
   });
 
   it('takes an optional widget off the page when it is removed', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const { container } = render(
-      <BoardHarness initial={addWidget(DEFAULT_HOME_LAYOUT, 'team-today')} onChange={onChange} />
-    );
+    const { container } = render(<BoardHarness initial={addWidget(DEFAULT_HOME_LAYOUT, 'team-today')} onChange={onChange} />);
     expect(shown(container)).toContain('team-today');
 
     await openMenu(user, 'Team today');
@@ -167,9 +155,7 @@ describe('HomeWidgetBoard', () => {
   it('removes Task priorities like any other widget: hidden, so it can come back where it was', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const { container } = render(
-      <BoardHarness initial={DEFAULT_HOME_LAYOUT} onChange={onChange} />
-    );
+    const { container } = render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} onChange={onChange} />);
 
     await openMenu(user, 'Task priorities');
     const remove = screen.getByRole('menuitem', { name: /Remove widget/ });
@@ -187,34 +173,17 @@ describe('HomeWidgetBoard', () => {
 
     expect(container.querySelector('[data-home-column]')).toBeNull();
     // What to do now comes first, although it sits in the side panel on a wide screen.
-    expect(shown(container)).toEqual([
-      'next-up',
-      'assistant',
-      'week',
-      'priorities',
-      'needs-you',
-      'projects',
-      'time',
-      'todo',
-    ]);
+    expect(shown(container)).toEqual(['next-up', 'week', 'priorities', 'needs-you', 'projects', 'time', 'todo']);
     expect(container.querySelector('.home-widget__grip')).toBeNull();
 
     await openMenu(user, 'Needs you');
     await user.click(screen.getByRole('menuitem', { name: /Remove widget/ }));
-    expect(shown(container)).toEqual([
-      'next-up',
-      'assistant',
-      'week',
-      'priorities',
-      'projects',
-      'time',
-      'todo',
-    ]);
+    expect(shown(container)).toEqual(['next-up', 'week', 'priorities', 'projects', 'time', 'todo']);
   });
 
   it('shows the grip on every widget of a desktop board', () => {
     const { container } = render(<BoardHarness initial={DEFAULT_HOME_LAYOUT} />);
-    expect(container.querySelectorAll('.home-widget__grip')).toHaveLength(8);
+    expect(container.querySelectorAll('.home-widget__grip')).toHaveLength(7);
   });
 
   it('marks the pointer as on the drag surface over whitespace but not over data', async () => {
@@ -252,16 +221,10 @@ describe('HomeWidgetBoard', () => {
 });
 
 describe('HomeWidgetBoard with no widgets', () => {
-  const nothingShown = [
-    'assistant',
-    'week',
-    'next-up',
-    'priorities',
-    'projects',
-    'needs-you',
-    'time',
-    'todo',
-  ].reduce((layout, id) => setSectionHidden(layout, id as HomeWidgetId, true), DEFAULT_HOME_LAYOUT);
+  const nothingShown = ['week', 'next-up', 'priorities', 'projects', 'needs-you', 'time', 'todo'].reduce(
+    (layout, id) => setSectionHidden(layout, id as HomeWidgetId, true),
+    DEFAULT_HOME_LAYOUT
+  );
   const renderEmpty = (props: { isDesktop?: boolean; onAddSection?: (id: string) => void } = {}) =>
     render(
       <HomeWidgetBoard
@@ -306,7 +269,7 @@ describe('HomeWidgetBoard with no widgets', () => {
     renderEmpty({ onAddSection });
     await user.click(screen.getByRole('button', { name: 'Add widgets' }));
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    expect(screen.getAllByRole('listitem')).toHaveLength(9);
     await user.click(screen.getByRole('button', { name: 'Add Task priorities' }));
     expect(onAddSection).toHaveBeenCalledWith('priorities');
   });
@@ -352,16 +315,10 @@ describe('AddWidgetButton', () => {
   it('lists the widgets in a panel rather than a menu, each with its own Add button', async () => {
     const user = userEvent.setup();
     render(<AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
+    expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'false');
     await open(user);
 
-    expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
+    expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
     expect(rows()).toHaveLength(2);
     for (const name of ['Team today', 'Waiting on others']) {
@@ -372,9 +329,7 @@ describe('AddWidgetButton', () => {
   it('offers the greeting banner first once it has been removed, and adds it back with its Add button', async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();
-    render(
-      <AddWidgetButton layout={removeSection(DEFAULT_HOME_LAYOUT, 'greeting')} onAdd={onAdd} />
-    );
+    render(<AddWidgetButton layout={removeSection(DEFAULT_HOME_LAYOUT, 'greeting')} onAdd={onAdd} />);
     await open(user);
 
     expect(rows()).toHaveLength(3);
@@ -400,10 +355,7 @@ describe('AddWidgetButton', () => {
     expect(onAdd).not.toHaveBeenCalled();
     // The panel is still there to read from.
     expect(rows()).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
+    expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('carries keyboard focus into the panel when it opens, and back to the button on Escape', async () => {
@@ -445,19 +397,12 @@ describe('AddWidgetButton', () => {
     await user.click(addButton('Team today'));
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd).toHaveBeenCalledWith('team-today');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      )
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'false'));
   });
 
   it('makes each widget draggable, and says so, only when dragging is on', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(
-      <AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={() => {}} isDragEnabled />
-    );
+    const { unmount } = render(<AddWidgetButton layout={DEFAULT_HOME_LAYOUT} onAdd={() => {}} isDragEnabled />);
     await open(user);
 
     expect(screen.getByText('Press Add, or drag a widget onto your page.')).toBeInTheDocument();
@@ -488,11 +433,7 @@ describe('AddWidgetButton', () => {
   it('never makes the greeting banner draggable: it is added at the top, not placed', async () => {
     const user = userEvent.setup();
     render(
-      <AddWidgetButton
-        layout={removeSection(DEFAULT_HOME_LAYOUT, 'greeting')}
-        onAdd={() => {}}
-        isDragEnabled
-      />
+      <AddWidgetButton layout={removeSection(DEFAULT_HOME_LAYOUT, 'greeting')} onAdd={() => {}} isDragEnabled />
     );
     await open(user);
 
@@ -500,8 +441,7 @@ describe('AddWidgetButton', () => {
     expect(greeting.querySelector('[data-home-widget-drag-source]')).toBeNull();
     // It can still be added, with its button.
     expect(within(greeting).getByRole('button', { name: 'Add Greeting' })).toBeInTheDocument();
-    for (const widget of widgets)
-      expect(widget.querySelector('[data-home-widget-drag-source]')).not.toBeNull();
+    for (const widget of widgets) expect(widget.querySelector('[data-home-widget-drag-source]')).not.toBeNull();
   });
 
   it('does not offer the greeting banner while it is on the page', async () => {
@@ -528,9 +468,7 @@ describe('AddWidgetButton', () => {
   it('offers a core widget again once it has been hidden', async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();
-    render(
-      <AddWidgetButton layout={setSectionHidden(DEFAULT_HOME_LAYOUT, 'todo', true)} onAdd={onAdd} />
-    );
+    render(<AddWidgetButton layout={setSectionHidden(DEFAULT_HOME_LAYOUT, 'todo', true)} onAdd={onAdd} />);
     await open(user);
 
     expect(rows()[0].textContent).toContain('My todo list');
@@ -541,7 +479,10 @@ describe('AddWidgetButton', () => {
   it('says so when there is nothing left to add', async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();
-    const everything = (['waiting', 'team-today'] as const).reduce(addWidget, DEFAULT_HOME_LAYOUT);
+    const everything = (['waiting', 'team-today'] as const).reduce(
+      addWidget,
+      DEFAULT_HOME_LAYOUT
+    );
     render(<AddWidgetButton layout={everything} onAdd={onAdd} isDragEnabled />);
     await open(user);
 

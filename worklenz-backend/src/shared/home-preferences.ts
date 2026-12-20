@@ -28,8 +28,6 @@ const WIDGETS: Record<string, WidgetRule> = {
   // Sits beside the greeting, so it is only ever in `hidden`. Documents saved before that also list
   // it in the main column, which the client drops (HOME_HEADER_IDS in homeLayout.ts).
   "stat-cards": { allowedColumns: ["main"], canHide: true },
-  // The AI assistant (it was a fixed panel above the widgets before it became one).
-  assistant: { allowedColumns: ["main", "side"], canHide: true },
   week: { allowedColumns: ["main"], canHide: true },
   priorities: { allowedColumns: ["main"], canHide: true },
   "next-up": { allowedColumns: ["main", "side"], canHide: true },
@@ -42,6 +40,8 @@ const WIDGETS: Record<string, WidgetRule> = {
   "team-today": { allowedColumns: ["main", "side"], canHide: true },
   waiting: { allowedColumns: ["main", "side"], canHide: true },
   // No longer offered. Still valid, because saved documents list them; the client drops them.
+  // The assistant was a widget for a short while (Dec 2026); it is a fixed panel above the widgets again.
+  assistant: { allowedColumns: ["main", "side"], canHide: true },
   "progress-donut": { allowedColumns: ["main", "side"], canHide: true },
   continue: { allowedColumns: ["main", "side"], canHide: true },
   "team-members": { allowedColumns: ["main", "side"], canHide: true },
@@ -76,7 +76,7 @@ export interface HomePreferencesDocument {
 export const DEFAULT_HOME_PREFERENCES: HomePreferencesDocument = {
   version: HOME_PREFERENCES_VERSION,
   layout: {
-    columns: { main: ["assistant", "week", "priorities", "projects"], side: ["next-up", "needs-you", "time", "todo"] },
+    columns: { main: ["week", "priorities", "projects"], side: ["next-up", "needs-you", "time", "todo"] },
     hidden: [],
   },
   tabs: { order: [...TAB_IDS], hidden: [] },

@@ -179,23 +179,6 @@ describe('chatLines', () => {
     expect(screen.queryByText('Your day')).toBeNull();
   });
 
-  it('changes the height from its bottom edge and remembers it', async () => {
-    api.chat.mockImplementation(async (request, onEvent) => {
-      onEvent({ type: 'done', reply: 'Hi.', pending: null, messages: [...request.messages, { role: 'assistant', content: [{ type: 'text', text: 'Hi.' }] }] });
-    });
-    const { container, unmount } = render(<AssistantChat mode="home" autoSummary resizable headerExtra={<span>menu</span>} {...props} />);
-    const handle = await screen.findByRole('separator');
-    expect(screen.getByText('menu')).toBeInTheDocument();
-    fireEvent.keyDown(handle, { key: 'ArrowDown' });
-    const list = container.querySelector<HTMLElement>('.assistant-chat__list');
-    expect(list?.style.height).toBe('460px');
-    expect(localStorage.getItem('worklenz-assistant-height:home')).toBe('460');
-    unmount();
-    const again = render(<AssistantChat mode="home" resizable {...props} />);
-    await screen.findByRole('separator');
-    expect(again.container.querySelector<HTMLElement>('.assistant-chat__list')?.style.height).toBe('460px');
-  });
-
   it('hides tool calls and results from the person', () => {
     const lines = chatLines([
       { role: 'user', content: 'hi' },

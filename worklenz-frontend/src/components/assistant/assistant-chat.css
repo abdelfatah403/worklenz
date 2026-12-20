@@ -306,11 +306,3 @@
 .assistant-chat__row--board .assistant-chat__answer > p:dir(rtl),
 .assistant-chat__row--board .assistant-chat__answer > ul:dir(rtl),
 .assistant-chat__row--board .assistant-chat__answer > ol:dir(rtl) { align-self: flex-end; text-align: right; }
-
-/* Bottom edge: drag (or arrow keys) to change the height; double-click goes back to the default */
-.assistant-chat__resize {
-  display: flex; justify-content: center; align-items: center; height: 12px; margin-top: -4px;
-  background: var(--ac-panel); cursor: ns-resize; touch-action: none; outline: none;
-}
-.assistant-chat__resize span { width: 44px; height: 4px; border-radius: 2px; background: var(--ac-chip-hover); transition: background .15s; }
-.assistant-chat__resize:hover span, .assistant-chat__resize:focus-visible span { background: var(--ac-accent); }
