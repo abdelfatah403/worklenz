@@ -762,3 +762,5 @@ button.my-team__stat:hover {
 .my-team__late-name { font-weight: 500; font-size: 13.5px; overflow-wrap: anywhere; }
 .my-team__late-meta { font-size: 12px; opacity: 0.65; }
 .my-team__late-more { padding: 6px 10px 2px; font-size: 12px; opacity: 0.65; }
+.my-team__table td.is-num .my-team__late-btn { display: inline; text-align: right; }
+.my-team__project-dot { display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%; vertical-align: middle; }

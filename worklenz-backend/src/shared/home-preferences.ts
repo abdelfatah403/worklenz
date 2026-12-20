@@ -40,6 +40,8 @@ const WIDGETS: Record<string, WidgetRule> = {
   "team-today": { allowedColumns: ["main", "side"], canHide: true },
   waiting: { allowedColumns: ["main", "side"], canHide: true },
   // No longer offered. Still valid, because saved documents list them; the client drops them.
+  // The assistant was a widget for a short while (Dec 2026); it is a fixed panel above the widgets again.
+  assistant: { allowedColumns: ["main", "side"], canHide: true },
   "progress-donut": { allowedColumns: ["main", "side"], canHide: true },
   continue: { allowedColumns: ["main", "side"], canHide: true },
   "team-members": { allowedColumns: ["main", "side"], canHide: true },

@@ -20,6 +20,7 @@ homePageApiRouter.put("/needs-you/:taskId/read", safeControllerFunction(HomeWidg
 homePageApiRouter.get("/project-progress", safeControllerFunction(HomeWidgetsController.getProjectProgress));
 homePageApiRouter.get("/time-week", safeControllerFunction(HomeWidgetsController.getTimeWeek));
 homePageApiRouter.get("/team-today", safeControllerFunction(HomeWidgetsController.getTeamToday));
+homePageApiRouter.get("/team-member-projects/:teamMemberId", safeControllerFunction(HomeWidgetsController.getMemberProjects));
 homePageApiRouter.get("/waiting", safeControllerFunction(HomeWidgetsController.getWaiting));
 homePageApiRouter.post("/waiting/:taskId/nudge", safeControllerFunction(HomeWidgetsController.nudge));
 homePageApiRouter.get("/task-counts", safeControllerFunction(HomePageController.getTaskCountsByMonth));

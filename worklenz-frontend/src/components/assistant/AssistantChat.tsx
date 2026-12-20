@@ -34,7 +34,7 @@ import {
   lastQuestion,
 } from './assistant-conversation';
 import { BriefCard, ChartBlock, KpiRow, TableBlock } from './AssistantBlocks';
-import { readBrief, readChart, readKpis } from './assistant-blocks';
+import { looksLikeBrief, readBrief, readChart, readKpis } from './assistant-blocks';
 import './assistant-chat.css';
 
 interface AssistantChatProps {
@@ -56,7 +56,7 @@ interface AssistantChatProps {
 const CodeBlock = ({ className, children }: { className?: string; children?: React.ReactNode }) => {
   const language = /language-(\w+)/.exec(className ?? '')?.[1];
   const source = String(children ?? '').trim();
-  if (language === 'brief') {
+  if (language === 'brief' || ((!language || language === 'json') && looksLikeBrief(source))) {
     const brief = readBrief(source);
     if (brief) return <BriefCard brief={brief} />;
   }
@@ -104,7 +104,7 @@ const answerDirection = (text: string): 'rtl' | 'ltr' => {
   return arabic > latin * 0.5 ? 'rtl' : 'ltr';
 };
 /** An answer that holds the day board (```brief```) is shown across the thread, not in a bubble. */
-const BOARD = /```brief\b/;
+const BOARD = /```(?:brief\b|json\s*\{[\s\S]*"(?:overdue|today|waiting)"\s*:)/;
 /** Whether a theme colour is dark (the app's dark mode), from its brightness. */
 const isDarkColor = (color: string) => {
   const hex = /^#([0-9a-f]{6})/i.exec(color)?.[1];
