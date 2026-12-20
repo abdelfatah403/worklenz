@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { MenuProps, Modal } from '@/shared/antd-imports';
-import { Archive, CircleAlert, LogOut, Pin, Star, Trash2 } from 'lucide-react';
+import { MenuProps, message, Modal } from '@/shared/antd-imports';
+import { Archive, Bell, BellOff, CircleAlert, LogOut, Pin, Star, Trash2 } from 'lucide-react';
 import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
 import { ITeamChat } from '@/types/home/team-chat.types';
 import { IServerResponse } from '@/types/common.types';
@@ -95,7 +95,7 @@ export const useChatActions = ({
     );
 
   const getMenuItems = (conversation: InboxConversation): ChatMenuItems => {
-    const { teamChat, isFavorite, isArchived } = conversation;
+    const { teamChat, isFavorite, isArchived, isMuted } = conversation;
     const isPinned = pinnedIds.includes(conversation.id);
     const items: ChatMenuItems = [
       {
@@ -114,6 +114,26 @@ export const useChatActions = ({
           : t('addToFavorites', { defaultValue: 'Add to favorites' }),
         onClick: () => onToggleFlag(conversation, 'is_favorite'),
       },
+      // Client chats send no notifications, so there is nothing to mute.
+      ...(conversation.category === 'client'
+        ? []
+        : [
+            {
+              key: 'mute',
+              icon: isMuted ? <Bell size={16} /> : <BellOff size={16} />,
+              label: isMuted
+                ? t('unmuteChat', { defaultValue: 'Unmute chat' })
+                : t('muteChat', { defaultValue: 'Mute chat' }),
+              onClick: () => {
+                onToggleFlag(conversation, 'is_muted');
+                if (!isMuted) {
+                  message.info(
+                    t('muteHint', { defaultValue: "You'll only be notified when someone mentions you." })
+                  );
+                }
+              },
+            },
+          ]),
       {
         key: 'archive',
         icon: <Archive size={16} />,

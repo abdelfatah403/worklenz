@@ -118,5 +118,9 @@
       "Member": "Członek",
       "Guest": "Gość"
     }
-  }
+  },
+  "muteChat": "Wycisz czat",
+  "unmuteChat": "Wyłącz wyciszenie",
+  "muted": "Wyciszony",
+  "muteHint": "Powiadomimy Cię tylko, gdy ktoś Cię oznaczy."
 }

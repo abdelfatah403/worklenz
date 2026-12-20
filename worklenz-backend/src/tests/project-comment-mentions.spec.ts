@@ -15,7 +15,7 @@ jest.mock("../shared/project-chat-access", () => ({
 }));
 
 jest.mock("../services/notifications/notifications.service", () => ({
-  NotificationsService: { createNotification: jest.fn(), sendNotification: jest.fn() },
+  NotificationsService: { createProjectChatNotification: jest.fn(), createNotification: jest.fn(), sendNotification: jest.fn() },
 }));
 
 jest.mock("../shared/io", () => ({ IO: { emit: jest.fn(), emitToRoom: jest.fn() } }));

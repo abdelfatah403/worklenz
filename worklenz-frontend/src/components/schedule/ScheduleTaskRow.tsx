@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useMemo } from 'react';
 import { Tag, Tooltip, Avatar as AntAvatar } from '@/shared/antd-imports';
 import { ClockCircleOutlined, ArrowsAltOutlined } from '@/shared/antd-imports';
@@ -174,7 +175,7 @@ const ScheduleTaskRow: React.FC<ScheduleTaskRowProps> = ({ task, onClick }) => {
         style={{ height: '100%' }}
       >
         <div className="flex items-center h-full gap-2 pr-0 transition-[padding] duration-200 group-hover:pr-14">
-          <span className="text-sm text-gray-900 dark:text-gray-100 truncate flex-1">
+          <span className="text-sm text-gray-900 dark:text-gray-100 truncate flex-1" {...lineDirection(task.name)}>
             {decodeHtmlEntities(task.name)}
           </span>
         </div>

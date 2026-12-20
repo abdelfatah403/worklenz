@@ -43,7 +43,8 @@
     "reply": "Përgjigju",
     "convertToTask": "Konverto në detyrë",
     "pin": "Ngjit mesazhin",
-    "unpin": "Hiq ngjitjen"
+    "unpin": "Hiq ngjitjen",
+    "copyImage": "Kopjo imazhin"
   },
   "messageDeleted": "Ky mesazh u fshi",
   "replyingTo": "Duke iu përgjigjur",
@@ -75,5 +76,9 @@
     "objects": "Objekte"
   },
   "chatEmptyState": "Përshëndetni 👋",
-  "noMessagesTitle": "Ende pa mesazhe"
+  "noMessagesTitle": "Ende pa mesazhe",
+  "dropFiles": "Lësho skedarët për t'i dërguar këtu",
+  "copyImageSuccess": "Imazhi u kopjua",
+  "copyImageError": "Imazhi nuk u kopjua dot",
+  "removeLinkPreview": "Hiq pamjen paraprake"
 }

@@ -30,6 +30,8 @@ export type InboxConversation = TempChatsType & {
   teamChat?: ITeamChat;
   isFavorite?: boolean;
   isArchived?: boolean;
+  /** Only notifies when the user is mentioned, and is left out of the unread count. */
+  isMuted?: boolean;
 };
 
 /** A client's conversation id can change from day to day; the client stays the same. */
@@ -338,7 +340,7 @@ export const useInboxConversations = () => {
       [...teamConversations, ...projectRows, ...clientConversations].map(conversation => {
         const flag = flags[flagKeyOf(conversation)];
         return flag
-          ? { ...conversation, isFavorite: flag.is_favorite, isArchived: flag.is_archived }
+          ? { ...conversation, isFavorite: flag.is_favorite, isArchived: flag.is_archived, isMuted: flag.is_muted }
           : conversation;
       }),
     [teamConversations, projectRows, clientConversations, flags]

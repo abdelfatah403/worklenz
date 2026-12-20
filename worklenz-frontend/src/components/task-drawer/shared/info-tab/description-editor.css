@@ -81,6 +81,12 @@
   padding: 12px;
 }
 
+/* Each paragraph being written follows its own language, so Arabic with English words in it keeps its order. */
+.description-editor-shell .ql-editor > :is(p, h1, h2, h3, h4, h5, h6, blockquote) {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
 /* Quill heading font-weight fix: Tailwind preflight resets heading font-weight to inherit */
 .description-editor-shell .ql-editor h1,
 .description-editor-shell .ql-editor h2,
@@ -259,7 +265,8 @@
 .description-editor-shell .description-content ul,
 .description-editor-shell .description-content ol {
   list-style: revert !important;
-  padding-left: 1.5em !important;
+  padding-left: 0 !important;
+  padding-inline-start: 1.5em !important;
   margin-top: 0.4em !important;
   margin-bottom: 0.4em !important;
 }

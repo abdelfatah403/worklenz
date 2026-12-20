@@ -546,6 +546,12 @@
   white-space: nowrap;
 }
 
+/* A right-to-left message ends on the left, so its time goes there too. */
+.chat-msg-bubble.is-rtl:not(.has-attachments) .chat-msg-meta {
+  right: auto;
+  left: 9px;
+}
+
 .chat-msg-bubble.mine .chat-msg-meta {
   color: var(--chat-meta-mine, rgba(0, 0, 0, 0.45));
 }
@@ -955,4 +961,23 @@
   .chat-thread .reaction {
     padding: 5px 10px;
   }
+}
+
+/* Shown over the chat while files are dragged on it. */
+.chat-drop-overlay {
+  position: absolute;
+  inset: 10px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--chat-accent, #1677ff);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--chat-bubble-theirs, #fff) 88%, transparent);
+  color: var(--chat-accent, #1677ff);
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
 }

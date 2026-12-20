@@ -1,3 +1,4 @@
+import { lineDirection, textDirection } from '@/utils/text-direction';
 import React, { memo, useCallback, useState, useRef, useEffect } from 'react';
 import {
   RightOutlined,
@@ -206,6 +207,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
             <Input
               ref={inputRef}
               variant="borderless"
+              dir={textDirection(taskName)}
               value={taskName}
               onChange={e => onTaskNameChange(e.target.value)}
               maxLength={250}
@@ -311,6 +313,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                       }}
                       onContextMenu={isGuest ? undefined : handleContextMenu}
                       title={taskDisplayName}
+                      {...lineDirection(taskDisplayName)}
                     >
                       {taskDisplayName}
                     </span>
@@ -426,6 +429,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                       className={`text-sm text-gray-700 dark:text-gray-300 truncate block ${canCreateTask ? 'cursor-text' : 'cursor-default'}`}
                       style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
                       title={taskDisplayName}
+                      {...lineDirection(taskDisplayName)}
                     >
                       {taskDisplayName}
                     </span>

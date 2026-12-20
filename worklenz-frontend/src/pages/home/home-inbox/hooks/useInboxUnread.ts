@@ -35,7 +35,7 @@ export const rowsOf = async <T>(request: Promise<IServerResponse<T[]>>): Promise
 
 const api = homePageApi.injectEndpoints({
   endpoints: builder => ({
-    /** Unread messages in every kind of chat, without archived ones. The argument: client chats too. */
+    /** Unread messages in every kind of chat, without archived and muted ones. The argument: client chats too. */
     getInboxUnread: builder.query<number, boolean>({
       queryFn: async (withClients, { dispatch }) => {
         const [projects, chats, flags, clients] = await Promise.all([
@@ -51,7 +51,9 @@ const api = homePageApi.injectEndpoints({
               ).then(({ data }) => toClientConversations(data))
             : [],
         ]);
-        const archived = new Set(flags.filter(flag => flag.is_archived).map(flag => flag.key));
+        const quiet = new Set(
+          flags.filter(flag => flag.is_archived || flag.is_muted).map(flag => flag.key)
+        );
         const counts = [
           ...[...projects, ...chats].map(({ id, unread_count }) => ({ key: id, unread_count })),
           ...clients.map(chat => ({
@@ -61,7 +63,7 @@ const api = homePageApi.injectEndpoints({
         ];
         return {
           data: counts.reduce(
-            (sum, { key, unread_count }) => sum + (archived.has(key) ? 0 : unread_count || 0),
+            (sum, { key, unread_count }) => sum + (quiet.has(key) ? 0 : unread_count || 0),
             0
           ),
         };

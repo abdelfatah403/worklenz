@@ -33,6 +33,7 @@ import {
   resolveUserId,
 } from './participantInfo';
 import { useParticipantMenu } from './useParticipantMenu';
+import { textDirection } from '@/utils/text-direction';
 import { useRoomView } from './RoomViewContext';
 
 type Panel = 'people' | 'chat';
@@ -313,7 +314,7 @@ export const RoomSidePanel: React.FC<RoomSidePanelProps> = ({
                     <div className="room-msg__meta">
                       <b>{mine ? t('youLabel') : name}</b> {dayjs(msg.timestamp).format('HH:mm')}
                     </div>
-                    <div className="room-msg__text">{msg.message}</div>
+                    <div className="room-msg__text" dir={textDirection(msg.message)}>{msg.message}</div>
                   </div>
                 );
               })
@@ -332,6 +333,7 @@ export const RoomSidePanel: React.FC<RoomSidePanelProps> = ({
               }}
             >
               <input
+                dir={textDirection(text)}
                 value={text}
                 maxLength={2000}
                 placeholder={t('chatPlaceholder')}

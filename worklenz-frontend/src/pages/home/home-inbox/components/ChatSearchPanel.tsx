@@ -10,6 +10,7 @@ import { IChatSearchResult } from '@/types/home/team-chat.types';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { useInboxVars } from '../hooks/useInboxVars';
 import { searchLoadedMessages, splitMatches } from '../utils/message-search';
+import { textDirection } from '@/utils/text-direction';
 import { formatTime, PersonAvatar } from './ConversationListItem';
 
 const HISTORY_LIMIT_MS = 90 * 24 * 60 * 60 * 1000;
@@ -137,7 +138,7 @@ const ChatSearchPanel: React.FC<ChatSearchPanelProps> = ({
                     )}
                   </span>
                 </span>
-                <span className="wl-search__text">
+                <span className="wl-search__text" dir={textDirection(result.text)}>
                   {splitMatches(result.text, query).map((part, index) =>
                     part.isMatch ? <mark key={index}>{part.text}</mark> : part.text
                   )}

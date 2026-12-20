@@ -212,7 +212,8 @@
       "voiceUnsupported": "此浏览器无法录制语音消息。",
       "voiceDenied": "请在浏览器中允许使用麦克风以录制语音消息。",
       "voiceFailed": "无法开始录音。",
-      "moreActions": "更多操作"
+      "moreActions": "更多操作",
+      "dropFiles": "拖放文件以添加到评论"
     },
     "searchInputPlaceholder": "按名称搜索",
     "pendingInvitation": "待处理邀请"

@@ -212,7 +212,8 @@
       "voiceUnsupported": "Ky shfletues nuk mund të regjistrojë mesazhe zanore.",
       "voiceDenied": "Lejoni qasjen te mikrofoni në shfletues për të regjistruar një mesazh zanor.",
       "voiceFailed": "Regjistrimi nuk filloi dot.",
-      "moreActions": "Më shumë veprime"
+      "moreActions": "Më shumë veprime",
+      "dropFiles": "Lësho skedarët për t'i shtuar te komenti"
     },
     "searchInputPlaceholder": "Kërko sipas emrit",
     "pendingInvitation": "Ftesë në pritje"

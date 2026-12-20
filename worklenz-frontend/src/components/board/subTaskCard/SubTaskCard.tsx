@@ -1,3 +1,4 @@
+import { textDirection } from '@/utils/text-direction';
 import React, { useEffect, useState } from 'react';
 import {
   Avatar,
@@ -70,7 +71,7 @@ const SubTaskCard: React.FC<SubTaskProps> = ({ subtask }) => {
       <Col span={10}>
         <Typography.Text
           style={{ fontWeight: 500, fontSize: '12px' }}
-          delete={subtask.status === 'done'}
+          delete={subtask.status === 'done'} dir={textDirection(subtask.name)}
         >
           {safeTextDisplay(subtask.name)}
         </Typography.Text>

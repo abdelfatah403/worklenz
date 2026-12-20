@@ -324,6 +324,7 @@ export const RichCommentEditor = ({
     autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: {
+        dir: 'auto',
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': ariaLabel || t('commentInput', { defaultValue: 'Comment input' }),

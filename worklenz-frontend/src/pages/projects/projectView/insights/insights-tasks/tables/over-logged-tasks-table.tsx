@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import { Avatar, Button, Flex, Table, Typography, TableProps } from '@/shared/antd-imports';
 import { useState, useEffect } from 'react';
 import { colors } from '@/styles/colors';
@@ -48,7 +49,7 @@ const OverLoggedTasksTable = ({
     {
       key: 'name',
       title: t('common.name', { defaultValue: 'Name' }),
-      render: (record: IInsightTasks) => <Typography.Text>{decodeHtmlEntities(record.name)}</Typography.Text>,
+      render: (record: IInsightTasks) => <Typography.Text {...lineDirection(record.name)}>{decodeHtmlEntities(record.name)}</Typography.Text>,
     },
     {
       key: 'status',

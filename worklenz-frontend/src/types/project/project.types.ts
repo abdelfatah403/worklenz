@@ -1,3 +1,4 @@
+import type { ILinkPreview } from '@/types/link-preview.types';
 import { IProjectCategory } from '@/types/project/projectCategory.types';
 import { IProjectStatus } from '@/types/project/projectStatus.types';
 import { IProjectViewModel } from './projectViewModel.types';
@@ -70,6 +71,9 @@ export interface IProjectUpdateCommentViewModel extends IProjectUpdateComment {
   is_deleted?: boolean;
   reply_to_id?: string;
   reply_to?: IProjectCommentReplyPreview | null;
+  hide_link_preview?: boolean;
+  /** Left out when the server has not read the link yet; null when it has no preview. */
+  link_preview?: ILinkPreview | null;
   pinned_at?: string | null;
   pinned_by?: string | null;
   pinned_by_name?: string | null;

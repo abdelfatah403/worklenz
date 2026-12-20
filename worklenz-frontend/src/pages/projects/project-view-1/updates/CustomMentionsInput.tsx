@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { themeWiseColor } from '@/utils/themeWiseColor';
+import { textDirection } from '@/utils/text-direction';
 import './project-view-updates.css';
 
 interface MentionOption {
@@ -815,6 +816,7 @@ const CustomMentionsInput = ({
       <div
         ref={editableRef}
         contentEditable
+        dir={textDirection(value, options.map(option => option.value))}
         className={`custom-mentions-editable theme-${themeMode}`}
         onInput={handleInput}
         onKeyDown={handleKeyDown}

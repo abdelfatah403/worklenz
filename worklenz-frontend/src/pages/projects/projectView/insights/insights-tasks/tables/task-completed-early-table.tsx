@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import { Flex, Table, Typography, TableProps } from '@/shared/antd-imports';
 import { useEffect, useState } from 'react';
 
@@ -47,7 +48,7 @@ const TaskCompletedEarlyTable = ({
     {
       key: 'name',
       title: t('common.name', { defaultValue: 'Name' }),
-      render: (record: IInsightTasks) => <Typography.Text>{decodeHtmlEntities(record.name)}</Typography.Text>,
+      render: (record: IInsightTasks) => <Typography.Text {...lineDirection(record.name)}>{decodeHtmlEntities(record.name)}</Typography.Text>,
     },
     {
       key: 'status',

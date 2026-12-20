@@ -1,3 +1,4 @@
+import { getUsersWanting } from "../notifications/notification-preferences";
 import { PoolClient } from "pg";
 
 import db from "../../config/db";
@@ -256,6 +257,7 @@ async function sendReminder(
   const due = formatDueLabel(task.due_date, task.due_time);
   const url = `${getBaseUrl()}/worklenz/projects/${task.project_id}?task=${task.id}`;
 
+  const emailed = await getUsersWanting("taskDeadlines", "email", task.team_id, recipients.map(({ userId }) => userId));
   for (const recipient of recipients) {
     const content = buildDeadlineMessage({
       kind,
@@ -277,7 +279,7 @@ async function sendReminder(
       projectId: task.project_id,
     });
 
-    if (config.emailEnabled && recipient.emailEnabled && recipient.email) {
+    if (config.emailEnabled && recipient.emailEnabled && recipient.email && emailed.has(recipient.userId)) {
       const lines = emailQueue.get(recipient.email) ?? [];
       lines.push({ kind, html: content.message, url });
       emailQueue.set(recipient.email, lines);

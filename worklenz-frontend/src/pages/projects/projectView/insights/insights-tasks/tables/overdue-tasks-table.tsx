@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import { Flex, Table, Typography, TableProps } from '@/shared/antd-imports';
 import { useEffect, useState } from 'react';
 import { colors } from '@/styles/colors';
@@ -43,7 +44,7 @@ const OverdueTasksTable = ({
     {
       key: 'name',
       title: t('common.name', { defaultValue: 'Name' }),
-      render: (_: any, record: IInsightTasks) => <Typography.Text>{decodeHtmlEntities(record.name)}</Typography.Text>,
+      render: (_: any, record: IInsightTasks) => <Typography.Text {...lineDirection(record.name)}>{decodeHtmlEntities(record.name)}</Typography.Text>,
     },
     {
       key: 'status',

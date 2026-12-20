@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   Table,
@@ -240,7 +241,7 @@ export const RecurringTasksTable: React.FC<RecurringTasksTableProps> = ({
           >
             <Typography.Text
               ellipsis={{ tooltip: decodeHtmlEntities(record.name) }}
-              style={{ flex: 1, minWidth: 0, marginRight: 8 }}
+              style={{ flex: 1, minWidth: 0, marginRight: 8 }} {...lineDirection(record.name)}
             >
               {decodeHtmlEntities(record.name)}
             </Typography.Text>

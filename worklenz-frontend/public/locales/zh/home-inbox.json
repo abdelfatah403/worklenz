@@ -118,5 +118,9 @@
       "Member": "成员",
       "Guest": "访客"
     }
-  }
+  },
+  "muteChat": "静音聊天",
+  "unmuteChat": "取消静音",
+  "muted": "已静音",
+  "muteHint": "只有有人提及你时才会通知你。"
 }

@@ -1,3 +1,5 @@
+import type { NotificationKind } from "./notification-preferences";
+
 export interface INotification {
   user_ids: string[];
   message: string;
@@ -22,6 +24,8 @@ export interface IReceiver {
   url?: string;
   /** What repeated browser notifications collapse by, when there is no task or project (a chat). */
   tag?: string;
+  /** What it is about, when the type alone doesn't say (see notification-preferences.ts). */
+  kind?: NotificationKind;
 }
 
 export interface ICreateNotificationRequest {

@@ -213,7 +213,8 @@
       "voiceUnsupported": "Este navegador não consegue gravar mensagens de voz.",
       "voiceDenied": "Permita o acesso ao microfone no navegador para gravar uma mensagem de voz.",
       "voiceFailed": "Não foi possível iniciar a gravação.",
-      "moreActions": "Mais ações"
+      "moreActions": "Mais ações",
+      "dropFiles": "Solte arquivos para adicioná-los ao comentário"
     },
     "searchInputPlaceholder": "Pesquisar por nome",
     "pendingInvitation": "Convite pendente"

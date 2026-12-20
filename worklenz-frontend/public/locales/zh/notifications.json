@@ -36,5 +36,7 @@
   "meetingStartingNow": "<b>{{title}}</b> 即将开始",
   "taskReporterAdded": "<strong>{{user}}</strong> 将你设为 <strong>{{task}}</strong> 的报告人",
   "taskStatusChanged": "<strong>{{user}}</strong> 将 <strong>{{task}}</strong> 从 <strong>{{from}}</strong> 移至 <strong>{{to}}</strong>",
-  "taskStatusSet": "<strong>{{user}}</strong> 将 <strong>{{task}}</strong> 移至 <strong>{{to}}</strong>"
+  "taskStatusSet": "<strong>{{user}}</strong> 将 <strong>{{task}}</strong> 移至 <strong>{{to}}</strong>",
+  "projectChatMessages": "<strong>{{project}}</strong> 有新消息：{{total}} 条。最新来自 <strong>{{user}}</strong>",
+  "newChatMessages": "新消息：{{total}}"
 }

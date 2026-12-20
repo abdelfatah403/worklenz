@@ -1,0 +1,128 @@
+/* The page behind a link, in a chat message or above the message box. */
+.link-preview {
+  display: flex;
+  /* Asks for 320px, then fills the bubble when its text is wider. */
+  width: 320px;
+  min-width: 100%;
+  max-width: 100%;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.05);
+  color: inherit !important;
+  text-decoration: none !important;
+  white-space: normal;
+}
+
+.theme-dark .link-preview {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.link-preview > img {
+  flex: none;
+  width: 84px;
+  min-height: 84px;
+  object-fit: cover;
+}
+
+.link-preview.is-wide {
+  flex-direction: column;
+}
+
+.link-preview.is-wide > img {
+  width: 100%;
+  min-height: 0;
+  max-height: 220px;
+}
+
+.link-preview__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.link-preview__text b,
+.link-preview__text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.link-preview__text b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.link-preview__text > span {
+  opacity: 0.72;
+}
+
+.link-preview__text small {
+  overflow: hidden;
+  font-size: 11.5px;
+  opacity: 0.55;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Above the message box: one slim row. */
+.link-preview.is-draft {
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+  padding-inline-end: 8px;
+  border-radius: 10px;
+}
+
+.link-preview.is-draft > img {
+  width: 64px;
+  height: 64px;
+  min-height: 0;
+}
+
+.link-preview.is-draft .link-preview__text b,
+.link-preview.is-draft .link-preview__text > span {
+  -webkit-line-clamp: 1;
+}
+
+.link-preview.is-draft i {
+  display: block;
+  width: 45%;
+  height: 10px;
+  margin: 4px 0;
+  border-radius: 5px;
+  background: currentColor;
+  opacity: 0.12;
+}
+
+.link-preview.is-draft i + i {
+  width: 70%;
+}
+
+.link-preview.is-draft button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.link-preview.is-draft button:hover {
+  background: rgba(128, 128, 128, 0.18);
+  opacity: 1;
+}

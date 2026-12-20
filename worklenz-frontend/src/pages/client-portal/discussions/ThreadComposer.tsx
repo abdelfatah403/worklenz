@@ -1,3 +1,4 @@
+import { useFileDropPaste } from '@/hooks/useFileDropPaste';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EyeOutlined, LockOutlined } from '@ant-design/icons';
@@ -42,6 +43,10 @@ export const ThreadComposer = ({ threadId, projectId, audience, members = [] }: 
   // stay apart and a deleted chip is not sent.
   const mentioned = suggestions.filter(person => draft.mentionIds.includes(person.id));
   const attachments = useMessageAttachments(projectId);
+  const { areaRef, isDragOver, dropProps } = useFileDropPaste({
+    onFiles: attachments.add,
+    disabled: isLoading || attachments.isFull,
+  });
   const hasText = draft.text.trim().length > 0;
   // A message can be only files, but not while one is still uploading.
   const canSend = (hasText || attachments.fileIds.length > 0) && !attachments.isUploading;
@@ -90,7 +95,15 @@ export const ThreadComposer = ({ threadId, projectId, audience, members = [] }: 
     : t('composer.placeholderClient', { defaultValue: 'Reply to the client… Type @ to mention someone' });
 
   return (
-    <div style={{ borderTop: `1px solid ${token.colorBorderSecondary}`, padding: '10px 16px 12px' }}>
+    <div
+      ref={areaRef}
+      {...dropProps}
+      style={{
+        borderTop: `1px solid ${token.colorBorderSecondary}`,
+        padding: '10px 16px 12px',
+        ...(isDragOver && { outline: `2px dashed ${token.colorPrimary}`, outlineOffset: -4, background: token.colorPrimaryBg }),
+      }}
+    >
       <Flex align="center" justify="space-between" gap={10} wrap="wrap" style={{ marginBottom: 8 }}>
         <PillToggle<MessageVisibility>
           value={visibility}

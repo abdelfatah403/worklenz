@@ -55,7 +55,8 @@
     "invitations": "邀请",
     "allCaughtUp": "没有未读通知",
     "allCaughtUpHint": "新的提及、评论和任务更新会显示在这里。",
-    "close": "关闭"
+    "close": "关闭",
+    "seeEarlier": "查看更早的通知"
   },
   "searchAnything": "搜索任何内容",
   "globalSearchPlaceholder": "搜索任务、项目、客户、成员…",

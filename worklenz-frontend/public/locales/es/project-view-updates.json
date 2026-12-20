@@ -43,7 +43,8 @@
     "reply": "Responder",
     "convertToTask": "Convertir en tarea",
     "pin": "Fijar mensaje",
-    "unpin": "Desfijar mensaje"
+    "unpin": "Desfijar mensaje",
+    "copyImage": "Copiar imagen"
   },
   "messageDeleted": "Este mensaje fue eliminado",
   "replyingTo": "Respondiendo a",
@@ -75,5 +76,9 @@
     "objects": "Objetos"
   },
   "chatEmptyState": "Saluda 👋",
-  "noMessagesTitle": "Aún no hay mensajes"
+  "noMessagesTitle": "Aún no hay mensajes",
+  "dropFiles": "Suelta archivos para enviarlos aquí",
+  "copyImageSuccess": "Imagen copiada",
+  "copyImageError": "No se pudo copiar la imagen",
+  "removeLinkPreview": "Quitar vista previa"
 }

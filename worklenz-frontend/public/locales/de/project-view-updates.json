@@ -43,7 +43,8 @@
     "reply": "Antworten",
     "convertToTask": "In Aufgabe umwandeln",
     "pin": "Nachricht anheften",
-    "unpin": "Nachricht lösen"
+    "unpin": "Nachricht lösen",
+    "copyImage": "Bild kopieren"
   },
   "messageDeleted": "Diese Nachricht wurde gelöscht",
   "replyingTo": "Antwort an",
@@ -75,5 +76,9 @@
     "objects": "Objekte"
   },
   "chatEmptyState": "Sagen Sie Hallo 👋",
-  "noMessagesTitle": "Noch keine Nachrichten"
+  "noMessagesTitle": "Noch keine Nachrichten",
+  "dropFiles": "Dateien hier ablegen, um sie zu senden",
+  "copyImageSuccess": "Bild kopiert",
+  "copyImageError": "Das Bild konnte nicht kopiert werden",
+  "removeLinkPreview": "Vorschau entfernen"
 }

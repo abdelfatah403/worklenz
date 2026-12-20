@@ -213,7 +213,8 @@
       "voiceUnsupported": "Este navegador no puede grabar notas de voz.",
       "voiceDenied": "Permite el acceso al micrófono en tu navegador para grabar una nota de voz.",
       "voiceFailed": "No se pudo iniciar la grabación.",
-      "moreActions": "Más acciones"
+      "moreActions": "Más acciones",
+      "dropFiles": "Suelta archivos para añadirlos a tu comentario"
     },
     "searchInputPlaceholder": "Buscar por nombre",
     "pendingInvitation": "Invitación pendiente"

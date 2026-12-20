@@ -213,7 +213,8 @@
       "voiceUnsupported": "Ce navigateur ne peut pas enregistrer de messages vocaux.",
       "voiceDenied": "Autorisez l'accès au micro dans votre navigateur pour enregistrer un message vocal.",
       "voiceFailed": "Impossible de démarrer l'enregistrement.",
-      "moreActions": "Plus d'actions"
+      "moreActions": "Plus d'actions",
+      "dropFiles": "Déposez des fichiers pour les ajouter à votre commentaire"
     },
     "searchInputPlaceholder": "Rechercher par nom",
     "pendingInvitation": "Invitation en attente"

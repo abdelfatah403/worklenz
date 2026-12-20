@@ -212,7 +212,8 @@
       "voiceUnsupported": "This browser cannot record voice notes.",
       "voiceDenied": "Allow microphone access in your browser to record a voice note.",
       "voiceFailed": "Could not start recording.",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "dropFiles": "Drop files to add them to your comment"
     },
     "searchInputPlaceholder": "Search by name",
     "pendingInvitation": "Pending Invitation"

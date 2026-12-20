@@ -1,3 +1,4 @@
+import { LinkPreviewService } from "../link-preview/link-preview.service";
 import { randomUUID } from "crypto";
 
 import db from "../../config/db";
@@ -52,6 +53,7 @@ export interface IInboxChatFlags {
   key: string;
   is_favorite: boolean;
   is_archived: boolean;
+  is_muted: boolean;
 }
 
 export interface IChatAttachmentInput {
@@ -106,6 +108,7 @@ const MESSAGE_FIELDS = `
          WHERE reaction.message_id = m.id
          GROUP BY reaction.emoji) r) AS reactions,
   (m.deleted_at IS NOT NULL) AS is_deleted,
+  m.hide_link_preview,
   m.reply_to_id,
   (SELECT JSON_BUILD_OBJECT(
             'id', parent.id,
@@ -501,13 +504,13 @@ export class TeamChatService {
     );
   }
 
-  // ---------------------------------------------------------------- archive and favorites
+  // ---------------------------------------------------------------- archive, favorites and mute
 
   public static async getFlags(teamId: string, userId: string): Promise<IInboxChatFlags[]> {
     const result = await db.query(
-      `SELECT chat_key AS key, is_favorite, is_archived
+      `SELECT chat_key AS key, is_favorite, is_archived, is_muted
        FROM inbox_chat_flags
-       WHERE user_id = $1 AND team_id = $2 AND (is_favorite OR is_archived)`,
+       WHERE user_id = $1 AND team_id = $2 AND (is_favorite OR is_archived OR is_muted)`,
       [userId, teamId]
     );
     return result.rows;
@@ -519,19 +522,27 @@ export class TeamChatService {
     userId: string,
     key: string,
     isFavorite: boolean | null,
-    isArchived: boolean | null
+    isArchived: boolean | null,
+    isMuted: boolean | null
   ): Promise<IInboxChatFlags> {
     const result = await db.query(
-      `INSERT INTO inbox_chat_flags (user_id, team_id, chat_key, is_favorite, is_archived)
-       VALUES ($1, $2, $3, COALESCE($4::BOOLEAN, FALSE), COALESCE($5::BOOLEAN, FALSE))
+      `INSERT INTO inbox_chat_flags (user_id, team_id, chat_key, is_favorite, is_archived, is_muted)
+       VALUES ($1, $2, $3, COALESCE($4::BOOLEAN, FALSE), COALESCE($5::BOOLEAN, FALSE), COALESCE($6::BOOLEAN, FALSE))
        ON CONFLICT (user_id, team_id, chat_key) DO UPDATE
          SET is_favorite = COALESCE($4::BOOLEAN, inbox_chat_flags.is_favorite),
              is_archived = COALESCE($5::BOOLEAN, inbox_chat_flags.is_archived),
+             is_muted = COALESCE($6::BOOLEAN, inbox_chat_flags.is_muted),
              updated_at = NOW()
-       RETURNING chat_key AS key, is_favorite, is_archived`,
-      [userId, teamId, key, isFavorite, isArchived]
+       RETURNING chat_key AS key, is_favorite, is_archived, is_muted`,
+      [userId, teamId, key, isFavorite, isArchived, isMuted]
     );
     return result.rows[0];
+  }
+
+  /** Who muted a chat (a team chat or a project's). They only hear about messages that mention them. */
+  public static async getMutedUserIds(key: string): Promise<Set<string>> {
+    const result = await db.query("SELECT user_id FROM inbox_chat_flags WHERE chat_key = $1 AND is_muted", [key]);
+    return new Set(result.rows.map(row => row.user_id));
   }
 
   /** Members who can still receive messages: people removed from the team drop out. */
@@ -575,7 +586,7 @@ export class TeamChatService {
        ORDER BY page.created_at, page.id`,
       [chat.id, chat.joined_at, before, until ? MAX_JUMP_MESSAGES : MESSAGES_PAGE_SIZE, until]
     );
-    return result.rows.map(row => this.toMessage(row));
+    return LinkPreviewService.attach(result.rows.map(row => this.toMessage(row)));
   }
 
   /** Messages containing `query` in their text, a mentioned name or a file name. Newest first. */
@@ -663,11 +674,12 @@ export class TeamChatService {
     mentionIds: string[];
     replyToId: string | null;
     attachments: IChatAttachmentInput[];
+    hideLinkPreview?: boolean;
   }): Promise<string> {
     const result = await db.query(
       `WITH message AS (
-         INSERT INTO team_chat_messages (chat_id, created_by, content, mentions, reply_to_id)
-         VALUES ($1, $2, $3, $4::UUID[], $5)
+         INSERT INTO team_chat_messages (chat_id, created_by, content, mentions, reply_to_id, hide_link_preview)
+         VALUES ($1, $2, $3, $4::UUID[], $5, $7)
          RETURNING id),
        files AS (
          INSERT INTO team_chat_attachments (message_id, name, type, size, key, created_at)
@@ -684,6 +696,7 @@ export class TeamChatService {
         input.mentionIds,
         input.replyToId,
         JSON.stringify(input.attachments),
+        !!input.hideLinkPreview,
       ]
     );
     return result.rows[0].id;

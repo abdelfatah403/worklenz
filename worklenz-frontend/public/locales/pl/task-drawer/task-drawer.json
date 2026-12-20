@@ -214,7 +214,8 @@
       "voiceUnsupported": "Ta przeglądarka nie może nagrywać wiadomości głosowych.",
       "voiceDenied": "Zezwól przeglądarce na dostęp do mikrofonu, aby nagrać wiadomość głosową.",
       "voiceFailed": "Nie udało się rozpocząć nagrywania.",
-      "moreActions": "Więcej działań"
+      "moreActions": "Więcej działań",
+      "dropFiles": "Upuść pliki, aby dodać je do komentarza"
     },
     "searchInputPlaceholder": "Szukaj według nazwy",
     "pendingInvitation": "Oczekujące zaproszenie"

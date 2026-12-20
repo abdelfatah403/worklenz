@@ -55,7 +55,8 @@
     "invitations": "Zaproszenia",
     "allCaughtUp": "Wszystko na bieżąco",
     "allCaughtUpHint": "Nowe wzmianki, komentarze i zmiany w zadaniach pojawią się tutaj.",
-    "close": "Zamknij"
+    "close": "Zamknij",
+    "seeEarlier": "Zobacz wcześniejsze powiadomienia"
   },
   "searchAnything": "Szukaj czegokolwiek",
   "globalSearchPlaceholder": "Szukaj zadań, projektów, klientów, członków…",

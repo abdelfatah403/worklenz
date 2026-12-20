@@ -1,11 +1,9 @@
 import {
   Badge,
-  BellOutlined,
   Button,
   CheckOutlined,
   CloseOutlined,
   Drawer,
-  Empty,
   Flex,
   SettingOutlined,
   Skeleton,
@@ -41,12 +39,14 @@ import { ITeamInvitationViewModel } from '@/types/notifications/notifications.ty
 import logger from '@/utils/errorLogger';
 import NotificationItem, { NotificationKind, getNotificationKind } from './notification-item';
 import InvitationItem from './invitation-item';
+import { NotificationsEmpty } from './notifications-empty';
 import { fetchReleaseById } from '@/features/whats-new/whatsNewSlice';
 import { notificationsApiService } from '@/api/notifications/notifications.api.service';
 import { profileSettingsApiService } from '@/api/settings/profile/profile-settings.api.service';
 import { INotificationSettings } from '@/types/settings/notifications.types';
 import { toQueryString } from '@/utils/toQueryString';
-import { showNotification } from './push-notification-template';
+import { showChatNotification, showNotification } from './push-notification-template';
+import { getChatKey, isNewChatAlert } from '@/utils/chat-alerts';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { teamsApiService } from '@/api/teams/teams.api.service';
 import { verifyAuthentication } from '@/features/auth/authSlice';
@@ -84,8 +84,8 @@ const resolveNotificationUrl = (notification: IWorklenzNotification): string | n
 /** Private chat alerts are not stored in the bell, and the inbox itself already shows the message. */
 const INBOX_PATH = '/worklenz/home/inbox';
 const isTeamChatAlert = (url?: string | null) => !!url?.includes(`${INBOX_PATH}?chat=`);
-const isShownInOpenInbox = (url?: string | null) =>
-  isTeamChatAlert(url) && window.location.pathname.startsWith(INBOX_PATH);
+const isShownInOpenInbox = (notification: IWorklenzNotification) =>
+  getChatKey(notification) !== null && window.location.pathname.startsWith(INBOX_PATH);
 
 const HTML_TAG_REGEXP = /<[^>]*>/g;
 
@@ -159,7 +159,7 @@ const NotificationDrawer = () => {
   const navigate = useNavigate();
   const authService = createAuthService(navigate);
 
-  const createPush = (message: string, title: string, teamId: string | null, url?: string) => {
+  const createPush = (message: string, title: string, teamId: string | null, url?: string, chatKey?: string | null) => {
     // When the browser has a push subscription the service worker shows this
     // message already (and also while the tab is closed), so showing a second
     // desktop notification here would duplicate it.
@@ -170,6 +170,8 @@ const NotificationDrawer = () => {
         body: stripHtmlTags(message),
         icon: NOTIFICATION_ICON,
         badge: NOTIFICATION_BADGE,
+        // A new message takes the place of the last one from the same chat, quietly.
+        ...(chatKey && { tag: chatKey }),
       });
 
       notification.onclick = async event => {
@@ -211,7 +213,15 @@ const NotificationDrawer = () => {
   const showForegroundAlert = (notification: IWorklenzNotification, alertKey: string) => {
     if (notificationsSettingsRef.current.popup_notifications_enabled === false) return;
     if (document.visibilityState !== 'visible') return;
-    if (isShownInOpenInbox(notification.url)) return;
+    if (isShownInOpenInbox(notification)) return;
+
+    const chatKey = getChatKey(notification);
+    if (chatKey) {
+      if (!isNewChatAlert(notification.url || '')) return;
+      // One sound when the messages start, not one for each.
+      if (showChatNotification(chatKey, notification)) playNotificationSound();
+      return;
+    }
     if (!isFirstAlertFor(alertKey)) return;
 
     showNotification(notification);
@@ -241,7 +251,13 @@ const NotificationDrawer = () => {
         url += q;
       }
 
-      createPush(renderNotificationMessage(notification, tNotifications), title, notification.team_id, url);
+      createPush(
+        renderNotificationMessage(notification, tNotifications),
+        title,
+        notification.team_id,
+        url,
+        getChatKey(notification)
+      );
     }
 
     // Show notification using the template
@@ -460,7 +476,7 @@ const NotificationDrawer = () => {
     if (!('serviceWorker' in navigator)) return;
 
     const onServiceWorkerMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; payload?: { title?: string; body?: string; url?: string } };
+      const data = event.data as { type?: string; payload?: { title?: string; body?: string; url?: string; tag?: string } };
       if (!data || data.type !== 'PUSH_NOTIFICATION') return;
 
       const payload = data.payload || {};
@@ -476,6 +492,7 @@ const NotificationDrawer = () => {
         team_id: '',
         message: payload.body || '',
         url: payload.url || '/',
+        notification_type_key: payload.tag?.split(':')[0],
       };
 
       showForegroundAlert(notification, alertKeyFor(notification.message, notification.url));
@@ -727,26 +744,9 @@ const NotificationDrawer = () => {
         )}
 
         {!showSkeleton && !hasRows && (
-          <Empty
-            image={<BellOutlined style={{ fontSize: 40, color: token.colorTextQuaternary }} />}
-            styles={{ image: { height: 'auto', marginBottom: 8 } }}
-            style={{ marginBlockStart: 48 }}
-            description={
-              <Flex vertical align="center" gap={2}>
-                <Typography.Text strong>
-                  {isUnreadView
-                    ? t('notificationsDrawer.allCaughtUp', { defaultValue: "You're all caught up" })
-                    : t('notificationsDrawer.noNotifications', { defaultValue: 'No notifications' })}
-                </Typography.Text>
-                {isUnreadView && (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {t('notificationsDrawer.allCaughtUpHint', {
-                      defaultValue: 'New mentions, comments and task updates will show up here.',
-                    })}
-                  </Typography.Text>
-                )}
-              </Flex>
-            }
+          <NotificationsEmpty
+            isCaughtUp={isUnreadView}
+            onSeeEarlier={() => dispatch(setNotificationType(NOTIFICATION_OPTION_READ))}
           />
         )}
       </div>

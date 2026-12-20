@@ -394,6 +394,13 @@ self.addEventListener('push', event => {
         return;
       }
 
+      // Messages of one chat share a notification: it shows the last one and how many there are,
+      // and only the first makes a sound.
+      const isChat = /^(TEAM_CHAT_MESSAGE|PROJECT_COMMENT_ADDED):/.test(payload.tag || '');
+      const [open] = isChat ? await self.registration.getNotifications({ tag: payload.tag }) : [];
+      const total = ((open && open.data && open.data.total) || 0) + 1;
+      const title = payload.title || 'Worklenz';
+
       const options = {
         body: payload.body || '',
         icon: payload.icon || '/notification-icon.png',
@@ -401,15 +408,16 @@ self.addEventListener('push', event => {
         // icon would render as a solid white block.
         badge: payload.badge || '/notification-badge.png',
         tag: payload.tag || undefined,
-        renotify: Boolean(payload.tag),
+        renotify: Boolean(payload.tag) && total === 1,
         vibrate: [200, 100, 200],
         data: {
           url: payload.url || '/',
+          total,
           dateOfArrival: Date.now(),
         },
       };
 
-      await self.registration.showNotification(payload.title || 'Worklenz', options);
+      await self.registration.showNotification(total > 1 ? `(${total}) ${title}` : title, options);
     })()
   );
 });

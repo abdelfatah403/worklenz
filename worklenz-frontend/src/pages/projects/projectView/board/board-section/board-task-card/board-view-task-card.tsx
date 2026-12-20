@@ -1,3 +1,4 @@
+import { textDirection } from '@/utils/text-direction';
 import { useState, useCallback, useMemo } from 'react';
 import {
   Tooltip,
@@ -320,7 +321,7 @@ const BoardViewTaskCard = ({ task, sectionId }: IBoardViewTaskCardProps) => {
           <Flex gap={4} align="center">
             {/* Action Icons */}
             <PrioritySection task={task} />
-            <Typography.Text style={{ fontWeight: 500 }} ellipsis={{ tooltip: decodeHtmlEntities(task.name) }}>
+            <Typography.Text style={{ fontWeight: 500 }} ellipsis={{ tooltip: decodeHtmlEntities(task.name) }} dir={textDirection(task.name)}>
               {decodeHtmlEntities(task.name)}
             </Typography.Text>
           </Flex>

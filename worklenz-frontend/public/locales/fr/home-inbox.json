@@ -118,5 +118,9 @@
       "Member": "Membre",
       "Guest": "Invité"
     }
-  }
+  },
+  "muteChat": "Mettre en sourdine",
+  "unmuteChat": "Réactiver les notifications",
+  "muted": "En sourdine",
+  "muteHint": "Vous ne serez averti que si quelqu'un vous mentionne."
 }

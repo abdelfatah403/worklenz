@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useCallback } from 'react';
 import { Table, Typography, Tag, Tooltip, Space, theme } from '@/shared/antd-imports';
 import { ClockCircleOutlined } from '@/shared/antd-imports';
@@ -77,7 +78,7 @@ const TimeLoggedTaskList: React.FC<TimeLoggedTaskListProps> = React.memo(({ task
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
                 }}
-                title={decodeHtmlEntities(record.task_name)}
+                title={decodeHtmlEntities(record.task_name)} {...lineDirection(record.task_name)}
               >
                 {decodeHtmlEntities(record.task_name)}
               </Text>

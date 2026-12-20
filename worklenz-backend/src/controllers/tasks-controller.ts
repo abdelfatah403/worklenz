@@ -388,6 +388,7 @@ export default class TasksController extends TasksControllerBase {
           teamId: member.team_id,
           socketId: member.socket_id,
           message: changeResponse.message,
+          notificationTypeKey: "TASK_STATUS_CHANGED",
           taskId,
           projectId: changeResponse.project_id,
         });

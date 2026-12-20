@@ -36,5 +36,7 @@
   "meetingStartingNow": "<b>{{title}}</b> empieza ahora",
   "taskReporterAdded": "<strong>{{user}}</strong> te añadió como informado en <strong>{{task}}</strong>",
   "taskStatusChanged": "<strong>{{user}}</strong> movió <strong>{{task}}</strong> de <strong>{{from}}</strong> a <strong>{{to}}</strong>",
-  "taskStatusSet": "<strong>{{user}}</strong> movió <strong>{{task}}</strong> a <strong>{{to}}</strong>"
+  "taskStatusSet": "<strong>{{user}}</strong> movió <strong>{{task}}</strong> a <strong>{{to}}</strong>",
+  "projectChatMessages": "Mensajes nuevos en <strong>{{project}}</strong>: {{total}}. El último de <strong>{{user}}</strong>",
+  "newChatMessages": "Mensajes nuevos: {{total}}"
 }

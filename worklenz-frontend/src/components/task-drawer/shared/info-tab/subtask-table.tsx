@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import {
   Button,
   Flex,
@@ -156,7 +157,7 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
         </span>
       </Tooltip>
 
-      <span className="subtask-row__name">{decodeHtmlEntities(subtask.name)}</span>
+      <span className="subtask-row__name" {...lineDirection(subtask.name)}>{decodeHtmlEntities(subtask.name)}</span>
 
       <span className={`subtask-row__date${isLate ? ' is-late' : ''}${daysLeft === 0 ? ' is-today' : ''}`}>
         {deadlineText}
@@ -504,7 +505,7 @@ const SubTaskTable = ({
               {activeSubtask && (
                 <div className="subtask-drag-ghost">
                   <HolderOutlined />
-                  <span>{decodeHtmlEntities(activeSubtask.name)}</span>
+                  <span {...lineDirection(activeSubtask.name)}>{decodeHtmlEntities(activeSubtask.name)}</span>
                 </div>
               )}
             </DragOverlay>

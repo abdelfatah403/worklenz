@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useMemo, useRef, useState, useCallback } from 'react';
 import { GanttTask, ColumnConfig, SelectionState } from '../../types/advanced-gantt.types';
 import { useAppSelector } from '../../hooks/useAppSelector';
@@ -184,7 +185,7 @@ const GanttGrid: React.FC<GanttGridProps> = ({
                 style={{ paddingLeft: `${(task.level || 0) * 16}px` }}
               >
                 {getTaskTypeIcon(task.type)}
-                <span className="truncate font-medium">{decodeHtmlEntities(task.name)}</span>
+                <span className="truncate font-medium" {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</span>
               </div>
             </div>
           );

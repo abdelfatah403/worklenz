@@ -30,6 +30,7 @@ describe("processTodoReminders", () => {
     query
       .mockResolvedValueOnce({ rows: [row({}), row({ id: "t2", email_enabled: false }), row({ id: "t3", late: true }), row({ id: "t4" })] })
       .mockResolvedValueOnce({ rowCount: 1 }) // t1 claimed
+      .mockResolvedValueOnce({ rows: [] }) // t1: reminder emails not switched off
       .mockResolvedValueOnce({ rowCount: 1 }) // t2 claimed
       .mockResolvedValueOnce({ rowCount: 1 }) // t3 claimed (late: skipped)
       .mockResolvedValueOnce({ rowCount: 0 }) // t4 taken by another server
@@ -52,6 +53,6 @@ describe("processTodoReminders", () => {
       })
     );
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[5][0]).toContain("DELETE FROM personal_todo_list");
+    expect(query.mock.calls[6][0]).toContain("DELETE FROM personal_todo_list");
   });
 });

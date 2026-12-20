@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
@@ -56,7 +57,7 @@ const LateTasks = ({ tasks, count, className, children }: LateTasksProps) => {
           className="my-team__late-item"
           onClick={() => show(task)}
         >
-          <span className="my-team__late-name">{task.name}</span>
+          <span className="my-team__late-name" {...lineDirection(task.name)}>{task.name}</span>
           <span className="my-team__late-meta">
             {task.project_name}
             {task.end_date ? ` · ${dayjs(task.end_date).format('D MMM')}` : ''}

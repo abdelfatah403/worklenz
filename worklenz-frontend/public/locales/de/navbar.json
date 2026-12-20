@@ -55,7 +55,8 @@
     "invitations": "Einladungen",
     "allCaughtUp": "Alles erledigt",
     "allCaughtUpHint": "Neue Erwähnungen, Kommentare und Aufgaben-Updates erscheinen hier.",
-    "close": "Schließen"
+    "close": "Schließen",
+    "seeEarlier": "Frühere Benachrichtigungen ansehen"
   },
   "searchAnything": "Suche nach allem",
   "globalSearchPlaceholder": "Suche nach Aufgaben, Projekten, Kunden, Mitgliedern…",

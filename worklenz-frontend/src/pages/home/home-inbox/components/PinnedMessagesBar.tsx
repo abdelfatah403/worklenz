@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { List, Pin } from 'lucide-react';
 import { ChatThreadKind } from '@/api/team-chats/chat-thread-api';
 import { toTwoPartName } from '@/utils/two-part-name';
+import { textDirection } from '@/utils/text-direction';
 import { usePinnedMessages } from '../hooks/usePinnedMessages';
 
 /** With more pinned messages than this the marks get too small to read; the counter remains. */
@@ -55,7 +56,7 @@ const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
           </span>
         )}
         <Pin size={16} aria-hidden />
-        <span className="wl-pinbar__text">
+        <span className="wl-pinbar__text" dir={textDirection(current.content_preview)}>
           <strong>{toTwoPartName(current.created_by || '')}:</strong>{' '}
           {current.content_preview || '📎'}
         </span>

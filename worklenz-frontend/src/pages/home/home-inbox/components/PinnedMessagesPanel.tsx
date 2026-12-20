@@ -6,6 +6,7 @@ import { Pin, PinOff, X } from 'lucide-react';
 import { ChatThreadKind } from '@/api/team-chats/chat-thread-api';
 import { useInboxVars } from '../hooks/useInboxVars';
 import { usePinnedMessages } from '../hooks/usePinnedMessages';
+import { textDirection } from '@/utils/text-direction';
 import { PersonAvatar } from './ConversationListItem';
 
 interface PinnedMessagesPanelProps {
@@ -65,7 +66,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                 <PersonAvatar name={item.created_by} avatarUrl={item.avatar_url} size={32} />
                 <span className="wl-search__result-body">
                   <span className="wl-people__name wl-pinned__author">{item.created_by}</span>
-                  <span className="wl-search__text wl-pinned__text">
+                  <span className="wl-search__text wl-pinned__text" dir={textDirection(item.content_preview)}>
                     {item.content_preview || '📎'}
                   </span>
                   <span className="wl-pinned__meta">

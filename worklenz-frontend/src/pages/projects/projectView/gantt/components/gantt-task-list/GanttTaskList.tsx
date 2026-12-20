@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { memo, useCallback, useState, forwardRef, useRef, useEffect, useMemo } from 'react';
 import {
   RightOutlined,
@@ -421,7 +422,7 @@ const TaskRow: React.FC<
                         : 'cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors'
                       }`}
                     onClick={!isPhase ? handleTaskNameClick : undefined}
-                    title={decodeHtmlEntities(task.name)}
+                    title={decodeHtmlEntities(task.name)} {...lineDirection(task.name)}
                   >
                     {decodeHtmlEntities(task.name)}
                   </span>

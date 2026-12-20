@@ -1,3 +1,4 @@
+import { textDirection } from '@/utils/text-direction';
 import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Flex, Input, InputRef, Typography } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -156,6 +157,7 @@ const TaskDrawerTitleSection = ({ inputRef, t, canCreateTask = true }: Props) =>
             onKeyDown={handleInputKeyDown}
             placeholder={t('taskHeader.taskNamePlaceholder')}
             className="task-name-input task-name-input--large"
+            dir={textDirection(taskName)}
             style={{
               width: '100%',
               border: 'none',
@@ -173,6 +175,7 @@ const TaskDrawerTitleSection = ({ inputRef, t, canCreateTask = true }: Props) =>
             level={4}
             onClick={handleStartEditing}
             className="task-name-display task-name-display--large"
+            dir={textDirection(taskName)}
             style={{
               margin: 0,
               cursor: canCreateTask ? 'text' : 'default',

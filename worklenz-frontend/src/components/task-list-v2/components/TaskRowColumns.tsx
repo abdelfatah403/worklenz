@@ -1,4 +1,5 @@
 import React, { memo, useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { textDirection } from '@/utils/text-direction';
 import { CheckCircleOutlined, HolderOutlined, InputNumber, Popover, Button, Flex, Typography, Tooltip, message } from '@/shared/antd-imports';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
@@ -319,6 +320,7 @@ export const DescriptionColumn: React.FC<DescriptionColumnProps> = memo(
         >
           <input
             ref={inputRef}
+            dir={textDirection(draft)}
             value={draft}
             onChange={e => setDraft(e.target.value)}
             onBlur={saveAndClose}
@@ -359,6 +361,7 @@ export const DescriptionColumn: React.FC<DescriptionColumnProps> = memo(
           className={`flex items-center px-2 border-r border-gray-200 dark:border-gray-700 overflow-x-auto overflow-y-hidden single-line-scroll ${
             disabled ? 'cursor-not-allowed' : 'cursor-text hover:bg-gray-50 dark:hover:bg-gray-800'
           } transition-colors`}
+          dir={textDirection(plainText)}
           style={{
             width,
             height: '40px',

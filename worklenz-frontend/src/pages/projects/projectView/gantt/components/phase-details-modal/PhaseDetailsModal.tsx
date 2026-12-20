@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useMemo, useState } from 'react';
 import {
   Modal,
@@ -701,7 +702,7 @@ const PhaseDetailsModal: React.FC<PhaseDetailsModalProps> = ({
                             strong
                             className="text-sm truncate flex-1"
                             style={{ color: token.colorText }}
-                            title={decodeHtmlEntities(task.name)}
+                            title={decodeHtmlEntities(task.name)} {...lineDirection(task.name)}
                           >
                             {decodeHtmlEntities(task.name)}
                           </Text>

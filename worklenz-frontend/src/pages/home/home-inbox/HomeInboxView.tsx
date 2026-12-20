@@ -178,7 +178,7 @@ const HomeInboxView: React.FC = () => {
   const countUnread = (category?: InboxCategory) =>
     openable.reduce(
       (sum, c) =>
-        sum + (!c.isArchived && (!category || c.category === category) ? c.unreadCount || 0 : 0),
+        sum + (!c.isArchived && !c.isMuted && (!category || c.category === category) ? c.unreadCount || 0 : 0),
       0
     );
   useShareInboxUnread(countUnread(), !loading);

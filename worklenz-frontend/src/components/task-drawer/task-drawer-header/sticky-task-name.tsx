@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useEffect, useRef } from 'react';
 import { Tooltip, Typography } from '@/shared/antd-imports';
 import { decodeHtmlEntities } from '@/utils/html-entities';
@@ -95,6 +96,7 @@ export const StickyTaskName: React.FC<StickyTaskNameProps> = ({
           <Tooltip title={decodedName} placement="bottomLeft">
             <Typography.Text
               ellipsis
+              {...lineDirection(decodedName)}
               style={{ fontSize: 14, fontWeight: 600, maxWidth: '100%', display: 'block' }}
             >
               {decodedName}

@@ -18,6 +18,7 @@ const settingsApiRouter = express.Router();
 settingsApiRouter.post("/setup", setupValidator, safeControllerFunction(ProfileSettingsController.setup));
 
 settingsApiRouter.get("/notifications", safeControllerFunction(NotificationController.getSettings));
+settingsApiRouter.put("/notifications/preferences", safeControllerFunction(NotificationController.updatePreference));
 settingsApiRouter.put("/notifications", safeControllerFunction(NotificationController.updateSettings));
 
 settingsApiRouter.get("/profile", safeControllerFunction(ProfileSettingsController.get));

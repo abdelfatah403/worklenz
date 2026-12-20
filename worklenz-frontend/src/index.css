@@ -586,3 +586,14 @@ tr:hover .action-buttons {
 .files-filter-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb:hover {
   background-color: var(--files-scrollbar-thumb-hover);
 }
+
+/* Text people write follows its own language, so Arabic with English words in it keeps its order.
+   Boxes that know their text set `dir` themselves (see utils/text-direction.ts). */
+:where(textarea, input:not([type]), input[type='text'], input[type='search']):not([dir]) {
+  unicode-bidi: plaintext;
+}
+
+/* A right-to-left name on one line still starts next to its icon (lineDirection). */
+[data-line][dir='rtl'] {
+  text-align: left;
+}

@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React from 'react';
 import { Flex, Typography, Tooltip, Popconfirm, Button, Badge, Tag } from '@/shared/antd-imports';
 import { EditOutlined, DeleteOutlined } from '@ant-design/icons';
@@ -68,7 +69,7 @@ export const TimeEntriesGroupEntryRow: React.FC<TimeEntriesGroupEntryRowProps> =
           <Badge color={entry.project_color || token.colorPrimary} />
           <Text
             style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-            title={decodeHtmlEntities(entry.task_name)}
+            title={decodeHtmlEntities(entry.task_name)} {...lineDirection(entry.task_name)}
           >
             {decodeHtmlEntities(entry.task_name)}
           </Text>

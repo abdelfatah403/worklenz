@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, {
   memo,
   useMemo,
@@ -879,7 +880,7 @@ const TaskBarRow: React.FC<TaskBarRowProps> = memo(
             {/* Phase content - non-draggable */}
             <div className="flex-1 flex items-center px-3 min-w-0 h-full pointer-events-none relative">
               {/* Phase name */}
-              <div className="truncate flex-1 select-none font-bold tracking-wide text-shadow">
+              <div className="truncate flex-1 select-none font-bold tracking-wide text-shadow" {...lineDirection(task.name)}>
                 {decodeHtmlEntities(task.name)}
               </div>
 
@@ -1309,7 +1310,7 @@ const TaskBarRow: React.FC<TaskBarRowProps> = memo(
               ) : (
                 <div className="w-5 h-5" />
               )}
-              <span className="pointer-events-none">{decodeHtmlEntities(task.name)}</span>
+              <span className="pointer-events-none" {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</span>
             </div>
           </div>
 

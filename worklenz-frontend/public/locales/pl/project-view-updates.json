@@ -43,7 +43,8 @@
     "reply": "Odpowiedz",
     "convertToTask": "Konwertuj na zadanie",
     "pin": "Przypnij wiadomość",
-    "unpin": "Odepnij wiadomość"
+    "unpin": "Odepnij wiadomość",
+    "copyImage": "Kopiuj obraz"
   },
   "messageDeleted": "Ta wiadomość została usunięta",
   "replyingTo": "Odpowiadanie na",
@@ -75,5 +76,9 @@
     "objects": "Obiekty"
   },
   "chatEmptyState": "Przywitaj się 👋",
-  "noMessagesTitle": "Nie ma jeszcze żadnych wiadomości"
+  "noMessagesTitle": "Nie ma jeszcze żadnych wiadomości",
+  "dropFiles": "Upuść pliki, aby je tu wysłać",
+  "copyImageSuccess": "Skopiowano obraz",
+  "copyImageError": "Nie udało się skopiować obrazu",
+  "removeLinkPreview": "Usuń podgląd"
 }

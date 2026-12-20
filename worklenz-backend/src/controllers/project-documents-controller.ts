@@ -1,3 +1,4 @@
+import { getUsersWanting } from "../services/notifications/notification-preferences";
 import { PoolClient } from "pg";
 
 import db from "../config/db";
@@ -377,7 +378,8 @@ export default class ProjectDocumentsController extends WorklenzControllerBase {
           projectId,
         });
 
-        if (member.email_notifications_enabled && member.email) {
+        const emailed = await getUsersWanting("documentMentions", "email", teamId, [userId]);
+        if (member.email_notifications_enabled && member.email && emailed.has(userId)) {
           const email: IProjectCommentEmailNotification = {
             greeting: `Hi ${member.name || ""}`,
             summary: `${safeActor} mentioned you in a document on ${projectName}`,

@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import DOMPurify from 'dompurify';
+import { textDirection } from '@/utils/text-direction';
 import './rich-message.css';
 
 interface RichMessageContentProps {
@@ -45,10 +46,12 @@ const keepSafeLinks = (html: string): string => {
 export const RichMessageContent = ({ text, renderPlain, style }: RichMessageContentProps) => {
   const html = useMemo(() => (isRichHtml(text) ? keepSafeLinks(sanitizeMessageHtml(text)) : null), [text]);
 
-  if (html === null) return <>{renderPlain(text)}</>;
+  const direction = textDirection(text);
+  if (html === null) return direction === 'rtl' ? <div dir="rtl">{renderPlain(text)}</div> : <>{renderPlain(text)}</>;
   return (
     <div
       className="rich-message-content"
+      dir={direction}
       style={style}
       // The HTML was sanitized above: allow-listed tags and attributes, http(s)/mailto links only.
       dangerouslySetInnerHTML={{ __html: html }}

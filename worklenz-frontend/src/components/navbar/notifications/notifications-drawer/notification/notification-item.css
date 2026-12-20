@@ -4,6 +4,8 @@
 .wl-notif-root {
   display: flex;
   flex-direction: column;
+  /* So that an empty list can sit in the middle. */
+  min-height: 100%;
 }
 
 .wl-notif-toolbar {

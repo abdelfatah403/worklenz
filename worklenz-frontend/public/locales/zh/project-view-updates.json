@@ -43,7 +43,8 @@
     "reply": "回复",
     "convertToTask": "转换为任务",
     "pin": "置顶消息",
-    "unpin": "取消置顶"
+    "unpin": "取消置顶",
+    "copyImage": "复制图片"
   },
   "messageDeleted": "此消息已被删除",
   "replyingTo": "回复",
@@ -75,5 +76,9 @@
     "objects": "物品"
   },
   "chatEmptyState": "打个招呼吧 👋",
-  "noMessagesTitle": "暂无消息"
+  "noMessagesTitle": "暂无消息",
+  "dropFiles": "将文件拖放到此处发送",
+  "copyImageSuccess": "图片已复制",
+  "copyImageError": "无法复制图片",
+  "removeLinkPreview": "移除预览"
 }

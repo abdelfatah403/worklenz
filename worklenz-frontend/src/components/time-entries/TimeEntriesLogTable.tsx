@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useCallback, useMemo } from 'react';
 import {
   Table,
@@ -328,7 +329,7 @@ export const TimeEntriesLogTable: React.FC<TimeEntriesLogTableProps> = ({
             onClick={() => handleOpenTask(record)}
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
           >
-            <span style={{ flex: 1, minWidth: 0, marginRight: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ flex: 1, minWidth: 0, marginRight: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} {...lineDirection(record.task_name)}>
               {decodeHtmlEntities(record.task_name)}
             </span>
             <div className="row-action-button">

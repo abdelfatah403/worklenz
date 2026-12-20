@@ -1,3 +1,4 @@
+import { textDirection } from '@/utils/text-direction';
 import React, { memo, useCallback, useState, useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/store';
@@ -742,7 +743,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                 {!task.is_parent_container &&
                   !isSoftwareProject &&
                   renderPriorityIcon(task.priority_value, task.priority_color, task.priority_color_dark)}
-                <div className="task-title" title={decodeHtmlEntities(task.name)} style={{ marginLeft: 0 }}>
+                <div className="task-title" title={decodeHtmlEntities(task.name)} style={{ marginLeft: 0 }} dir={textDirection(task.name)}>
                   {decodeHtmlEntities(task.name)}
                 </div>
               </div>

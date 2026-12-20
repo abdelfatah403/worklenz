@@ -363,3 +363,39 @@
 .comment-reply-target button:hover {
   opacity: 1;
 }
+
+/* Shown over the comment box while files are dragged on it. */
+.comment-composer {
+  position: relative;
+}
+
+.comment-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed #1677ff;
+  border-radius: 12px;
+  background: #f0f7ff;
+  color: #1677ff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+[data-theme='dark'] .comment-drop-overlay {
+  background: #15253b;
+  color: #69b1ff;
+}
+
+.comment-composer__file img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-inline-start: -5px;
+  border-radius: 5px;
+  object-fit: cover;
+}

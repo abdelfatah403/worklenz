@@ -44,6 +44,7 @@ import '../info-tab-footer.css';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { useSocket } from '@/socket/socketContext';
+import { textDirection } from '@/utils/text-direction';
 import { SocketEvents } from '@/shared/socket-events';
 
 // Helper function to format date for time separators
@@ -941,7 +942,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                             </div>
                           ) : (
                             <>
-                              <div className="rich-comment-rendered" dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
+                              <div className="rich-comment-rendered" dir={textDirection(item.content)} dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
                               {item.attachments?.filter(isVoiceNote).map(note => (
                                 <VoiceNotePlayer key={note.id} id={note.id} url={note.url || ''} name={note.name} />
                               ))}

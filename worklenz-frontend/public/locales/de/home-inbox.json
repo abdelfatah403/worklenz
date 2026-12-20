@@ -118,5 +118,9 @@
       "Member": "Mitglied",
       "Guest": "Gast"
     }
-  }
+  },
+  "muteChat": "Chat stummschalten",
+  "unmuteChat": "Stummschaltung aufheben",
+  "muted": "Stummgeschaltet",
+  "muteHint": "Sie werden nur benachrichtigt, wenn Sie erwähnt werden."
 }

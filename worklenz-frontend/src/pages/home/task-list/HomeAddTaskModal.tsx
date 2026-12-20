@@ -1,3 +1,4 @@
+import { lineDirection, textDirection } from '@/utils/text-direction';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ArrowRight, CornerDownLeft, Search } from 'lucide-react';
@@ -338,6 +339,7 @@ const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, defaultName, on
               autoFocus
               variant="borderless"
               className="add-task__name"
+              dir={textDirection(name)}
               maxLength={500}
               placeholder={t('addTask.namePlaceholder', { defaultValue: 'Task name' })}
               aria-label={t('tasks.taskName', { defaultValue: 'Task Name' })}
@@ -500,7 +502,7 @@ const UnassignedPicker: React.FC<UnassignedPickerProps> = ({
               onClick={() => onChoose(task)}
             >
               {task.task_key && <small>{task.task_key}</small>}
-              <span>{decodeHtmlEntities(task.name)}</span>
+              <span {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</span>
             </button>
           ))}
       </div>

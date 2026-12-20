@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import { Flex, Table, Tooltip, Typography, TableProps } from '@/shared/antd-imports';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { colors } from '@/styles/colors';
@@ -178,7 +179,7 @@ const LastUpdatedTasks = () => {
       key: 'name',
       title: t('common.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      render: (_: any, record: IInsightTasks) => <Typography.Text>{decodeHtmlEntities(record.name)}</Typography.Text>,
+      render: (_: any, record: IInsightTasks) => <Typography.Text {...lineDirection(record.name)}>{decodeHtmlEntities(record.name)}</Typography.Text>,
     },
     {
       key: 'status',

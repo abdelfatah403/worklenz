@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import {
   Button,
   Col,
@@ -146,7 +147,7 @@ const DependenciesTable = ({
       key: 'name',
       render: (record: ITaskDependency) => (
         <Flex align="center" gap={8}>
-          <Typography.Text ellipsis={{ tooltip: decodeHtmlEntities(record.task_name) }}>
+          <Typography.Text ellipsis={{ tooltip: decodeHtmlEntities(record.task_name) }} {...lineDirection(record.task_name)}>
             {decodeHtmlEntities(record.task_name)}
           </Typography.Text>
           <Tag>{record.task_key}</Tag>

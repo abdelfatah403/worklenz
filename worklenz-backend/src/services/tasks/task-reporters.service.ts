@@ -1,3 +1,4 @@
+import { getUsersWanting } from "../notifications/notification-preferences";
 import db from "../../config/db";
 import { getBaseUrl } from "../../cron_jobs/helpers";
 import { getUsersWhoCanViewTask } from "../../shared/assignee-task-scope";
@@ -179,6 +180,12 @@ const send = async (
   text: IReporterMessage
 ): Promise<void> => {
   const { subject, ...notification } = text;
+  const emailed = await getUsersWanting(
+    text.notificationTypeKey === "TASK_REPORTER_ADDED" ? "taskReporter" : "taskStatus",
+    "email",
+    people[0]?.team_id,
+    people.map(person => person.user_id)
+  );
   for (const person of people) {
     await NotificationsService.createNotification({
       ...notification,
@@ -188,7 +195,7 @@ const send = async (
       taskId,
       projectId: task.project_id,
     });
-    if (person.email_notifications_enabled && person.email) {
+    if (person.email_notifications_enabled && person.email && emailed.has(person.user_id)) {
       const url = `${getBaseUrl()}/worklenz/projects/${task.project_id}?task=${taskId}&from=notification`;
       await sendEmail({
         to: [person.email],

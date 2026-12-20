@@ -118,5 +118,9 @@
       "Member": "Member",
       "Guest": "Guest"
     }
-  }
+  },
+  "muteChat": "Mute chat",
+  "unmuteChat": "Unmute chat",
+  "muted": "Muted",
+  "muteHint": "You'll only be notified when someone mentions you."
 }

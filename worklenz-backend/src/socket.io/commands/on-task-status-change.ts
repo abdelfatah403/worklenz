@@ -101,6 +101,7 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
         teamId: member.team_id,
         socketId: member.socket_id,
         message: changeResponse.message,
+        notificationTypeKey: "TASK_STATUS_CHANGED",
         taskId: body.task_id,
         projectId: changeResponse.project_id
       });

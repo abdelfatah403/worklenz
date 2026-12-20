@@ -1,3 +1,5 @@
+import { getUsersWanting } from "../services/notifications/notification-preferences";
+import { TeamChatService } from "../services/team-chat/team-chat.service";
 import { randomUUID } from "crypto";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
@@ -9,6 +11,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import { escapeRegExp, getColor, slugify, sanitizeCommentContent, megabytesToBytes } from "../shared/utils";
 import { HTML_TAG_REGEXP } from "../shared/constants";
 import { NotificationsService } from "../services/notifications/notifications.service";
+import { LinkPreviewService } from "../services/link-preview/link-preview.service";
 import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import { syncProjectCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
@@ -278,6 +281,11 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     const result = await db.query(q, [JSON.stringify(body)]);
     const [data] = result.rows;
 
+    data.comment.hide_link_preview = req.body.hide_link_preview === true;
+    if (data.comment.hide_link_preview) {
+      await db.query("UPDATE project_comments SET hide_link_preview = TRUE WHERE id = $1", [data.comment.id]);
+    }
+
     // Attachments are uploaded beforehand (POST /project-comments/attachment/upload);
     // this just persists the metadata against the comment that was just created.
     // Only the storage `key` is persisted (see getPublicUrl) so the URL stays
@@ -337,13 +345,19 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       preview: this.toPlainPreview(previewContent)
     };
 
+    // Someone who muted the chat only gets the mention notification below.
+    const toldOfMention = await getUsersWanting("chatMentions", "app", teamId, [...mentionedUserIds]);
+    const mutedUserIds = await TeamChatService.getMutedUserIds(projectId);
+
     // In-app notifications only: chat is too frequent for an email per message.
     for (const member of projectMembers || []) {
       // Every open device of each participant, the author's other devices included.
       IO.emitToRoom(`user:${member.id}`, SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, newCommentPayload);
       if (member.id === req.user?.id) continue;
-      if (member.receives_all_messages) {
-        NotificationsService.createNotification({
+      // A mention has a notification of its own, below.
+      if (member.receives_all_messages && !mutedUserIds.has(member.id) && !toldOfMention.has(member.id)) {
+        void NotificationsService.createProjectChatNotification({
+          projectName: data.comment.project_name,
           userId: member.id,
           teamId: req.user?.team_id as string,
           socketId: member.socket_id as string,
@@ -483,6 +497,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
         (SELECT name FROM users WHERE id = pc.last_edited_by) AS last_edited_by_name,
         get_comment_reactions(pc.id) AS reactions,
         (pc.deleted_at IS NOT NULL) AS is_deleted,
+        pc.hide_link_preview,
         pc.reply_to_id,
         (CASE WHEN pc.reply_to_id IS NOT NULL THEN
           (SELECT JSON_BUILD_OBJECT(
@@ -565,7 +580,7 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       comment.color_code = color_code;
     }
 
-    return res.status(200).send(new ServerResponse(true, data));
+    return res.status(200).send(new ServerResponse(true, await LinkPreviewService.attach(data)));
   }
 
   @HandleExceptions()
@@ -713,6 +728,12 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     `;
     const result = await db.query(q, [req.user?.id, req.params.id]);
     const [data] = result.rows;
+    // Their bell notification has nothing left to tell.
+    await db.query(
+      `UPDATE user_notifications SET read = TRUE, updated_at = NOW()
+       WHERE user_id = $1 AND project_id = $2 AND notification_type_key = 'PROJECT_COMMENT_ADDED' AND read IS FALSE`,
+      [req.user?.id, req.params.id]
+    );
     return res.status(200).send(new ServerResponse(true, data));
   }
 

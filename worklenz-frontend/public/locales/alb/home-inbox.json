@@ -118,5 +118,9 @@
       "Member": "Anëtar",
       "Guest": "Mysafir"
     }
-  }
+  },
+  "muteChat": "Hesht bisedën",
+  "unmuteChat": "Hiq heshtjen",
+  "muted": "E heshtur",
+  "muteHint": "Do të njoftoheni vetëm kur dikush ju përmend."
 }

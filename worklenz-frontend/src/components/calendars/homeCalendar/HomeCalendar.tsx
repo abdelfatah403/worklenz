@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
@@ -361,7 +362,7 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
         {...dragProps(task)}
       >
         <StatusRing state={ring} size={12} />
-        <span>{decodeHtmlEntities(task.name)}</span>
+        <span {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</span>
       </button>
     );
   };
@@ -473,7 +474,7 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
               >
                 <StatusRing state={ring} size={16} />
                 <span className="hcal-day__text">
-                  <b>{decodeHtmlEntities(task.name)}</b>
+                  <b {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</b>
                   <span>
                     <i style={{ background: task.project_color || 'var(--home-accent)' }} />
                     {decodeHtmlEntities(task.project_name || '')}
@@ -558,7 +559,7 @@ const HomeCalendar: React.FC<HomeCalendarProps> = ({ onTimeOffClick, onAddTimeOf
                   >
                     <span className="hcal-card__top">
                       <StatusRing state={ring} size={14} />
-                      <b>{decodeHtmlEntities(task.name)}</b>
+                      <b {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</b>
                     </span>
                     <span className="hcal-card__meta">
                       <i />

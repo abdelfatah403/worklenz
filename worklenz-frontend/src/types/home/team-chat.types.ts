@@ -44,6 +44,8 @@ export interface IInboxChatFlags {
   key: string;
   is_favorite: boolean;
   is_archived: boolean;
+  /** Only notifies when the user is mentioned. */
+  is_muted: boolean;
 }
 
 export interface IChatSearchResult {

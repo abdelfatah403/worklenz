@@ -1,3 +1,4 @@
+import { getUsersWanting } from "../services/notifications/notification-preferences";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 
@@ -98,6 +99,10 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     });
 
     return restoredContent;
+  }
+
+  private static async wantsMentionEmail(req: IWorkLenzRequest, userId: string): Promise<boolean> {
+    return (await getUsersWanting("taskMentions", "email", req.user?.team_id, [userId])).has(userId);
   }
 
   private static async getUserDataByTeamMemberId(senderUserId: string, teamMemberId: string, projectId: string) {
@@ -245,6 +250,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       ...mentionedUsers.rows.map((row: { user_id: string | null }) => row.user_id),
     ]);
 
+    const emailed = await getUsersWanting(
+      "taskComments", "email", req.user?.team_id, [...(assignees || []), ...reporters].map(member => member.user_id)
+    );
     for (const member of [...(assignees || []), ...reporters]) {
       if (member.user_id && member.user_id === req.user?.id) continue;
 
@@ -262,7 +270,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       });
 
 
-      if (member.email_notifications_enabled)
+      if (member.email_notifications_enabled && emailed.has(member.user_id))
         await this.sendMail({
           message: commentMessage,
           receiverEmail: member.email,
@@ -317,7 +325,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
             team_id: req.user?.team_id as string
           });
 
-          if (member.email_notifications_enabled)
+          if (member.email_notifications_enabled && (await this.wantsMentionEmail(req, member.id)))
             await this.sendMail({
               message: mentionMessage,
               receiverEmail: member.email,
@@ -471,7 +479,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         for (const mention of mentions) {
           if (mention) {
             const member = await this.getUserDataByTeamMemberId(senderUserId, mention.team_member_id, taskDetails.project_id);
-            if (member && member.email_notifications_enabled) {
+            if (member && member.email_notifications_enabled && (await this.wantsMentionEmail(req, member.id))) {
               await this.sendMail({
                 message: mentionMessage,
                 receiverEmail: member.email,
@@ -715,6 +723,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           teamId: req.user?.team_id as string,
           socketId: getTaskCommentData.socket_id,
           message: commentMessage,
+          notificationTypeKey: "COMMENT_REACTION",
           taskId: req.body.task_id,
           projectId: getTaskCommentData.project_id
         });
@@ -734,6 +743,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           teamId: req.user?.team_id as string,
           socketId: getTaskCommentData.socket_id,
           message: commentMessage,
+          notificationTypeKey: "COMMENT_REACTION",
           taskId: req.body.task_id,
           projectId: getTaskCommentData.project_id
         });
@@ -814,6 +824,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       ...(assignees || []).map(member => member.user_id),
     ]);
 
+    const emailed = await getUsersWanting(
+      "taskComments", "email", req.user?.team_id, [...(assignees || []), ...reporters].map(member => member.user_id)
+    );
     for (const member of [...(assignees || []), ...reporters]) {
       if (member.user_id && member.user_id === req.user?.id) continue;
 
@@ -822,12 +835,13 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         teamId: req.user?.team_id as string,
         socketId: member.socket_id,
         message: commentMessage,
+        notificationTypeKey: "COMMENT_ADDED",
         taskId: task_id,
         projectId: context.project_id ?? null,
         commentId,
       });
 
-      if (member.email_notifications_enabled)
+      if (member.email_notifications_enabled && emailed.has(member.user_id))
         await this.sendMail({
           message: commentMessage,
           receiverEmail: member.email,

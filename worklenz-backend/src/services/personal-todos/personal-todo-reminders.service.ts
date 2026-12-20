@@ -1,3 +1,4 @@
+import { getUsersWanting } from "../notifications/notification-preferences";
 import { PoolClient } from "pg";
 
 import db from "../../config/db";
@@ -103,7 +104,9 @@ export async function processTodoReminders(now: Date = new Date()): Promise<ITod
       });
       outcome.sent++;
 
-      if (row.email_enabled && row.email) {
+      const isEmailed = row.email_enabled && row.email
+        && (await getUsersWanting("todoReminders", "email", row.team_id, [row.user_id])).has(row.user_id);
+      if (isEmailed && row.email) {
         const { subject, html } = buildReminderEmail(row.name, url);
         const messageId = await sendEmail({ to: [row.email], subject, html });
         if (messageId) outcome.emails++;

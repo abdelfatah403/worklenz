@@ -1,3 +1,4 @@
+import { textDirection } from '@/utils/text-direction';
 import React, { useEffect, useState } from 'react';
 import {
   DatePicker,
@@ -248,7 +249,7 @@ const TaskCard: React.FC<taskProps> = ({ task }) => {
                 }}
               />
             )}
-            <Typography.Text style={{ fontWeight: 500 }}>
+            <Typography.Text style={{ fontWeight: 500 }} dir={textDirection(task.name)}>
               {safeTextDisplay(task.name)}
             </Typography.Text>
           </div>

@@ -4,14 +4,19 @@ import { teamsApiService } from '@/api/teams/teams.api.service';
 import { toQueryString } from '@/utils/toQueryString';
 import { BankOutlined } from '@/shared/antd-imports';
 import DOMPurify from 'dompurify';
+import { useTranslation } from 'react-i18next';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import './push-notification-template.css';
 
 const PushNotificationTemplate = ({
   notification: notificationData,
+  total = 1,
 }: {
   notification: IWorklenzNotification;
+  /** How many messages of one chat this stands for; the last of them is shown. */
+  total?: number;
 }) => {
+  const { t } = useTranslation('notifications');
   const handleClick = async () => {
     if (notificationData.url) {
       let url = notificationData.url;
@@ -76,8 +81,43 @@ const PushNotificationTemplate = ({
         }}
         dangerouslySetInnerHTML={{ __html: sanitizedMessage }}
       />
+      {total > 1 && (
+        <div className="notification-total">
+          {t('newChatMessages', { defaultValue: 'New messages: {{total}}', total })}
+        </div>
+      )}
     </div>
   );
+};
+
+const POPUP_STYLE = {
+  borderRadius: '8px',
+  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+  padding: '12px 16px',
+  minWidth: '300px',
+  maxWidth: '400px',
+};
+
+/** Messages behind the pop-up that is open for a chat. */
+const chatTotals = new Map<string, number>();
+
+/**
+ * One pop-up per chat: while it is open, a new message replaces the last one in it and counts up.
+ * Returns true when the pop-up is a new one, which is when it deserves a sound.
+ */
+export const showChatNotification = (chatKey: string, notificationData: IWorklenzNotification): boolean => {
+  const total = (chatTotals.get(chatKey) ?? 0) + 1;
+  chatTotals.set(chatKey, total);
+  notification.info({
+    key: chatKey,
+    message: null,
+    description: <PushNotificationTemplate notification={notificationData} total={total} />,
+    placement: 'topRight',
+    duration: 5,
+    style: POPUP_STYLE,
+    onClose: () => chatTotals.delete(chatKey),
+  });
+  return total === 1;
 };
 
 let notificationQueue: IWorklenzNotification[] = [];
@@ -95,13 +135,7 @@ const processNotificationQueue = () => {
       description: <PushNotificationTemplate notification={notificationData} />,
       placement: 'topRight',
       duration: 5,
-      style: {
-        borderRadius: '8px',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-        padding: '12px 16px',
-        minWidth: '300px',
-        maxWidth: '400px',
-      },
+      style: POPUP_STYLE,
       onClose: () => {
         isProcessing = false;
         processNotificationQueue();

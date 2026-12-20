@@ -36,5 +36,7 @@
   "meetingStartingNow": "<b>{{title}}</b> po fillon tani",
   "taskReporterAdded": "<strong>{{user}}</strong> ju shtoi si raportues te <strong>{{task}}</strong>",
   "taskStatusChanged": "<strong>{{user}}</strong> zhvendosi <strong>{{task}}</strong> nga <strong>{{from}}</strong> te <strong>{{to}}</strong>",
-  "taskStatusSet": "<strong>{{user}}</strong> zhvendosi <strong>{{task}}</strong> te <strong>{{to}}</strong>"
+  "taskStatusSet": "<strong>{{user}}</strong> zhvendosi <strong>{{task}}</strong> te <strong>{{to}}</strong>",
+  "projectChatMessages": "Mesazhe të reja te <strong>{{project}}</strong>: {{total}}. I fundit nga <strong>{{user}}</strong>",
+  "newChatMessages": "Mesazhe të reja: {{total}}"
 }

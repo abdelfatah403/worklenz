@@ -118,5 +118,9 @@
       "Member": "Membro",
       "Guest": "Convidado"
     }
-  }
+  },
+  "muteChat": "Silenciar conversa",
+  "unmuteChat": "Reativar conversa",
+  "muted": "Silenciada",
+  "muteHint": "Você só será avisado quando alguém mencionar você."
 }

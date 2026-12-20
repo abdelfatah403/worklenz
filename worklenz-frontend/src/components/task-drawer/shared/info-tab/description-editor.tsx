@@ -1,4 +1,5 @@
 import React, { ComponentType, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { textDirection } from '@/utils/text-direction';
 import DOMPurify from 'dompurify';
 import { Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -900,6 +901,7 @@ const DescriptionEditor = ({
             <div
               ref={previewContentRef}
               className="description-content"
+              dir={textDirection(processMentions(content))}
               // `content` is only ever sanitized on the write path (see
               // handleEditorChange/persist below) — it is set
               // directly from the server-provided `description` prop with no

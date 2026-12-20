@@ -55,7 +55,8 @@
     "invitations": "Invitations reçues",
     "allCaughtUp": "Vous êtes à jour",
     "allCaughtUpHint": "Les nouvelles mentions, commentaires et mises à jour de tâches s'afficheront ici.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "seeEarlier": "Voir les notifications précédentes"
   },
   "searchAnything": "Rechercher n'importe quoi",
   "globalSearchPlaceholder": "Rechercher des tâches, des projets, des clients, des membres…",

@@ -1,3 +1,4 @@
+import { textDirection } from '@/utils/text-direction';
 import React, { useState, useCallback } from 'react';
 import { Modal, Button, Typography, Checkbox, Space, message } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
@@ -141,7 +142,7 @@ const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
       }
       className={isDarkMode ? 'dark-modal' : ''}
     >
-      <Text className={isDarkMode ? 'text-gray-300' : 'text-gray-600'}>
+      <Text className={isDarkMode ? 'text-gray-300' : 'text-gray-600'} dir={textDirection(task.title)}>
         {decodeHtmlEntities(task.title) || 'Task Title'}
       </Text>
 

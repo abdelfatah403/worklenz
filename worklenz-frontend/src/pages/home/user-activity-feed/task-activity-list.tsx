@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useCallback } from 'react';
 import { Table, Typography, Tooltip, theme } from '@/shared/antd-imports';
 import { FileTextOutlined } from '@ant-design/icons';
@@ -63,7 +64,7 @@ const TaskActivityList: React.FC<TaskActivityListProps> = React.memo(({ tasks })
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ marginBottom: 4 }}>
-              <Text strong style={{ fontSize: 14 }}>
+              <Text strong style={{ fontSize: 14 }} {...lineDirection(record.task_name)}>
                 {decodeHtmlEntities(record.task_name)}
               </Text>
             </div>

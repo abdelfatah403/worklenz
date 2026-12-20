@@ -1,0 +1,122 @@
+.notif-empty {
+  --ne-text: #1d2129;
+  --ne-muted: #7d8795;
+  --ne-card: #fff;
+  --ne-shadow: 0 5px 14px rgba(29, 41, 57, 0.13);
+  --ne-soft: #eaf3ff;
+  --ne-link: #1668dc;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 22px 72px;
+  text-align: center;
+}
+
+[data-theme='dark'] .notif-empty {
+  --ne-text: #e6e6e6;
+  --ne-muted: #8d929a;
+  --ne-card: #2c2e33;
+  --ne-shadow: 0 5px 14px rgba(0, 0, 0, 0.4);
+  --ne-soft: rgba(64, 150, 255, 0.16);
+  --ne-link: #69b1ff;
+}
+
+.notif-empty__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 132px;
+  background: radial-gradient(closest-side, rgba(22, 119, 255, 0.14), transparent);
+}
+
+.notif-empty__bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, #4b9bff, #1668dc);
+  box-shadow: 0 14px 28px rgba(22, 119, 255, 0.27);
+  color: #fff;
+}
+
+.notif-empty__check {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--ne-card);
+  border-radius: 50%;
+  background: #22a65a;
+}
+
+.notif-empty__float {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--ne-card);
+  box-shadow: var(--ne-shadow);
+}
+
+.notif-empty__float.is-mention {
+  top: 16px;
+  left: 4px;
+  color: #8b5cf6;
+}
+
+.notif-empty__float.is-comment {
+  top: 4px;
+  right: 2px;
+  color: #e08a00;
+}
+
+.notif-empty__float.is-task {
+  bottom: 2px;
+  left: 16px;
+  color: #22a65a;
+}
+
+.notif-empty h3 {
+  margin: 22px 0 6px;
+  color: var(--ne-text);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.notif-empty p {
+  max-width: 290px;
+  margin: 0;
+  color: var(--ne-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.notif-empty button {
+  margin-top: 20px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ne-soft);
+  color: var(--ne-link);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.notif-empty button:hover {
+  filter: brightness(0.97);
+}

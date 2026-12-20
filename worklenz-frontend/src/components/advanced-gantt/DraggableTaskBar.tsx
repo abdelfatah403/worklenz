@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { GanttTask, DragState } from '../../types/advanced-gantt.types';
 import { useAppSelector } from '../../hooks/useAppSelector';
@@ -244,7 +245,7 @@ const DraggableTaskBar: React.FC<DraggableTaskBarProps> = ({
 
         {/* Task content */}
         <div className="task-content relative z-10 h-full flex items-center px-2">
-          <span className="task-name text-xs font-medium truncate" style={{ color: colors.text }}>
+          <span className="task-name text-xs font-medium truncate" style={{ color: colors.text }} {...lineDirection(task.name)}>
             {decodeHtmlEntities(task.name)}
           </span>
 

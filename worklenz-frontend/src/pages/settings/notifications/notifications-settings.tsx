@@ -1,3 +1,6 @@
+import { BellRing, Mail } from 'lucide-react';
+import { NotificationKinds } from './NotificationKinds';
+import type { NotificationChannel, NotificationKind } from '@/types/settings/notifications.types';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Button,
@@ -209,8 +212,28 @@ const NotificationsSettings = () => {
     [fetchNotificationsSettings]
   );
 
+  /** One switch of one kind. Shown at once, and put back if it could not be saved. */
+  const changePreference = useCallback(
+    async (kind: NotificationKind, channel: NotificationChannel, isEnabled: boolean) => {
+      const apply = (value: boolean) =>
+        setNotificationsSettings(prev => ({
+          ...prev,
+          preferences: { ...prev.preferences, [kind]: { ...prev.preferences?.[kind], [channel]: value } },
+        }));
+      apply(isEnabled);
+      try {
+        const res = await profileSettingsApiService.updateNotificationPreference(kind, channel, isEnabled);
+        if (!res.done) apply(!isEnabled);
+      } catch (error) {
+        logger.error('Error updating a notification preference', error);
+        apply(!isEnabled);
+      }
+    },
+    []
+  );
+
   const toggleNotificationSetting = useCallback(
-    async (key: keyof INotificationSettings) => {
+    async (key: Exclude<keyof INotificationSettings, 'preferences'>) => {
       const newValue = !notificationsSettings[key];
       const newSettings = { ...notificationsSettings, [key]: newValue };
 
@@ -311,30 +334,56 @@ const NotificationsSettings = () => {
 
   return (
     <Flex vertical gap={24}>
+      <div className="notif-settings">
+        <div className="notif-settings__main">
+          <label>
+            <BellRing size={20} aria-hidden />
+            <span>
+              {t('mainPopupTitle', { defaultValue: 'Pop-ups and browser notifications' })}
+              <small>{t('mainPopupHint', { defaultValue: 'When off, they only wait for you in the bell' })}</small>
+            </span>
+            <Switch
+              checked={!!notificationsSettings.popup_notifications_enabled}
+              disabled={isLoading}
+              onChange={() => toggleNotificationSetting('popup_notifications_enabled')}
+            />
+          </label>
+          <label>
+            <Mail size={20} aria-hidden />
+            <span>
+              {t('channelEmail', { defaultValue: 'Email' })}
+              <small>{t('mainEmailHint', { defaultValue: 'When off, none of the emails below are sent' })}</small>
+            </span>
+            <Switch
+              checked={!!notificationsSettings.email_notifications_enabled}
+              disabled={isLoading}
+              onChange={() => toggleNotificationSetting('email_notifications_enabled')}
+            />
+          </label>
+        </div>
+        <NotificationKinds
+          preferences={notificationsSettings.preferences ?? {}}
+          isEmailOn={!!notificationsSettings.email_notifications_enabled}
+          disabled={isLoading}
+          onChange={changePreference}
+        />
+      </div>
+
       <Card
         style={{ width: '100%' }}
         title={
-          <Flex vertical gap={4} style={{ padding: '4px 0' }}>
-            <Typography.Title level={4} style={{ marginBlockEnd: 0 }}>
-              {t('generalSectionTitle', { defaultValue: 'General Notifications' })}
-            </Typography.Title>
-            <Typography.Text style={{ ...subTextStyle, fontWeight: 400 }}>
-              {t('generalSectionDescription', {
-                defaultValue: 'Applies immediately when toggled — no separate save needed.',
-              })}
-            </Typography.Text>
-          </Flex>
+          <Typography.Title level={4} style={{ marginBlockEnd: 0 }}>
+            {t('moreSectionTitle', { defaultValue: 'More' })}
+          </Typography.Title>
+        }
+        extra={
+          !!notificationsSettings.popup_notifications_enabled && (
+            <Button size="small" loading={isSendingTestPush} onClick={handleSendTestPush}>
+              {t('sendTestNotification', { defaultValue: 'Send test notification' })}
+            </Button>
+          )
         }
       >
-        <SettingsToggleRow
-          title={t('emailTitle')}
-          description={t('emailDescription')}
-          checked={!!notificationsSettings.email_notifications_enabled}
-          onChange={() => toggleNotificationSetting('email_notifications_enabled')}
-          disabled={isLoading}
-          subTextStyle={subTextStyle}
-        />
-        <Divider style={{ marginBlock: 12 }} />
         <SettingsToggleRow
           title={t('dailyDigestTitle')}
           description={t('dailyDigestDescription')}
@@ -343,25 +392,6 @@ const NotificationsSettings = () => {
           disabled={isLoading}
           subTextStyle={subTextStyle}
         />
-        <Divider style={{ marginBlock: 12 }} />
-        <SettingsToggleRow
-          title={t('popupTitle')}
-          description={t('popupDescription')}
-          checked={!!notificationsSettings.popup_notifications_enabled}
-          onChange={() => toggleNotificationSetting('popup_notifications_enabled')}
-          disabled={isLoading}
-          subTextStyle={subTextStyle}
-        >
-          <Flex style={{ marginTop: 4 }}>
-            <Button
-              size="small"
-              loading={isSendingTestPush}
-              onClick={handleSendTestPush}
-            >
-              {t('sendTestNotification', { defaultValue: 'Send test notification' })}
-            </Button>
-          </Flex>
-        </SettingsToggleRow>
         <Divider style={{ marginBlock: 12 }} />
         <SettingsToggleRow
           title={t('unreadItemsTitle')}

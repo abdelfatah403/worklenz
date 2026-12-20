@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ChevronDown,
   Copy,
+  Image as ImageIcon,
   ListTodo,
   Pencil,
   Pin,
@@ -29,6 +30,7 @@ interface ChatMessageActionsProps {
   onPinToggle: () => void;
   /** Optional actions: the entry is left out when the handler is missing. */
   onCopy?: () => void;
+  onCopyImage?: () => void;
   onConvertToTask?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -64,6 +66,7 @@ const ChatMessageActions = ({
   onReply,
   onPinToggle,
   onCopy,
+  onCopyImage,
   onConvertToTask,
   onEdit,
   onDelete,
@@ -112,6 +115,14 @@ const ChatMessageActions = ({
       icon: <Copy {...MENU_ICON} />,
       label: t('actions.copy', { defaultValue: 'Copy text' }),
       onClick: onCopy,
+    });
+  }
+  if (onCopyImage) {
+    actions.push({
+      key: 'copyImage',
+      icon: <ImageIcon {...MENU_ICON} />,
+      label: t('actions.copyImage', { defaultValue: 'Copy image' }),
+      onClick: onCopyImage,
     });
   }
   actions.push({

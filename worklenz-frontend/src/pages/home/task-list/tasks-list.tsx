@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import { ExpandAltOutlined, SyncOutlined } from '@ant-design/icons';
 import {
   Badge,
@@ -128,7 +129,7 @@ const TasksList: React.FC = React.memo(() => {
         render: (_, record) => (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <Tooltip title={decodeHtmlEntities(record.name)}>
-              <Typography.Text style={{ flex: 1, marginRight: 8 }}>{decodeHtmlEntities(record.name)}</Typography.Text>
+              <Typography.Text style={{ flex: 1, marginRight: 8 }} {...lineDirection(record.name)}>{decodeHtmlEntities(record.name)}</Typography.Text>
             </Tooltip>
             <div className="row-action-button">
               <Tooltip title={'Click open task form'}>

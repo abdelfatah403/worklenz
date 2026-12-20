@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -329,7 +330,7 @@ const PhaseModal: React.FC<PhaseModalProps> = ({ visible, phase, onClose, onUpda
                     avatar={getTaskStatusIcon(task.status)}
                     title={
                       <div className="flex justify-between items-center">
-                        <Typography.Text strong>{decodeHtmlEntities(task.name)}</Typography.Text>
+                        <Typography.Text strong {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</Typography.Text>
                         <Space>
                           <Tag color={getPriorityColor(task.priority)}>{task.priority}</Tag>
                           <Progress percent={task.progress} size="small" style={{ width: 100 }} />

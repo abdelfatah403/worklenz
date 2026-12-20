@@ -2,7 +2,13 @@ import apiClient from '@api/api-client';
 import { API_BASE_URL } from '@/shared/constants';
 import { IServerResponse } from '@/types/common.types';
 import { IAppSumoPopupClaim, IProfileSettings } from '@/types/settings/profile.types';
-import { IDigestPreferences, INotificationSettings } from '@/types/settings/notifications.types';
+import {
+  IDigestPreferences,
+  INotificationSettings,
+  NotificationChannel,
+  NotificationKind,
+  NotificationPreferences,
+} from '@/types/settings/notifications.types';
 import {
   IAccountSetupRequest,
   IAccountSetupResponse,
@@ -30,6 +36,18 @@ export const profileSettingsApiService = {
   getNotificationSettings: async (): Promise<IServerResponse<INotificationSettings>> => {
     const response = await apiClient.get<IServerResponse<INotificationSettings>>(
       `${rootUrl}/notifications`
+    );
+    return response.data;
+  },
+
+  updateNotificationPreference: async (
+    kind: NotificationKind,
+    channel: NotificationChannel,
+    enabled: boolean
+  ): Promise<IServerResponse<NotificationPreferences>> => {
+    const response = await apiClient.put<IServerResponse<NotificationPreferences>>(
+      `${rootUrl}/notifications/preferences`,
+      { kind, channel, enabled }
     );
     return response.data;
   },

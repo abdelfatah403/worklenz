@@ -82,6 +82,7 @@ export default class ProjectsController extends WorklenzControllerBase {
           teamId: user?.team_id as string,
           socketId: data.socket_id,
           message: `You're assigned as the <b> Project Manager </b> of the <b> ${data.project_name} </b>.`,
+          notificationTypeKey: "PROJECT_MANAGER_ASSIGNED",
           taskId: null,
           projectId: projectId as string
         });

@@ -55,7 +55,8 @@
     "invitations": "Ftesat",
     "allCaughtUp": "Jeni në rregull",
     "allCaughtUpHint": "Përmendjet, komentet dhe përditësimet e reja të detyrave do të shfaqen këtu.",
-    "close": "Mbyll"
+    "close": "Mbyll",
+    "seeEarlier": "Shiko njoftimet e mëparshme"
   },
   "searchAnything": "Kërko gjithçka",
   "globalSearchPlaceholder": "Kërko detyra, projekte, klientë, anëtarë…",

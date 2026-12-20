@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -92,7 +93,7 @@ const NextTask: React.FC<{ task: IHomeNextUp }> = ({ task }) => {
   return (
     <>
       <h2 className="home-next__name">
-        <button type="button" onClick={() => openTask(task.id, task.project_id)}>
+        <button type="button" onClick={() => openTask(task.id, task.project_id)} {...lineDirection(task.name)}>
           {decodeHtmlEntities(task.name)}
         </button>
       </h2>

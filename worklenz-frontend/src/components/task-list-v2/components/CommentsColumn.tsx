@@ -3,6 +3,7 @@ import { Tooltip } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import type { Task } from '@/types/task-management.types';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
+import { textDirection } from '@/utils/text-direction';
 import './CommentsColumn.css';
 
 interface CommentsColumnProps {
@@ -150,6 +151,7 @@ export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task
             <div className="latest-comment-tooltip-body" data-testid="latest-comment-tooltip-content">
               <div
                 className="rich-comment-rendered"
+                dir={textDirection(sanitizedComment)}
                 dangerouslySetInnerHTML={{ __html: sanitizedComment }}
               />
               {meta && <div className="latest-comment-tooltip-meta">{meta}</div>}

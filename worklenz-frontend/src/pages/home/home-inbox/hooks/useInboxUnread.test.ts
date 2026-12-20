@@ -20,7 +20,7 @@ const loadUnread = async () => {
 };
 
 describe('unread messages in the Inbox', () => {
-  it('adds up project, personal and group chats without archived ones', async () => {
+  it('adds up project, personal and group chats without archived and muted ones', async () => {
     vi.spyOn(projectCommentsApiService, 'getInboxConversations').mockReturnValue(
       answer([
         { id: 'p1', unread_count: 2 },
@@ -28,10 +28,16 @@ describe('unread messages in the Inbox', () => {
       ])
     );
     vi.spyOn(teamChatsApiService, 'getChats').mockReturnValue(
-      answer([{ id: 'c1', unread_count: 3 }])
+      answer([
+        { id: 'c1', unread_count: 3 },
+        { id: 'c2', unread_count: 4 },
+      ])
     );
     vi.spyOn(teamChatsApiService, 'getFlags').mockReturnValue(
-      answer([{ key: 'p2', is_archived: true, is_favorite: false }])
+      answer([
+        { key: 'p2', is_archived: true, is_favorite: false },
+        { key: 'c2', is_archived: false, is_muted: true },
+      ])
     );
     expect(await loadUnread()).toBe(5);
   });

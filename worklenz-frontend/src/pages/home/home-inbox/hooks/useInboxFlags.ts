@@ -4,18 +4,19 @@ import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
 import { useSocket } from '@/socket/socketContext';
 import { IInboxChatFlags } from '@/types/home/team-chat.types';
 
-export type InboxFlag = 'is_favorite' | 'is_archived';
+export type InboxFlag = 'is_favorite' | 'is_archived' | 'is_muted';
 type FlagMap = Record<string, Pick<IInboxChatFlags, InboxFlag>>;
+const NO_FLAGS = { is_favorite: false, is_archived: false, is_muted: false };
 
-/** Which chats the user archived or marked as favorite. Saved on the server, for every device. */
+/** Which chats the user archived, muted or marked as favorite. Saved on the server, for every device. */
 export const useInboxFlags = () => {
   const { socket } = useSocket();
   const [flags, setFlags] = useState<FlagMap>({});
   const flagsRef = useRef(flags);
   flagsRef.current = flags;
 
-  const apply = useCallback(({ key, is_favorite, is_archived }: IInboxChatFlags) => {
-    setFlags(prev => ({ ...prev, [key]: { is_favorite, is_archived } }));
+  const apply = useCallback(({ key, is_favorite, is_archived, is_muted }: IInboxChatFlags) => {
+    setFlags(prev => ({ ...prev, [key]: { is_favorite, is_archived, is_muted } }));
   }, []);
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export const useInboxFlags = () => {
 
   const toggleFlag = useCallback(
     async (key: string, flag: InboxFlag) => {
-      const before = flagsRef.current[key] || { is_favorite: false, is_archived: false };
+      const before = flagsRef.current[key] || NO_FLAGS;
       const change = { [flag]: !before[flag] };
       apply({ key, ...before, ...change });
       try {

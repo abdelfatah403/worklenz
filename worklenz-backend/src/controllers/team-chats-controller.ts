@@ -1,3 +1,4 @@
+import { getUsersWanting, type NotificationKind } from "../services/notifications/notification-preferences";
 import { randomUUID } from "crypto";
 
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
@@ -163,7 +164,7 @@ export default class TeamChatsController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async setFlags(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const { key, is_favorite: isFavorite, is_archived: isArchived } = req.body;
+    const { key, is_favorite: isFavorite, is_archived: isArchived, is_muted: isMuted } = req.body;
     if (typeof key !== "string" || !key || key.length > 100) return badRequest(res, "Invalid chat");
 
     const userId = req.user?.id as string;
@@ -172,7 +173,8 @@ export default class TeamChatsController extends WorklenzControllerBase {
       userId,
       key,
       typeof isFavorite === "boolean" ? isFavorite : null,
-      typeof isArchived === "boolean" ? isArchived : null
+      typeof isArchived === "boolean" ? isArchived : null,
+      typeof isMuted === "boolean" ? isMuted : null
     );
     TeamChatService.emitToUsers([userId], TEAM_CHAT_SOCKET.FLAGS, flags);
     return res.status(200).send(new ServerResponse(true, flags));
@@ -325,12 +327,18 @@ export default class TeamChatsController extends WorklenzControllerBase {
       mentionIds: mentions.map(mention => mention.id),
       replyToId,
       attachments,
+      hideLinkPreview: req.body.hide_link_preview === true,
     });
     const message = await TeamChatService.getMessage(messageId);
     const preview = TeamChatService.toPreview(message.content, message.mentions, message.attachments[0]);
 
     TeamChatService.emitToUsers([...memberIds], TEAM_CHAT_SOCKET.MESSAGE, { chat_id: chat.id, message, preview });
-    TeamChatsController.notifyMembers(req, chat, [...memberIds], messageId, preview);
+    const muted = await TeamChatService.getMutedUserIds(chat.id);
+    // Someone who doesn't want mentions still gets this as a normal message, unless the chat is muted.
+    const mentioned = await getUsersWanting("chatMentions", "app", teamId, mentions.map(mention => mention.id));
+    const listening = [...memberIds].filter(id => !muted.has(id) && !mentioned.has(id));
+    TeamChatsController.notifyMembers(req, chat, [...mentioned], "chatMentions", messageId, preview);
+    TeamChatsController.notifyMembers(req, chat, listening, chat.type === "group" ? "chatGroup" : "chatDirect", messageId, preview);
 
     return res.status(200).send(new ServerResponse(true, { comment: message }));
   }
@@ -343,6 +351,7 @@ export default class TeamChatsController extends WorklenzControllerBase {
     req: IWorkLenzRequest,
     chat: ITeamChatAccess,
     memberIds: string[],
+    kind: NotificationKind,
     messageId: string,
     preview: string
   ): void {
@@ -358,6 +367,7 @@ export default class TeamChatsController extends WorklenzControllerBase {
         team_id: req.user?.team_id as string,
         message: `${source}: ${TeamChatService.escapeHtml(preview)}`,
         notification_type_key: "TEAM_CHAT_MESSAGE",
+        kind,
         url: `/worklenz/home/inbox?chat=${chat.id}&comment=${messageId}`,
         tag: chat.id,
       });

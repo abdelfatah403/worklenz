@@ -1,3 +1,4 @@
+import { getUsersWanting } from "../notifications/notification-preferences";
 import { PoolClient } from "pg";
 
 import db from "../../config/db";
@@ -385,6 +386,7 @@ export default class ScheduledMeetingsService {
         started: `${title} has started`,
         reminder: `Reminder: ${title} · ${when}`,
       };
+      const emailed = await getUsersWanting("meetings", "email", meeting.team_id, userIds);
       for (const person of people.rows as { id: string; email: string | null; email_enabled: boolean | null }[]) {
         await NotificationsService.createNotification({
           userId: person.id,
@@ -397,7 +399,7 @@ export default class ScheduledMeetingsService {
           projectId: null,
           url,
         });
-        if (person.email_enabled && person.email) {
+        if (person.email_enabled && person.email && emailed.has(person.id)) {
           await sendEmail({
             to: [person.email],
             subject: subjects[kind],

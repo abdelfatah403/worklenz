@@ -1,3 +1,4 @@
+import { useFileDropPaste } from '@/hooks/useFileDropPaste';
 import { Button, Flex, Form, Typography, message, Tooltip, Space } from '@/shared/antd-imports';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,7 @@ import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/com
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import './info-tab-footer.css';
-import { Loader2, Mic, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react';
+import { ImageUp, Loader2, Mic, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react';
 import { METER_BARS, useVoiceRecorder } from './comments/voice/useVoiceRecorder';
 import { formatClock } from './comments/voice/voice-note';
 import './comments/voice/voice-note.css';
@@ -363,10 +364,9 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
     message.error(text);
   }, [voice.error, t]);
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (!event.target.files || !event.target.files.length || !selectedTaskId || !projectId) return;
-
-    const files = Array.from(event.target.files);
+  /** Adds files to the comment being written: chosen, pasted or dropped. */
+  const addFiles = async (files: File[]) => {
+    if (!files.length || !selectedTaskId || !projectId) return;
 
     if (selectedFiles.length + files.length > MAXIMUM_FILE_COUNT) {
       message.error(
@@ -415,6 +415,17 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
       }
     }
   };
+
+  const { areaRef, isDragOver, dropProps } = useFileDropPaste({
+    onFiles: files => void addFiles(files),
+    disabled: uploading || voice.isRecording || !selectedTaskId || !projectId,
+  });
+  const dropHint = isDragOver && (
+    <div className="comment-drop-overlay">
+      <ImageUp size={18} aria-hidden />
+      <span>{t('taskInfoTab.comments.dropFiles', { defaultValue: 'Drop files to add them to your comment' })}</span>
+    </div>
+  );
 
   const removeFile = (index: number) => {
     setSelectedFiles(prev => {
@@ -487,7 +498,8 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
         });
     const sendLabel = t('taskInfoTab.comments.commentButton', { defaultValue: 'Comment' });
     return (
-      <div className="comment-composer">
+      <div className="comment-composer" ref={areaRef} {...dropProps}>
+        {dropHint}
         {replyStrip}
         <div
           className={`comment-composer__box${isCommentBoxExpand ? ' is-open' : ''}${voice.isRecording ? ' is-recording' : ''}`}
@@ -499,7 +511,11 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
             <div className="comment-composer__files">
               {selectedFiles.map((file, index) => (
                 <span key={index} className="comment-composer__file">
-                  <Paperclip size={12} aria-hidden />
+                  {String(file.file).startsWith('data:image/') ? (
+                    <img src={String(file.file)} alt="" />
+                  ) : (
+                    <Paperclip size={12} aria-hidden />
+                  )}
                   <span>{file.file_name}</span>
                   <em>{formatFileSize(file.size)}</em>
                   <button
@@ -574,7 +590,7 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
               type="file"
               ref={fileInputRef}
               style={{ display: 'none' }}
-              onChange={handleFileChange}
+              onChange={event => void addFiles(Array.from(event.target.files ?? []))}
               disabled={!canAttach}
               multiple
             />
@@ -626,6 +642,8 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
   return (
     <Flex
       vertical
+      ref={areaRef}
+      {...dropProps}
       style={{
         width: '100%',
         position: 'relative',
@@ -633,6 +651,7 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
         minHeight: 80,
       }}
     >
+      {dropHint}
       {replyTo && (
         <div className="comment-reply-target">
           <span>
@@ -798,7 +817,7 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
                 type="file"
                 ref={fileInputRef}
                 style={{ display: 'none' }}
-                onChange={handleFileChange}
+                onChange={event => void addFiles(Array.from(event.target.files ?? []))}
                 disabled={uploading || selectedFiles.length >= MAXIMUM_FILE_COUNT}
                 multiple
               />

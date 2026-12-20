@@ -1,3 +1,4 @@
+import { isNotificationChoice, setNotificationPreference } from "../services/notifications/notification-preferences";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 
@@ -111,7 +112,8 @@ export default class NotificationController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async getSettings(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const q = `
-      SELECT email_notifications_enabled, popup_notifications_enabled, show_unread_items_count, daily_digest_enabled
+      SELECT email_notifications_enabled, popup_notifications_enabled, show_unread_items_count, daily_digest_enabled,
+             preferences
       FROM notification_settings
       WHERE user_id = $1
         AND team_id = $2;
@@ -123,7 +125,9 @@ export default class NotificationController extends WorklenzControllerBase {
       email_notifications_enabled: !!data?.email_notifications_enabled,
       popup_notifications_enabled: !!data?.popup_notifications_enabled,
       show_unread_items_count: !!data?.show_unread_items_count,
-      daily_digest_enabled: !!data?.daily_digest_enabled
+      daily_digest_enabled: !!data?.daily_digest_enabled,
+      // Only what was switched off; anything missing is on.
+      preferences: data?.preferences ?? {}
     };
 
     return res.status(200).send(new ServerResponse(true, settings));
@@ -157,7 +161,8 @@ export default class NotificationController extends WorklenzControllerBase {
       RETURNING email_notifications_enabled,
         popup_notifications_enabled,
         show_unread_items_count,
-        daily_digest_enabled;
+        daily_digest_enabled,
+        preferences;
     `;
 
     const result = await db.query(q, [
@@ -174,10 +179,29 @@ export default class NotificationController extends WorklenzControllerBase {
       email_notifications_enabled: !!data?.email_notifications_enabled,
       popup_notifications_enabled: !!data?.popup_notifications_enabled,
       show_unread_items_count: !!data?.show_unread_items_count,
-      daily_digest_enabled: !!data?.daily_digest_enabled
+      daily_digest_enabled: !!data?.daily_digest_enabled,
+      // Only what was switched off; anything missing is on.
+      preferences: data?.preferences ?? {}
     };
 
     return res.status(200).send(new ServerResponse(true, settings));
+  }
+
+  /** Switches one kind of notification on or off, in the app or by email. */
+  @HandleExceptions()
+  public static async updatePreference(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { kind, channel, enabled } = req.body;
+    if (!isNotificationChoice(kind, channel) || typeof enabled !== "boolean") {
+      return res.status(400).send(new ServerResponse(false, null, "Unknown notification setting"));
+    }
+    const preferences = await setNotificationPreference(
+      req.user?.id as string,
+      req.user?.team_id as string,
+      kind,
+      channel,
+      enabled
+    );
+    return res.status(200).send(new ServerResponse(true, preferences));
   }
 
   @HandleExceptions()

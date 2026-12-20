@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import { formatDate } from '@/utils/dateUtils';
 import { Dropdown } from '@/shared/antd-imports';
-import { ChevronDown, Pin, Users } from 'lucide-react';
+import { BellOff, ChevronDown, Pin, Users } from 'lucide-react';
 import type { ChatMenuItems } from '../hooks/useChatActions';
 import type { InboxCategory, InboxConversation } from '../hooks/useInboxConversations';
+import { textDirection } from '@/utils/text-direction';
 import { AvatarNamesMap } from '@/shared/constants';
 
 export const formatTime = (
@@ -139,7 +140,7 @@ const ConversationListItem: React.FC<ConversationListItemProps> = ({
             </span>
           </div>
           <div className="wl-conv__bottom">
-            <span className="wl-conv__preview">
+            <span className="wl-conv__preview" dir={textDirection(conversation.lastMessage)}>
               {author && conversation.lastMessage && (
                 <span className="wl-conv__author">{author}:</span>
               )}
@@ -149,8 +150,20 @@ const ConversationListItem: React.FC<ConversationListItemProps> = ({
               {showCategoryTag && (
                 <span className="wl-conv__tag">{categoryLabels[conversation.category]}</span>
               )}
+              {conversation.isMuted && (
+                <BellOff
+                  size={14}
+                  className="wl-conv__pin"
+                  role="img"
+                  aria-label={t('muted', { defaultValue: 'Muted' })}
+                />
+              )}
               {isPinned && <Pin size={14} fill="currentColor" className="wl-conv__pin" />}
-              {unread && <span className="wl-conv__unread">{conversation.unreadCount}</span>}
+              {unread && (
+                <span className={`wl-conv__unread${conversation.isMuted ? ' is-muted' : ''}`}>
+                  {conversation.unreadCount}
+                </span>
+              )}
               {/* The menu is a React child of the row: its clicks must not open the chat. */}
               <span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                 <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="bottomRight">

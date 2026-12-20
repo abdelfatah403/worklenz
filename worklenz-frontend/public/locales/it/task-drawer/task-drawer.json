@@ -212,7 +212,8 @@
       "voiceUnsupported": "Questo browser non può registrare messaggi vocali.",
       "voiceDenied": "Consenti l'accesso al microfono nel browser per registrare un messaggio vocale.",
       "voiceFailed": "Impossibile avviare la registrazione.",
-      "moreActions": "Altre azioni"
+      "moreActions": "Altre azioni",
+      "dropFiles": "Rilascia i file per aggiungerli al commento"
     },
     "searchInputPlaceholder": "Cerca per nome",
     "pendingInvitation": "Invito in sospeso"

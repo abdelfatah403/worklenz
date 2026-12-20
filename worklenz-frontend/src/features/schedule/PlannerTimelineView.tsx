@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
 import quarterOfYear from 'dayjs/plugin/quarterOfYear';
@@ -750,7 +751,7 @@ const TimelineTaskInfoRow: React.FC<TimelineTaskInfoRowProps> = ({ task, borderC
           textOverflow: 'ellipsis',
           textDecoration: task.is_done_status ? 'line-through' : undefined,
           opacity: task.is_done_status ? 0.6 : 1,
-        }}
+        }} {...lineDirection(task.name)}
       >
         {decodeHtmlEntities(task.name)}
       </div>
@@ -928,7 +929,7 @@ const TimelineTaskBarRow: React.FC<TimelineTaskBarRowProps> = ({
         <Tooltip
           title={
             <div style={{ minWidth: 170 }}>
-              <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>{decodeHtmlEntities(task.name)}</div>
+              <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }} {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
                 <div>
                   <span style={{ opacity: 0.65 }}>{t('dates', { defaultValue: 'Dates' })}: </span>

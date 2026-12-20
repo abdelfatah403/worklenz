@@ -8,6 +8,7 @@ import { sendInvitationEmail } from "../../shared/email-templates";
 import { IPassportSession } from "../../interfaces/passport-session";
 import { NotificationTypes } from "./notification-types";
 import { WebPushService } from "./web-push.service";
+import { isWantedInApp } from "./notification-preferences";
 
 export class NotificationsService {
   public static TYPE_POP = 1;
@@ -124,7 +125,18 @@ export class NotificationsService {
     }
   }
 
+  /** Shows a notification live, unless its receiver switched that kind off. */
   public static sendNotification(receiver: IReceiver): void {
+    if (!receiver.receiver_user_id || !receiver.team_id || !(receiver.kind || receiver.notification_type_key)) {
+      this.deliver(receiver);
+      return;
+    }
+    void isWantedInApp(receiver.receiver_user_id, receiver.team_id, receiver.notification_type_key, receiver.kind)
+      .then(isWanted => isWanted && this.deliver(receiver))
+      .catch(log_error);
+  }
+
+  private static deliver(receiver: IReceiver): void {
     const documentId = receiver.message_params?.documentId;
     const url =
       receiver.url ??
@@ -333,6 +345,59 @@ export class NotificationsService {
         url: request.url,
       });
 
+    } catch (error) {
+      log_error(error);
+    }
+  }
+
+  /**
+   * A new message in a project's chat. Until the user has read the last notification about that chat,
+   * it is updated with the number of messages instead of adding one for each. It keeps its link, which
+   * opens the first message they missed.
+   */
+  public static async createProjectChatNotification(request: ICreateNotificationRequest & { projectName: string }) {
+    try {
+      const result = await db.query(
+        `WITH latest AS (
+           SELECT id
+           FROM user_notifications
+           WHERE user_id = $1 AND project_id = $2 AND notification_type_key = $3 AND read IS FALSE
+             AND notification_allowed(user_id, team_id, 'chatProject', 'app')
+           ORDER BY created_at DESC
+           LIMIT 1)
+         UPDATE user_notifications un
+         SET message = $4 || COALESCE((un.message_params ->> 'total')::INT, 1) + 1,
+             message_key = 'notifications.projectChatMessages',
+             message_params = JSONB_BUILD_OBJECT('user', $5::TEXT, 'project', $6::TEXT,
+                                                 'total', COALESCE((un.message_params ->> 'total')::INT, 1) + 1),
+             created_at = NOW(),
+             updated_at = NOW()
+         FROM latest
+         WHERE un.id = latest.id
+         RETURNING (SELECT name FROM teams WHERE id = un.team_id) AS team,
+                   (SELECT color_code FROM projects WHERE id = un.project_id) AS project_color`,
+        [
+          request.userId, request.projectId, request.notificationTypeKey,
+          `New messages in <b>${request.projectName}</b>: `,
+          request.messageParams?.user ?? "", request.projectName,
+        ]
+      );
+      if (!result.rows[0]) return this.createNotification(request);
+
+      this.sendNotification({
+        receiver_socket_id: request.socketId ?? "",
+        receiver_user_id: request.userId,
+        project: request.projectName,
+        message: request.message,
+        message_key: request.messageKey,
+        message_params: request.messageParams,
+        notification_type_key: request.notificationTypeKey,
+        project_color: result.rows[0].project_color,
+        project_id: request.projectId as string,
+        team: result.rows[0].team,
+        team_id: request.teamId,
+        url: request.url,
+      });
     } catch (error) {
       log_error(error);
     }

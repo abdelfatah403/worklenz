@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Flex, Tooltip, Typography } from '@/shared/antd-imports';
 
@@ -67,7 +68,7 @@ const AssignedTasksListTable: React.FC<AssignedTasksListTableProps> = ({
       case 'name':
         return (
           <Tooltip title={decodeHtmlEntities(task.name)}>
-            <Typography.Text>{decodeHtmlEntities(task.name)}</Typography.Text>
+            <Typography.Text {...lineDirection(task.name)}>{decodeHtmlEntities(task.name)}</Typography.Text>
           </Tooltip>
         );
       case 'status':

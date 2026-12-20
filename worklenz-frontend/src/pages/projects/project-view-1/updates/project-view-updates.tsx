@@ -1,3 +1,9 @@
+import { fetchUnreadCount } from '@/features/navbar/notificationSlice';
+import { LinkPreviewCard, LinkPreviewDraft } from '@/components/common/link-preview/LinkPreviewCard';
+import { getFirstLink } from '@/components/common/link-preview/link-previews';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useFileDropPaste } from '@/hooks/useFileDropPaste';
+import { canCopyImages, copyImage } from '@/utils/copy-image';
 import {
   Button,
   Flex,
@@ -14,6 +20,7 @@ import {
 import {
   CircleAlert,
   MessageCircle,
+  ImageUp,
   Paperclip,
   Pin,
   Reply,
@@ -91,6 +98,7 @@ import ChatEmojiPicker from '@/components/common/chat-emoji-picker/ChatEmojiPick
 import ChatMessageActions from '@/components/common/chat-message-actions/ChatMessageActions';
 import VoiceMessagePlayer from '@/components/common/voice-message-player/VoiceMessagePlayer';
 import '@/styles/chat-thread.css';
+import { textDirection } from '@/utils/text-direction';
 import './project-view-updates.css';
 
 dayjs.extend(relativeTime);
@@ -272,6 +280,8 @@ const ProjectViewUpdates = ({
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const [commentValue, setCommentValue] = useState('');
+  /** The link whose preview was closed before sending. */
+  const [closedLink, setClosedLink] = useState<string | null>(null);
   const [selectedMembers, setSelectedMembers] = useState<
     { id: string; team_member_id: string; name: string; user_id?: string }[]
   >([]);
@@ -320,6 +330,8 @@ const ProjectViewUpdates = ({
       // Opening the conversation clears its unread badge (Inbox + project tab)
       getChatThreadApi(kind)
         .markConversationRead(threadId)
+        // The bell's notification about this chat was read with it.
+        .then(() => void (kind === 'project' && dispatch(fetchUnreadCount())))
         .catch(() => {});
     }
   }, [threadId, kind, dispatch]);
@@ -334,15 +346,21 @@ const ProjectViewUpdates = ({
       return !!id && id !== threadId;
     };
 
+    let readTimer: ReturnType<typeof setTimeout> | undefined;
     const handleNewComment = (payload: any) => {
       if (!payload || isOther(payload)) return;
       // Chat events carry the whole message; project events only announce it.
       if (payload.message) dispatch(addCommentFromSocket(payload.message));
       else refetch();
       if (document.visibilityState === 'visible') {
-        getChatThreadApi(kind)
-          .markConversationRead(threadId)
-          .catch(() => {});
+        // Once for a burst, and after the server has made its notification, which this clears too.
+        clearTimeout(readTimer);
+        readTimer = setTimeout(() => {
+          getChatThreadApi(kind)
+            .markConversationRead(threadId)
+            .then(() => void (kind === 'project' && dispatch(fetchUnreadCount())))
+            .catch(() => {});
+        }, 800);
       }
     };
 
@@ -454,6 +472,8 @@ const ProjectViewUpdates = ({
     });
     list.addEventListener('scroll', onScroll, { passive: true });
     observer.observe(list);
+    // And when a message grows after it was drawn (a link preview, a picture).
+    if (list.firstElementChild) observer.observe(list.firstElementChild);
     return () => {
       list.removeEventListener('scroll', onScroll);
       observer.disconnect();
@@ -720,6 +740,7 @@ const ProjectViewUpdates = ({
           mentions: mentionsWithValidUUIDs,
           attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
           reply_to_id: replyTo?.id,
+          hide_link_preview: !!closedLink && closedLink === getFirstLink(commentValue),
           reply_to_preview: replyTo
             ? {
                 id: replyTo.id,
@@ -732,6 +753,7 @@ const ProjectViewUpdates = ({
       ).unwrap();
 
       setCommentValue('');
+      setClosedLink(null);
       setSelectedMembers([]);
       setReplyTo(null);
       files.forEach(file => file.previewUrl && URL.revokeObjectURL(file.previewUrl));
@@ -821,6 +843,16 @@ const ProjectViewUpdates = ({
       message.success(t('copySuccess', { defaultValue: 'Message copied' }));
     } catch {
       message.error(t('copyError', { defaultValue: 'Could not copy the message' }));
+    }
+  };
+
+  /** The browser's own "Copy image" is hidden behind the message menu. */
+  const handleCopyImage = async (url: string) => {
+    try {
+      await copyImage(url);
+      message.success(t('copyImageSuccess', { defaultValue: 'Image copied' }));
+    } catch {
+      message.error(t('copyImageError', { defaultValue: 'Could not copy the image' }));
     }
   };
 
@@ -1012,6 +1044,9 @@ const ProjectViewUpdates = ({
     else navigate(`/worklenz/home/inbox?person=${userId}`);
   };
 
+  const messageDirection = (content: string | undefined, mentions?: any[]) =>
+    textDirection(content, mentions?.map(mention => mention?.user_name || mention?.name));
+
   // spacerWidth reserves room at the end of the last line for the absolutely
   // positioned time, as WhatsApp does, so the text flows around it.
   const renderCommentContent = (htmlContent: string, mentions?: any[], spacerWidth = 0) => {
@@ -1024,6 +1059,7 @@ const ProjectViewUpdates = ({
     return (
       <div
         className="chat-msg-content"
+        dir={messageDirection(htmlContent, mentions)}
         onClick={handleMentionClick}
         onKeyDown={event => {
           if (event.key === 'Enter' || event.key === ' ') handleMentionClick(event);
@@ -1064,9 +1100,23 @@ const ProjectViewUpdates = ({
   const lockedUpdatesCount = !isHistoryLimited ? 0 : updatesList.length - visibleUpdates.length;
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  // Waits for a pause in the typing, so half a link is not looked up.
+  const typedLink = useDebouncedValue(getFirstLink(commentValue), 400);
+  const draftLink =
+    typedLink && typedLink === getFirstLink(commentValue) && typedLink !== closedLink && !pendingFiles.length
+      ? typedLink
+      : null;
+  const { areaRef, isDragOver, dropProps } = useFileDropPaste({
+    onFiles: addPendingFiles,
+    disabled: !threadId || submitting || uploadingAttachment || isRecording,
+    isPageWide: true,
+    ignoreSelector: '.updates-edit-container',
+  });
 
   return (
     <div
+      ref={areaRef}
+      {...dropProps}
       className={`project-view-updates chat-thread theme-${themeMode}`}
       style={{
         height: fullHeight ? '100%' : 'calc(100vh - 260px)',
@@ -1075,6 +1125,12 @@ const ProjectViewUpdates = ({
       }}
     >
       {modalHolder}
+      {isDragOver && (
+        <div className="chat-drop-overlay">
+          <ImageUp size={30} strokeWidth={1.6} aria-hidden />
+          <span>{t('dropFiles', { defaultValue: 'Drop files to send them here' })}</span>
+        </div>
+      )}
       <div
         className={`updates-list-container${visibleUpdates.length === 0 ? ' updates-list-container--empty' : ''}`}
         ref={listRef}
@@ -1182,6 +1238,14 @@ const ProjectViewUpdates = ({
 
                 const hasContent = Boolean((item.content || '').trim());
                 const hasText = toPlainText(item).length > 0;
+                // With files in the message there is enough to look at already.
+                const firstLink =
+                  item.is_deleted || item.hide_link_preview || item.attachments?.length
+                    ? null
+                    : getFirstLink(item.content);
+                const firstImage = item.attachments?.find(({ type, name }) =>
+                  isImageAttachment(type, name)
+                );
                 const ownReactions = (item.reactions || [])
                   .filter((reaction: any) =>
                     reaction.users?.some((u: any) => u.user_id === user.id)
@@ -1307,6 +1371,11 @@ const ProjectViewUpdates = ({
                             onReply={() => startReply(item)}
                             onPinToggle={() => handlePinToggle(item)}
                             onCopy={hasText ? () => void handleCopy(item.id!) : undefined}
+                            onCopyImage={
+                              firstImage && canCopyImages()
+                                ? () => void handleCopyImage(firstImage.url)
+                                : undefined
+                            }
                             onConvertToTask={
                               hasText && !chat ? () => handleConvertToTask(item) : undefined
                             }
@@ -1318,7 +1387,7 @@ const ProjectViewUpdates = ({
                             onDelete={isUserComment ? () => confirmDelete(item.id!) : undefined}
                           >
                             <div
-                              className={`chat-msg-bubble ${isUserComment ? 'mine' : 'theirs'}${item.attachments?.length ? ' has-attachments' : ''}${endsWithVoice ? ' has-voice' : ''}`}
+                              className={`chat-msg-bubble ${isUserComment ? 'mine' : 'theirs'}${item.attachments?.length ? ' has-attachments' : ''}${endsWithVoice ? ' has-voice' : ''}${hasContent && messageDirection(item.content, item.mentions) === 'rtl' ? ' is-rtl' : ''}`}
                             >
                               {!isGrouped && !isUserComment && chatType !== 'direct' && (
                                 <div
@@ -1358,7 +1427,15 @@ const ProjectViewUpdates = ({
                                       ? ''
                                       : item.reply_to.author_name || ''}
                                   </span>
-                                  <span className="chat-msg-reply-snippet">
+                                  <span
+                                    className="chat-msg-reply-snippet"
+                                    dir={textDirection(
+                                      item.reply_to.is_deleted
+                                        ? ''
+                                        : item.reply_to.content_snippet ||
+                                            quoteText(updatesList.find(u => u.id === item.reply_to!.id))
+                                    )}
+                                  >
                                     {item.reply_to.is_deleted ? (
                                       <em>
                                         {t('messageDeleted', {
@@ -1371,6 +1448,13 @@ const ProjectViewUpdates = ({
                                     )}
                                   </span>
                                 </div>
+                              )}
+                              {firstLink && (
+                                <LinkPreviewCard
+                                  url={firstLink}
+                                  // After an edit the link may be another one: ask again.
+                                  known={item.edited && !item.link_preview ? undefined : item.link_preview}
+                                />
                               )}
                               {hasContent &&
                                 renderCommentContent(
@@ -1488,6 +1572,7 @@ const ProjectViewUpdates = ({
                 {t('replyingTo', { defaultValue: 'Replying to' })} {replyTo.created_by}
               </div>
               <div
+                dir={textDirection(quoteText(replyTo))}
                 style={{
                   color: token.colorTextSecondary,
                   overflow: 'hidden',
@@ -1514,6 +1599,23 @@ const ProjectViewUpdates = ({
               <X size={14} />
             </button>
           </div>
+        )}
+
+        {draftLink && (
+          <LinkPreviewDraft
+            key={draftLink}
+            url={draftLink}
+            closeButton={
+              <button
+                type="button"
+                aria-label={t('removeLinkPreview', { defaultValue: 'Remove preview' })}
+                title={t('removeLinkPreview', { defaultValue: 'Remove preview' })}
+                onClick={() => setClosedLink(draftLink)}
+              >
+                <X size={16} />
+              </button>
+            }
+          />
         )}
 
         {pendingFiles.length > 0 && (

@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { Pin } from 'lucide-react';
@@ -61,7 +62,7 @@ export const HomeTaskRow: React.FC<HomeTaskRowProps> = React.memo(({ task, isDar
 
       <div className="home-task__main">
         {/* Its click reaches the row, which opens the task. */}
-        <button type="button" className="home-task__name">
+        <button type="button" className="home-task__name" {...lineDirection(task.name)}>
           {decodeHtmlEntities(task.name)}
         </button>
         <span className="home-task__sub">

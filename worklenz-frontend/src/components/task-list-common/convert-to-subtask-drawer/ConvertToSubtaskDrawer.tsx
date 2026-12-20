@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import {
   Drawer,
   Tag,
@@ -220,7 +221,7 @@ const ConvertToSubtaskDrawer = () => {
               >
                 <Flex key={`group-flex-${item.id}`} align="center" gap={8}>
                   <RightOutlined rotate={expandedGroups[index] ? 90 : 0} />
-                  <Typography.Text strong>{item.name}</Typography.Text>
+                  <Typography.Text strong {...lineDirection(item.name)}>{item.name}</Typography.Text>
                 </Flex>
               </Button>
               <div

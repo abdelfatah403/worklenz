@@ -26,6 +26,8 @@ export interface IProjectCommentsCreateRequest {
   content?: string;
   mentions?: IMentionMember[];
   reply_to_id?: string;
+  /** The sender closed the preview of the message's link. */
+  hide_link_preview?: boolean;
   attachments?: { name: string; url: string; key: string; type?: string; size?: number }[];
 }
 

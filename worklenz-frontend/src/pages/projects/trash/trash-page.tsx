@@ -1,3 +1,4 @@
+import { lineDirection } from '@/utils/text-direction';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
@@ -293,7 +294,7 @@ export const TrashPage: React.FC = () => {
             >
               {TYPE_ICONS[item.type]}
             </span>
-            <Typography.Text ellipsis style={{ minWidth: 0 }}>
+            <Typography.Text ellipsis style={{ minWidth: 0 }} {...lineDirection(item.name)}>
               {decodeHtmlEntities(item.name)}
             </Typography.Text>
           </Flex>
