@@ -258,6 +258,36 @@ export const buildTaskReporterSql = (taskIdExpression: string, teamMemberIdExpre
   )
 )`;
 
+/** Subtasks can hold subtasks; this many levels of parents are looked at, far more than are used. */
+const MAX_PARENT_DEPTH = 5;
+
+/**
+ * SQL boolean: the task is assigned to the team member, or one of its parent tasks is: whoever has a
+ * task has its subtasks too, without being assigned to each. With `includeReports`, an assignment to
+ * someone who reports to them (a Team Lead's team) counts as well.
+ */
+export const buildTaskAssignedSql = (
+  taskIdExpression: string,
+  teamMemberIdExpression: string,
+  includeReports = true
+): string => `EXISTS (
+    WITH RECURSIVE lineage(id, parent_task_id, depth) AS (
+      SELECT t_lin.id, t_lin.parent_task_id, 0 FROM tasks t_lin WHERE t_lin.id = ${taskIdExpression}
+      UNION ALL
+      SELECT parent_lin.id, parent_lin.parent_task_id, lineage.depth + 1
+      FROM tasks parent_lin
+      JOIN lineage ON parent_lin.id = lineage.parent_task_id
+      WHERE lineage.depth < ${MAX_PARENT_DEPTH}
+    )
+    SELECT 1
+    FROM lineage
+    JOIN tasks_assignees ta_lin ON ta_lin.task_id = lineage.id
+    WHERE ta_lin.team_member_id = ${teamMemberIdExpression}${
+      includeReports ? `
+       OR ta_lin.team_member_id IN (${buildTeamLeadReportsSql(teamMemberIdExpression)})` : ""
+    }
+  )`;
+
 export const buildMemberVisibleTasksSql = (
   taskIdExpression: string,
   teamMemberIdExpression: string,
@@ -265,11 +295,7 @@ export const buildMemberVisibleTasksSql = (
 ): string => {
   const p = teamMemberIdExpression;
   return `(
-    ${taskIdExpression} IN (
-      SELECT task_id FROM tasks_assignees
-      WHERE team_member_id = ${p}
-         OR team_member_id IN (${buildTeamLeadReportsSql(p)})
-    )
+    ${buildTaskAssignedSql(taskIdExpression, p)}
     OR ${buildTaskReporterSql(taskIdExpression, p)}
     OR ${buildTaskGrantedSql(taskIdExpression, p)}
     OR ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}${

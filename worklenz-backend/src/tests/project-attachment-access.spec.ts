@@ -46,7 +46,9 @@ describe("project attachment listing", () => {
     const [sql, params] = query.mock.calls[1];
     // Rows and totals: assigned (to them or their reports), granted by a 'tasks' access override.
     // The parent of an assigned subtask is no longer visible (abd7580c9), so it adds no clause.
-    expect((sql.match(/task_attachments.task_id IN/g) || [])).toHaveLength(6);
+    expect((sql.match(/task_attachments.task_id IN/g) || [])).toHaveLength(4);
+    // Their tasks and the subtasks of them, in both queries.
+    expect(sql.match(/WITH RECURSIVE lineage/g) || []).toHaveLength(2);
     // The tasks they are a reporter of, in both queries.
     expect(sql.match(/FROM task_reporters/g) || []).toHaveLength(2);
     expect(sql.match(/parent_task_id = task_attachments.task_id/g) || []).toHaveLength(2);

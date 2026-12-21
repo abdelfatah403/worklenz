@@ -17,6 +17,7 @@ import {
   buildEffectiveOverrideLevelSql,
   buildMemberVisibleTasksSql,
   buildTeamLeadReportsSql,
+  buildTaskAssignedSql,
   buildTaskGrantedSql,
   buildTaskInMemberAssignedPhasesSql,
   buildTaskIsParentOfGrantedSql,
@@ -32,8 +33,8 @@ export { buildMemberVisibleTasksSql } from "./project-access-overrides";
  *
  * - Owner / Admin / Guest / the project's Project Manager (per-project access level PROJECT_MANAGER):
  *   exempt, they see every task.
- * - Team Lead and Member: see the tasks assigned to them (a Team Lead also the tasks of the people who
- *   report to them, `team_lead_managed_members`), plus every task (and subtask) of the phases they are
+ * - Team Lead and Member: see the tasks assigned to them and all their subtasks (a Team Lead also the
+ *   tasks of the people who report to them, `team_lead_managed_members`), plus every task (and subtask) of the phases they are
  *   an assignee or owner of (when the project has phase assignees turned on). Nothing else.
  *   A subtask in scope whose parent is not is listed on its own (with the parent's name for context);
  *   the parent is not shown just for context.
@@ -241,11 +242,7 @@ export const buildAssigneeScopeReadonlyExpression = (
   const p = `$${teamMemberIdParamIndex}::UUID`;
   // A task granted by a 'tasks' access override (or a subtask of one) is theirs to work on.
   return `(
-    NOT EXISTS (
-      SELECT 1 FROM tasks_assignees
-      WHERE task_id = ${taskIdExpression}
-        AND team_member_id = ${p}
-    )
+    NOT ${buildTaskAssignedSql(taskIdExpression, p, false)}
     AND NOT ${buildTaskGrantedSql(taskIdExpression, p)}
     AND (
       ${buildTaskIsParentOfGrantedSql(taskIdExpression, p)}
@@ -586,11 +583,8 @@ export const buildTaskAccessColumnsSql = (userIdExpression: string): string => `
             AND pm.team_member_id = tm.id
             AND pal.key = 'PROJECT_MANAGER'
         ) AS is_project_manager,
-        EXISTS (
-          SELECT 1 FROM tasks_assignees ta
-          WHERE ta.task_id = t.id
-            AND (ta.team_member_id = tm.id OR ta.team_member_id IN (${buildTeamLeadReportsSql("tm.id")}))
-        ) AS is_directly_assigned,
+        -- Their task, or a subtask of one: theirs to work on.
+        (tm.id IS NOT NULL AND ${buildTaskAssignedSql("t.id", "tm.id")}) AS is_directly_assigned,
         (tm.id IS NOT NULL AND ${buildTaskGrantedSql("t.id", "tm.id")}) AS is_task_granted,
         (tm.id IS NOT NULL AND ${buildTaskIsParentOfGrantedSql("t.id", "tm.id")}) AS is_parent_of_visible_subtask,
         (tm.id IS NOT NULL AND ${buildTaskReporterSql("t.id", "tm.id")}) AS is_task_reporter`;
