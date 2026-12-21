@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import NotificationItem from './notification-item';
@@ -88,5 +88,23 @@ describe('NotificationItem team name', () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/has assigned you in/)).not.toBeInTheDocument();
+  });
+});
+
+describe('NotificationItem mark as read', () => {
+  it('marks it read without opening it, and shows it read at once', async () => {
+    const markNotificationAsRead = vi.fn().mockResolvedValue(undefined);
+    const goToUrl = vi.fn();
+    const { container } = render(
+      <NotificationItem
+        notification={buildNotification({ url: '/worklenz/projects/p1' })}
+        markNotificationAsRead={markNotificationAsRead}
+        goToUrl={goToUrl}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'notificationsDrawer.markAsRead' }));
+    expect(markNotificationAsRead).toHaveBeenCalledWith('notification-1');
+    expect(goToUrl).not.toHaveBeenCalled();
+    expect(container.querySelector('.wl-notif-row--unread')).toBeNull();
   });
 });

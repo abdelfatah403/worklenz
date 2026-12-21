@@ -265,14 +265,10 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
   }
 
   /**
-   * The people around the caller today: tasks due and time off for everyone. What someone is timing
-   * right now and how much of their work is late is only shown to owners, admins and their team lead.
-   */
-  @HandleExceptions()
-  /**
    * Home > My Team: the projects a teammate is a member of, for the "projects" number on their card. Only projects
    * the caller can open are listed; `hidden` counts the others, so the number on the card still adds up.
    */
+  @HandleExceptions()
   public static async getMemberProjects(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const teamMemberId = String(req.params.teamMemberId || "");
     if (!/^[0-9a-f-]{36}$/i.test(teamMemberId)) return res.status(400).send(new ServerResponse(false, null, "Invalid member"));
@@ -295,6 +291,11 @@ export default class HomeWidgetsController extends WorklenzControllerBase {
     return this.send(res, result.rows[0] ?? { projects: [], hidden: 0 });
   }
 
+  /**
+   * The people around the caller today: tasks due and time off for everyone. What someone is timing
+   * right now and how much of their work is late is only shown to owners, admins and their team lead.
+   */
+  @HandleExceptions()
   public static async getTeamToday(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const timeZone = (req.query.time_zone as string) || "UTC";
     const isAdmin = hasTeamAdminPrivileges(req.user);

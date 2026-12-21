@@ -97,13 +97,14 @@ const NotificationItem = ({
   const { token } = theme.useToken();
   const { t } = useTranslation('navbar');
   const { t: tNotifications } = useTranslation('notifications');
-  const [loading, setLoading] = useState(false);
+  const [isMarkedRead, setIsMarkedRead] = useState(false);
 
   const kind = getNotificationKind(notification);
   const actorName = getActorName(notification);
   const clickable = Boolean(notification.url || notification.release_id || notification.project_id);
   // The "All" view mixes read states, so the row's own flag wins when the API sent one.
   const unread =
+    !isMarkedRead &&
     (notification.read === undefined ? isUnreadNotifications : !notification.read) &&
     Boolean(markNotificationAsRead);
 
@@ -133,11 +134,12 @@ const NotificationItem = ({
   const handleMarkAsRead = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!notification.id) return;
-    setLoading(true);
+    // Shown as read at once; the list catches up when the server answers.
+    setIsMarkedRead(true);
     try {
       await markNotificationAsRead?.(notification.id);
-    } finally {
-      setLoading(false);
+    } catch {
+      setIsMarkedRead(false);
     }
   };
 
@@ -222,7 +224,6 @@ const NotificationItem = ({
                 size="small"
                 shape="circle"
                 icon={<CheckOutlined />}
-                loading={loading}
                 aria-label={markAsReadLabel}
                 onClick={handleMarkAsRead}
               />
