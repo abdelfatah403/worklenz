@@ -214,7 +214,8 @@
       "voiceDenied": "Permite el acceso al micrófono en tu navegador para grabar una nota de voz.",
       "voiceFailed": "No se pudo iniciar la grabación.",
       "moreActions": "Más acciones",
-      "dropFiles": "Suelta archivos para añadirlos a tu comentario"
+      "dropFiles": "Suelta archivos para añadirlos a tu comentario",
+      "messagePerson": "Enviar mensaje a {{name}}"
     },
     "searchInputPlaceholder": "Buscar por nombre",
     "pendingInvitation": "Invitación pendiente"

@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useTranslation } from 'react-i18next';
@@ -68,6 +68,7 @@ import { teamChatsApiService } from '@/api/team-chats/team-chats.api.service';
 import { ITeamChat } from '@/types/home/team-chat.types';
 import { useProjectChatParticipants } from '@/hooks/useProjectChatParticipants';
 import { useAuthService } from '@/hooks/useAuth';
+import { useOpenPersonChat } from '@/hooks/useOpenPersonChat';
 import {
   ChatMediaAttachment,
   isAudioAttachment,
@@ -227,7 +228,6 @@ const ProjectViewUpdates = ({
   highlightCommentId,
   fullHeight,
 }: ProjectViewUpdatesProps = {}) => {
-  const navigate = useNavigate();
   const { projectId: routeProjectId } = useParams<{ projectId: string }>();
   const kind: ChatThreadKind = chat ? 'chat' : 'project';
   const threadId = chat ? chat.id : projectIdProp || routeProjectId;
@@ -1040,8 +1040,26 @@ const ProjectViewUpdates = ({
     const userId = mention?.dataset.userId;
     if (!userId) return;
     event.preventDefault();
-    if (onOpenPerson) onOpenPerson(userId);
-    else navigate(`/worklenz/home/inbox?person=${userId}`);
+    openPerson(userId);
+  };
+
+  const openPersonChat = useOpenPersonChat();
+  const openPerson = (userId: string) => (onOpenPerson ? onOpenPerson(userId) : openPersonChat(userId));
+
+  /** The sender's avatar opens their personal chat, unless this already is it. */
+  const renderSenderAvatar = (item: IProjectUpdateCommentViewModel, isUserComment: boolean) => {
+    const avatar = <SingleAvatar name={item.created_by} avatarUrl={item.avatar_url} size={28} />;
+    if (isUserComment || chatType === 'direct' || !item.user_id) return avatar;
+    return (
+      <button
+        type="button"
+        className="chat-msg-avatar-button"
+        aria-label={t('messagePerson', { defaultValue: 'Message {{name}}', name: item.created_by })}
+        onClick={() => openPerson(item.user_id!)}
+      >
+        {avatar}
+      </button>
+    );
   };
 
   const messageDirection = (content: string | undefined, mentions?: any[]) =>
@@ -1274,13 +1292,7 @@ const ProjectViewUpdates = ({
                     >
                       {!isUserComment && (
                         <div className="chat-msg-avatar">
-                          {!isGrouped && !isVoiceOnly && (
-                            <SingleAvatar
-                              name={item.created_by}
-                              avatarUrl={item.avatar_url}
-                              size={28}
-                            />
-                          )}
+                          {!isGrouped && !isVoiceOnly && renderSenderAvatar(item, isUserComment)}
                         </div>
                       )}
                       <div
@@ -1532,13 +1544,7 @@ const ProjectViewUpdates = ({
                       </div>
                       {isUserComment && (
                         <div className="chat-msg-avatar">
-                          {!isGrouped && !isVoiceOnly && (
-                            <SingleAvatar
-                              name={item.created_by}
-                              avatarUrl={item.avatar_url}
-                              size={28}
-                            />
-                          )}
+                          {!isGrouped && !isVoiceOnly && renderSenderAvatar(item, isUserComment)}
                         </div>
                       )}
                     </div>

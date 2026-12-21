@@ -214,7 +214,8 @@
       "voiceDenied": "Autorisez l'accès au micro dans votre navigateur pour enregistrer un message vocal.",
       "voiceFailed": "Impossible de démarrer l'enregistrement.",
       "moreActions": "Plus d'actions",
-      "dropFiles": "Déposez des fichiers pour les ajouter à votre commentaire"
+      "dropFiles": "Déposez des fichiers pour les ajouter à votre commentaire",
+      "messagePerson": "Envoyer un message à {{name}}"
     },
     "searchInputPlaceholder": "Rechercher par nom",
     "pendingInvitation": "Invitation en attente"

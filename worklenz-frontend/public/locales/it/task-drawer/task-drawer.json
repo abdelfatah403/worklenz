@@ -213,7 +213,8 @@
       "voiceDenied": "Consenti l'accesso al microfono nel browser per registrare un messaggio vocale.",
       "voiceFailed": "Impossibile avviare la registrazione.",
       "moreActions": "Altre azioni",
-      "dropFiles": "Rilascia i file per aggiungerli al commento"
+      "dropFiles": "Rilascia i file per aggiungerli al commento",
+      "messagePerson": "Invia un messaggio a {{name}}"
     },
     "searchInputPlaceholder": "Cerca per nome",
     "pendingInvitation": "Invito in sospeso"

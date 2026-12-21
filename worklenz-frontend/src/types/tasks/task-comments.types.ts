@@ -23,7 +23,8 @@ export interface ITaskComment {
   task_id?: string;
   created_at?: string;
   updated_at?: string;
-  mentions?: { team_member_id: string; name: string }[];
+  /** From the server: user_name and user_id (whose chat a click opens). */
+  mentions?: { team_member_id?: string; name?: string; user_name?: string; user_id?: string }[];
 }
 
 export interface ITaskCommentViewModel extends ITaskComment {

@@ -80,5 +80,6 @@
   "dropFiles": "Dateien hier ablegen, um sie zu senden",
   "copyImageSuccess": "Bild kopiert",
   "copyImageError": "Das Bild konnte nicht kopiert werden",
-  "removeLinkPreview": "Vorschau entfernen"
+  "removeLinkPreview": "Vorschau entfernen",
+  "messagePerson": "Nachricht an {{name}}"
 }

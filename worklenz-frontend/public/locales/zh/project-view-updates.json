@@ -80,5 +80,6 @@
   "dropFiles": "将文件拖放到此处发送",
   "copyImageSuccess": "图片已复制",
   "copyImageError": "无法复制图片",
-  "removeLinkPreview": "移除预览"
+  "removeLinkPreview": "移除预览",
+  "messagePerson": "给 {{name}} 发消息"
 }

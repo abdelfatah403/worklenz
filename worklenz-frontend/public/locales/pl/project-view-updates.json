@@ -80,5 +80,6 @@
   "dropFiles": "Upuść pliki, aby je tu wysłać",
   "copyImageSuccess": "Skopiowano obraz",
   "copyImageError": "Nie udało się skopiować obrazu",
-  "removeLinkPreview": "Usuń podgląd"
+  "removeLinkPreview": "Usuń podgląd",
+  "messagePerson": "Napisz do {{name}}"
 }

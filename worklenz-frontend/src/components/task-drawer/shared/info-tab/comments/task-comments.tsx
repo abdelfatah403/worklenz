@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, type SyntheticEvent } from 'react';
 import {
   Skeleton,
   Tooltip,
@@ -45,6 +45,8 @@ import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { useSocket } from '@/socket/socketContext';
 import { textDirection } from '@/utils/text-direction';
+import { useOpenPersonChat } from '@/hooks/useOpenPersonChat';
+import { linkMentions } from './link-mentions';
 import { SocketEvents } from '@/shared/socket-events';
 
 // Helper function to format date for time separators
@@ -198,6 +200,15 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const currentSession = auth.getCurrentSession();
   const currentUserId = currentSession?.id;
   const teamMemberId = currentSession?.team_member_id;
+  const openPersonChat = useOpenPersonChat();
+
+  /** A mention of someone else opens their personal chat. */
+  const handleMentionClick = (event: SyntheticEvent<HTMLElement>) => {
+    const mention = (event.target as HTMLElement).closest<HTMLElement>('.mentions--link');
+    if (!mention?.dataset.id) return;
+    event.preventDefault();
+    openPersonChat(mention.dataset.id);
+  };
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
   const { trackAppSumoEvent } = useAppSumoTracking();
   const isAppSumoUser = String(currentSession?.subscription_type || '').toLowerCase().includes('appsumo');
@@ -807,7 +818,23 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                         )}
                       </span>
                     }
-                    avatar={<SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />}
+                    avatar={
+                      !isGuest && item.user_id && item.user_id !== currentUserId ? (
+                        <button
+                          type="button"
+                          className="comment-avatar-button"
+                          aria-label={t('taskInfoTab.comments.messagePerson', {
+                            defaultValue: 'Message {{name}}',
+                            name: item.member_name,
+                          })}
+                          onClick={() => openPersonChat(item.user_id)}
+                        >
+                          <SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />
+                        </button>
+                      ) : (
+                        <SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />
+                      )
+                    }
                     content={
                       <div className="comment-wrapper">
                         {/* ── ⋯ menu, shown when the comment is hovered ── */}
@@ -942,7 +969,23 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                             </div>
                           ) : (
                             <>
-                              <div className="rich-comment-rendered" dir={textDirection(item.content)} dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
+                              <div
+                                className="rich-comment-rendered"
+                                dir={textDirection(item.content)}
+                                onClick={isGuest ? undefined : handleMentionClick}
+                                onKeyDown={
+                                  isGuest
+                                    ? undefined
+                                    : event => {
+                                        if (event.key === 'Enter' || event.key === ' ') handleMentionClick(event);
+                                      }
+                                }
+                                dangerouslySetInnerHTML={{
+                                  __html: isGuest
+                                    ? sanitizeCommentContent(item.content || '')
+                                    : linkMentions(sanitizeCommentContent(item.content || ''), item.mentions, currentUserId),
+                                }}
+                              />
                               {item.attachments?.filter(isVoiceNote).map(note => (
                                 <VoiceNotePlayer key={note.id} id={note.id} url={note.url || ''} name={note.name} />
                               ))}

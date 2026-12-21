@@ -537,10 +537,12 @@ export default class TaskCommentsController extends WorklenzControllerBase {
                     task_comments.updated_at,
                     (SELECT COALESCE(JSON_AGG(rec), '[]'::JSON)
                       FROM (SELECT tmiv.name AS user_name,
-                                  tmiv.email AS user_email
+                                  tmiv.email AS user_email,
+                                  tmiv.user_id
                             FROM task_comment_mentions tcm
                                     LEFT JOIN team_member_info_view tmiv ON tcm.informed_by = tmiv.team_member_id
-                            WHERE tcm.comment_id = task_comments.id) rec) AS mentions,
+                            WHERE tcm.comment_id = task_comments.id
+                            ORDER BY tcm.mentioned_index) rec) AS mentions,
                     (SELECT JSON_OBJECT_AGG(
                             reaction_type,
                             JSON_BUILD_OBJECT(

@@ -213,7 +213,8 @@
       "voiceDenied": "请在浏览器中允许使用麦克风以录制语音消息。",
       "voiceFailed": "无法开始录音。",
       "moreActions": "更多操作",
-      "dropFiles": "拖放文件以添加到评论"
+      "dropFiles": "拖放文件以添加到评论",
+      "messagePerson": "给 {{name}} 发消息"
     },
     "searchInputPlaceholder": "按名称搜索",
     "pendingInvitation": "待处理邀请"

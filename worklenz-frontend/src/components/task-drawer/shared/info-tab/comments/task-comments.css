@@ -886,3 +886,28 @@
     opacity: 1;
   }
 }
+
+/* A mention of someone else and a comment author's avatar open that person's chat */
+.rich-comment-rendered .mentions--link {
+  cursor: pointer;
+}
+
+.rich-comment-rendered .mentions--link:hover,
+.rich-comment-rendered .mentions--link:focus-visible {
+  text-decoration: underline;
+}
+
+.comment-avatar-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.comment-avatar-button:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: 2px;
+}

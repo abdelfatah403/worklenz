@@ -213,7 +213,8 @@
       "voiceDenied": "Erlauben Sie den Mikrofonzugriff in Ihrem Browser, um eine Sprachnachricht aufzunehmen.",
       "voiceFailed": "Die Aufnahme konnte nicht gestartet werden.",
       "moreActions": "Weitere Aktionen",
-      "dropFiles": "Dateien ablegen, um sie Ihrem Kommentar hinzuzufügen"
+      "dropFiles": "Dateien ablegen, um sie Ihrem Kommentar hinzuzufügen",
+      "messagePerson": "Nachricht an {{name}}"
     },
     "searchInputPlaceholder": "Nach Name suchen",
     "pendingInvitation": "Ausstehende Einladung"

@@ -80,5 +80,6 @@
   "dropFiles": "Déposez des fichiers pour les envoyer ici",
   "copyImageSuccess": "Image copiée",
   "copyImageError": "Impossible de copier l'image",
-  "removeLinkPreview": "Retirer l'aperçu"
+  "removeLinkPreview": "Retirer l'aperçu",
+  "messagePerson": "Envoyer un message à {{name}}"
 }

@@ -80,5 +80,6 @@
   "dropFiles": "Lësho skedarët për t'i dërguar këtu",
   "copyImageSuccess": "Imazhi u kopjua",
   "copyImageError": "Imazhi nuk u kopjua dot",
-  "removeLinkPreview": "Hiq pamjen paraprake"
+  "removeLinkPreview": "Hiq pamjen paraprake",
+  "messagePerson": "Dërgo mesazh te {{name}}"
 }

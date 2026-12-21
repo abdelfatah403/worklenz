@@ -80,5 +80,6 @@
   "dropFiles": "Drop files to send them here",
   "copyImageSuccess": "Image copied",
   "copyImageError": "Could not copy the image",
-  "removeLinkPreview": "Remove preview"
+  "removeLinkPreview": "Remove preview",
+  "messagePerson": "Message {{name}}"
 }

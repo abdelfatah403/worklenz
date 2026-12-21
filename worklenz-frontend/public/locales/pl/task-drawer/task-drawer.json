@@ -215,7 +215,8 @@
       "voiceDenied": "Zezwól przeglądarce na dostęp do mikrofonu, aby nagrać wiadomość głosową.",
       "voiceFailed": "Nie udało się rozpocząć nagrywania.",
       "moreActions": "Więcej działań",
-      "dropFiles": "Upuść pliki, aby dodać je do komentarza"
+      "dropFiles": "Upuść pliki, aby dodać je do komentarza",
+      "messagePerson": "Napisz do {{name}}"
     },
     "searchInputPlaceholder": "Szukaj według nazwy",
     "pendingInvitation": "Oczekujące zaproszenie"
