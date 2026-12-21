@@ -31,7 +31,7 @@
   "favorites": "Favoriten",
   "archived": "Archiviert",
   "placeholder": "Nach Projektname suchen",
-  "searchProjects": "Projekte suchen",
+  "searchProjects": "Nach Projektname suchen",
   "rowsPerPage": "Zeilen pro Seite:",
   "archive": "Archivieren",
   "unarchive": "Dearchivieren",
@@ -55,7 +55,9 @@
     "priorities": "Prioritäten",
     "categories": "Kategorien",
     "clients": "Kunden",
-    "managers": "Projektmanager"
+    "managers": "Projektmanager",
+    "status": "Status",
+    "statuses": "Status"
   },
   "noPermission": "Sie haben keine Berechtigung, diese Aktion durchzuführen",
   "fieldsText": "Felder",
@@ -74,10 +76,8 @@
     "loadFailed": "Projekte konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "refreshFailed": "Projekte konnten nicht aktualisiert werden. Bitte versuchen Sie es erneut."
   },
-  "rowsPerPage": "Zeilen pro Seite:",
   "groups": "Gruppen",
   "retry": "Erneut versuchen",
-  "searchProjects": "Nach Projektname suchen",
   "members": "Mitglieder",
   "expandAll": "Alle erweitern",
   "collapseAll": "Alle reduzieren",
@@ -89,5 +89,17 @@
   "exteriorOwner": "Verantwortlicher Exterieur",
   "interiorOwner": "Verantwortlicher Interieur",
   "exteriorOwnerNone": "Kein Verantwortlicher Exterieur",
-  "interiorOwnerNone": "Kein Verantwortlicher Interieur"
+  "interiorOwnerNone": "Kein Verantwortlicher Interieur",
+  "filterSearch": "Suchen",
+  "filterNoMatches": "Nichts gefunden",
+  "filterClearOne": "Auswahl aufheben",
+  "filterRemove": "Filter {{name}} entfernen",
+  "clearFilters": "Filter zurücksetzen",
+  "fromTemplate": "Aus Vorlage",
+  "newProject": "Neues Projekt",
+  "paginationRange": "{{from}}–{{to}} von {{total}} Projekten",
+  "pageNumber": "Seite {{page}}",
+  "loadingProjects": "Projekte werden geladen",
+  "groupedBy": "Gruppiert nach",
+  "groupTasksDone": "{{percent}} % der Aufgaben erledigt"
 }

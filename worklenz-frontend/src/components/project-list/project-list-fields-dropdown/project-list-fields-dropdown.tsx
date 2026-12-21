@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Columns3 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   CheckOutlined,
   DownOutlined,
-  EyeOutlined,
   Button,
   Tooltip,
   theme,
@@ -12,6 +12,8 @@ import {
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { toggleProjectField } from '@/features/projects/projectListFields.slice';
+
+const PANEL_WIDTH = 256;
 
 export const ProjectListFieldsDropdown: React.FC = () => {
   const { t } = useTranslation('all-project-list');
@@ -37,7 +39,11 @@ export const ProjectListFieldsDropdown: React.FC = () => {
 
   const updatePosition = useCallback(() => {
     const rect = dropdownRef.current?.getBoundingClientRect();
-    if (rect) setPosition({ top: rect.bottom + 4, left: rect.left });
+    if (rect) {
+      // Opens to the left of the button when there's no room to its right (the button sits at the end of the toolbar).
+      const left = rect.left + PANEL_WIDTH > window.innerWidth - 8 ? rect.right - PANEL_WIDTH : rect.left;
+      setPosition({ top: rect.bottom + 4, left: Math.max(8, left) });
+    }
   }, []);
 
   const handleToggleOpen = () => {
@@ -109,7 +115,7 @@ export const ProjectListFieldsDropdown: React.FC = () => {
         <Button
           onClick={handleToggleOpen}
           aria-label={t('showFields', { defaultValue: 'Show Fields' })}
-          icon={<EyeOutlined />}
+          icon={<Columns3 size={16} aria-hidden />}
           aria-expanded={open}
           aria-haspopup="true"
           style={{
@@ -130,7 +136,7 @@ export const ProjectListFieldsDropdown: React.FC = () => {
               top: position.top,
               left: position.left,
               zIndex: 1050,
-              width: '256px',
+              width: PANEL_WIDTH,
               backgroundColor: token.colorBgContainer,
               borderRadius: '6px',
               boxShadow:

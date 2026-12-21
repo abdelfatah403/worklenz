@@ -31,7 +31,7 @@
   "favorites": "Të preferuarit",
   "archived": "E arkivuar",
   "placeholder": "Kërko sipas emrit të projektit",
-  "searchProjects": "Kërko projekte",
+  "searchProjects": "Kërkoni sipas emrit të projektit",
   "rowsPerPage": "Rreshta për faqe:",
   "archive": "Arkivo",
   "unarchive": "Çarkivo",
@@ -55,7 +55,9 @@
     "priorities": "prioritetet",
     "categories": "kategoritë",
     "clients": "klientët",
-    "managers": "menaxherë projektesh"
+    "managers": "menaxherë projektesh",
+    "status": "Statusi",
+    "statuses": "statuse"
   },
   "noPermission": "Nuk keni leje për të kryer këtë veprim",
   "fieldsText": "Fushat",
@@ -74,10 +76,8 @@
     "loadFailed": "Ngarkimi i projekteve dështoi. Ju lutemi provoni përsëri.",
     "refreshFailed": "Rifreskimi i projekteve dështoi. Ju lutemi provoni përsëri."
   },
-  "rowsPerPage": "Rreshta për faqe:",
   "groups": "grupe",
   "retry": "Provo përsëri",
-  "searchProjects": "Kërkoni sipas emrit të projektit",
   "members": "Anëtarë",
   "expandAll": "Zgjero të gjitha",
   "collapseAll": "Mblidh të gjitha",
@@ -89,5 +89,17 @@
   "exteriorOwner": "Pronari i eksterierit",
   "interiorOwner": "Pronari i interierit",
   "exteriorOwnerNone": "Pa pronar eksterieri",
-  "interiorOwnerNone": "Pa pronar interieri"
+  "interiorOwnerNone": "Pa pronar interieri",
+  "filterSearch": "Kërko",
+  "filterNoMatches": "Nuk u gjet asgjë",
+  "filterClearOne": "Pastro zgjedhjen",
+  "filterRemove": "Hiq filtrin {{name}}",
+  "clearFilters": "Pastro filtrat",
+  "fromTemplate": "Nga shablloni",
+  "newProject": "Projekt i ri",
+  "paginationRange": "{{from}}–{{to}} nga {{total}} projekte",
+  "pageNumber": "Faqja {{page}}",
+  "loadingProjects": "Po ngarkohen projektet",
+  "groupedBy": "Grupuar sipas",
+  "groupTasksDone": "{{percent}}% e detyrave të kryera"
 }

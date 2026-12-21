@@ -3,43 +3,34 @@ import { useTranslation } from 'react-i18next';
 
 import {
   AppstoreOutlined,
-  Button,
-  CloseCircleOutlined,
   ConfigProvider,
   Flex,
   Input,
   SearchOutlined,
   Select,
-  SyncOutlined,
-  Tag,
   theme,
   Tooltip,
   UnorderedListOutlined,
 } from '@/shared/antd-imports';
-import CreateProjectButton from '@/components/projects/project-create-button/project-create-button';
+import { RotateCw } from 'lucide-react';
 import { ProjectListFieldsDropdown } from '@/components/project-list/project-list-fields-dropdown/project-list-fields-dropdown';
 import PillToggle from '@/pages/home/PillToggle';
 import { IProjectFilter, ProjectGroupBy, ProjectViewType } from '@/types/project/project.types';
+import type { IProjectsSummary } from '@/types/project/projectsViewModel.types';
 
 import { MAX_SEARCH_LENGTH, PROJECT_FILTER_SEGMENTS } from './project-list.constants';
 
 // wrap (not horizontal scroll) so every control stays reachable on narrow
 // viewports instead of being hidden off-screen behind a scrollbar.
 const TOOLBAR_STYLE: React.CSSProperties = { rowGap: 8, width: '100%' };
+const SPACER_STYLE: React.CSSProperties = { flex: 1 };
+/** Counts on the All / Favorites / Archived tabs. */
+const SEGMENT_COUNT_KEYS: Record<IProjectFilter, keyof IProjectsSummary> = {
+  [IProjectFilter.All]: 'all',
+  [IProjectFilter.Favourites]: 'favorites',
+  [IProjectFilter.Archived]: 'archived',
+};
 const GROUP_BY_SELECT_STYLE: React.CSSProperties = { width: 150, flexShrink: 0 };
-const SEARCH_INPUT_STYLE: React.CSSProperties = {
-  width: 240,
-  maxWidth: '100%',
-  height: 30,
-  fontSize: 12,
-  borderRadius: 7,
-};
-const CREATE_BUTTON_STYLE: React.CSSProperties = {
-  height: 30,
-  fontSize: 12,
-  borderRadius: 7,
-  paddingInline: 12,
-};
 const COMPACT_SELECT_THEME = {
   components: { Select: { controlHeight: 30, fontSize: 12, borderRadius: 7 } },
 };
@@ -49,18 +40,16 @@ interface ProjectListToolbarProps {
   viewMode: ProjectViewType;
   groupBy: ProjectGroupBy;
   searchValue: string;
+  /** Counts for the All / Favorites / Archived tabs. */
+  summary?: IProjectsSummary;
   isRefreshing: boolean;
-  isOwnerOrAdmin: boolean;
-  /** Phase 5 — show create for Members with template-create flag. */
-  canCreateFromTemplates?: boolean;
-  /** Count of active Status/Category/Priority/Client column filters. */
-  activeFilterCount: number;
   onRefresh: () => void;
+  /** The filter chips, shown after the tabs. */
+  filters?: React.ReactNode;
   onFilterSegmentChange: (value: IProjectFilter) => void;
   onViewModeChange: (value: ProjectViewType) => void;
   onGroupByChange: (value: ProjectGroupBy) => void;
   onSearchChange: (value: string) => void;
-  onClearFilters: () => void;
 }
 
 const ProjectListToolbarComponent: React.FC<ProjectListToolbarProps> = ({
@@ -68,16 +57,14 @@ const ProjectListToolbarComponent: React.FC<ProjectListToolbarProps> = ({
   viewMode,
   groupBy,
   searchValue,
+  summary,
   isRefreshing,
-  isOwnerOrAdmin,
-  canCreateFromTemplates = false,
-  activeFilterCount,
   onRefresh,
+  filters,
   onFilterSegmentChange,
   onViewModeChange,
   onGroupByChange,
   onSearchChange,
-  onClearFilters,
 }) => {
   const { t } = useTranslation('all-project-list');
   const { token } = theme.useToken();
@@ -89,9 +76,14 @@ const ProjectListToolbarComponent: React.FC<ProjectListToolbarProps> = ({
         // `filter` itself (e.g. "All"/"Favorites"/"Archived") is already sentence
         // case, so use it as the fallback if the translation lookup ever misses
         // — avoids rendering the lowercase lookup key ("all"/"favorites"/…).
-        label: t(filter.toLowerCase(), { defaultValue: filter }),
+        label: (
+          <span className="project-segment-label">
+            {t(filter.toLowerCase(), { defaultValue: filter })}
+            {summary && <span className="project-segment-count">{summary[SEGMENT_COUNT_KEYS[filter]]}</span>}
+          </span>
+        ),
       })),
-    [t]
+    [t, summary]
   );
 
   const viewToggleOptions = useMemo(
@@ -137,31 +129,47 @@ const ProjectListToolbarComponent: React.FC<ProjectListToolbarProps> = ({
         value: ProjectGroupBy.MANAGER,
         label: t('groupBy.manager', { defaultValue: 'Project Manager' }),
       },
+      { value: ProjectGroupBy.STATUS, label: t('groupBy.status', { defaultValue: 'Status' }) },
     ],
     [t]
   );
 
-  const refreshLabel = t('refreshProjects', { defaultValue: 'Refresh projects' });
-
   return (
-    <Flex gap={8} align="center" justify="flex-end" wrap="wrap" style={TOOLBAR_STYLE}>
-      {/* Refresh button hidden per request — commented out, not removed.
-      <Tooltip title={refreshLabel}>
-        <Button
-          shape="circle"
-          icon={<SyncOutlined spin={isRefreshing} />}
-          onClick={onRefresh}
-          aria-label={refreshLabel}
-        />
-      </Tooltip>
-      */}
-
+    <Flex gap={8} align="center" wrap="wrap" style={TOOLBAR_STYLE} className="project-list-toolbar">
       <PillToggle<IProjectFilter>
+        className="projects-seg"
         value={filterSegment}
         options={segmentOptions}
         onChange={onFilterSegmentChange}
       />
+
+      {filters && (
+        <>
+          <span className="project-list-toolbar__divider" aria-hidden />
+          {filters}
+        </>
+      )}
+
+      <span style={SPACER_STYLE} className="project-list-toolbar__spacer" />
+
+      <Input
+        prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+        placeholder={t('placeholder', { defaultValue: 'Search by project name' })}
+        type="text"
+        value={searchValue}
+        // Native truncation instead of silently rejecting the whole change —
+        // rejecting gave no feedback at all: a paste past the cap looked like
+        // a broken keyboard rather than a length limit.
+        maxLength={MAX_SEARCH_LENGTH}
+        onChange={event => onSearchChange(event.target.value)}
+        aria-label={t('searchProjects', { defaultValue: 'Search by project name' })}
+        allowClear
+        className="project-list-search"
+        onClear={() => onSearchChange('')}
+      />
+
       <PillToggle<ProjectViewType>
+        className="projects-seg"
         value={viewMode}
         options={viewToggleOptions}
         onChange={onViewModeChange}
@@ -178,51 +186,19 @@ const ProjectListToolbarComponent: React.FC<ProjectListToolbarProps> = ({
         </ConfigProvider>
       )}
 
-      {activeFilterCount > 0 && (
-        // Group view has no per-column filter UI of its own, so a filter
-        // carried over from list view would otherwise be invisible there —
-        // this is the only indicator (and the only way to clear it) in that view.
-        <Tag
-          closable
-          onClose={onClearFilters}
-          closeIcon={<CloseCircleOutlined />}
-          style={{ margin: 0, cursor: 'default', flexShrink: 0 }}
-        >
-          {t('activeFiltersCount', {
-            count: activeFilterCount,
-            defaultValue: `Filters: ${activeFilterCount}`,
-          })}
-        </Tag>
-      )}
-
       <ProjectListFieldsDropdown />
 
-
-      <Input
-        prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-        placeholder={t('placeholder', { defaultValue: 'Search by project name' })}
-        type="text"
-        value={searchValue}
-        // Native truncation instead of silently rejecting the whole change —
-        // rejecting gave no feedback at all: a paste past the cap looked like
-        // a broken keyboard rather than a length limit.
-        maxLength={MAX_SEARCH_LENGTH}
-        onChange={event => onSearchChange(event.target.value)}
-        aria-label={t('searchProjects', { defaultValue: 'Search by project name' })}
-        allowClear
-        style={{
-          width: 240,
-          maxWidth: '100%',
-          height: 32,
-          fontSize: 12,
-          borderRadius: 7,
-        }}
-        onClear={() => onSearchChange('')}
-      />
-
-      {(isOwnerOrAdmin || canCreateFromTemplates) && (
-        <CreateProjectButton style={CREATE_BUTTON_STYLE} />
-      )}
+      <Tooltip title={t('refreshProjects', { defaultValue: 'Refresh projects' })}>
+        <button
+          type="button"
+          className="project-list-icon-button"
+          onClick={onRefresh}
+          disabled={isRefreshing}
+          aria-label={t('refreshProjects', { defaultValue: 'Refresh projects' })}
+        >
+          <RotateCw size={15} className={isRefreshing ? 'is-spinning' : undefined} aria-hidden />
+        </button>
+      </Tooltip>
     </Flex>
   );
 };

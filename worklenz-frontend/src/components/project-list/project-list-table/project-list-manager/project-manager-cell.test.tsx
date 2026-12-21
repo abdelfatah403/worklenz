@@ -24,11 +24,12 @@ describe.each([
     expect(image?.getAttribute('src')).toBe('https://cdn.test/mona.png');
   });
 
-  it('shows just the name when the manager has no photo', () => {
+  it('shows an initial next to the name when the manager has no photo', () => {
     const { container } = renderCell({ name: 'Omar Said' });
 
     expect(screen.getByText('Omar Said')).toBeTruthy();
     expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('O')).toBeTruthy();
   });
 
   it.each([[null], [undefined], [{ name: '   ' }]])('shows a dash when there is no manager (%j)', manager => {

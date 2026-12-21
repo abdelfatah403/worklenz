@@ -39,6 +39,10 @@ projectsApiRouter.post(
 );
 projectsApiRouter.get("/", safeControllerFunction(ProjectsController.get));
 projectsApiRouter.get(
+  "/summary",
+  safeControllerFunction(ProjectsController.getSummary),
+);
+projectsApiRouter.get(
   "/grouped",
   safeControllerFunction(ProjectsController.getGrouped),
 );

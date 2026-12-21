@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CopyOutlined, ScissorOutlined, SnippetsOutlined } from '@ant-design/icons';
+import { SnippetsOutlined } from '@ant-design/icons';
+import { Copy, Scissors } from 'lucide-react';
 import { Button, Tooltip } from '@/shared/antd-imports';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -81,7 +82,7 @@ export const ProjectClipboardActions: React.FC<ProjectClipboardActionsProps> = (
             type={isText ? 'text' : 'default'}
             size={isText ? 'small' : 'middle'}
             shape={isText ? undefined : 'circle'}
-            icon={<CopyOutlined />}
+            icon={<Copy size={15} aria-hidden />}
             aria-label={t('actions.copyProject', { defaultValue: 'Copy project' })}
             data-testid="copy-project-button"
             onClick={e => {
@@ -97,7 +98,7 @@ export const ProjectClipboardActions: React.FC<ProjectClipboardActionsProps> = (
             className={buttonClassName}
             type="text"
             size="small"
-            icon={<ScissorOutlined />}
+            icon={<Scissors size={15} aria-hidden />}
             aria-label={t('actions.cutProject', { defaultValue: 'Cut project (move to another category)' })}
             data-testid="cut-project-button"
             onClick={e => {

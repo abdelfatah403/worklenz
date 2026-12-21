@@ -3,16 +3,22 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useMediaQuery } from 'react-responsive';
 import debounce from 'lodash-es/debounce';
+import { LayoutTemplate, Plus } from 'lucide-react';
 
-import { Button, Card, Empty, Table, Typography, theme } from '@/shared/antd-imports';
-import type { FilterValue, SorterResult } from 'antd/es/table/interface';
+import { Button, Card, Empty, Table } from '@/shared/antd-imports';
+import type { SorterResult } from 'antd/es/table/interface';
 
 import ProjectGroupList from '@/components/project-list/project-group/project-group-list';
 import { ProjectSettingsModal } from '@/components/projects/project-settings-modal/ProjectSettingsModal';
-import TablePagination from '@/components/TablePagination';
+import CreateProjectButton from '@/components/projects/project-create-button/project-create-button';
 
-import { projectsApi, useGetProjectsQuery } from '@/api/projects/projects.v1.api.service';
+import {
+  projectsApi,
+  useGetProjectsQuery,
+  useGetProjectsSummaryQuery,
+} from '@/api/projects/projects.v1.api.service';
 import { setGroupBy, setViewMode } from '@features/project/project-view-slice';
 import { setProject, setProjectId } from '@/features/project/project.slice';
 import {
@@ -33,7 +39,6 @@ import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import {
   DEFAULT_PAGE_SIZE,
   FILTER_INDEX_KEY,
-  PAGE_SIZE_OPTIONS,
   PROJECT_SORT_FIELD,
   PROJECT_SORT_ORDER,
 } from '@/shared/constants';
@@ -45,23 +50,25 @@ import {
 import { IProjectFilter, ProjectGroupBy, ProjectViewType } from '@/types/project/project.types';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
 
+import { ProjectFilterChips } from './projectList/ProjectFilterChips';
+import { ProjectsPagination } from './projectList/ProjectsPagination';
+import { ProjectsTableSkeleton } from './projectList/ProjectsTableSkeleton';
+import { ProjectMobileList, ProjectMobileSkeleton } from './projectList/ProjectMobileList';
 import { ProjectListToolbar } from './projectList/ProjectListToolbar';
 import { useProjectListColumns } from './projectList/useProjectListColumns';
 import { useProjectListFilterOptions } from './projectList/useProjectListFilterOptions';
 import { useProjectListUrlSync } from './projectList/useProjectListUrlSync';
 import {
-  ColumnFilterValues,
   DEFAULT_GROUPED_PROJECT_SORT_FIELD,
   DEFAULT_GROUPED_PROJECT_SORT_ORDER,
   DEFAULT_PROJECT_SORT_FIELD,
   DEFAULT_PROJECT_SORT_ORDER,
-  FILTERABLE_COLUMNS,
   PROJECT_FILTER_SEGMENTS,
+  PROJECT_FILTERS,
+  ProjectFilterParam,
   SEARCH_DEBOUNCE_MS,
   buildProjectRoute,
-  isColumnVisible,
   normalizeFilterParam,
-  serializeFilterValue,
 } from './projectList/project-list.constants';
 import './project-list.css';
 
@@ -78,17 +85,6 @@ const PAGE_STYLE: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
 };
-const FILTER_BOX_STYLE: React.CSSProperties = {
-  flexShrink: 0,
-  marginBottom: 16,
-  padding: '10px 12px',
-  borderRadius: 8,
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  rowGap: 12,
-  gap: 16,
-};
 const GROUP_VIEW_STYLE: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
@@ -97,13 +93,12 @@ const GROUP_VIEW_STYLE: React.CSSProperties = {
 };
 // This wrapper is flex: 1 inside the card (see the JSX below), so its own
 // flexed height is however much room is actually left after the filter box
-// and TablePagination — no viewport calc to drift out of sync. The table's
+// and the pagination footer — no viewport calc to drift out of sync. The table's
 // scroll.y is measured off this wrapper's real rendered height (see the
 // ResizeObserver effect below), rather than a hand-tuned calc(100vh - Npx).
 const TABLE_WRAPPER_STYLE: React.CSSProperties = { flex: 1, minHeight: 0, overflow: 'hidden' };
 
 const EMPTY_PROJECTS: IProjectViewModel[] = [];
-const EMPTY_FILTERED_INFO: Record<string, FilterValue | null> = {};
 
 const getRowKey = (record: IProjectViewModel) => record.id || '';
 const noop = () => { };
@@ -127,7 +122,6 @@ const ProjectList: React.FC = () => {
   );
   const canCreateFromTemplates = isOwnerOrAdmin || hasCreateProjectsPermission;
   const { trackMixpanelEvent } = useMixpanelTracking();
-  const { token } = theme.useToken();
 
   // Narrow selectors: the page re-renders for the slices it actually reads,
   // not for every unrelated write to `projectsReducer`.
@@ -136,22 +130,18 @@ const ProjectList: React.FC = () => {
   const requestParams = useAppSelector(state => state.projectsReducer.requestParams);
   const groupedRequestParams = useAppSelector(state => state.projectsReducer.groupedRequestParams);
   const groupedProjects = useAppSelector(state => state.projectsReducer.groupedProjects);
-  const filteredStatuses = useAppSelector(state => state.projectsReducer.filteredStatuses);
-  const filteredCategories = useAppSelector(state => state.projectsReducer.filteredCategories);
-  const filteredPriorities = useAppSelector(state => state.projectsReducer.filteredPriorities);
-  const filteredClients = useAppSelector(state => state.projectsReducer.filteredClients);
-  const filteredProjectTypes = useAppSelector(state => state.projectsReducer.filteredProjectTypes);
   const projectListFields = useAppSelector(state => state.projectListFieldsReducer.fields);
 
   const [searchValue, setSearchValue] = useState('');
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [filteredInfo, setFilteredInfo] =
-    useState<Record<string, FilterValue | null>>(EMPTY_FILTERED_INFO);
 
   const isListView = viewMode === ProjectViewType.LIST;
+  /** Phones get cards instead of the wide table. */
+  const isPhone = useMediaQuery({ maxWidth: 640 });
 
   const {
     data: projectsData,
+    currentData: currentProjectsData,
     isLoading: loadingProjects,
     isFetching: isFetchingProjects,
     refetch: refetchProjects,
@@ -171,7 +161,6 @@ const ProjectList: React.FC = () => {
   const requestParamsRef = useLatestRef(requestParams);
   const groupedRequestParamsRef = useLatestRef(groupedRequestParams);
   const groupedProjectsLoadingRef = useLatestRef(groupedProjects.loading);
-  const projectListFieldsRef = useLatestRef(projectListFields);
 
   const buildGroupedParams = useCallback(
     (overrides: Partial<typeof groupedRequestParams> = {}) => {
@@ -282,48 +271,32 @@ const ProjectList: React.FC = () => {
 
   const filterOptions = useProjectListFilterOptions();
 
-  const filterValues = useMemo(() => {
-    const persisted = {
-      statuses: filteredStatuses,
-      categories: filteredCategories,
-      priorities: filteredPriorities,
-      clients: filteredClients,
-      project_types: filteredProjectTypes,
-    };
-    return FILTERABLE_COLUMNS.reduce((acc, { columnKey, param }) => {
-      // antd's own filter state wins once the user has touched a dropdown; the
-      // Redux copy keeps the checkboxes correct across a remount.
-      acc[columnKey] = filteredInfo[columnKey] ?? persisted[param];
-      return acc;
-    }, {} as ColumnFilterValues);
-  }, [
-    filteredInfo,
-    filteredStatuses,
-    filteredCategories,
-    filteredPriorities,
-    filteredClients,
-    filteredProjectTypes,
-  ]);
-
   const tableColumns = useProjectListColumns({
-    filterOptions,
-    filterValues,
+    sortField: requestParams.field,
+    sortOrder: requestParams.order,
     fields: projectListFields,
     navigate,
     isOwnerOrAdmin,
   });
 
-  // Group view carries the same filters over from list view (handleViewModeChange,
-  // below) but has no per-column filter UI to show or clear them — without this,
-  // a filtered group view looks like it's silently showing fewer projects for no
-  // visible reason.
-  const activeFilterCount = useMemo(() => {
-    const active = isListView ? requestParams : groupedRequestParams;
-    return FILTERABLE_COLUMNS.reduce(
-      (count, { param }) => count + (normalizeFilterParam(active[param]) ? 1 : 0),
-      0
-    );
-  }, [isListView, requestParams, groupedRequestParams]);
+  // The chips show what is applied right now (the list's or the group view's params).
+  const activeParams = isListView ? requestParams : groupedRequestParams;
+  const filterChipValues = useMemo(
+    () =>
+      PROJECT_FILTERS.reduce(
+        (acc, { param }) => {
+          acc[param] = normalizeFilterParam(activeParams[param]).split(' ').filter(Boolean);
+          return acc;
+        },
+        {} as Record<ProjectFilterParam, string[]>
+      ),
+    [activeParams]
+  );
+
+  const { data: summaryData } = useGetProjectsSummaryQuery(undefined, {
+    refetchOnMountOrArgChange: 30,
+  });
+  const summary = summaryData?.body;
 
   /* ------------------------------------------------------------- handlers */
 
@@ -332,39 +305,16 @@ const ProjectList: React.FC = () => {
     localStorage.setItem(PROJECT_SORT_ORDER, order);
   }, []);
 
-  // Filters come from the antd column-header dropdowns (FILTERABLE_COLUMNS)
-  // and sorting from the column headers too — pagination is still driven by
-  // TablePagination (handleListPageChange below), not by this handler.
+  // Sorting comes from the column headers; filters from the chips above the
+  // table, and pagination from the footer (handleListPageChange below).
   const handleTableChange = useCallback(
     (
       _pagination: unknown,
-      filters: Record<string, FilterValue | null>,
+      _filters: unknown,
       sorter: SorterResult<IProjectViewModel> | SorterResult<IProjectViewModel>[]
     ) => {
       const current = requestParamsRef.current;
       const updates: Partial<typeof current> = {};
-      let hasChanges = false;
-
-      // Column filters are keyed by the column's antd `key`; compare by content
-      // (antd allocates a fresh array every call) against the request param,
-      // which is what is actually applied right now.
-      let filtersChanged = false;
-      for (const { columnKey, param, setFiltered } of FILTERABLE_COLUMNS) {
-        // antd only reports filter state for columns it actually rendered, so a
-        // hidden column's key is simply absent here — indistinguishable from the
-        // user having cleared it. Skip it instead, or hiding a filtered column
-        // would silently drop that filter on the very next table interaction.
-        if (!isColumnVisible(projectListFieldsRef.current, columnKey)) continue;
-        const next = filters?.[columnKey] ?? null;
-        if (serializeFilterValue(next) === normalizeFilterParam(current[param])) continue;
-        const ids = (next ?? []).map(String);
-        updates[param] = ids.length ? ids.join(' ') : null;
-        dispatch(setFiltered(ids));
-        hasChanges = true;
-        filtersChanged = true;
-      }
-      // A narrower result set can drop the page the user is on.
-      if (filtersChanged) updates.index = 1;
 
       const newOrder = Array.isArray(sorter) ? sorter[0].order : sorter.order;
       // `field` (the column's `dataIndex`, e.g. 'name', 'priority_name') is what
@@ -385,23 +335,43 @@ const ProjectList: React.FC = () => {
         updates.field = '';
         updates.index = 1;
         setSortingValues('', '');
-        hasChanges = true;
       } else if (isSortChanged) {
         updates.order = newOrder as string;
         updates.field = newField;
         updates.index = 1;
         setSortingValues(newField, newOrder as string);
-        hasChanges = true;
+      } else {
+        return;
       }
 
-      if (hasChanges) {
-        dispatch(setRequestParams(updates));
-        dispatch(setGroupedRequestParams(buildGroupedParams(updates)));
-      }
-
-      setFilteredInfo(filters);
+      dispatch(setRequestParams(updates));
+      dispatch(setGroupedRequestParams(buildGroupedParams(updates)));
     },
     [dispatch, setSortingValues, buildGroupedParams, requestParamsRef]
+  );
+
+  /** Applies a change to both list modes, refetching the group view when it is showing. */
+  const applyParams = useCallback(
+    (updates: Partial<typeof requestParamsRef.current>) => {
+      setRefreshError(null);
+      dispatch(setRequestParams(updates));
+      const groupedParams = buildGroupedParams(updates);
+      dispatch(setGroupedRequestParams(groupedParams));
+      if (viewModeRef.current === ProjectViewType.GROUP && groupByRef.current) {
+        dispatch(fetchGroupedProjects(groupedParams));
+      }
+    },
+    [dispatch, buildGroupedParams, viewModeRef, groupByRef]
+  );
+
+  const handleFilterChange = useCallback(
+    (param: ProjectFilterParam, ids: string[]) => {
+      const filter = PROJECT_FILTERS.find(item => item.param === param);
+      if (filter) dispatch(filter.setFiltered(ids));
+      // A narrower result set can drop the page the user is on.
+      applyParams({ [param]: ids.length ? ids.join(' ') : null, index: 1 });
+    },
+    [dispatch, applyParams]
   );
 
   const handleListPageChange = useCallback(
@@ -422,18 +392,12 @@ const ProjectList: React.FC = () => {
 
   const handleClearFilters = useCallback(() => {
     const clearedParams: Partial<typeof requestParamsRef.current> = { index: 1 };
-    for (const { param, setFiltered } of FILTERABLE_COLUMNS) {
+    for (const { param, setFiltered } of PROJECT_FILTERS) {
       clearedParams[param] = null;
       dispatch(setFiltered([]));
     }
-    dispatch(setRequestParams(clearedParams));
-    const groupedParams = buildGroupedParams(clearedParams);
-    dispatch(setGroupedRequestParams(groupedParams));
-    setFilteredInfo(EMPTY_FILTERED_INFO);
-    if (viewModeRef.current === ProjectViewType.GROUP && groupByRef.current) {
-      dispatch(fetchGroupedProjects(groupedParams));
-    }
-  }, [dispatch, buildGroupedParams, viewModeRef, groupByRef]);
+    applyParams(clearedParams);
+  }, [dispatch, applyParams]);
 
   const handleFilterSegmentChange = useCallback(
     (value: IProjectFilter) => {
@@ -673,8 +637,20 @@ const ProjectList: React.FC = () => {
 
   /* --------------------------------------------------------------- render */
 
-  const PAGE_SIZE_NUMBER_OPTIONS = useMemo(() => PAGE_SIZE_OPTIONS.map(Number), []);
-  const rowsPerPageLabel = t('rowsPerPage', { defaultValue: 'Rows per page:' });
+  const projectRangeSummary = useCallback(
+    (from: number, to: number, total: number) =>
+      t('paginationRange', { from, to, total, defaultValue: '{{from}}–{{to}} of {{total}} projects' }),
+    [t]
+  );
+  const paginationLabels = useMemo(
+    () => ({
+      navigation: t('common:paginationNavigation'),
+      previous: t('common:previousPage'),
+      next: t('common:nextPage'),
+      page: (page: number) => t('pageNumber', { page, defaultValue: 'Page {{page}}' }),
+    }),
+    [t]
+  );
 
   const groupedPaginationSummary = useCallback(
     (range: string, total: number) => {
@@ -687,10 +663,25 @@ const ProjectList: React.FC = () => {
               ? t('groupBy.clients', { defaultValue: 'clients' })
               : groupBy === ProjectGroupBy.MANAGER
                 ? t('groupBy.managers', { defaultValue: 'project managers' })
+                : groupBy === ProjectGroupBy.STATUS
+                  ? t('groupBy.statuses', { defaultValue: 'statuses' })
                 : t('groups', { defaultValue: 'groups' });
       return `${range} of ${total} ${label}`;
     },
     [groupBy, t]
+  );
+
+  // Skeleton rows on the first load and whenever the results change (filter, search, page);
+  // a plain refresh of the same results keeps the rows and just dims them.
+  const showTableSkeleton = loadingProjects || (isFetchingProjects && !currentProjectsData);
+  const skeletonColumns = useMemo(
+    () =>
+      tableColumns.map(column => ({
+        key: String(column.key),
+        title: typeof column.title === 'function' ? null : column.title,
+        width: column.width,
+      })),
+    [tableColumns]
   );
 
   const tableLocale = useMemo(
@@ -716,56 +707,89 @@ const ProjectList: React.FC = () => {
   const hasGroups = (groupedProjects.data?.data?.length ?? 0) > 0;
 
   return (
-    <div style={PAGE_STYLE}>
-      {/* Boxed filter section — matches Recurring Tasks' bordered filter row (RecurringTasksPage.tsx),
-          with the project count folded into the box's left side instead of a separate header line. */}
-      <div
-        style={{
-          ...FILTER_BOX_STYLE,
-          border: `1px solid ${token.colorBorderSecondary}`,
-          background: token.colorBgContainer,
-        }}
-      >
-        <Typography.Text strong style={{ fontSize: 16, flexShrink: 0 }}>
-          {projectCount} {t('projects', { defaultValue: 'Projects' })}
-        </Typography.Text>
-
-        {/* flex-basis 260px (not 0) so this wraps onto its own full-width row
-            once the box gets too narrow to fit both it and the count text on
-            one line, rather than squeezing the toolbar's own controls. */}
-        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <ProjectListToolbar
-            filterSegment={
-              PROJECT_FILTER_SEGMENTS[requestParams.filter] ?? PROJECT_FILTER_SEGMENTS[0]
-            }
-            viewMode={viewMode}
-            groupBy={groupBy}
-            searchValue={searchValue}
-            isRefreshing={isRefreshing}
-            isOwnerOrAdmin={isOwnerOrAdmin}
-            canCreateFromTemplates={canCreateFromTemplates}
-            activeFilterCount={activeFilterCount}
-            onRefresh={handleRefresh}
-            onFilterSegmentChange={handleFilterSegmentChange}
-            onViewModeChange={handleViewModeChange}
-            onGroupByChange={handleGroupByChange}
-            onSearchChange={handleSearchChange}
-            onClearFilters={handleClearFilters}
+    <div
+      style={PAGE_STYLE}
+      className={`projects-page${isPhone ? ' projects-page--phone' : ''}`}
+    >
+      <div className="projects-page-head">
+        <h1>{t('projects', { defaultValue: 'Projects' })}</h1>
+        {summary && <span className="projects-page-head__count">{summary.all}</span>}
+        <span className="projects-page-head__spacer" />
+        {isOwnerOrAdmin && (
+          <Button
+            className="projects-page-head__button"
+            icon={<LayoutTemplate size={15} aria-hidden />}
+            onClick={() => navigate('/worklenz/projects/templates')}
+          >
+            {t('fromTemplate', { defaultValue: 'From template' })}
+          </Button>
+        )}
+        {(isOwnerOrAdmin || canCreateFromTemplates) && (
+          <CreateProjectButton
+            className="projects-page-head__create"
+            icon={<Plus size={16} aria-hidden />}
+            label={t('newProject', { defaultValue: 'New project' })}
           />
-        </div>
+        )}
       </div>
+
+      <ProjectListToolbar
+        filterSegment={PROJECT_FILTER_SEGMENTS[requestParams.filter] ?? PROJECT_FILTER_SEGMENTS[0]}
+        viewMode={viewMode}
+        groupBy={groupBy}
+        searchValue={searchValue}
+        summary={summary}
+        isRefreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        filters={
+          <ProjectFilterChips
+            options={filterOptions}
+            values={filterChipValues}
+            onChange={handleFilterChange}
+            onClearAll={handleClearFilters}
+          />
+        }
+        onFilterSegmentChange={handleFilterSegmentChange}
+        onViewModeChange={handleViewModeChange}
+        onGroupByChange={handleGroupByChange}
+        onSearchChange={handleSearchChange}
+      />
 
       <Card
         className={`project-card${isListView ? '' : ' project-card--group'}`}
       >
         {isListView ? (
           <>
-            <div ref={tableWrapperRef} style={TABLE_WRAPPER_STYLE}>
+            <div
+              ref={tableWrapperRef}
+              style={TABLE_WRAPPER_STYLE}
+              className={`project-table-wrap${showTableSkeleton ? ' project-table-skeleton-wrap' : ''}`}
+            >
+              {isPhone ? (
+                showTableSkeleton ? (
+                  <ProjectMobileSkeleton label={t('loadingProjects', { defaultValue: 'Loading projects' })} />
+                ) : (
+                  <ProjectMobileList
+                    projects={tableDataSource}
+                    isOwnerOrAdmin={isOwnerOrAdmin}
+                    onOpen={project =>
+                      navigateToProject(project.id, project.team_member_default_view, project.project_type)
+                    }
+                    empty={tableLocale.emptyText}
+                  />
+                )
+              ) : showTableSkeleton ? (
+                <ProjectsTableSkeleton
+                  columns={skeletonColumns}
+                  label={t('loadingProjects', { defaultValue: 'Loading projects' })}
+                />
+              ) : (
               <Table<IProjectViewModel>
+                className={isFetchingProjects ? 'is-refreshing' : undefined}
                 columns={tableColumns}
                 dataSource={tableDataSource}
                 rowKey={getRowKey}
-                loading={loadingProjects || isFetchingProjects}
+                loading={false}
                 size="small"
                 showSorterTooltip={false}
                 onChange={handleTableChange}
@@ -775,23 +799,15 @@ const ProjectList: React.FC = () => {
                 sticky
                 onRow={handleRow}
               />
+              )}
             </div>
-            <TablePagination
-              navigationLabel={t('common:paginationNavigation')}
-              firstPageLabel={t('common:firstPage')}
-              previousPageLabel={t('common:previousPage')}
-              nextPageLabel={t('common:nextPage')}
-              lastPageLabel={t('common:lastPage')}
-              renderDefaultSummary={(range, total) =>
-                t('common:paginationSummary', { range, total })
-              }
+            <ProjectsPagination
               page={requestParams.index}
               pageSize={requestParams.size}
               total={projectsData?.body?.total || 0}
-              onPageChange={handleListPageChange}
-              pageSizeOptions={PAGE_SIZE_NUMBER_OPTIONS}
-              rowsPerPageLabel={rowsPerPageLabel}
-              variant="dropdown"
+              onChange={handleListPageChange}
+              summary={projectRangeSummary}
+              labels={paginationLabels}
             />
           </>
         ) : (
@@ -808,23 +824,13 @@ const ProjectList: React.FC = () => {
               />
             </div>
             {!groupedProjects.loading && hasGroups && (
-              <TablePagination
-                navigationLabel={t('common:paginationNavigation')}
-                firstPageLabel={t('common:firstPage')}
-                previousPageLabel={t('common:previousPage')}
-                nextPageLabel={t('common:nextPage')}
-                lastPageLabel={t('common:lastPage')}
-                renderDefaultSummary={(range, total) =>
-                  t('common:paginationSummary', { range, total })
-                }
+              <ProjectsPagination
                 page={groupedRequestParams.index}
                 pageSize={groupedRequestParams.size}
                 total={groupedProjects.data?.total_groups || 0}
-                onPageChange={handleGroupedPageChange}
-                pageSizeOptions={PAGE_SIZE_NUMBER_OPTIONS}
-                rowsPerPageLabel={rowsPerPageLabel}
-                renderSummary={groupedPaginationSummary}
-                variant="dropdown"
+                onChange={handleGroupedPageChange}
+                summary={(from, to, total) => groupedPaginationSummary(`${from}–${to}`, total)}
+                labels={paginationLabels}
               />
             )}
           </div>

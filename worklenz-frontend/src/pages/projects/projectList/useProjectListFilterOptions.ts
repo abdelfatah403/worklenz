@@ -14,13 +14,14 @@ import {
   REAL_ESTATE_PROJECT_TYPE_DEFINITIONS,
   type ProjectTypeDefinition,
 } from '@/lib/project/project-types';
-import { ProjectListFieldKey } from '@/types/project-list-field.types';
 
-import { ColumnFilterOptions, NONE_FILTER_VALUE, toColumnFilterItems } from './project-list.constants';
+import { useGetClientsLookupQuery } from '@/api/projects/projects.v1.api.service';
+
+import { NONE_FILTER_VALUE, ProjectFilterOptions, toFilterOptions } from './project-list.constants';
 
 /**
- * Loads every lookup the project list's column filters need and shapes them
- * into antd `ColumnFilterItem` lists.
+ * Loads every lookup the project list's filter chips need and shapes them
+ * into option lists (keyed by request param).
  *
  * Statuses and priorities are cached in Redux and only fetched when empty, so
  * revisiting the page costs nothing. Categories are still warmed here because
@@ -31,7 +32,7 @@ import { ColumnFilterOptions, NONE_FILTER_VALUE, toColumnFilterItems } from './p
  * sentinel value (`NONE_FILTER_VALUE`) is recognised by the backend and converted
  * to an `IS NULL` SQL clause rather than being used as a real UUID.
  */
-export const useProjectListFilterOptions = (): ColumnFilterOptions => {
+export const useProjectListFilterOptions = (): ProjectFilterOptions => {
   const dispatch = useAppDispatch();
   const { t } = useTranslation('all-project-list');
 
@@ -41,13 +42,12 @@ export const useProjectListFilterOptions = (): ColumnFilterOptions => {
   );
   const projectHealths = useAppSelector(state => state.projectHealthReducer.projectHealths);
   const priorities = useAppSelector(state => state.projectPriorityReducer.priorities);
+  const { data: clientsData } = useGetClientsLookupQuery();
 
   useEffect(() => {
     const requests = [];
     if (projectStatuses.length === 0) requests.push(dispatch(fetchProjectStatuses()));
     if (projectCategories.length === 0) requests.push(dispatch(fetchProjectCategories()));
-    // Not a filter itself, but other project surfaces read it straight from the
-    // store and rely on the list page having warmed it.
     if (projectHealths.length === 0) requests.push(dispatch(fetchProjectHealth()));
     if (priorities.length === 0) requests.push(dispatch(fetchProjectPriorities()));
     if (requests.length > 0) void Promise.allSettled(requests);
@@ -59,44 +59,44 @@ export const useProjectListFilterOptions = (): ColumnFilterOptions => {
     priorities.length,
   ]);
 
-  return useMemo(
-    () => ({
-      [ProjectListFieldKey.PROJECT_TYPE]: [
-        {
-          text: createElement(ProjectTypeLabel, {
-            definition: getProjectTypeDefinition('software') as ProjectTypeDefinition,
-            t,
-            label: t('projectTypeSoftware', { defaultValue: 'Software Project' }),
-          }),
-          value: 'software',
-        },
-        {
-          text: createElement(ProjectTypeLabel, {
-            definition: getProjectTypeDefinition('general') as ProjectTypeDefinition,
-            t,
-            label: t('projectTypeGeneral', { defaultValue: 'General Project' }),
-          }),
-          value: 'general',
-        },
+  return useMemo(() => {
+    const typeOption = (definition: ProjectTypeDefinition, value: string, text: string) => ({
+      value,
+      text,
+      label: createElement(ProjectTypeLabel, { definition, t, label: text }),
+    });
+    return {
+      project_types: [
+        typeOption(
+          getProjectTypeDefinition('software') as ProjectTypeDefinition,
+          'software',
+          t('projectTypeSoftware', { defaultValue: 'Software Project' })
+        ),
+        typeOption(
+          getProjectTypeDefinition('general') as ProjectTypeDefinition,
+          'general',
+          t('projectTypeGeneral', { defaultValue: 'General Project' })
+        ),
         ...REAL_ESTATE_PROJECT_TYPE_DEFINITIONS.map(definition => ({
-          text: createElement(ProjectTypeLabel, { definition, t }),
           value: definition.value,
+          text: t(definition.labelKey, { defaultValue: definition.defaultLabel }),
+          label: createElement(ProjectTypeLabel, { definition, t }),
         })),
       ],
-      [ProjectListFieldKey.STATUS]: projectStatuses.map(status => ({
-        text: createElement(ProjectStatusLabel, {
+      statuses: projectStatuses.map(status => ({
+        value: status.id || '',
+        text: status.name || '',
+        label: createElement(ProjectStatusLabel, {
           name: status.name,
           fallbackColor: status.color_code,
         }),
-        value: status.id || '',
       })),
-      [ProjectListFieldKey.PRIORITY]: [
-        { text: t('filter.noPriority'), value: NONE_FILTER_VALUE },
-        ...toColumnFilterItems(priorities),
+      priorities: [
+        { value: NONE_FILTER_VALUE, text: t('filter.noPriority') },
+        ...toFilterOptions(priorities),
       ],
-    }),
-    // t is stable across renders (react-i18next guarantee) so it is safe to
-    // include it without causing extra memos to fire.
-    [t, projectStatuses, priorities]
-  );
+      categories: toFilterOptions(projectCategories),
+      clients: toFilterOptions(clientsData?.body || []),
+    };
+  }, [t, projectStatuses, priorities, projectCategories, clientsData]);
 };

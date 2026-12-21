@@ -55,7 +55,9 @@
     "priorities": "priorità",
     "categories": "categorie",
     "clients": "clienti",
-    "managers": "project manager"
+    "managers": "project manager",
+    "status": "Stato",
+    "statuses": "stati"
   },
   "noPermission": "Non hai il permesso di eseguire questa azione",
   "fieldsText": "Campi",
@@ -85,5 +87,17 @@
   "exteriorOwner": "Responsabile esterni",
   "interiorOwner": "Responsabile interni",
   "exteriorOwnerNone": "Nessun responsabile esterni",
-  "interiorOwnerNone": "Nessun responsabile interni"
+  "interiorOwnerNone": "Nessun responsabile interni",
+  "filterSearch": "Cerca",
+  "filterNoMatches": "Nessun risultato",
+  "filterClearOne": "Cancella selezione",
+  "filterRemove": "Rimuovi il filtro {{name}}",
+  "clearFilters": "Cancella filtri",
+  "fromTemplate": "Da modello",
+  "newProject": "Nuovo progetto",
+  "paginationRange": "{{from}}–{{to}} di {{total}} progetti",
+  "pageNumber": "Pagina {{page}}",
+  "loadingProjects": "Caricamento dei progetti",
+  "groupedBy": "Raggruppato per",
+  "groupTasksDone": "{{percent}}% delle attività completate"
 }

@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { API_BASE_URL } from '@/shared/constants';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
 import { IProjectCategory } from '@/types/project/projectCategory.types';
-import { IProjectsViewModel } from '@/types/project/projectsViewModel.types';
+import { IProjectsSummary, IProjectsViewModel } from '@/types/project/projectsViewModel.types';
 import { IServerResponse } from '@/types/common.types';
 import { IProjectMembersViewModel } from '@/types/projectMember.types';
 import { IClient } from '@/types/client.types';
@@ -152,6 +152,12 @@ export const projectsApi = createApi({
       invalidatesTags: [{ type: 'Projects', id: 'LIST' }],
     }),
 
+    /** Counts for the projects page's All / Favorites / Archived tabs. */
+    getProjectsSummary: builder.query<IServerResponse<IProjectsSummary>, void>({
+      query: () => `${rootUrl}/summary`,
+      providesTags: () => [{ type: 'Projects', id: 'LIST' }],
+    }),
+
     getProjectCategories: builder.query<IProjectCategory[], void>({
       query: () => `${rootUrl}/categories`,
       providesTags: ['ProjectCategories'],
@@ -193,6 +199,7 @@ export const projectsApi = createApi({
 
 export const {
   useGetProjectsQuery,
+  useGetProjectsSummaryQuery,
   useGetProjectQuery,
   useCreateProjectMutation,
   useUpdateProjectMutation,

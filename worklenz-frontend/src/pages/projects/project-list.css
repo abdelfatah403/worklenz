@@ -192,3 +192,1296 @@
 .project-card .ant-table-wrapper .ant-table-row {
   transition: background-color 0.15s ease;
 }
+
+/* ───────────── Projects page redesign: header, summary boxes, toolbar, filter chips, cells ───────────── */
+.projects-page {
+  --pp-surface: #fff;
+  --pp-text: #1d2129;
+  --pp-muted: #7d8795;
+  --pp-faint: #a4adb9;
+  --pp-line: #eef1f5;
+  --pp-border: #dfe4ec;
+  --pp-hover: #f7faff;
+  --pp-track: #edf0f5;
+  --pp-accent: #1677ff;
+  --pp-accent-soft: #e8f1ff;
+  --pp-card: #fff;
+  --pp-card-border: transparent;
+  --pp-card-shadow: none;
+  --pp-seg: #e7ebf2;
+  --pp-seg-on: #fff;
+  gap: 0;
+}
+
+html.dark .projects-page {
+  --pp-surface: #1f1f1f;
+  --pp-text: #e6e8eb;
+  --pp-muted: #9aa3ae;
+  --pp-faint: #6b7380;
+  --pp-line: #2a2d31;
+  --pp-border: #3a3e44;
+  --pp-hover: #23282f;
+  --pp-track: #33373d;
+  --pp-accent: #4096ff;
+  --pp-accent-soft: #15325b;
+  --pp-card: #1f1f1f;
+  --pp-card-border: transparent;
+  --pp-card-shadow: none;
+  --pp-seg: #2b2b2b;
+  --pp-seg-on: #3a3a3a;
+}
+
+.projects-page-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin-bottom: 14px;
+}
+
+.projects-page-head h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--pp-text);
+}
+
+.projects-page-head__count {
+  color: var(--pp-muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.projects-page-head__spacer {
+  flex: 1;
+}
+
+.projects-page-head__create .ant-btn,
+.projects-page-head__button.ant-btn {
+  height: 36px;
+  padding-inline: 14px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.projects-page-head__button.ant-btn {
+  border-color: var(--pp-border);
+  background: var(--pp-card);
+}
+
+/* The pane behind the page turns grey so the white cards stand out (as in the design). */
+.section-shell__content:has(> .projects-page) {
+  background: #f2f5fa !important;
+}
+
+html.dark .section-shell__content:has(> .projects-page) {
+  background: #141414 !important;
+}
+
+/* Toolbar */
+/* One white toolbar card: tabs | filter chips … search, view, columns, refresh */
+.project-list-toolbar {
+  flex-shrink: 0;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pp-card);
+  column-gap: 10px !important;
+}
+
+.project-list-toolbar__divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  background: var(--pp-line);
+}
+
+.project-list-toolbar .project-filter-chips {
+  margin-bottom: 0;
+  flex-wrap: wrap;
+}
+
+.project-list-toolbar .project-filter-chip {
+  white-space: nowrap;
+}
+
+.project-list-search.ant-input-affix-wrapper {
+  width: 230px;
+  max-width: 100%;
+  height: 36px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  border-color: var(--pp-border);
+  background: var(--pp-card);
+}
+
+.project-list-toolbar .ant-select .ant-select-selector {
+  height: 36px !important;
+  border-radius: 9px !important;
+  align-items: center;
+}
+
+/* Column picker and refresh: square white buttons */
+.project-list-toolbar > .ant-btn,
+.project-list-toolbar > .relative > .ant-btn,
+.project-list-icon-button {
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--pp-border);
+  background: var(--pp-card);
+  color: var(--pp-text);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.project-list-icon-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.project-list-icon-button .is-spinning {
+  animation: project-list-spin 0.9s linear infinite;
+}
+
+@keyframes project-list-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.project-segment-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-segment-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pp-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filter chips */
+.project-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-bottom: 14px;
+}
+
+.project-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px dashed var(--pp-border);
+  background: var(--pp-card);
+  color: var(--pp-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  max-width: 360px;
+}
+
+.project-filter-chip.is-active {
+  border-style: solid;
+  border-color: #b9d4ff;
+  background: #eef5ff;
+  color: #0958d9;
+}
+
+html.dark .project-filter-chip.is-active {
+  border-color: #1d4f91;
+  background: #15325b;
+  color: #69b1ff;
+}
+
+.project-filter-chip button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.project-filter-chip__open {
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.project-filter-chip.is-active .project-filter-chip__open {
+  padding-inline-end: 4px;
+}
+
+.project-filter-chip__remove {
+  padding: 0 8px 0 2px;
+  height: 100%;
+  opacity: 0.75;
+}
+
+.project-filter-chip__remove:hover {
+  opacity: 1;
+}
+
+.project-filter-chips__clear {
+  border: 0;
+  background: none;
+  color: var(--pp-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.project-filter-chips__clear:hover {
+  color: var(--pp-text);
+}
+
+.project-filter-menu {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14);
+  padding: 6px;
+  min-width: 220px;
+  max-width: 300px;
+}
+
+html.dark .project-filter-menu {
+  background: #262626;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+
+.project-filter-menu__search {
+  margin-bottom: 6px;
+}
+
+.project-filter-menu__list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.project-filter-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.project-filter-menu__item:hover {
+  background: rgba(22, 119, 255, 0.07);
+}
+
+.project-filter-menu__check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid #c5ccd6;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+
+.project-filter-menu__item.is-on .project-filter-menu__check {
+  background: #1677ff;
+  border-color: #1677ff;
+}
+
+.project-filter-menu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-filter-menu__empty {
+  padding: 10px 8px;
+  color: #8a94a3;
+  font-size: 12.5px;
+}
+
+.project-filter-menu__clear {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border: 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+  background: none;
+  color: #1677ff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Tabs and the List / Group switch: grey track, the chosen one raised */
+.projects-seg {
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: var(--pp-seg);
+  padding: 3px;
+  gap: 2px;
+  height: 36px;
+  align-items: stretch;
+}
+
+.projects-seg > button {
+  border: 0 !important;
+  border-radius: 7px !important;
+  padding: 0 13px !important;
+  font-size: 13px !important;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600 !important;
+  background: transparent !important;
+  color: var(--pp-muted) !important;
+}
+
+.projects-seg > button[aria-checked='true'] {
+  background: var(--pp-seg-on) !important;
+  color: var(--pp-text) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.projects-seg > button[aria-checked='true'] .project-segment-count {
+  color: var(--pp-muted);
+}
+
+/* Table card */
+.projects-page .project-card.ant-card {
+  border-radius: 16px;
+  border: 1px solid var(--pp-card-border);
+  box-shadow: var(--pp-card-shadow);
+  background: var(--pp-card);
+}
+
+.projects-page .project-card .ant-table,
+.projects-page .project-card .ant-table-container,
+.projects-page .project-card .ant-table-tbody > tr > td {
+  background: var(--pp-card);
+}
+
+.projects-page .project-card .ant-table-thead > tr > th {
+  color: var(--pp-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 12px 14px !important;
+  background: var(--pp-card) !important;
+  border-bottom: 1px solid var(--pp-line) !important;
+}
+
+.projects-page .project-card .ant-table-thead > tr > th::before {
+  display: none;
+}
+
+.projects-page .project-card .ant-table-tbody > tr > td {
+  font-size: 13.5px !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--pp-line) !important;
+}
+
+.projects-page .project-card .ant-table-tbody .ant-typography {
+  font-size: 13.5px !important;
+}
+
+.projects-page .project-card .ant-table-thead > tr > th.ant-table-column-has-sorters:hover {
+  background: var(--pp-card) !important;
+}
+
+/* The sorted column's title turns blue, as in the design */
+.projects-page .project-card .ant-table-thead > tr > th.ant-table-column-sort {
+  color: var(--pp-accent) !important;
+}
+
+.projects-page .project-card .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: var(--pp-hover) !important;
+}
+
+/* Row actions stay quiet until the row is hovered */
+.projects-page .project-card .ant-table-tbody > tr > td:last-child > * {
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+}
+
+.projects-page .project-card .ant-table-tbody > tr:hover > td:last-child > *,
+.projects-page .project-card .ant-table-tbody > tr > td:last-child > *:focus-within {
+  opacity: 1;
+}
+
+.project-cell-empty {
+  color: var(--pp-faint);
+}
+
+/* Project name */
+.project-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.project-name-tile {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* Status */
+.project-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--status-color) 80%, #000);
+  background: color-mix(in srgb, var(--status-color) 14%, transparent);
+}
+
+html.dark .project-status-pill {
+  color: color-mix(in srgb, var(--status-color) 80%, #fff);
+  background: color-mix(in srgb, var(--status-color) 24%, transparent);
+}
+
+.project-status-pill::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-color);
+}
+
+/* Tasks progress */
+.project-progress-slim {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 140px;
+}
+
+.project-progress-slim__track {
+  flex: 1;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--pp-track);
+  overflow: hidden;
+}
+
+.project-progress-slim__track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #1677ff;
+}
+
+.project-progress-slim.is-near-done .project-progress-slim__track i {
+  background: #16a34a;
+}
+
+.project-progress-slim__value {
+  width: 34px;
+  text-align: end;
+  font-size: 12px;
+  color: var(--pp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Column titles: the sort mark sits right after the title, as in the design */
+.projects-page .project-card .ant-table-column-sorters {
+  justify-content: flex-start;
+  gap: 5px;
+}
+
+.projects-page .project-card .ant-table-column-title {
+  flex: 0 1 auto;
+}
+
+.projects-page .project-card .ant-table-column-sorter {
+  color: var(--pp-faint);
+  display: inline-flex;
+}
+
+.projects-page .project-card th.ant-table-column-sort .ant-table-column-sorter {
+  color: var(--pp-accent);
+}
+
+.project-sort-icon--idle {
+  opacity: 0.7;
+}
+
+/* Row actions (settings, archive, copy, cut) stay on one line */
+.projects-page .project-card .ant-table-tbody > tr > td:last-child {
+  padding-inline: 8px !important;
+  white-space: nowrap;
+}
+
+.projects-page .project-card .ant-table-tbody > tr > td:last-child .ant-space {
+  flex-wrap: nowrap;
+  gap: 2px !important;
+}
+
+/* No scrollbars until the table actually overflows (antd keeps a track showing otherwise) */
+.projects-page .project-card .ant-table-body {
+  overflow-y: auto !important;
+}
+
+.projects-page .project-card .ant-table-sticky-scroll {
+  display: none;
+}
+
+.projects-page .project-card .ant-table-header .ant-table-cell-scrollbar {
+  display: none;
+}
+
+/* Pagination footer: count on the left, page numbers on the right */
+.projects-pagination {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--pp-line);
+  color: var(--pp-muted);
+  font-size: 12.5px;
+}
+
+.projects-pagination__pages {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.projects-pagination__pages button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--pp-muted);
+  font: inherit;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.projects-pagination__pages button:hover:not(:disabled) {
+  background: var(--pp-hover);
+  color: var(--pp-text);
+}
+
+.projects-pagination__pages button.is-current {
+  background: var(--pp-accent-soft);
+  color: var(--pp-accent);
+}
+
+.projects-pagination__pages button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.projects-pagination__gap {
+  min-width: 20px;
+  text-align: center;
+}
+
+/* Loading skeleton shaped like the table */
+.projects-page {
+  --pp-skel: #edf0f5;
+  --pp-skel-shine: #f6f8fb;
+}
+
+html.dark .projects-page {
+  --pp-skel: #2a2d31;
+  --pp-skel-shine: #33373d;
+}
+
+.project-table-skeleton-wrap {
+  overflow: hidden;
+}
+
+.pp-skel-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.pp-skel-table th {
+  text-align: start;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pp-muted);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--pp-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pp-skel-table td {
+  padding: 15px 14px;
+  border-bottom: 1px solid var(--pp-line);
+}
+
+.pp-skel-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pp-skel-cell--end {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pp-skel {
+  display: inline-block;
+  flex: none;
+  background: linear-gradient(90deg, var(--pp-skel) 0%, var(--pp-skel-shine) 50%, var(--pp-skel) 100%);
+  background-size: 200% 100%;
+  animation: pp-skel-shimmer 1.4s ease-in-out infinite;
+}
+
+.pp-skel--bar {
+  flex: 0 1 auto;
+  border-radius: 5px;
+}
+
+.pp-skel--tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.pp-skel--circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.pp-skel--dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.pp-skel--pill {
+  height: 22px;
+  border-radius: 11px;
+}
+
+.pp-skel--icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+@keyframes pp-skel-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-skel {
+    animation: none;
+  }
+}
+
+.pp-skel-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-top: 8px;
+}
+
+.pp-skel-group__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--pp-hover);
+  margin-bottom: 4px;
+}
+
+/* A refresh of the same results keeps the rows, dimmed */
+.projects-page .project-card .ant-table-wrapper.is-refreshing {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+
+/* ───────────── Phones: cards instead of the table, a stacked toolbar ───────────── */
+.project-mobile-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.project-mobile-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 12px 12px 14px;
+  border-bottom: 1px solid var(--pp-line);
+}
+
+.project-mobile-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.project-mobile-card__main:focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.project-mobile-card__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.project-mobile-card__name {
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--pp-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-mobile-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-mobile-card .project-progress-slim {
+  min-width: 0;
+}
+
+.project-mobile-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--pp-muted);
+}
+
+.project-mobile-card__person {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--pp-text);
+}
+
+.project-mobile-card__person > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-mobile-card__updated {
+  flex: none;
+}
+
+.project-mobile-card__actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.project-mobile-card__actions .ant-space {
+  flex-direction: column;
+  gap: 2px !important;
+}
+
+@media (max-width: 767px) {
+  .section-shell__content:has(> .projects-page) {
+    padding: 14px 12px !important;
+  }
+
+  .projects-page-head h1 {
+    font-size: 21px;
+  }
+
+  /* Header buttons keep just their icons */
+  .projects-page-head__button.ant-btn > span:not(.ant-btn-icon),
+  .projects-page-head__create .ant-btn > span:not(.ant-btn-icon) {
+    display: none;
+  }
+
+  .projects-page-head__button.ant-btn,
+  .projects-page-head__create .ant-btn {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+/* Small laptops: the filter chips get their own row under the tabs and controls */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .project-list-toolbar__divider {
+    display: none;
+  }
+
+  .project-list-toolbar .project-filter-chips {
+    order: 20;
+    width: 100%;
+  }
+}
+
+/* Tablets and phones: tabs, search, filter chips and the view controls each get a row */
+@media (max-width: 1023px) {
+  .project-list-toolbar {
+    padding: 10px;
+    row-gap: 10px !important;
+  }
+
+  .project-list-toolbar > .projects-seg:first-child {
+    order: 1;
+    width: 100%;
+  }
+
+  .project-list-toolbar > .projects-seg:first-child > button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .project-list-toolbar__divider,
+  .project-list-toolbar__spacer {
+    display: none;
+  }
+
+  .project-list-search.ant-input-affix-wrapper {
+    order: 2;
+    width: 100%;
+  }
+
+  /* Filter chips: one line that scrolls sideways */
+  .project-list-toolbar .project-filter-chips {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .project-list-toolbar .project-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .project-list-toolbar .project-filter-chip,
+  .project-filter-chips__clear {
+    flex: none;
+  }
+
+  .project-list-toolbar > .projects-seg:not(:first-child) {
+    order: 4;
+  }
+
+  .project-list-toolbar > .ant-select {
+    order: 5;
+    flex: 1;
+    width: auto !important;
+    min-width: 0;
+  }
+
+  .project-list-toolbar > .relative,
+  .project-list-toolbar > .project-list-icon-button {
+    order: 6;
+  }
+
+  /* Cards don't have columns to pick */
+  .projects-page--phone .project-list-toolbar > .relative {
+    display: none;
+  }
+
+  .project-list-toolbar > .project-list-icon-button {
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .projects-pagination {
+    padding: 10px 12px;
+  }
+
+  .project-group-scroll-container {
+    padding: 8px 10px 0 !important;
+  }
+}
+
+/* The table body fills the card, so the sideways scrollbar sits at the bottom of the card,
+   not right under the last row. */
+.projects-page .project-card .ant-table-wrapper,
+.projects-page .project-card .ant-table-wrapper .ant-spin-nested-loading,
+.projects-page .project-card .ant-table-wrapper .ant-spin-container,
+.projects-page .project-card .ant-table-wrapper .ant-table,
+.projects-page .project-card .ant-table-wrapper .ant-table-container {
+  height: 100%;
+}
+
+.projects-page .project-card .ant-table-wrapper .ant-table-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.projects-page .project-card .ant-table-wrapper .ant-table-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Slim, quiet scrollbars: Chrome, Edge and Safari use the ::-webkit-scrollbar rules below
+   (no arrow buttons); browsers without them (Firefox) get the standard thin bar. */
+@supports not selector(::-webkit-scrollbar) {
+  .projects-page .project-card .ant-table-body,
+  .projects-page .project-group-scroll-container {
+    scrollbar-width: thin;
+    scrollbar-color: #c9d0da transparent;
+  }
+
+  html.dark .projects-page .project-card .ant-table-body,
+  html.dark .projects-page .project-group-scroll-container {
+    scrollbar-color: #4a4f57 transparent;
+  }
+}
+
+/* antd sets scrollbar-color on the table body, which would switch the ::-webkit-scrollbar rules off */
+@supports selector(::-webkit-scrollbar) {
+  .projects-page .project-card .ant-table-body,
+  .projects-page .project-group-scroll-container {
+    scrollbar-color: auto !important;
+    scrollbar-width: auto !important;
+  }
+}
+
+.projects-page .project-card .ant-table-body::-webkit-scrollbar-button,
+.projects-page .project-group-scroll-container::-webkit-scrollbar-button {
+  display: none;
+}
+
+.projects-page .project-card .ant-table-body::-webkit-scrollbar,
+.projects-page .project-group-scroll-container::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.projects-page .project-card .ant-table-body::-webkit-scrollbar-track,
+.projects-page .project-group-scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.projects-page .project-card .ant-table-body::-webkit-scrollbar-thumb,
+.projects-page .project-group-scroll-container::-webkit-scrollbar-thumb {
+  background: #c9d0da;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.projects-page .project-card .ant-table-body::-webkit-scrollbar-thumb:hover {
+  background-color: #a9b2bf;
+}
+
+html.dark .projects-page .project-card .ant-table-body::-webkit-scrollbar-thumb,
+html.dark .projects-page .project-group-scroll-container::-webkit-scrollbar-thumb {
+  background-color: #4a4f57;
+}
+
+/* Phones: the whole page scrolls (cards), instead of a box locked to the screen height */
+.projects-page.projects-page--phone {
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.projects-page--phone .project-card.ant-card,
+.projects-page--phone .project-card.ant-card .ant-card-body,
+.projects-page--phone .project-card.ant-card.project-card--group,
+.projects-page--phone .project-card.ant-card.project-card--group .ant-card-body {
+  flex: none;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.projects-page--phone .project-table-wrap,
+.projects-page--phone .project-group-scroll-container {
+  flex: none !important;
+  overflow: visible !important;
+}
+
+/* ───────────── Group view: a card per group with a summary header ───────────── */
+.projects-page .project-card.project-card--group.ant-card {
+  background: transparent;
+  border-radius: 0;
+  min-height: 0;
+}
+
+/* Fills the room left under the toolbar (not a fixed 100vh height), so the footer stays on screen */
+.projects-page .project-card.project-card--group.ant-card .ant-card-body {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.projects-page .project-card.project-card--group .projects-pagination {
+  border-top: 0;
+  padding-inline: 4px;
+}
+
+.projects-page .project-card.project-card--group .project-group-scroll-container {
+  padding: 0 !important;
+}
+
+.project-groups-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--pp-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.project-groups-top b {
+  color: var(--pp-text);
+}
+
+.project-groups-top > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-groups-top__actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 4px;
+}
+
+.project-groups-top__actions button {
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: var(--pp-accent);
+  font: inherit;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.project-groups-top__actions button:disabled {
+  color: var(--pp-faint);
+  cursor: default;
+}
+
+.project-group-card {
+  background: var(--pp-card);
+  border-radius: 16px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.project-group-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px 18px;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid var(--pp-line);
+}
+
+.project-group-card.is-collapsed .project-group-card__head {
+  border-bottom: 0;
+}
+
+.project-group-card__head:hover {
+  background: var(--pp-hover);
+}
+
+.project-group-card__head:focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: -2px;
+}
+
+.project-group-card__chevron {
+  display: inline-flex;
+  color: var(--pp-muted);
+}
+
+.project-group-card__mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.project-group-card__name {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--pp-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-group-card__count {
+  background: var(--pp-seg);
+  color: var(--pp-muted);
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.project-group-card__statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.project-group-card__status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--status-color) 80%, #000);
+  background: color-mix(in srgb, var(--status-color) 14%, transparent);
+}
+
+html.dark .project-group-card__status {
+  color: color-mix(in srgb, var(--status-color) 80%, #fff);
+  background: color-mix(in srgb, var(--status-color) 24%, transparent);
+}
+
+.project-group-card__spacer {
+  flex: 1;
+}
+
+.project-group-card__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--pp-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.project-group-card__done-track {
+  width: 90px;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--pp-track);
+  overflow: hidden;
+}
+
+.project-group-card__done-track i {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+}
+
+.project-group-card__paste:empty {
+  display: none;
+}
+
+/* The table inside a group card sits flush, without its own frame */
+.project-group-card .ant-table-wrapper .ant-table {
+  background: transparent;
+  border-radius: 0;
+}
+
+.project-group-card .ant-table-tbody > tr:last-child > td {
+  border-bottom: 0 !important;
+}
+
+@media (max-width: 767px) {
+  .project-group-card__head {
+    padding: 12px 14px;
+  }
+
+  .project-group-card__spacer {
+    display: none;
+  }
+
+  .project-group-card__done {
+    width: 100%;
+  }
+
+  .project-group-card__done-track {
+    flex: 1;
+  }
+}

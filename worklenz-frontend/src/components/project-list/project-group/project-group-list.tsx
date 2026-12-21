@@ -3,22 +3,15 @@ import { useTranslation } from 'react-i18next';
 import {
   Table,
   Empty,
-  Skeleton,
   Typography,
   Tooltip,
   Space,
   theme,
-  Divider,
   Popconfirm,
-  Progress,
 } from '@/shared/antd-imports';
 
 import {
   ProjectOutlined,
-  SettingOutlined,
-  InboxOutlined,
-  DownOutlined,
-  RightOutlined,
 } from '@/shared/antd-imports';
 
 import { ProjectGroupListProps } from '@/types/project/project.types';
@@ -58,11 +51,20 @@ import logger from '@/utils/errorLogger';
 import { simpleDateFormat } from '@/utils/simpleDateFormat';
 import { ProjectRateCell } from '@/components/project-list/project-list-table/project-list-favorite/project-rate-cell';
 import { ProjectManagerCell } from '@/components/project-list/project-list-table/project-list-manager/project-manager-cell';
-import { ProjectStatusLabel } from '@/components/project-status/project-status-label';
+import { Archive, ChevronDown, ChevronRight, Settings } from 'lucide-react';
+import { getProjectStatusDotColor } from '@/lib/project/project-statuses';
+import { projectSortIcon } from '@/components/project-list/project-sort-icon';
+import { ProjectsTableSkeleton } from '@/pages/projects/projectList/ProjectsTableSkeleton';
+import { ProjectMobileList, ProjectMobileSkeleton } from '@/pages/projects/projectList/ProjectMobileList';
+import { useMediaQuery } from 'react-responsive';
+import { ProjectStatusPill } from '@/components/project-status/project-status-pill';
+import { ProjectNameTile } from '@/components/project-list/project-list-table/project-name/project-name-cell';
+import { ProgressListProgress } from '@/components/project-list/project-list-table/project-list-progress/progress-list-progress';
+import { ProjectPriorityCell } from '@/pages/projects/projectList/ProjectPriorityCell';
 import { ProjectTypeCell } from '@/components/project-list/project-list-table/project-list-type/project-type-cell';
 import { ProjectListUpdatedAt } from '@/components/project-list/project-list-table/project-list-updated-at/project-list-updated';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 // ── Presence-aware comparator for the Project Manager column.
 //
@@ -97,6 +99,50 @@ const compareProjectManagerPresenceTop = (
   return order === 'descend' ? -cmp : cmp;
 };
 
+/** How many of a group's projects are in each status, most common first (at most three). */
+const groupStatusCounts = (projects: IProjectViewModel[]) => {
+  const counts = new Map<string, { name: string; color: string; count: number }>();
+  for (const project of projects) {
+    const name = project.status?.trim();
+    if (!name) continue;
+    const entry = counts.get(name) ?? {
+      name,
+      color: getProjectStatusDotColor(name, project.status_color) || '#8a94a3',
+      count: 0,
+    };
+    entry.count += 1;
+    counts.set(name, entry);
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 3);
+};
+
+const PERSON_COLORS = ['#0ea5e9', '#ef4444', '#8b5cf6', '#10b981', '#f59e0b', '#e86a92', '#3b82f6', '#14b8a6'];
+
+/**
+ * The group's round mark: people and clients get a color of their own from their name
+ * (the server gives them all the same grey); priorities and categories keep theirs.
+ */
+const groupMarkColor = (name: string | undefined, color: string | undefined, groupBy: string | undefined) => {
+  if (groupBy === 'manager' || groupBy === 'client') {
+    const key = (name || '').trim();
+    const hash = [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    return PERSON_COLORS[hash % PERSON_COLORS.length];
+  }
+  if (groupBy === 'status') return getProjectStatusDotColor(name, color) || '#8a94a3';
+  return color || '#8a94a3';
+};
+
+/** Share of the group's tasks that are done, across its projects. */
+const groupDonePercent = (projects: IProjectViewModel[]) => {
+  let done = 0;
+  let total = 0;
+  for (const project of projects) {
+    done += Number(project.completed_tasks_count) || 0;
+    total += Number(project.all_tasks_count) || 0;
+  }
+  return total > 0 ? Math.round((done / total) * 100) : 0;
+};
+
 const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
   groups = [],
   navigate,
@@ -107,6 +153,8 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
   const { groupedRequestParams } = useAppSelector(state => state.projectsReducer);
   const projectListFields = useAppSelector(state => state.projectListFieldsReducer.fields);
   const { token } = theme.useToken();
+  /** Phones get cards instead of the wide table. */
+  const isPhone = useMediaQuery({ maxWidth: 640 });
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const dispatch = useAppDispatch();
   const authService = useAuthService();
@@ -183,9 +231,6 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
 
   const getThemeAwareColor = (lightColor: string, darkColor: string) =>
     themeWiseColor(lightColor, darkColor, themeMode);
-
-  const processColor = (color: string | undefined, fallback?: string) =>
-    color || fallback || token.colorPrimary;
 
   const hasPrefetchedProjectView = React.useRef(false);
   const projectMetadataPrefetchTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -289,21 +334,11 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
           (a.name || '').localeCompare(b.name || ''),
         showSorterTooltip: false,
         render: (text: string, record: IProjectViewModel) => (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: '50%',
-                backgroundColor: record.color_code || token.colorPrimary,
-                flexShrink: 0,
-                display: 'inline-block',
-              }}
-            />
+          <div className="project-name-cell">
+            <ProjectNameTile name={record.name} color={record.color_code} />
             <Tooltip title={text}>
               <span
                 style={{
-                  fontWeight: 500,
                   cursor: 'pointer',
                   display: 'block',
                   minWidth: 0,
@@ -339,30 +374,9 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         sorter: (a: IProjectViewModel, b: IProjectViewModel) =>
           (a.priority_name || '').localeCompare(b.priority_name || ''),
         showSorterTooltip: false,
-        render: (_: any, record: IProjectViewModel) => {
-          if (!record.priority_name) {
-            return <span style={{ color: 'var(--ant-color-text-quaternary)' }}>—</span>;
-          }
-          const background =
-            (themeMode === 'dark' ? record.priority_color_dark : record.priority_color) ??
-            record.priority_color ??
-            'transparent';
-          return (
-            <span
-              style={{
-                display: 'inline-block',
-                padding: '2px 10px',
-                borderRadius: 4,
-                fontSize: 12,
-                fontWeight: 400,
-                background,
-                color: '#fff',
-              }}
-            >
-              {record.priority_name}
-            </span>
-          );
-        },
+        render: (_: any, record: IProjectViewModel) => (
+          <ProjectPriorityCell record={record} isDarkMode={themeMode === 'dark'} />
+        ),
       },
       // 5. Status
       {
@@ -373,7 +387,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
           (a.status || '').localeCompare(b.status || ''),
         showSorterTooltip: false,
         render: (_: string, record: IProjectViewModel) => (
-          <ProjectStatusLabel name={record.status} fallbackColor={record.status_color} />
+          <ProjectStatusPill name={record.status} fallbackColor={record.status_color} />
         ),
       },
       // 6. Tasks Progress
@@ -396,11 +410,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
           const completed = (record as any)?.completed_tasks_count || 0;
           const total = (record as any)?.all_tasks_count || 0;
           const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-          return (
-            <Tooltip title={`${completed} / ${total} tasks completed.`}>
-              <Progress percent={percent} size="small" />
-            </Tooltip>
-          );
+          return <ProgressListProgress record={{ ...record, progress: percent }} />;
         },
       },
       // 7. Project Manager
@@ -485,7 +495,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
       {
         title: '',
         key: 'actions',
-        width: 132,
+        width: 136,
         align: 'center' as const,
         render: (_: any, record: IProjectViewModel) => {
           const isGuest = record.is_guest === true;
@@ -520,7 +530,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
                   disabled={isGuest}
                   type="button"
                 >
-                  <SettingOutlined />
+                  <Settings size={16} aria-hidden />
                 </button>
               </Tooltip>
               <Tooltip
@@ -556,7 +566,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
                   disabled={!(record.permissions?.archive ?? canArchiveProjects)}
                   type="button"
                 >
-                  <InboxOutlined />
+                  <Archive size={16} aria-hidden />
                 </button>
               </Tooltip>
               <ProjectClipboardActions project={record} allowCut />
@@ -578,13 +588,34 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
       if (key === 'NAME') return true;
       // Check visibility for other columns
       return isFieldVisible(key);
-    });
+    }).map(col => (col.sorter ? { ...col, sortIcon: projectSortIcon } : col));
   }, [allTableColumns, isFieldVisible]);
 
+  if (loading && isPhone) {
+    return <ProjectMobileSkeleton label={t('loadingProjects', { defaultValue: 'Loading projects' })} />;
+  }
+
   if (loading) {
+    const skeletonColumns = tableColumns.map(col => ({
+      key: String(col.key),
+      title: typeof col.title === 'function' ? null : col.title,
+      width: col.width as number | undefined,
+    }));
     return (
-      <div style={{ padding: '40px 20px' }}>
-        <Skeleton active paragraph={{ rows: 6 }} />
+      <div className="pp-skel-groups">
+        {[3, 2].map((rows, index) => (
+          <div key={index} className="pp-skel-group">
+            <div className="pp-skel-group__head">
+              <span className="pp-skel pp-skel--dot" />
+              <span className="pp-skel pp-skel--bar" style={{ width: index ? 110 : 150, height: 12 }} />
+            </div>
+            <ProjectsTableSkeleton
+              columns={skeletonColumns}
+              rows={rows}
+              label={t('loadingProjects', { defaultValue: 'Loading projects' })}
+            />
+          </div>
+        ))}
       </div>
     );
   }
@@ -610,40 +641,23 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
 
   return (
     <div>
-      {/* ── Expand All / Collapse All controls ── */}
-      {groups.length > 1 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12, gap: 8 }}>
-          <button
-            onClick={handleExpandAll}
-            disabled={collapsedGroups.size === 0}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: collapsedGroups.size === 0 ? 'default' : 'pointer',
-              color: collapsedGroups.size === 0 ? token.colorTextDisabled : token.colorPrimary,
-              fontSize: 12,
-              padding: '2px 4px',
-            }}
-          >
-            {t('expandAll', { defaultValue: 'Expand All' })}
-          </button>
-          <span style={{ color: token.colorTextSecondary, fontSize: 12, lineHeight: '22px' }}>|</span>
-          <button
-            onClick={handleCollapseAll}
-            disabled={allCollapsed}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: allCollapsed ? 'default' : 'pointer',
-              color: allCollapsed ? token.colorTextDisabled : token.colorPrimary,
-              fontSize: 12,
-              padding: '2px 4px',
-            }}
-          >
-            {t('collapseAll', { defaultValue: 'Collapse All' })}
-          </button>
-        </div>
-      )}
+      {/* ── "Grouped by …" and Expand / Collapse all ── */}
+      <div className="project-groups-top">
+        <span>
+          {t('groupedBy', { defaultValue: 'Grouped by' })}{' '}
+          <b>{t(`groupBy.${groupedRequestParams?.groupBy || 'manager'}`, { defaultValue: '' })}</b>
+        </span>
+        {groups.length > 1 && (
+          <span className="project-groups-top__actions">
+            <button type="button" onClick={handleExpandAll} disabled={collapsedGroups.size === 0}>
+              {t('expandAll', { defaultValue: 'Expand All' })}
+            </button>
+            <button type="button" onClick={handleCollapseAll} disabled={allCollapsed}>
+              {t('collapseAll', { defaultValue: 'Collapse All' })}
+            </button>
+          </span>
+        )}
+      </div>
 
       {groups.map((group, groupIndex) => {
         const groupKey = group?.groupKey || String(groupIndex);
@@ -655,85 +669,89 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
         const projects = getSortedProjects(rawProjects, sortStates[groupKey]);
 
         return (
-          <div key={groupKey} style={{ marginBottom: 24 }}>
-            {/* ── Clickable group header ── */}
+          <section key={groupKey} className={`project-group-card${isCollapsed ? ' is-collapsed' : ''}`}>
+            {/* ── Group header: name, count, status counts, tasks done, paste here ── */}
             <div
+              className="project-group-card__head"
+              role="button"
+              tabIndex={0}
+              aria-expanded={!isCollapsed}
               onClick={() => toggleGroup(groupKey)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 24px 10px 16px',
-                marginBottom: isCollapsed ? 0 : 8,
-                borderRadius: isCollapsed ? token.borderRadius : `${token.borderRadius}px ${token.borderRadius}px 0 0`,
-                background: getThemeAwareColor(token.colorFillAlter, token.colorFillSecondary),
-                border: `1px solid ${token.colorBorder}`,
-                cursor: 'pointer',
-                userSelect: 'none',
-                transition: 'background 0.15s',
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  toggleGroup(groupKey);
+                }
               }}
-              onMouseEnter={e =>
-                ((e.currentTarget as HTMLDivElement).style.background = getThemeAwareColor(
-                  token.colorFillSecondary,
-                  token.colorFill
-                ))
-              }
-              onMouseLeave={e =>
-                ((e.currentTarget as HTMLDivElement).style.background = getThemeAwareColor(
-                  token.colorFillAlter,
-                  token.colorFillSecondary
-                ))
-              }
             >
-              <Space align="center">
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    color: token.colorTextSecondary,
-                    fontSize: 11,
-                    transition: 'transform 0.2s',
-                    transform: isCollapsed ? 'rotate(0deg)' : 'rotate(0deg)',
-                  }}
-                >
-                  {isCollapsed ? <RightOutlined /> : <DownOutlined />}
+              <span className="project-group-card__chevron" aria-hidden>
+                {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+              </span>
+              <span
+                className="project-group-card__mark"
+                style={{ background: groupMarkColor(group?.groupName, group?.groupColor, groupedRequestParams?.groupBy) }}
+                aria-hidden
+              >
+                {(group?.groupName || '?').trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="project-group-card__name">
+                {group?.groupName || t('unnamedGroup', { defaultValue: 'Unnamed Group' })}
+              </span>
+              <span className="project-group-card__count">
+                {t('projectCount', {
+                  count: projects.length,
+                  defaultValue_one: '{{count}} project',
+                  defaultValue_other: '{{count}} projects',
+                  defaultValue: '{{count}} projects',
+                })}
+              </span>
+              <span className="project-group-card__statuses">
+                {/* Grouped by status, the counts would only repeat the group's own name */}
+                {groupedRequestParams?.groupBy !== 'status' &&
+                  groupStatusCounts(projects).map(({ name, color, count }) => (
+                  <span
+                    key={name}
+                    className="project-group-card__status"
+                    style={{ '--status-color': color } as React.CSSProperties}
+                  >
+                    {count} {name}
+                  </span>
+                  ))}
+              </span>
+              <span className="project-group-card__spacer" />
+              <span className="project-group-card__done">
+                <span className="project-group-card__done-track" aria-hidden>
+                  <i style={{ width: `${groupDonePercent(projects)}%` }} />
                 </span>
-
-                {group?.groupColor && (
-                  <div
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: '50%',
-                      backgroundColor: processColor(group.groupColor),
-                      flexShrink: 0,
-                    }}
-                  />
-                )}
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <Title level={5} style={{ margin: 0, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    {group?.groupName || t('unnamedGroup', { defaultValue: 'Unnamed Group' })}
-                  </Title>
-                  <span style={{ color: token.colorTextSecondary, fontSize: 12 }}>|</span>
-                  <Text style={{ fontSize: 12, color: token.colorTextSecondary, whiteSpace: 'nowrap' }}>
-                    {t('projectCount', {
-                      count: projects.length,
-                      defaultValue_one: '{{count}} project',
-                      defaultValue_other: '{{count}} projects',
-                      defaultValue: '{{count}} projects',
-                    })}
-                  </Text>
-                  <PasteProjectHere
-                    groupKey={group?.groupKey}
-                    groupName={group?.groupName || ''}
-                    groupBy={groupedRequestParams?.groupBy}
-                  />
-                </div>
-              </Space>
+                {t('groupTasksDone', {
+                  percent: groupDonePercent(projects),
+                  defaultValue: '{{percent}}% of tasks done',
+                })}
+              </span>
+              <span onClick={event => event.stopPropagation()} className="project-group-card__paste">
+                <PasteProjectHere
+                  groupKey={group?.groupKey}
+                  groupName={group?.groupName || ''}
+                  groupBy={groupedRequestParams?.groupBy}
+                />
+              </span>
             </div>
 
             {/* ── Collapsible table ── */}
-            {!isCollapsed && (
+            {!isCollapsed && isPhone && (
+              <ProjectMobileList
+                projects={projects}
+                isOwnerOrAdmin={isOwnerOrAdmin}
+                onOpen={record =>
+                  onProjectSelect(
+                    record?.id || '',
+                    record.team_member_default_view || record.default_view,
+                    record.project_type
+                  )
+                }
+              />
+            )}
+            {!isCollapsed && !isPhone && (
               <Table
                 columns={tableColumns}
                 dataSource={projects.map((p: any) => ({ ...p, key: p?.id }))}
@@ -755,10 +773,7 @@ const ProjectGroupList: React.FC<ProjectGroupListProps> = ({
               />
             )}
 
-            {groupIndex < groups.length - 1 && (
-              <Divider style={{ margin: '24px 0 0 0', opacity: 0.4 }} />
-            )}
-          </div>
+          </section>
         );
       })}
     </div>

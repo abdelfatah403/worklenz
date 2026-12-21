@@ -31,8 +31,8 @@
   "favorites": "Favoris",
   "archived": "Archivé",
   "placeholder": "Rechercher par nom de projet",
-  "searchProjects": "Rechercher des projets",
-  "rowsPerPage": "Lignes par page :",
+  "searchProjects": "Rechercher par nom de projet",
+  "rowsPerPage": "Lignes par page :",
   "archive": "Archiver",
   "unarchive": "Désarchiver",
   "archiveConfirm": "Êtes-vous sûr de vouloir archiver ce projet ?",
@@ -55,7 +55,9 @@
     "priorities": "priorités",
     "categories": "catégories",
     "clients": "clients",
-    "managers": "chefs de projet"
+    "managers": "chefs de projet",
+    "status": "Statut",
+    "statuses": "statuts"
   },
   "noPermission": "Vous n'êtes pas autorisé à effectuer cette action",
   "fieldsText": "Champs",
@@ -72,10 +74,8 @@
     "loadFailed": "Échec du chargement des projets. Veuillez réessayer.",
     "refreshFailed": "Échec de l'actualisation des projets. Veuillez réessayer."
   },
-  "rowsPerPage": "Lignes par page :",
   "groups": "groupes",
   "retry": "Réessayer",
-  "searchProjects": "Rechercher par nom de projet",
   "members": "Membres",
   "expandAll": "Développer tout",
   "collapseAll": "Réduire tout",
@@ -88,5 +88,17 @@
   "exteriorOwner": "Responsable extérieur",
   "interiorOwner": "Responsable intérieur",
   "exteriorOwnerNone": "Aucun responsable extérieur",
-  "interiorOwnerNone": "Aucun responsable intérieur"
+  "interiorOwnerNone": "Aucun responsable intérieur",
+  "filterSearch": "Rechercher",
+  "filterNoMatches": "Aucun résultat",
+  "filterClearOne": "Effacer la sélection",
+  "filterRemove": "Retirer le filtre {{name}}",
+  "clearFilters": "Effacer les filtres",
+  "fromTemplate": "À partir d’un modèle",
+  "newProject": "Nouveau projet",
+  "paginationRange": "{{from}}–{{to}} sur {{total}} projets",
+  "pageNumber": "Aller à la page {{page}}",
+  "loadingProjects": "Chargement des projets",
+  "groupedBy": "Regroupé par",
+  "groupTasksDone": "{{percent}} % des tâches terminées"
 }

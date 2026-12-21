@@ -1,7 +1,9 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
-import type { ColumnFilterItem, FilterValue } from 'antd/es/table/interface';
 
+import type { ReactNode } from 'react';
 import {
+  setFilteredCategories,
+  setFilteredClients,
   setFilteredPriorities,
   setFilteredProjectTypes,
   setFilteredStatuses,
@@ -51,63 +53,47 @@ export const isColumnVisible = (fields: readonly ProjectListField[], key: string
 export type ProjectFilterParam =
   | 'statuses'
   | 'priorities'
-  | 'project_types';
+  | 'project_types'
+  | 'categories'
+  | 'clients';
 
 /**
- * Ant Design keys the `filters` record it hands to `Table#onChange` by each
- * column's `key`, not its `dataIndex` (`antd/lib/table/util#getColumnKey` —
- * `key` wins whenever it is defined). These columns use `ProjectListFieldKey`
- * values as their `key` so the visibility dropdown can address them, which
- * means the filter handler, the column definitions and the request params all
- * have to agree on that mapping. This table is its single source of truth.
+ * The filter chips above the projects table, in order. Each maps a request
+ * param to the Redux list that keeps the chosen ids across a remount.
  */
-export const FILTERABLE_COLUMNS = [
+export const PROJECT_FILTERS = [
+  { param: 'statuses', labelKey: 'status', defaultLabel: 'Status', setFiltered: setFilteredStatuses },
   {
-    columnKey: ProjectListFieldKey.PROJECT_TYPE,
     param: 'project_types',
+    labelKey: 'projectType',
+    defaultLabel: 'Project type',
     setFiltered: setFilteredProjectTypes,
   },
-  {
-    columnKey: ProjectListFieldKey.STATUS,
-    param: 'statuses',
-    setFiltered: setFilteredStatuses,
-  },
-  {
-    columnKey: ProjectListFieldKey.PRIORITY,
-    param: 'priorities',
-    setFiltered: setFilteredPriorities,
-  },
+  { param: 'priorities', labelKey: 'priority', defaultLabel: 'Priority', setFiltered: setFilteredPriorities },
+  { param: 'categories', labelKey: 'category', defaultLabel: 'Category', setFiltered: setFilteredCategories },
+  { param: 'clients', labelKey: 'client', defaultLabel: 'Client', setFiltered: setFilteredClients },
 ] as const satisfies ReadonlyArray<{
-  columnKey: ProjectListFieldKey;
   param: ProjectFilterParam;
+  labelKey: string;
+  defaultLabel: string;
   setFiltered: (ids: string[]) => PayloadAction<string[]>;
 }>;
 
-export type FilterableColumnKey = (typeof FILTERABLE_COLUMNS)[number]['columnKey'];
+/** One choice in a filter chip's menu: `label` is what the menu shows, `text` what the chip shows. */
+export interface ProjectFilterOption {
+  value: string;
+  text: string;
+  label?: ReactNode;
+}
 
-/** Options rendered in each filterable column's dropdown. */
-export type ColumnFilterOptions = Record<FilterableColumnKey, ColumnFilterItem[]>;
-/** Currently-checked ids for each filterable column. */
-export type ColumnFilterValues = Record<FilterableColumnKey, FilterValue>;
+export type ProjectFilterOptions = Record<ProjectFilterParam, ProjectFilterOption[]>;
 
 export const NONE_FILTER_VALUE = 'none';
 
-export const toColumnFilterItems = (
+export const toFilterOptions = (
   items: readonly { id?: string; name?: string }[]
-): ColumnFilterItem[] => items.map(item => ({ text: item.name || '', value: item.id || '' }));
+): ProjectFilterOption[] => items.map(item => ({ text: item.name || '', value: item.id || '' }));
 
-/**
- * antd hands back a fresh array on every `onChange`, so comparing by reference
- * always reports "changed" and triggers a needless refetch. Compare contents.
- */
-export const serializeFilterValue = (value: FilterValue | null | undefined): string =>
-  value?.length ? [...value].map(String).sort().join(' ') : '';
-
-/**
- * The request param is the source of truth for what is currently applied —
- * unlike antd's local filter state it survives a remount, so paginating after
- * navigating back to the page doesn't look like a fresh filter change.
- */
 export const normalizeFilterParam = (value: string | null | undefined): string =>
   value ? value.split(' ').filter(Boolean).sort().join(' ') : '';
 

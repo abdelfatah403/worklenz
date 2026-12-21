@@ -30,7 +30,7 @@
   "favorites": "收藏",
   "archived": "已归档",
   "placeholder": "按项目名称搜索",
-  "searchProjects": "搜索项目",
+  "searchProjects": "按项目名称搜索",
   "rowsPerPage": "每页行数：",
   "archive": "归档",
   "unarchive": "取消归档",
@@ -54,7 +54,9 @@
     "priorities": "优先级",
     "categories": "类别",
     "clients": "客户",
-    "managers": "项目经理"
+    "managers": "项目经理",
+    "status": "状态",
+    "statuses": "个状态"
   },
   "noPermission": "您没有权限执行此操作",
   "favorite": "收藏",
@@ -74,10 +76,8 @@
     "loadFailed": "无法加载项目。请再试一次。",
     "refreshFailed": "无法刷新项目。请再试一次。"
   },
-  "rowsPerPage": "每页行数：",
   "groups": "团体",
   "retry": "重试",
-  "searchProjects": "按项目名称搜索",
   "members": "成员",
   "expandAll": "展开全部",
   "collapseAll": "折叠全部",
@@ -89,5 +89,17 @@
   "exteriorOwner": "外观负责人",
   "interiorOwner": "室内负责人",
   "exteriorOwnerNone": "无外观负责人",
-  "interiorOwnerNone": "无室内负责人"
+  "interiorOwnerNone": "无室内负责人",
+  "filterSearch": "搜索",
+  "filterNoMatches": "未找到结果",
+  "filterClearOne": "清除选择",
+  "filterRemove": "移除“{{name}}”筛选",
+  "clearFilters": "清除筛选",
+  "fromTemplate": "从模板创建",
+  "newProject": "新建项目",
+  "paginationRange": "第 {{from}}–{{to}} 个，共 {{total}} 个项目",
+  "pageNumber": "第 {{page}} 页",
+  "loadingProjects": "正在加载项目",
+  "groupedBy": "分组方式",
+  "groupTasksDone": "已完成 {{percent}}% 的任务"
 }

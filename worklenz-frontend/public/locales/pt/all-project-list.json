@@ -31,7 +31,7 @@
   "favorites": "Favoritos",
   "archived": "Arquivados",
   "placeholder": "Pesquisar por nome do projeto",
-  "searchProjects": "Pesquisar projetos",
+  "searchProjects": "Pesquisar por nome do projeto",
   "rowsPerPage": "Linhas por página:",
   "archive": "Arquivar",
   "unarchive": "Desarquivar",
@@ -55,7 +55,9 @@
     "priorities": "prioridades",
     "categories": "categorias",
     "clients": "clientes",
-    "managers": "gerentes de projeto"
+    "managers": "gerentes de projeto",
+    "status": "Estado",
+    "statuses": "estados"
   },
   "noPermission": "Você não tem permissão para realizar esta ação",
   "fieldsText": "Campos",
@@ -74,10 +76,8 @@
     "loadFailed": "Falha ao carregar projetos. Por favor, tente novamente.",
     "refreshFailed": "Falha ao atualizar projetos. Por favor, tente novamente."
   },
-  "rowsPerPage": "Linhas por página:",
   "groups": "grupos",
   "retry": "Tentar novamente",
-  "searchProjects": "Pesquisar por nome do projeto",
   "members": "Membros",
   "expandAll": "Expandir tudo",
   "collapseAll": "Colapsar tudo",
@@ -90,5 +90,17 @@
   "exteriorOwner": "Responsável de exterior",
   "interiorOwner": "Responsável de interior",
   "exteriorOwnerNone": "Sem responsável de exterior",
-  "interiorOwnerNone": "Sem responsável de interior"
+  "interiorOwnerNone": "Sem responsável de interior",
+  "filterSearch": "Pesquisar",
+  "filterNoMatches": "Nada encontrado",
+  "filterClearOne": "Limpar seleção",
+  "filterRemove": "Remover o filtro {{name}}",
+  "clearFilters": "Limpar filtros",
+  "fromTemplate": "A partir de modelo",
+  "newProject": "Novo projeto",
+  "paginationRange": "{{from}}–{{to}} de {{total}} projetos",
+  "pageNumber": "Página {{page}}",
+  "loadingProjects": "A carregar projetos",
+  "groupedBy": "Agrupado por",
+  "groupTasksDone": "{{percent}}% das tarefas concluídas"
 }

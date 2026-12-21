@@ -12,7 +12,7 @@ import useIsProjectManager from '@/hooks/useIsProjectManager';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
 import { isTeamLeadRole } from '@/types/roles/role.types';
 import logger from '@/utils/errorLogger';
-import { SettingOutlined, InboxOutlined } from '@/shared/antd-imports';
+import { Archive, Settings } from 'lucide-react';
 import { Tooltip, Button, Popconfirm, Space } from '@/shared/antd-imports';
 import {
   evt_projects_archive,
@@ -124,7 +124,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           size="small"
           onClick={handleSettingsClick}
           style={{ width: 28, minWidth: 28, paddingInline: 0 }}
-          icon={<SettingOutlined />}
+          icon={<Settings size={16} aria-hidden />}
           disabled={isGuest}
         />
       </Tooltip>
@@ -144,7 +144,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
             type="text"
             size="small"
             style={{ width: 28, minWidth: 28, paddingInline: 0 }}
-            icon={<InboxOutlined />}
+            icon={<Archive size={16} aria-hidden />}
             disabled={!isEditable}
           />
         </Popconfirm>

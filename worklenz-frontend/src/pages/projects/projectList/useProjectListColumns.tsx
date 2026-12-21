@@ -6,12 +6,13 @@ import type { ColumnsType } from 'antd/es/table';
 import { ActionButtons } from '@/components/project-list/project-list-table/project-list-actions/project-list-actions';
 import { ProjectRateCell } from '@/components/project-list/project-list-table/project-list-favorite/project-rate-cell';
 import { ProgressListProgress } from '@/components/project-list/project-list-table/project-list-progress/progress-list-progress';
+import { projectSortIcon } from '@/components/project-list/project-sort-icon';
+import { ProjectStatusPill } from '@/components/project-status/project-status-pill';
 import { ProjectListUpdatedAt } from '@/components/project-list/project-list-table/project-list-updated-at/project-list-updated';
 import { ProjectNameCell } from '@/components/project-list/project-list-table/project-name/project-name-cell';
 import { ProjectAreaOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-area-owners-cell';
 import { ProjectPhaseOwnersCell } from '@/components/project-list/project-list-table/project-list-phase-owners/project-phase-owners-cell';
 import { ProjectManagerCell } from '@/components/project-list/project-list-table/project-list-manager/project-manager-cell';
-import { ProjectStatusLabel } from '@/components/project-status/project-status-label';
 import { ProjectTypeCell } from '@/components/project-list/project-list-table/project-list-type/project-type-cell';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -20,17 +21,13 @@ import { ProjectListField, ProjectListFieldKey } from '@/types/project-list-fiel
 import { simpleDateFormat } from '@/utils/simpleDateFormat';
 
 import { ProjectPriorityCell } from './ProjectPriorityCell';
-import {
-  ALWAYS_VISIBLE_COLUMN_KEYS,
-  ColumnFilterOptions,
-  ColumnFilterValues,
-  DEFAULT_PROJECT_SORT_ORDER,
-} from './project-list.constants';
+import { ALWAYS_VISIBLE_COLUMN_KEYS, DEFAULT_PROJECT_SORT_ORDER } from './project-list.constants';
 import { getAddonSlotItems } from '@/addons/addon-slots';
 
 interface UseProjectListColumnsArgs {
-  filterOptions: ColumnFilterOptions;
-  filterValues: ColumnFilterValues;
+  /** The sort that is applied (request params), so the header shows it even after the table remounts. */
+  sortField?: string;
+  sortOrder?: string;
   fields: ProjectListField[];
   navigate: NavigateFunction;
   isOwnerOrAdmin: boolean;
@@ -44,8 +41,8 @@ interface UseProjectListColumnsArgs {
  * visibility just re-filters the existing array.
  */
 export const useProjectListColumns = ({
-  filterOptions,
-  filterValues,
+  sortField,
+  sortOrder,
   fields,
   navigate,
   isOwnerOrAdmin,
@@ -61,7 +58,7 @@ export const useProjectListColumns = ({
         title: '',
         dataIndex: 'favorite',
         key: ProjectListFieldKey.FAVORITE,
-        width: 56,
+        width: 44,
         align: 'center',
         render: (_: string, record: IProjectViewModel) => <ProjectRateCell t={t} record={record} />,
       },
@@ -69,7 +66,7 @@ export const useProjectListColumns = ({
         title: t('name'),
         dataIndex: 'name',
         key: ProjectListFieldKey.NAME,
-        width: 280,
+        width: 230,
         sorter: true,
         defaultSortOrder: DEFAULT_PROJECT_SORT_ORDER,
         render: (_: string, record: IProjectViewModel) => (
@@ -80,11 +77,8 @@ export const useProjectListColumns = ({
         title: t('projectType', { defaultValue: 'Project Type' }),
         dataIndex: 'project_type',
         key: ProjectListFieldKey.PROJECT_TYPE,
-        width: 160,
+        width: 150,
         sorter: true,
-        filters: filterOptions[ProjectListFieldKey.PROJECT_TYPE],
-        filteredValue: filterValues[ProjectListFieldKey.PROJECT_TYPE],
-        filterMultiple: true,
         render: (_: string, record: IProjectViewModel) => (
           <ProjectTypeCell t={t} record={record} />
         ),
@@ -93,9 +87,6 @@ export const useProjectListColumns = ({
         title: t('priority', { defaultValue: 'Priority' }),
         dataIndex: 'priority_name',
         key: ProjectListFieldKey.PRIORITY,
-        filters: filterOptions[ProjectListFieldKey.PRIORITY],
-        filteredValue: filterValues[ProjectListFieldKey.PRIORITY],
-        filterMultiple: true,
         sorter: true,
         render: (_: string, record: IProjectViewModel) => (
           <ProjectPriorityCell record={record} isDarkMode={isDarkMode} />
@@ -105,12 +96,9 @@ export const useProjectListColumns = ({
         title: t('status'),
         dataIndex: 'status',
         key: ProjectListFieldKey.STATUS,
-        filters: filterOptions[ProjectListFieldKey.STATUS],
-        filteredValue: filterValues[ProjectListFieldKey.STATUS],
-        filterMultiple: true,
         sorter: true,
         render: (_: string, record: IProjectViewModel) => (
-          <ProjectStatusLabel name={record.status} fallbackColor={record.status_color} />
+          <ProjectStatusPill name={record.status} fallbackColor={record.status_color} />
         ),
       },
       {
@@ -143,7 +131,7 @@ export const useProjectListColumns = ({
         title: t('exteriorOwner', { defaultValue: 'Exterior owner' }),
         dataIndex: 'phase_owners',
         key: ProjectListFieldKey.EXTERIOR_OWNER,
-        width: 170,
+        width: 150,
         render: (_: unknown, record: IProjectViewModel) => (
           <ProjectAreaOwnersCell
             owners={record.phase_owners}
@@ -157,7 +145,7 @@ export const useProjectListColumns = ({
         title: t('interiorOwner', { defaultValue: 'Interior owner' }),
         dataIndex: 'phase_owners',
         key: ProjectListFieldKey.INTERIOR_OWNER,
-        width: 170,
+        width: 150,
         render: (_: unknown, record: IProjectViewModel) => (
           <ProjectAreaOwnersCell
             owners={record.phase_owners}
@@ -203,7 +191,7 @@ export const useProjectListColumns = ({
         title: '',
         key: 'actions',
         dataIndex: '',
-        width: 132,
+        width: 136,
         align: 'center',
         render: (record: IProjectViewModel) => (
           <ActionButtons
@@ -215,16 +203,26 @@ export const useProjectListColumns = ({
         ),
       },
     ],
-    [t, filterOptions, filterValues, isDarkMode, navigate, dispatch, isOwnerOrAdmin]
+    [t, isDarkMode, navigate, dispatch, isOwnerOrAdmin]
   );
 
   return useMemo(() => {
     // Map lookup instead of a `.find` per column — and an unknown key stays
     // visible, matching how the field slice treats columns it hasn't seen yet.
     const visibilityByKey = new Map(fields.map(field => [field.key, field.visible]));
-    return allColumns.filter(column => {
-      const key = column.key as string;
-      return ALWAYS_VISIBLE_COLUMN_KEYS.has(key) || (visibilityByKey.get(key) ?? true);
-    });
-  }, [allColumns, fields]);
+    return allColumns
+      .filter(column => {
+        const key = column.key as string;
+        return ALWAYS_VISIBLE_COLUMN_KEYS.has(key) || (visibilityByKey.get(key) ?? true);
+      })
+      .map(column => {
+        if (!column.sorter) return column;
+        const dataIndex = 'dataIndex' in column ? String(column.dataIndex) : '';
+        const order =
+          sortField && dataIndex === sortField && (sortOrder === 'ascend' || sortOrder === 'descend')
+            ? sortOrder
+            : null;
+        return { ...column, sortIcon: projectSortIcon, sortOrder: order, defaultSortOrder: undefined };
+      });
+  }, [allColumns, fields, sortField, sortOrder]);
 };

@@ -1893,6 +1893,30 @@ export default class ProjectsController extends WorklenzControllerBase {
 
   }
 
+  /**
+   * Counts for the projects page's All / Favorites / Archived tabs.
+   * Same visibility as the list; not narrowed by search or filters.
+   */
+  @HandleExceptions()
+  public static async getSummary(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const visibleProjectIds = await getVisibleProjectIds(req.user?.id, req.user?.team_id, { includePhaseOnly: true });
+    const filterByMember = !req.user?.owner && !req.user?.is_admin
+      ? ` AND (${buildUserCanListProjectSql("projects.id", "$2", "$1")})`
+      : "";
+    const archived = `EXISTS(SELECT 1 FROM archived_projects WHERE user_id = $2 AND project_id = projects.id)`;
+    const q = `
+      SELECT COUNT(*) FILTER (WHERE NOT ${archived})::INT AS "all",
+             COUNT(*) FILTER (WHERE NOT ${archived}
+               AND EXISTS(SELECT 1 FROM favorite_projects WHERE user_id = $2 AND project_id = projects.id))::INT AS favorites,
+             COUNT(*) FILTER (WHERE ${archived})::INT AS archived
+      FROM projects
+      WHERE projects.team_id = $1
+        AND projects.id = ANY($3::UUID[])
+        AND projects.deleted_at IS NULL ${filterByMember};`;
+    const result = await db.query(q, [req.user?.team_id || null, req.user?.id, visibleProjectIds]);
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
   @HandleExceptions()
   public static async getGrouped(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     // Phase-only assignees (assigned to phases, not project members) also see the project.

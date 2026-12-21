@@ -5,11 +5,27 @@ import {
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
-import { Badge } from '@/shared/antd-imports';
 import { TFunction } from 'i18next';
 import { NavigateFunction } from 'react-router-dom';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { getProjectDefaultTab } from '@/lib/project/software-project';
+
+/** Up to two letters for the project's tile: the first letters of its first two words. */
+export const projectInitials = (name: string): string =>
+  name
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(word => Array.from(word)[0]?.toUpperCase() ?? '')
+    .join('');
+
+/** The project's color tile with its initials, shown before its name. */
+export const ProjectNameTile: React.FC<{ name?: string; color?: string }> = ({ name, color }) => (
+  <span className="project-name-tile" style={{ background: color || '#4096ff' }} aria-hidden>
+    {projectInitials(decodeHtmlEntities(name) || '')}
+  </span>
+);
 
 export const ProjectNameCell: React.FC<{
   record: IProjectViewModel;
@@ -38,9 +54,8 @@ export const ProjectNameCell: React.FC<{
   };
 
   return (
-    <div className="flex items-center min-w-0">
-      {/* FIX: Use record.color_code instead of hardcoded "geekblue" */}
-      <Badge color={record.color_code || '#4096ff'} className="mr-2" />
+    <div className="project-name-cell">
+      <ProjectNameTile name={record.name} color={record.color_code} />
       <span className="min-w-0 cursor-pointer">
         <span
           className="block truncate"

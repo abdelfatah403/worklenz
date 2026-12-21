@@ -139,6 +139,7 @@ export enum ProjectGroupBy {
   CLIENT = 'client',
   CATEGORY = 'category',
   MANAGER = 'manager',
+  STATUS = 'status',
 }
 
 export interface GroupedProject {
