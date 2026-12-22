@@ -51,5 +51,7 @@
   "briefTodayNone": "Një ditë e lirë",
   "briefTodaySome": "Për t'u përfunduar sot",
   "briefWaitingSome": "Presin përgjigjen tuaj",
-  "briefOpen": "Hap"
+  "briefOpen": "Hap",
+  "downloadPdf": "Shkarko PDF",
+  "pdfFailed": "PDF nuk u krijua dot"
 }

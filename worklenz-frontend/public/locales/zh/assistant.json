@@ -51,5 +51,7 @@
   "briefTodayNone": "空闲的一天",
   "briefTodaySome": "今天要完成",
   "briefWaitingSome": "等待你的回复",
-  "briefOpen": "打开"
+  "briefOpen": "打开",
+  "downloadPdf": "下载 PDF",
+  "pdfFailed": "无法生成 PDF"
 }
