@@ -62,5 +62,6 @@
       "dependencies": "Aufgabe hat Abhängigkeiten",
       "recurring": "Wiederkehrende Aufgabe"
     }
-  }
+  },
+  "addTask": "Aufgabe hinzufügen"
 }

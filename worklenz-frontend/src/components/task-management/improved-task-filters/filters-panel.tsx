@@ -326,7 +326,7 @@ export const Filters: React.FC<FilterOptionsProps> = ({
   return (
     <div
       className={`
-        inline-flex items-stretch rounded-md border overflow-hidden
+        task-filters-button inline-flex items-stretch rounded-md border overflow-hidden
         transition-all duration-200 ease-in-out
         ${themeClasses.buttonBg} ${themeClasses.buttonBorder}
         hover:shadow-sm
@@ -337,6 +337,7 @@ export const Filters: React.FC<FilterOptionsProps> = ({
         content={panelContent}
         trigger="click"
         placement="bottomLeft"
+        rootClassName="task-filters-popover"
         open={isOpen}
         onOpenChange={handleOpenChange}
         // Unmount on close: antd otherwise keeps a frozen copy of the content

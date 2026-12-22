@@ -952,6 +952,17 @@ export default class ProjectsController extends WorklenzControllerBase {
              projects.auto_assign_subtask_phase,
              projects.whatsapp_group_url,
              projects.interactive_tour_url,
+             -- Header of the project page: member avatars and how many tasks are done
+             (SELECT get_project_members(projects.id)) AS names,
+             (SELECT COUNT(*)::INT FROM tasks WHERE archived IS FALSE AND project_id = projects.id) AS all_tasks_count,
+             (SELECT COUNT(*)::INT
+              FROM tasks
+              WHERE archived IS FALSE
+                AND project_id = projects.id
+                AND status_id IN (SELECT id
+                                  FROM task_statuses
+                                  WHERE project_id = projects.id
+                                    AND category_id IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE))) AS completed_tasks_count,
              (SELECT task_list_group_by FROM project_members WHERE project_id = $1 AND team_member_id = (SELECT id FROM team_members WHERE user_id = $3 AND team_id = $2 LIMIT 1)) AS task_list_group_by,
              (SELECT board_group_by FROM project_members WHERE project_id = $1 AND team_member_id = (SELECT id FROM team_members WHERE user_id = $3 AND team_id = $2 LIMIT 1)) AS board_group_by,
              projects.status_category_order,

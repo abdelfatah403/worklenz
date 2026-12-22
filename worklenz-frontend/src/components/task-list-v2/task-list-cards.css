@@ -1,0 +1,426 @@
+/* Project task list: one white card on the grey page — the pinned column titles across its top,
+   then each group (header: mark, name, count, "% done", "+ Add task") and its rows, groups split by a
+   line. The backlog is unchanged. */
+.tl-cards {
+  --tl-card: #fff;
+  --tl-group-text: #1d2129;
+  --tl-group-muted: #7d8795;
+  --tl-card-line: #eef1f5;
+  /* Row hover: a faint cool tint instead of grey */
+  --tl-row-hover: #f0f5fd;
+  --tl-card-soft: #eef1f5;
+  --tl-surface-bg: transparent;
+  --tl-header-bg: #fff;
+  --tl-sticky-cell-bg: #fff;
+  --tl-group-header-bg: #fff;
+  --tl-accent: #1677ff;
+
+  border: 0;
+  border-radius: 16px;
+  background: var(--tl-card);
+}
+
+html.dark .tl-cards {
+  --tl-card: #1f1f1f;
+  --tl-group-text: #e6e8eb;
+  --tl-group-muted: #9aa3ae;
+  --tl-card-line: #2a2d31;
+  --tl-row-hover: #252a31;
+  --tl-card-soft: #2a2d31;
+  --tl-header-bg: #1f1f1f;
+  --tl-sticky-cell-bg: #1f1f1f;
+  --tl-group-header-bg: #1f1f1f;
+  --tl-accent: #4096ff;
+}
+
+/* Group card head: header line + column titles, white with rounded top corners.
+   Every group after the first leaves a grey gap above it (TaskListGroupRow gives those mt-2). */
+/* Groups sit back to back inside the one card; the tinted header marks where each starts */
+.tl-group-card-head.mt-2 {
+  margin-top: 0 !important;
+}
+
+.tl-group-card-head > * {
+  background: var(--tl-card);
+}
+
+
+
+.tl-group-head {
+  /* A light wash of the group's own colour across its header row */
+  --tl-group-bg: color-mix(in srgb, var(--tl-group-tint, transparent) 7%, var(--tl-card));
+  min-height: 48px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--tl-card-line);
+  background: var(--tl-group-bg);
+}
+
+html.dark .tl-group-head {
+  --tl-group-bg: color-mix(in srgb, var(--tl-group-tint, transparent) 13%, var(--tl-card));
+}
+
+.tl-group-card-head.is-collapsed .tl-group-head {
+  border-bottom: 0;
+}
+
+.tl-group-head__main {
+  height: 48px;
+  background: var(--tl-group-bg);
+}
+
+.tl-group-head__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-inline: 2px 9px;
+}
+
+.tl-group-head__name {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--tl-group-text);
+}
+
+.tl-group-head__count {
+  margin-inline-start: 2px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--tl-card-soft);
+  color: var(--tl-group-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tl-group-head__end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-inline-start: 12px;
+  background: var(--tl-group-bg);
+}
+
+.tl-group-progress {
+  background: color-mix(in srgb, var(--tl-group-muted) 22%, transparent);
+}
+
+.tl-group-head__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tl-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tl-group-head__add:hover {
+  background: color-mix(in srgb, var(--tl-accent) 8%, transparent);
+}
+
+/* Column titles inside the card: quiet grey text, no tinted bar */
+.tl-group-card-columns > * {
+  background: var(--tl-card) !important;
+}
+
+.tl-group-card-columns [class*='bg-[var(--tl-header-bg)]'],
+.tl-group-card-columns .bg-gray-50,
+.tl-group-card-columns .dark\:bg-gray-800 {
+  background: var(--tl-card) !important;
+}
+
+.tl-group-card-columns,
+.tl-group-card-columns * {
+  border-color: var(--tl-card-line) !important;
+}
+
+.tl-group-card-columns [data-column-id],
+.tl-group-card-columns [data-column-id] * {
+  color: var(--tl-group-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Rows: white, a soft line between them */
+.tl-card-row {
+  background: var(--tl-card);
+}
+
+.tl-cards .tl-card-row [class*='border-gray-200'] {
+  border-color: var(--tl-card-line) !important;
+}
+
+/* One hairline between rows: the rows' own top and bottom borders (which doubled up into a 2px line)
+   give way to a single line that starts at the task name, not under the drag handle and checkbox */
+.tl-cards .tl-card-row {
+  position: relative;
+}
+
+.tl-cards .tl-card-row [class*='border-t'][class*='border-gray-200'],
+.tl-cards .tl-card-row [class*='border-b'][class*='border-gray-200'] {
+  border-top-color: transparent !important;
+  border-bottom-color: transparent !important;
+}
+
+.tl-cards .tl-card-row::after {
+  content: '';
+  position: absolute;
+  left: 52px;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--tl-card-line);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* No line under a group's last row: the next group's tinted header follows */
+.tl-cards .tl-card-row--last::after {
+  display: none;
+}
+
+/* The list area behind the cards is the grey page, not white */
+#task-list-container:not(.tasklist-backlog):has(> .tl-cards) {
+  --tl-surface-bg: transparent;
+  background: transparent !important;
+}
+
+/* No vertical dividers between cells inside the cards */
+.tl-cards .tl-card-row [class*='border-r'],
+.tl-group-card-columns [class*='border-r'] {
+  border-right-color: transparent !important;
+}
+
+/* Approval: "Not approved" as a soft grey tag instead of an outlined box (the other states keep
+   their coloured tags) */
+.tl-cards .tl-card-row [data-approval-state='none'] {
+  border: 0;
+  border-radius: 6px;
+  background: var(--tl-card-soft);
+  color: var(--tl-group-muted);
+  font-weight: 600;
+}
+
+/* Phones: the right end of the group header stops floating over the group's name */
+@media (max-width: 767px) {
+  .tl-group-head__end {
+    position: static !important;
+  }
+
+
+}
+
+/* The list scrolls inside its card (up/down and sideways): thin bars in the card's colours */
+.tl-cards-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: #b8c0cc transparent;
+}
+
+html.dark .tl-cards-scroller {
+  scrollbar-color: #4a4f57 transparent;
+}
+
+.tl-cards-scroller::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.tl-cards-scroller::-webkit-scrollbar-track,
+.tl-cards-scroller::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.tl-cards-scroller::-webkit-scrollbar-thumb {
+  background: #b8c0cc;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.tl-cards-scroller::-webkit-scrollbar-thumb:hover {
+  background-color: #98a2b0;
+}
+
+html.dark .tl-cards-scroller::-webkit-scrollbar-thumb {
+  background-color: #4a4f57;
+}
+
+html.dark .tl-cards-scroller::-webkit-scrollbar-thumb:hover {
+  background-color: #5c626b;
+}
+
+/* One row of column titles for the whole list, fixed at the top of the card (StickyColumnHeader) */
+.tl-sticky-columns {
+  position: relative;
+  z-index: 45;
+  flex: none;
+  border-radius: 16px 16px 0 0;
+  border-bottom: 1px solid var(--tl-card-line);
+  background: var(--tl-card);
+}
+
+.tl-sticky-columns__viewport {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* ───────────── Quiet rows: empty values and row tools show only on the row being pointed at ───────────── */
+/* Drag handle, an unticked checkbox, 0% progress, no reporters, the labels "+", an idle timer */
+.tl-cards .tl-hover-only {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+/* "Not approved" is the usual state, so it is not repeated on every row */
+.tl-cards .tl-card-row [data-approval-state='none'] {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+/* The chips read as labels: even padding, and on hover the dropdown arrow appears inside the end
+   padding, so the text stays centred and nothing moves */
+.tl-cards .tl-card-row button.soft-chip {
+  position: relative;
+  padding-inline: 16px;
+}
+
+.tl-cards .tl-card-row button.soft-chip > svg:last-child {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.tl-cards .tl-card-row:hover .tl-hover-only,
+.tl-cards .tl-card-row:focus-within .tl-hover-only,
+.tl-cards .tl-card-row:hover [data-approval-state='none'],
+.tl-cards .tl-card-row:focus-within [data-approval-state='none'],
+.tl-cards .tl-card-row:hover button.soft-chip > svg:last-child,
+.tl-cards .tl-card-row button.soft-chip:focus-visible > svg:last-child {
+  opacity: 1;
+}
+
+/* Touch screens have no hover: keep everything visible there */
+@media (hover: none) {
+  .tl-cards .tl-hover-only,
+  .tl-cards .tl-card-row [data-approval-state='none'],
+  .tl-cards .tl-card-row button.soft-chip > svg:last-child {
+    opacity: 1;
+  }
+}
+
+/* Hovered row: the same tint across the whole row, the pinned task-name cells included */
+.tl-cards .tl-card-row .group:hover,
+.tl-cards .tl-card-row .group:hover .sticky-column-hover {
+  background-color: var(--tl-row-hover) !important;
+}
+
+/* The task-name cell had its own darker grey hover on top; the row tint is enough */
+.tl-cards .tl-card-row .group\/row:hover {
+  background-color: transparent !important;
+}
+
+/* ───────────── Task name cell: counts after the name, "Open" on hover ───────────── */
+.task-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #7d8795;
+  font-size: 12px;
+  line-height: 1;
+}
+
+html.dark .task-indicator {
+  color: #9aa3ae;
+}
+
+/* No width at rest, so the name can use the whole cell; still reachable with the keyboard */
+.task-open-button {
+  flex: none;
+  max-width: 0;
+  height: 28px;
+  padding: 0;
+  overflow: hidden;
+  color: #1677ff;
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+html.dark .task-open-button {
+  color: #69b1ff;
+}
+
+.group\/row:hover .task-open-button,
+.task-open-button:focus-visible {
+  max-width: 140px;
+  margin: 0 8px;
+  padding: 0 10px;
+  opacity: 1;
+}
+
+.task-open-button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* ───────────── Every value starts right under its column title (8px into the column) ───────────── */
+.tl-cards .tl-card-row [data-column-id]:not(.sticky-column-hover) > div {
+  justify-content: flex-start !important;
+  padding-inline: 8px !important;
+}
+
+.tl-cards .tl-card-row [data-column-id='estimation'] > div > div,
+.tl-cards .tl-card-row [data-column-id='attachments'] .w-full {
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.tl-cards .tl-card-row [data-column-id='attachments'] .flex-col {
+  align-items: flex-start;
+  justify-content: center;
+}
+
+/* Task names start after the room for the subtask arrow, and so does their title */
+.tl-cards .tl-sticky-columns [data-column-id='title'] {
+  padding-inline-start: 24px;
+}
+
+/* Dates sit in a padded box for their hover colour: the date lines up, the box starts earlier */
+.tl-cards .tl-card-row [data-column-id='startDate'] > div > .rounded,
+.tl-cards .tl-card-row [data-column-id='dueDate'] > div > .rounded {
+  margin-inline-start: -8px;
+}
+
+.tl-cards .tl-card-row [data-deadline-state='overdue'],
+.tl-cards .tl-card-row [data-deadline-state='today'] {
+  max-width: none !important;
+  margin-inline-start: -6px;
+}
+
+/* The play icon is centred in a 32px button */
+.tl-cards .tl-card-row [data-column-id='timeTracking'] .ant-btn-icon-only {
+  margin-inline-start: -8px;
+}
+
+/* Due time: no inner padding; its hint and clock, like other empty values, show on hover */
+.tl-cards .tl-card-row .due-time-picker {
+  padding-inline: 0;
+}
+
+.tl-cards .tl-card-row:not(:hover, :focus-within) .due-time-picker input::placeholder,
+.tl-cards .tl-card-row:not(:hover, :focus-within) .due-time-picker .ant-picker-suffix {
+  opacity: 0;
+}

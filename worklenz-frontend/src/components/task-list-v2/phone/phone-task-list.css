@@ -1,0 +1,624 @@
+/* The project task list on phones: toolbar chips, rows, the task sheet and the add bar.
+   Colours come from phone-project-bar.css (--pp-*). */
+html.phone-project-page {
+  --pt-ring: #a3acb8;
+  --pt-done: #1f9d61;
+  --pt-red: #cf2f2f;
+  --pt-amber: #b45309;
+}
+
+html.dark.phone-project-page {
+  --pt-ring: #6b7480;
+  --pt-red: #ff7b74;
+  --pt-amber: #f0a94b;
+}
+
+/* ── Toolbar ── */
+.pt-tools {
+  position: relative;
+  z-index: 50;
+  margin: -12px -16px 0;
+  padding: 10px 16px;
+  color: var(--pp-text);
+  background: var(--pp-bg);
+}
+
+.pt-tools__search {
+  margin-bottom: 10px;
+}
+
+.pt-tools__search .ant-input-affix-wrapper {
+  height: 44px !important;
+  padding: 0 14px;
+  font-size: 16px;
+  background: var(--pp-soft);
+  border-color: transparent;
+  border-radius: 12px;
+}
+
+.pt-tools__search kbd {
+  display: none;
+}
+
+.pt-tools__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The group, filter and sort buttons keep their menus; here they look like one set of pills */
+/* Filters is a button inside a bordered box */
+.pt-tools__row > .inline-flex {
+  flex: none;
+  gap: 2px;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.pt-tools__row > button,
+.pt-tools__row > .inline-flex > button,
+.pt-tools__row > .relative > button {
+  display: inline-flex !important;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px !important;
+  padding: 0 13px !important;
+  color: var(--pp-text) !important;
+  font-weight: 550 !important;
+  font-size: 13px !important;
+  background: var(--pp-soft) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.pt-tools__row > button.is-icon,
+.pt-tools__row > .relative:has(+ .is-icon) > button {
+  justify-content: center;
+  width: 36px;
+  padding: 0 !important;
+}
+
+.pt-tools__row > button.is-on {
+  color: var(--pp-accent) !important;
+  background: color-mix(in srgb, var(--pp-accent) 13%, var(--pp-bg)) !important;
+}
+
+.pt-tools__row > button:focus-visible,
+.pt-tools__row > .inline-flex > button:focus-visible,
+.pt-tools__row > .relative > button:focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: 2px;
+}
+
+.pt-tools__count {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--pp-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pt-tools__row > button.pt-tools__clear {
+  margin-left: auto;
+  padding: 0 4px !important;
+  color: var(--pp-accent) !important;
+  background: none !important;
+}
+
+/* The filter panel starts at the screen's edge, so it isn't cut off on the right */
+html.phone-project-page .task-filters-popover {
+  left: 12px !important;
+}
+
+html.phone-project-page .task-filters-popover .ant-popover-arrow {
+  display: none;
+}
+
+/* ── List ── */
+.pt-list {
+  margin-inline: -16px;
+  min-height: calc(100dvh - 170px);
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  color: var(--pp-text);
+  background: var(--pp-bg);
+}
+
+.pt-empty {
+  margin: 0;
+  padding: 64px 24px;
+  color: var(--pp-muted);
+  font-size: 15px;
+  text-align: center;
+}
+
+.pt-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  color: var(--pp-text);
+  font-size: 14.5px;
+  text-align: start;
+  background: color-mix(in srgb, var(--pt-group) 8%, var(--pp-bg));
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.dark .pt-group {
+  background: color-mix(in srgb, var(--pt-group) 16%, var(--pp-bg));
+}
+
+.pt-group > i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--pt-group);
+  border-radius: 3px;
+}
+
+.pt-group__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pt-group__count {
+  flex: none;
+  color: var(--pp-muted);
+  font-size: 12.5px;
+}
+
+.pt-group__chevron {
+  flex: none;
+  color: var(--pp-muted);
+  transition: transform 0.15s ease;
+}
+
+.pt-group[aria-expanded='false'] .pt-group__chevron {
+  transform: rotate(-90deg);
+}
+
+.pt-swipe {
+  position: relative;
+  overflow: hidden;
+  background: var(--pp-bg);
+}
+
+.pt-swipe__under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 18px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  background: color-mix(in srgb, var(--pt-done) 55%, var(--pp-muted));
+}
+
+.pt-swipe__under.is-ready {
+  background: var(--pt-done);
+}
+
+.pt-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 64px;
+  padding-left: 6px;
+  background: var(--pp-bg);
+  transition: transform 0.18s ease;
+  touch-action: pan-y;
+}
+
+.pt-row.is-swiping {
+  border-radius: 14px 0 0 14px;
+  transition: none;
+}
+
+.pt-row__status {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pt-row__body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 16px 11px 0;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--pp-line);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pt-row__status:focus-visible,
+.pt-row__body:focus-visible,
+.pt-group:focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: -3px;
+}
+
+.pt-row:active:not(.is-swiping) {
+  background: color-mix(in srgb, var(--pp-soft) 60%, var(--pp-bg));
+}
+
+.pt-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pt-row__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pt-row.is-done .pt-row__name {
+  color: var(--pp-muted);
+}
+
+.pt-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 11px;
+  color: var(--pp-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* One line: what doesn't fit wraps out of sight, the least important details first */
+.pt-row__meta:not(:empty) {
+  height: 18px;
+  margin-top: 3px;
+  overflow: hidden;
+}
+
+.pt-row__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* The project's own status colour, dark enough to read as text */
+.pt-row__meta > .pt-row__stage {
+  filter: brightness(0.78) saturate(1.3);
+}
+
+html.dark .pt-row__meta > .pt-row__stage {
+  filter: none;
+}
+
+.pt-due.is-overdue,
+.pt-critical {
+  color: var(--pt-red);
+}
+
+.pt-due.is-today,
+.pt-high {
+  color: var(--pt-amber);
+}
+
+/* The faces are part of the row's button, not buttons of their own */
+.pt-row__people {
+  flex: none;
+  pointer-events: none;
+}
+
+.pt-undo {
+  margin-left: 12px;
+  padding: 4px;
+  color: var(--pp-accent, #1677ff);
+  font-weight: 600;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* ── Task sheet ── */
+.pt-sheet .ant-drawer-content-wrapper {
+  max-height: 88dvh;
+}
+
+.pt-sheet .ant-drawer-content {
+  background: var(--pp-bg);
+  border-radius: 22px 22px 0 0;
+}
+
+.pt-sheet__inner {
+  padding: 8px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  color: var(--pp-text);
+}
+
+.pt-sheet__grab {
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 14px;
+  background: var(--pt-ring);
+  border-radius: 4px;
+  opacity: 0.6;
+}
+
+.pt-sheet__title {
+  margin: 0;
+  font-weight: 650;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.pt-sheet__path,
+.pt-sheet__note {
+  margin: 4px 0 0;
+  color: var(--pp-muted);
+  font-size: 13px;
+}
+
+.pt-sheet__statuses {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+
+.pt-sheet__statuses.is-many {
+  margin-inline: -20px;
+  padding-inline: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pt-sheet__statuses button {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 4px 8px;
+  color: var(--pp-text);
+  font-weight: 550;
+  font-size: 13px;
+  line-height: 1.2;
+  background: var(--pp-soft);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.pt-sheet__statuses.is-many button {
+  flex: 0 0 auto;
+  padding: 4px 14px;
+  white-space: nowrap;
+}
+
+.pt-sheet__statuses svg {
+  flex: none;
+}
+
+.pt-sheet__statuses button.is-selected {
+  color: var(--pp-accent);
+  background: color-mix(in srgb, var(--pp-accent) 11%, var(--pp-bg));
+  box-shadow: inset 0 0 0 1.5px var(--pp-accent);
+}
+
+.pt-sheet__statuses button:disabled:not(.is-selected) {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.pt-sheet__fields {
+  margin-top: 8px;
+}
+
+.pt-field {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--pp-line);
+}
+
+.pt-field > svg {
+  flex: none;
+  margin-right: 12px;
+  color: var(--pp-muted);
+}
+
+.pt-field__label {
+  flex: none;
+  color: var(--pp-muted);
+}
+
+/* The desktop list's own field editors, without their cell borders */
+.pt-field__value {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  padding-left: 12px;
+}
+
+.pt-field__value > div {
+  padding-inline: 0 !important;
+  border: 0 !important;
+}
+
+/* Dates and labels end at the same edge as the other values */
+.pt-field__value > .group > .rounded {
+  margin-right: -8px;
+}
+
+.pt-field__value > div[style*='200px'] {
+  justify-content: flex-end;
+}
+
+.pt-sheet__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.pt-sheet__actions button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  color: var(--pp-text);
+  font-weight: 600;
+  font-size: 15px;
+  background: var(--pp-soft);
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.pt-sheet__actions button.is-primary {
+  color: #fff;
+  background: #1677ff;
+}
+
+/* ── Add bar: under the task drawer and the sheets (1000+) ── */
+.pt-add {
+  position: fixed;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  z-index: 90;
+  color: var(--pp-text);
+}
+
+.pt-add__groups {
+  display: flex;
+  gap: 8px;
+  margin: 0 -12px;
+  /* Room for the pills' outlines, which scrolling would cut off */
+  padding: 4px 12px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pt-add__groups button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  color: var(--pp-text);
+  font-weight: 550;
+  font-size: 13px;
+  background: var(--pp-bg);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--pp-line), 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.pt-add__groups button.is-selected {
+  color: var(--pp-accent);
+  box-shadow: 0 0 0 1.5px var(--pp-accent), 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.pt-add__groups i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.pt-add__box {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 6px 0 16px;
+  background: var(--pp-bg);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--pp-line), 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+
+html.dark .pt-add__box,
+html.dark .pt-add__groups button {
+  background: var(--pp-soft);
+}
+
+.pt-add__box:focus-within {
+  box-shadow: 0 0 0 1.5px var(--pp-accent), 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+
+/* 16px, or iPhones zoom the page in when the box is tapped */
+.pt-add__box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: inherit;
+  font-size: 16px;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.pt-add__box input::placeholder {
+  color: var(--pp-muted);
+}
+
+.pt-add__box button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: #fff;
+  background: #1677ff;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.pt-add__box button:disabled {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-row,
+  .pt-group__chevron {
+    transition: none;
+  }
+}

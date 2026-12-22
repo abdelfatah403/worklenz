@@ -62,5 +62,6 @@
       "dependencies": "Tarefa tem dependências",
       "recurring": "Tarefa recorrente"
     }
-  }
+  },
+  "addTask": "Adicionar tarefa"
 }

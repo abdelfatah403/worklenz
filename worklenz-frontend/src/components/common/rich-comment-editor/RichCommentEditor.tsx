@@ -44,6 +44,8 @@ export interface RichCommentEditorProps {
   submitOnEnter?: boolean;
   /** Change this number to focus the editor with the cursor at the end (e.g. after "Reply"). */
   focusRequest?: number;
+  /** Inserts `text` at the cursor whenever `id` changes (e.g. an emoji from the picker). */
+  insertRequest?: { text: string; id: number };
   onFocus?: () => void;
   onBlur?: () => void;
   placeholder?: string;
@@ -155,6 +157,7 @@ export const RichCommentEditor = ({
   onSubmit,
   submitOnEnter = false,
   focusRequest,
+  insertRequest,
   onFocus,
   onBlur,
   placeholder,
@@ -384,6 +387,12 @@ export const RichCommentEditor = ({
     if (!editor || !focusRequest) return;
     editor.commands.focus('end');
   }, [editor, focusRequest]);
+
+  useEffect(() => {
+    if (!editor || !insertRequest?.text) return;
+    editor.chain().focus().insertContent(insertRequest.text).run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per request id
+  }, [editor, insertRequest?.id]);
 
   useEffect(() => {
     if (editor && value === '' && !editor.isEmpty) {

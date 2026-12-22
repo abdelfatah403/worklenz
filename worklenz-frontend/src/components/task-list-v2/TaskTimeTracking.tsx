@@ -14,16 +14,19 @@ const TaskTimeTracking: React.FC<TaskTimeTrackingProps> = React.memo(({ taskId, 
     null // The hook will get the timer start time from Redux
   );
 
+  // An idle timer shows only while the row is hovered (project task list); a running one always shows
   return (
-    <TaskTimer
-      taskId={taskId}
-      started={started}
-      handleStartTimer={disabled ? undefined : handleStartTimer}
-      handleStopTimer={disabled ? undefined : handleStopTimer}
-      timeString={timeString}
-      disabled={disabled}
-      deferLogPopover
-    />
+    <span className={started ? 'inline-flex' : 'tl-hover-only inline-flex'}>
+      <TaskTimer
+        taskId={taskId}
+        started={started}
+        handleStartTimer={disabled ? undefined : handleStartTimer}
+        handleStopTimer={disabled ? undefined : handleStopTimer}
+        timeString={timeString}
+        disabled={disabled}
+        deferLogPopover
+      />
+    </span>
   );
 });
 

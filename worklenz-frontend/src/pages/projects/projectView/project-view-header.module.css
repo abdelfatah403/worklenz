@@ -1,336 +1,386 @@
-/* Container and Layout */
+/* Project page header: a compact white card — back, tile, name and its details on one line, the
+   actions on the right; the tab bar (project-view.css) closes the card underneath. */
 .headerContainer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 0;
-  flex-wrap: wrap;
-  gap: 8px;
+  --ph-card: #fff;
+  --ph-text: #1d2129;
+  --ph-muted: #7d8795;
+  --ph-line: #eef1f5;
+  --ph-border: #dfe4ec;
+  --ph-soft: #f2f5fa;
+  --ph-track: #e3e8ef;
+  --ph-accent: #1677ff;
+
+  background: var(--ph-card);
+  border-radius: 16px 16px 0 0;
+  padding: 10px 16px;
+  /* The steps at the end of this file go by the width of this card, not of the screen */
+  container-type: inline-size;
+}
+
+:global(html.dark) .headerContainer {
+  --ph-card: #1f1f1f;
+  --ph-text: #e6e8eb;
+  --ph-muted: #9aa3ae;
+  --ph-line: #2a2d31;
+  --ph-border: #3a3e44;
+  --ph-soft: #2a2d31;
+  --ph-track: #33373d;
+  --ph-accent: #4096ff;
 }
 
 .headerContent {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  width: 100%;
-  gap: 12px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .titleSection {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
 
-.actionsSection {
-  margin-left: 16px;
-  flex-shrink: 0;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
-/* Title Container */
-.titleContainer {
+/* Back, tile, name and details */
+.identity {
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
+  gap: 10px;
   min-width: 0;
-  flex-wrap: nowrap;
 }
 
 .backButton {
-  flex-shrink: 0;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ph-soft);
+  color: var(--ph-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.backButton:hover {
+  color: var(--ph-accent);
+}
+
+.backButton:focus-visible {
+  outline: 2px solid var(--ph-accent);
+  outline-offset: 2px;
+}
+
+.projectTile {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.identityText {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .projectTitle {
-  /* Natural width (shrinks with an ellipsis when tight) so the link buttons and attributes sit right after the name. */
+  margin: 0;
+  /* The name gives way first when the line is tight */
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 90px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--ph-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-block-end: 0 !important;
-  margin-inline-start: 8px !important;
 }
 
-.projectAttributes {
-  /* Pushed to the end of the title area, with at least 24px from the link buttons. */
-  margin-inline-start: auto;
-  padding-inline-start: 24px;
+.details {
   display: flex;
-  gap: 4px;
+  flex: none;
   align-items: center;
-  flex-wrap: wrap;
-  flex-shrink: 0;
+  gap: 14px;
+  color: var(--ph-muted);
+  font-size: 12.5px;
 }
 
-/* Button Styles */
-.actionButton {
-  display: flex;
-  align-items: center;
+.details::before {
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: var(--ph-border);
 }
 
-.subscribeButton {
-  display: flex;
+.detailItem {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
-.inviteButton {
+.softPill,
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--pill) 78%, #000);
+  background: color-mix(in srgb, var(--pill) 14%, transparent);
+}
+
+.softPill {
+  border-radius: 6px;
+}
+
+.statusPill {
+  border-radius: 20px;
+}
+
+.statusPill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pill);
+}
+
+:global(html.dark) .softPill,
+:global(html.dark) .statusPill {
+  color: color-mix(in srgb, var(--pill) 80%, #fff);
+  background: color-mix(in srgb, var(--pill) 24%, transparent);
+}
+
+.avatarStack {
+  display: inline-flex;
+}
+
+.stackedAvatar {
+  border: 2px solid var(--ph-card) !important;
+  margin-inline-start: -6px;
+}
+
+.avatarStack > :first-child {
+  margin-inline-start: 0;
+}
+
+.progressTrack {
+  width: 70px;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--ph-track);
+  overflow: hidden;
+}
+
+.progressTrack i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ph-accent);
+}
+
+/* Actions on the right */
+.actionsSection {
+  flex: none;
   display: flex;
   align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.actionsContainer > * {
+  flex: none;
+}
+
+.actionsContainer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.projectLinks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.linkButton,
+.outlineButton:global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ph-border);
+  background: var(--ph-card);
+  color: var(--ph-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.linkButton:hover,
+.outlineButton:global(.ant-btn):not(:disabled):hover {
+  border-color: var(--ph-accent);
+  color: var(--ph-accent);
+}
+
+.linkButtonIcon {
+  font-size: 15px;
+}
+
+.iconButton:global(.ant-btn) {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--ph-border);
+  background: var(--ph-card);
+  color: var(--ph-text);
+  box-shadow: none;
+  display: inline-grid;
+  place-items: center;
+}
+
+.iconButton:global(.ant-btn):not(:disabled):hover {
+  border-color: var(--ph-accent);
+  color: var(--ph-accent);
+}
+
+.iconButtonOn:global(.ant-btn) {
+  color: var(--ph-accent);
 }
 
 .createTaskButton {
-  display: flex;
+  flex: none;
+  width: auto !important;
+}
+
+.createTaskSingle:global(.ant-btn),
+.createTaskButton :global(.ant-btn) {
+  height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.createTaskSingle:global(.ant-btn) {
+  border-radius: 9px;
+  padding-inline: 14px;
+}
+
+.createTaskButton :global(.ant-btn) {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+}
+
+.createTaskButton :global(.ant-btn:first-child) {
+  border-radius: 9px 0 0 9px;
+  padding-inline: 14px 10px;
+}
+
+.createTaskButton :global(.ant-btn:last-child) {
+  border-radius: 0 9px 9px 0;
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .buttonLabel {
   display: inline;
 }
 
-.actionsContainer {
-  display: flex;
-  gap: 4px;
-  align-items: center;
+.spinning {
+  animation: projectHeaderSpin 0.9s linear infinite;
 }
 
-/* Tablet View (768px and below) */
-@media (max-width: 768px) {
-  .headerContainer {
-    padding: 10px 0;
-    gap: 6px;
+@keyframes projectHeaderSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The bar stays on one line and keeps the project name whole for as long as it can. As its card
+   narrows, less important parts give way in the order below. (Phones have their own bar:
+   phone/PhoneProjectBar.) */
+@container (max-width: 1580px) {
+  .projectLinks .linkButton {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
   }
 
-  .headerContent {
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-    gap: 8px;
-  }
-
-  .titleSection {
-    width: 100%;
-  }
-
-  .actionsSection {
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: wrap;
-    gap: 6px;
-    justify-content: flex-start;
-  }
-
-  .projectTitle {
-    font-size: 14px !important;
-    max-width: 250px;
-  }
-
-  .projectAttributes {
-    flex-wrap: wrap;
-    gap: 3px;
-  }
-
-  .subscribeButton {
-    flex-shrink: 1;
-  }
-
-  .inviteButton {
-    flex-shrink: 1;
-  }
-
-  .createTaskButton {
-    flex-shrink: 1;
-  }
-
-  .buttonLabel {
+  .projectLinks .buttonLabel {
     display: none;
   }
-
-  .titleContainer {
-    gap: 2px;
-  }
 }
 
-/* Mobile View (480px and below) */
-@media (max-width: 480px) {
-  .headerContainer {
-    padding: 8px 0;
-    gap: 4px;
-  }
-
-  .headerContent {
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-    gap: 6px;
-  }
-
-  .titleSection {
-    width: 100%;
-    flex-direction: row;
-    overflow: hidden;
-  }
-
-  .actionsSection {
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: wrap;
-    gap: 4px;
-    justify-content: flex-start;
-  }
-
-  .projectTitle {
-    font-size: 13px !important;
-    max-width: 150px;
-    margin-inline-start: 4px !important;
-  }
-
-  .projectAttributes {
+@container (max-width: 1300px) {
+  .membersText {
     display: none;
   }
+}
 
-  .backButton {
-    font-size: 14px !important;
+@container (max-width: 1230px) {
+  .outlineButton:global(.ant-btn) {
+    width: 32px;
+    padding: 0;
   }
 
-  .actionButton {
-    min-width: 32px;
-  }
-
-  .subscribeButton {
-    flex-shrink: 1;
-  }
-
-  .inviteButton {
-    flex-shrink: 1;
-  }
-
-  .createTaskButton {
-    flex-shrink: 1;
-  }
-
-  .buttonLabel {
+  .outlineButton .buttonLabel {
     display: none;
   }
+}
 
-  .titleContainer {
-    gap: 1px;
-  }
-
-  .actionsContainer {
-    gap: 3px;
+@container (max-width: 1170px) {
+  .members {
+    display: none;
   }
 }
 
-/* Small Mobile View (360px and below) */
-@media (max-width: 360px) {
-  .headerContainer {
-    padding: 6px 0;
-  }
-
-  .headerContent {
-    gap: 4px;
-  }
-
-  .projectTitle {
-    font-size: 12px !important;
-    max-width: 120px;
-  }
-
-  .actionsSection {
-    gap: 3px;
-  }
-
-  .backButton {
-    font-size: 12px !important;
+@container (max-width: 1090px) {
+  .progressTrack {
+    display: none;
   }
 }
 
-/* Desktop View (1024px and above) - Show all text labels */
-@media (min-width: 1024px) {
-  .buttonLabel {
-    display: inline;
-  }
-
-  .headerContent {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .actionsSection {
-    margin-left: 16px;
-  }
-
-  .projectTitle {
-    white-space: nowrap;
+@container (max-width: 1010px) {
+  .createTaskButton .buttonLabel,
+  .createTaskSingle .buttonLabel {
+    display: none;
   }
 }
 
-/* Project link buttons (Live project, WhatsApp group), right after the project name.
-   The container has a 4px gap, so an 8px start margin here makes 12px in total. */
-.projectLinks {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-inline-start: 8px;
-  flex-shrink: 0;
+@container (max-width: 920px) {
+  .dates {
+    display: none;
+  }
 }
 
-.linkButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 13px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  text-decoration: none;
-  border: 1px solid;
-  border-radius: 8px;
-  transition: filter 150ms ease;
-}
-
-.linkButton:hover,
-.linkButton:focus-visible {
-  text-decoration: none;
-  filter: brightness(1.15);
-}
-
-.linkButton:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-.linkButtonBlue,
-.linkButtonBlue:hover,
-.linkButtonBlue:focus-visible {
-  background: #0c447c;
-  border-color: #378add;
-  color: #e6f1fb;
-}
-
-.linkButtonGreen,
-.linkButtonGreen:hover,
-.linkButtonGreen:focus-visible {
-  background: #085041;
-  border-color: #1d9e75;
-  color: #e1f5ee;
-}
-
-.linkButtonIcon {
-  font-size: 17px;
-}
-
-.linkButtonArrow {
-  font-size: 14px;
+@container (max-width: 790px) {
+  .progress {
+    display: none;
+  }
 }

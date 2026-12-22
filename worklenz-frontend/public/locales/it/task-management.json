@@ -62,5 +62,6 @@
       "dependencies": "L’attività ha dipendenze",
       "recurring": "Attività ricorrente"
     }
-  }
+  },
+  "addTask": "Aggiungi attività"
 }

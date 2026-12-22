@@ -143,5 +143,6 @@
   "groupBySelected": "{{label}}: {{value}}",
   "selectedCount": "{{label}}: {{count}} ausgewählt",
   "searchBacklog": "Rückstandsprobleme durchsuchen...",
-  "more": "Mehr"
+  "more": "Mehr",
+  "searchTasksShort": "Aufgaben suchen"
 }

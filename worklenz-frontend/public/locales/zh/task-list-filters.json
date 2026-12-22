@@ -143,5 +143,6 @@
   "groupBySelected": "{{label}}：{{value}}",
   "selectedCount": "{{label}}：已选择 {{count}}",
   "searchBacklog": "搜索积压问题...",
-  "more": "更多"
+  "more": "更多",
+  "searchTasksShort": "搜索任务"
 }

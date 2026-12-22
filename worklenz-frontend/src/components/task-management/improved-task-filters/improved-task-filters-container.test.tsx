@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import taskReducer, { setPriorities } from '@/features/tasks/tasks.slice';
 import taskManagement from '@/features/task-management/task-management.slice';
 import enhancedKanbanReducer from '@/features/enhanced-kanban/enhanced-kanban.slice';
@@ -91,7 +91,12 @@ const renderToolbar = (store: ReturnType<typeof createTestStore>, onRender = vi.
   );
 
 describe('task filter toolbar', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Desktop: the test screen's 1024px is where grouping moves into the "More" menu
+    vi.stubGlobal('innerWidth', 1440);
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('shows restored selections in the first commit without follow-up state renders', () => {
     const store = createTestStore();

@@ -1,3 +1,20 @@
+import {
+  BarChart3,
+  BookOpen,
+  ChartLine,
+  Columns3,
+  File,
+  FileText,
+  GanttChart,
+  Gauge,
+  Inbox,
+  List,
+  MapPin,
+  MessageCircle,
+  Rocket,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { ProjectViewPortals } from './project-view-portals';
 import { useProjectViewShortcuts } from '@/features/shortcuts/useProjectViewShortcuts';
 import KeyboardShortcutsDialog from '@/features/shortcuts/KeyboardShortcutsDialog';
@@ -105,6 +122,7 @@ import { decodeHtmlEntities } from '@/utils/html-entities';
 
 // Import critical components synchronously to avoid suspense interruptions
 import TaskListV2 from '@/components/task-list-v2/TaskListV2';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { SavedViewTabLabel } from '@/components/projects/saved-views/saved-view-tab-label';
 import {
   enterSavedView,
@@ -827,6 +845,14 @@ const ProjectView = React.memo(() => {
     readOnly: selectedProject?.is_guest === true,
   });
 
+  // Phones: the project bar replaces the app header (phone/phone-project-bar.css)
+  const isPhone = useIsPhone();
+  useEffect(() => {
+    if (!isPhone) return;
+    document.documentElement.classList.add('phone-project-page');
+    return () => document.documentElement.classList.remove('phone-project-page');
+  }, [isPhone]);
+
   const tabMenuItems = useMemo(() => {
     // Only render tabs when translations are ready
     if (!translationsReady) {
@@ -861,7 +887,11 @@ const ProjectView = React.memo(() => {
                 cursor: 'pointer',
               }}
             >
-              <span style={{ fontWeight: 500, fontSize: '13px' }}>{item.label}</span>
+              {(() => {
+                const TabIcon = PROJECT_TAB_ICONS[item.key];
+                return TabIcon ? <TabIcon size={14} aria-hidden className="project-view-tab-icon" /> : null;
+              })()}
+              <span className="project-view-tab-label">{item.label}</span>
               {item.disabled && (
                 <CrownOutlined style={{ fontSize: '14px', color: '#faad14', marginLeft: '4px' }} />
               )}
@@ -870,7 +900,7 @@ const ProjectView = React.memo(() => {
                 !item.disabled && (
                 <ConfigProvider wave={{ disabled: true }}>
                   <Button
-                    className="borderless-icon-btn"
+                    className="borderless-icon-btn project-view-tab-pin"
                     size="small"
                     type="text"
                     style={{
@@ -1066,11 +1096,16 @@ const ProjectView = React.memo(() => {
     return <ProjectViewSkeleton />;
   }
 
+  // The task list (and its saved views) shares one card with the header and the tabs
+  const isTaskListOpen =
+    activeTab === 'tasks-list' ||
+    savedViews.some(view => toSavedViewTabKey(view.id) === activeTab);
+
   // Detect first-visit via `new_project=1` query param
   const isNewProject = searchParams.get('new_project') === '1';
 
   return (
-    <div style={{ marginBlockEnd: 12, minHeight: '80vh' }}>
+    <div className="project-view-page" style={{ marginBlockEnd: 12, minHeight: '80vh' }}>
       <KeyboardShortcutsDialog />
       <ProjectViewHeader />
 
@@ -1087,7 +1122,7 @@ const ProjectView = React.memo(() => {
       )}
 
       <Tabs
-        className="project-view-tabs"
+        className={`project-view-tabs${isTaskListOpen ? ' is-task-list' : ''}`}
         activeKey={activeTab}
         onChange={handleTabChange}
         items={tabMenuItems}
@@ -1127,6 +1162,25 @@ const ProjectView = React.memo(() => {
 ProjectView.displayName = 'ProjectView';
 
 const PROJECT_SETTINGS_MENU_KEY = '__project_settings__';
+
+/** A line icon in front of each tab's name. */
+const PROJECT_TAB_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>> = {
+  backlog: Inbox,
+  'tasks-list': List,
+  board: Columns3,
+  'project-insights-member-overview': ChartLine,
+  'all-attachments': File,
+  members: Users,
+  updates: MessageCircle,
+  docs: FileText,
+  roadmap: GanttChart,
+  workload: Gauge,
+  finance: Wallet,
+  reference: BookOpen,
+  waymark: MapPin,
+  releases: Rocket,
+  reports: BarChart3,
+};
 
 const headerPinnedTabsStorageKey = (projectId: string) => `worklenz.headerPinnedTabs.${projectId}`;
 

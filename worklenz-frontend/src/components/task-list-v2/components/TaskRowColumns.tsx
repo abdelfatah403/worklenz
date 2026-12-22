@@ -97,7 +97,7 @@ interface DragHandleColumnProps {
 export const DragHandleColumn: React.FC<DragHandleColumnProps> = memo(
   ({ width, isSubtask, attributes, listeners }) => (
     <div
-      className="flex items-center justify-center pl-1 h-full w-full"
+      className="tl-hover-only flex items-center justify-center pl-1 h-full w-full"
       {...attributes}
       {...listeners}
     >
@@ -117,7 +117,9 @@ interface CheckboxColumnProps {
 
 export const CheckboxColumn: React.FC<CheckboxColumnProps> = memo(
   ({ width, isSelected, onCheckboxChange, disabled = false }) => (
-    <div className="flex items-center justify-center h-full w-full dark:border-gray-700">
+    <div
+      className={`${isSelected ? '' : 'tl-hover-only '}flex items-center justify-center h-full w-full dark:border-gray-700`}
+    >
       <Checkbox
         checked={isSelected}
         disabled={disabled}
@@ -561,10 +563,12 @@ interface ProgressColumnProps {
 
 export const ProgressColumn: React.FC<ProgressColumnProps> = memo(({ width, task }) => {
   const progress = resolveTaskProgress(task);
+  // No progress yet: the empty ring shows only while the row is hovered (project task list)
+  const isEmpty = !progress;
 
   return (
     <div
-      className="flex items-center justify-center px-2 border-r border-gray-200 dark:border-gray-700"
+      className={`${isEmpty ? 'tl-hover-only ' : ''}flex items-center justify-center px-2 border-r border-gray-200 dark:border-gray-700`}
       style={{ width }}
     >
       {progress !== undefined &&
@@ -618,7 +622,9 @@ export const LabelsColumn: React.FC<LabelsColumnProps> = memo(
       >
         <div className="flex items-center gap-0.5" style={{ flexShrink: 0, minWidth: 'max-content' }}>
           <TaskLabelsCell labels={task.labels} isDarkMode={isDarkMode} />
-          <LabelsSelector task={labelsAdapter} isDarkMode={isDarkMode} />
+          <span className="tl-hover-only inline-flex">
+            <LabelsSelector task={labelsAdapter} isDarkMode={isDarkMode} />
+          </span>
         </div>
       </div>
     );
@@ -841,7 +847,7 @@ interface ReporterColumnProps {
 /** The people who follow the task, changed from here like the assignees. */
 export const ReporterColumn: React.FC<ReporterColumnProps> = memo(({ width, taskId, reporters, disabled = false }) => (
   <div
-    className="flex items-center px-2 border-r border-gray-200 dark:border-gray-700 overflow-hidden"
+    className={`${reporters?.length ? '' : 'tl-hover-only '}flex items-center px-2 border-r border-gray-200 dark:border-gray-700 overflow-hidden`}
     style={{ width, flexShrink: 0 }}
   >
     {taskId ? (

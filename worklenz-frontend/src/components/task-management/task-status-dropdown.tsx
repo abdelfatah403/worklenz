@@ -1,21 +1,10 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { softChipStyle } from '@/utils/soft-chip';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useAppSelector } from '@/hooks/useAppSelector';
-import { useAppDispatch } from '@/hooks/useAppDispatch';
-import { useSocket } from '@/socket/socketContext';
-import { SocketEvents } from '@/shared/socket-events';
 import { Task } from '@/types/task-management.types';
-import {
-  updateTask,
-} from '@/features/task-management/task-management.slice';
-import { checkTaskDependencyStatus } from '@/utils/check-task-dependency-status';
-import { getContrastColor } from '@/utils/colorUtils';
-import alertService from '@/services/alerts/alertService';
-import useTaskDoneGate from '@/hooks/useTaskDoneGate';
-import { taskApprovalApiService } from '@/api/tasks/task-approval.api.service';
-import { applyTaskApproval } from '@/features/task-restrictions/apply-task-approval';
-import logger from '@/utils/errorLogger';
+import useTaskStatusChange from '@/hooks/useTaskStatusChange';
 
 interface TaskStatusDropdownProps {
   task: Task;
@@ -33,10 +22,7 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
   disabled = false,
   variant = 'pill',
 }) => {
-  const { t } = useTranslation('task-list-table');
   const { t: tPermissions } = useTranslation('task-permissions');
-  const dispatch = useAppDispatch();
-  const { socket, connected } = useSocket();
   const [isOpen, setIsOpen] = useState(false);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -56,112 +42,18 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
     done: '#10b981', // emerald-500
   };
 
-  // Find current status details
-  const currentStatus = useMemo(() => {
-    const normalize = (val: string) => (val || '').toLowerCase().replace(/\s|_/g, '');
-
-    // 1) Try to match by id or exact/normalized name
-    const byIdOrName = statusList.find(status => {
-      const taskStatus = task.status || '';
-      return (
-        status.id === taskStatus ||
-        status.name?.toLowerCase() === taskStatus.toLowerCase() ||
-        normalize(status.name || '') === normalize(taskStatus)
-      );
-    });
-    if (byIdOrName) return byIdOrName;
-
-    // 2) Fallback: task.status might be a category string: 'todo' | 'doing' | 'done'
-    const normalized = normalize(task.status || '');
-    if (['todo', 'doing', 'done'].includes(normalized)) {
-      // Look for common names like "To Do", "Doing", "Done" via normalization
-      const byNormalizedName = statusList.find(s => normalize(s.name || '') === normalized);
-      if (byNormalizedName) return byNormalizedName;
-
-      // The doing status is not necessarily called "Doing" (the default is "Working on it"):
-      // fall back to the first status of that category.
-      const byCategory = statusList.find(s => normalize(s.category_name || '') === normalized);
-      if (byCategory) return byCategory;
-    }
-
-    return undefined;
-  }, [statusList, task.status]);
-
   // Done gate: all subtasks done first, then the Team Lead / Head approval. Looked up when the menu opens.
-  const { gate: doneGate, isChecking: isCheckingDoneGate } = useTaskDoneGate({
-    taskId: task.id,
-    isSubtask: !!task.parent_task_id,
-    isDone: currentStatus?.is_done === true,
-    approvalState: task.approval_state,
-    subTasksCount: task.sub_tasks_count,
-    active: isOpen && !disabled,
-  });
+  const { currentStatus, doneGate, isCheckingDoneGate, changeStatus } = useTaskStatusChange(
+    task,
+    projectId,
+    isOpen && !disabled
+  );
 
-  // Handle status change
   const handleStatusChange = useCallback(
-    async (statusId: string, statusName: string) => {
-      if (!task.id || !statusId || !connected) return;
-
-      const isDoneTarget = statusList.find(status => status.id === statusId)?.is_done === true;
-      if (isDoneTarget && (doneGate.blocked || isCheckingDoneGate)) return;
-
-      // Check dependencies BEFORE making any changes
-      if (task.status !== statusId) {
-        const canContinue = await checkTaskDependencyStatus(task.id, statusId);
-        if (!canContinue) {
-          alertService.error(
-            t('errors.taskNotCompleted', { defaultValue: 'Task is not completed' }),
-            t('errors.completeTaskDependencies', {
-              defaultValue: 'Please complete the task dependencies before proceeding',
-            })
-          );
-          setIsOpen(false);
-          return;
-        }
-      }
-
-      // "Approve and mark done": an authorised approver approves and completes in one step. The
-      // server moves the task and broadcasts the status change.
-      if (isDoneTarget && doneGate.approveAndComplete) {
-        setIsOpen(false);
-        try {
-          const response = await taskApprovalApiService.setApproval(task.id, {
-            mark_done: true,
-            status_id: statusId,
-          });
-          if (response.done && response.body?.approval) {
-            dispatch(applyTaskApproval(task.id, response.body.approval.approval_state));
-            if (response.body.completed) {
-              dispatch(updateTask({ ...task, status: statusId, approval_state: response.body.approval.approval_state, updatedAt: new Date().toISOString() }));
-            }
-          }
-        } catch (error) {
-          logger.error('Approve and mark done failed', error);
-        }
-        return;
-      }
-
-      // Optimistic update: immediately update the task status in Redux for instant feedback
-      const updatedTask = {
-        ...task,
-        status: statusId,
-        updatedAt: new Date().toISOString(),
-      };
-      dispatch(updateTask(updatedTask));
-
-      // Emit socket event for server-side update and real-time sync
-      socket?.emit(
-        SocketEvents.TASK_STATUS_CHANGE.toString(),
-        JSON.stringify({
-          task_id: task.id,
-          status_id: statusId,
-          parent_task: task.parent_task_id || null,
-          team_id: projectId,
-        })
-      );
-      setIsOpen(false);
+    async (statusId: string) => {
+      if (await changeStatus(statusId)) setIsOpen(false);
     },
-    [task, connected, socket, projectId, dispatch, t, statusList, doneGate, isCheckingDoneGate]
+    [changeStatus]
   );
 
   // Calculate dropdown position and handle outside clicks
@@ -229,7 +121,6 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
   const statusColor = currentStatus
     ? getStatusColor(currentStatus)
     : getStatusColor({ name: typeof task.status === 'string' ? task.status : '' });
-  const statusTextColor = getContrastColor(statusColor);
   const isInline = variant === 'inline';
 
   return (
@@ -254,13 +145,13 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
                focus-visible:outline focus-visible:outline-2
                ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`
             : `
-          inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium
+          soft-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold
           transition-all duration-200 hover:opacity-80 border-0 min-w-[70px] max-w-full justify-center
           whitespace-nowrap
           ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
         `
         }
-        style={isInline ? undefined : { backgroundColor: statusColor, color: statusTextColor }}
+        style={isInline ? undefined : softChipStyle(statusColor)}
       >
         {isInline && (
           <span
@@ -336,7 +227,7 @@ const TaskStatusDropdown: React.FC<TaskStatusDropdownProps> = ({
                 return (
                   <button
                     key={status.id}
-                    onClick={() => handleStatusChange(status.id!, status.name!)}
+                    onClick={() => handleStatusChange(status.id!)}
                     disabled={isDoneLocked}
                     aria-disabled={isDoneLocked}
                     title={doneLockReason}

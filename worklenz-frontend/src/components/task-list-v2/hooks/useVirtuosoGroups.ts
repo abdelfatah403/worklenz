@@ -24,6 +24,12 @@ interface UseVirtuosoGroupsOptions {
   statusCategoryOrder?: StatusCategoryOrder;
   sortField?: string | null;
   sortOrder?: 'ASC' | 'DESC';
+  /**
+   * The "Add task" row only shows in groups where it was opened (from the group header's
+   * "+ Add task" or an insert), instead of idling at the bottom of every group.
+   */
+  hideIdleAddRows?: boolean;
+  activeAddRows?: Record<string, boolean>;
 }
 
 const EMPTY_STATUSES: ITaskStatus[] = [];
@@ -43,6 +49,8 @@ export const useVirtuosoGroups = ({
   statusCategoryOrder = EMPTY_CATEGORY_ORDER,
   sortField,
   sortOrder = 'ASC',
+  hideIdleAddRows = false,
+  activeAddRows,
 }: UseVirtuosoGroupsOptions) =>
   useMemo(() => {
     let currentTaskIndex = 0;
@@ -119,7 +127,9 @@ export const useVirtuosoGroups = ({
 
       let itemsWithAddTask: Array<(Task & { originalIndex: number }) | AddTaskRowItem> =
         tasksForVirtuoso;
-      if (!isCurrentGroupCollapsed) {
+      const showAddRow =
+        !hideIdleAddRows || !!activeAddRows?.[group.id] || insertAnchor?.groupId === group.id;
+      if (!isCurrentGroupCollapsed && showAddRow) {
         if (insertAnchor?.groupId === group.id && insertAnchor.afterTaskId) {
           const anchorIndex = tasksForVirtuoso.findIndex(
             task => task.id === insertAnchor.afterTaskId
@@ -163,6 +173,8 @@ export const useVirtuosoGroups = ({
     statusCategoryOrder,
     sortField,
     sortOrder,
+    hideIdleAddRows,
+    activeAddRows,
   ]);
 
 export type VirtuosoGroupItem = ReturnType<typeof useVirtuosoGroups>[number];

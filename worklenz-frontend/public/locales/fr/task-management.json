@@ -62,5 +62,6 @@
       "dependencies": "La tâche a des dépendances",
       "recurring": "Tâche récurrente"
     }
-  }
+  },
+  "addTask": "Ajouter une tâche"
 }

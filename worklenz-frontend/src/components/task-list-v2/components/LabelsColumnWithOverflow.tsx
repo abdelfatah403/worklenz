@@ -131,7 +131,11 @@ export const LabelsColumnWithOverflow: React.FC<LabelsColumnWithOverflowProps> =
                 {overflowCount} {overflowCount === 1 ? 'label' : 'labels'}
               </div>
             </Tooltip>
-            {!disabled && <LabelsSelector task={labelsAdapter} isDarkMode={isDarkMode} />}
+            {!disabled && (
+              <span className="tl-hover-only inline-flex">
+                <LabelsSelector task={labelsAdapter} isDarkMode={isDarkMode} />
+              </span>
+            )}
           </div>
         </div>
       );
@@ -150,7 +154,11 @@ export const LabelsColumnWithOverflow: React.FC<LabelsColumnWithOverflowProps> =
           {renderOverflowBadge()}
 
           {/* Labels selector button */}
-          {!disabled && <LabelsSelector task={labelsAdapter} isDarkMode={isDarkMode} />}
+          {!disabled && (
+            <span className="tl-hover-only inline-flex">
+              <LabelsSelector task={labelsAdapter} isDarkMode={isDarkMode} />
+            </span>
+          )}
         </div>
       </div>
     );

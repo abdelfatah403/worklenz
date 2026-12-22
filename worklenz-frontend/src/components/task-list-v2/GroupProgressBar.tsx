@@ -44,65 +44,29 @@ const GroupProgressBar: React.FC<GroupProgressBarProps> = ({
     </div>
   );
 
+  // One clean bar of the done share, then the number; the tooltip keeps the full breakdown
+  const donePercent = Math.round(doneProgress || 0);
+
   return (
-    <div className="flex items-center gap-2">
-      {/* Compact progress text */}
-      <span className="text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap font-medium">
-        {doneProgress || 0}% {t('done')}
-      </span>
-
-      {/* Compact progress bar */}
-      <div className="w-20 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
-        <div className="h-full flex">
-          {/* Todo section - light green */}
-          {todoProgress > 0 && (
-            <Tooltip title={tooltipContent} placement="top">
-              <div
-                className="bg-green-200 dark:bg-green-800 transition-all duration-300"
-                style={{ width: `${(todoProgress / total) * 100}%` }}
-              />
-            </Tooltip>
-          )}
-          {/* Doing section - medium green */}
-          {doingProgress > 0 && (
-            <Tooltip title={tooltipContent} placement="top">
-              <div
-                className="bg-green-400 dark:bg-green-600 transition-all duration-300"
-                style={{ width: `${(doingProgress / total) * 100}%` }}
-              />
-            </Tooltip>
-          )}
-          {/* Done section - dark green */}
-          {doneProgress > 0 && (
-            <Tooltip title={tooltipContent} placement="top">
-              <div
-                className="bg-green-600 dark:bg-green-400 transition-all duration-300"
-                style={{ width: `${(doneProgress / total) * 100}%` }}
-              />
-            </Tooltip>
-          )}
+    <Tooltip title={tooltipContent} placement="top">
+      <div className="flex items-center gap-2.5">
+        <div
+          className="tl-group-progress w-28 h-1.5 rounded-full overflow-hidden"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={donePercent}
+        >
+          <div
+            className="h-full rounded-full bg-green-500 transition-all duration-300"
+            style={{ width: `${donePercent}%` }}
+          />
         </div>
+        <span className="text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap font-medium">
+          {donePercent}% {t('done')}
+        </span>
       </div>
-
-      {/* Small legend dots with better spacing */}
-      <div className="flex items-center gap-1">
-        {todoProgress > 0 && (
-          <Tooltip title={tooltipContent} placement="top">
-            <div className="w-1.5 h-1.5 bg-green-200 dark:bg-green-800 rounded-full" />
-          </Tooltip>
-        )}
-        {doingProgress > 0 && (
-          <Tooltip title={tooltipContent} placement="top">
-            <div className="w-1.5 h-1.5 bg-green-400 dark:bg-green-600 rounded-full" />
-          </Tooltip>
-        )}
-        {doneProgress > 0 && (
-          <Tooltip title={tooltipContent} placement="top">
-            <div className="w-1.5 h-1.5 bg-green-600 dark:bg-green-400 rounded-full" />
-          </Tooltip>
-        )}
-      </div>
-    </div>
+    </Tooltip>
   );
 };
 

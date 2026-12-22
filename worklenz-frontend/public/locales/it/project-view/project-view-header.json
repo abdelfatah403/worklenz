@@ -37,5 +37,12 @@
   "softwareProjectTag": "Software",
   "settingsDisabledForGuest": "Le impostazioni del progetto non sono accessibili agli ospiti",
   "interactiveTourButton": "Progetto live",
-  "whatsappGroupButton": "Gruppo WhatsApp del cliente"
+  "whatsappGroupButton": "Gruppo WhatsApp del cliente",
+  "membersCount_one": "{{count}} membro",
+  "membersCount_other": "{{count}} membri",
+  "tasksDoneTooltip": "{{done}} di {{total}} attività completate",
+  "percentDone": "{{percent}}% completato",
+  "copyProject": "Copia progetto",
+  "integrations": "Integrazioni",
+  "moreActions": "Altre azioni"
 }

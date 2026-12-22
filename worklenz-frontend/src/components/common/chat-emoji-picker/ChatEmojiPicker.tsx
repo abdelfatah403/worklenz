@@ -137,10 +137,18 @@ const GROUPS: { key: string; emojis: string[] }[] = [
 interface ChatEmojiPickerProps {
   onSelect: (emoji: string) => void;
   disabled?: boolean;
+  /** The trigger's class (the chat composer's by default). */
+  buttonClassName?: string;
+  iconSize?: number;
 }
 
 /** WhatsApp-style emoji panel: a smiley button that opens a scrollable grid. */
-const ChatEmojiPicker = ({ onSelect, disabled }: ChatEmojiPickerProps) => {
+const ChatEmojiPicker = ({
+  onSelect,
+  disabled,
+  buttonClassName = 'chat-attach-btn',
+  iconSize = 20,
+}: ChatEmojiPickerProps) => {
   const { t } = useTranslation('project-view-updates');
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
@@ -192,13 +200,13 @@ const ChatEmojiPicker = ({ onSelect, disabled }: ChatEmojiPickerProps) => {
     >
       <button
         type="button"
-        className="chat-attach-btn"
+        className={buttonClassName}
         disabled={disabled}
         aria-label={label}
         aria-expanded={open}
         style={{ flexShrink: 0 }}
       >
-        <Smile size={20} />
+        <Smile size={iconSize} aria-hidden />
       </button>
     </Popover>
   );

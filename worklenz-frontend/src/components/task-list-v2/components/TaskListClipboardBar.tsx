@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { RedoOutlined, UndoOutlined } from '@ant-design/icons';
-import { Keyboard } from 'lucide-react';
+import { Keyboard, Redo2, Undo2 } from 'lucide-react';
 import { Button, Tooltip } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -71,7 +70,8 @@ export const TaskListClipboardBar: React.FC = () => {
             <Button
               type="text"
               size="small"
-              icon={<UndoOutlined />}
+              className="task-toolbar-icon"
+              icon={<Undo2 size={16} />}
               disabled={!canUndo || busy}
               aria-label={t('undo.button', { defaultValue: 'Undo' })}
               onClick={() => void undo()}
@@ -89,7 +89,8 @@ export const TaskListClipboardBar: React.FC = () => {
             <Button
               type="text"
               size="small"
-              icon={<RedoOutlined />}
+              className="task-toolbar-icon"
+              icon={<Redo2 size={16} />}
               disabled={!canRedo || busy}
               aria-label={t('undo.redoButton', { defaultValue: 'Redo' })}
               onClick={() => void redo()}
@@ -102,6 +103,7 @@ export const TaskListClipboardBar: React.FC = () => {
         <Button
           type="text"
           size="small"
+          className="task-toolbar-icon"
           icon={<Keyboard size={16} />}
           aria-label={t('shortcuts.title', { defaultValue: 'Keyboard shortcuts' })}
           onClick={() => taskListUi.setHelpOpen(true)}

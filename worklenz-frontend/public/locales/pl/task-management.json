@@ -62,5 +62,6 @@
       "dependencies": "Zadanie ma zależności",
       "recurring": "Zadanie powtarzające się"
     }
-  }
+  },
+  "addTask": "Dodaj zadanie"
 }

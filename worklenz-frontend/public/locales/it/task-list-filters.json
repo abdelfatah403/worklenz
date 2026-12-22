@@ -143,5 +143,6 @@
   "groupBySelected": "{{label}}: {{value}}",
   "selectedCount": "{{label}}: {{count}} selezionato",
   "searchBacklog": "Cerca problemi di arretrato...",
-  "more": "Di più"
+  "more": "Di più",
+  "searchTasksShort": "Cerca attività"
 }

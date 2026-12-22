@@ -37,5 +37,12 @@
   "softwareProjectTag": "软件",
   "settingsDisabledForGuest": "访客用户无法访问项目设置",
   "interactiveTourButton": "在线项目",
-  "whatsappGroupButton": "客户 WhatsApp 群组"
+  "whatsappGroupButton": "客户 WhatsApp 群组",
+  "membersCount_one": "{{count}} 名成员",
+  "membersCount_other": "{{count}} 名成员",
+  "tasksDoneTooltip": "已完成 {{done}}/{{total}} 个任务",
+  "percentDone": "已完成 {{percent}}%",
+  "copyProject": "复制项目",
+  "integrations": "集成",
+  "moreActions": "更多操作"
 }

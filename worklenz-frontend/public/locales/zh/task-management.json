@@ -62,5 +62,6 @@
       "dependencies": "任务有依赖项",
       "recurring": "重复任务"
     }
-  }
+  },
+  "addTask": "添加任务"
 }

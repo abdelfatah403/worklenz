@@ -62,33 +62,28 @@ vi.mock('@/services/alerts/alertService', () => ({
 import TaskStatusDropdown from './task-status-dropdown';
 
 describe('TaskStatusDropdown', () => {
-  it('uses a readable label color on light status backgrounds in both themes', () => {
+  it('shows the status as a soft chip in its theme color', () => {
     const task = { id: 'task-1', status: 'todo-status' } as Task;
     const { rerender } = render(
       <TaskStatusDropdown task={task} projectId="project-1" isDarkMode={false} />
     );
 
-    expect(screen.getByRole('button', { name: 'To Do' })).toHaveStyle({
-      backgroundColor: '#A9A9A9',
-      color: '#000000',
-    });
+    const chip = () => screen.getByRole('button', { name: 'To Do' });
+    expect(chip()).toHaveClass('soft-chip');
+    expect(chip().style.getPropertyValue('--chip').toUpperCase()).toBe('#A9A9A9');
 
     rerender(<TaskStatusDropdown task={task} projectId="project-1" isDarkMode />);
 
-    expect(screen.getByRole('button', { name: 'To Do' })).toHaveStyle({
-      backgroundColor: '#989898',
-      color: '#000000',
-    });
+    expect(chip().style.getPropertyValue('--chip').toUpperCase()).toBe('#989898');
   });
 
-  it('uses white text on a dark status background', () => {
+  it('uses the status color for a dark status too', () => {
     const task = { id: 'task-2', status: 'blocked-status' } as Task;
     render(<TaskStatusDropdown task={task} projectId="project-1" isDarkMode />);
 
-    expect(screen.getByRole('button', { name: 'Blocked' })).toHaveStyle({
-      backgroundColor: '#B22222',
-      color: '#FFFFFF',
-    });
+    expect(
+      screen.getByRole('button', { name: 'Blocked' }).style.getPropertyValue('--chip').toUpperCase()
+    ).toBe('#B22222');
   });
 
   it('keeps the inline status variant theme-driven instead of overriding its text color', () => {

@@ -597,3 +597,9 @@ tr:hover .action-buttons {
 [data-line][dir='rtl'] {
   text-align: left;
 }
+
+/* Soft chips (status, phase, priority, labels): in dark mode a stronger tint and light text */
+html.dark .soft-chip {
+  background-color: color-mix(in srgb, var(--chip) 26%, transparent) !important;
+  color: color-mix(in srgb, var(--chip) 82%, #fff) !important;
+}

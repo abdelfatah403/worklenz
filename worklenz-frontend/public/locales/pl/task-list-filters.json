@@ -143,5 +143,6 @@
   "groupBySelected": "{{label}}: {{value}}",
   "selectedCount": "{{label}}: Wybrano {{count}}",
   "searchBacklog": "Wyszukaj problemy z zaległościami...",
-  "more": "Więcej"
+  "more": "Więcej",
+  "searchTasksShort": "Szukaj zadań"
 }

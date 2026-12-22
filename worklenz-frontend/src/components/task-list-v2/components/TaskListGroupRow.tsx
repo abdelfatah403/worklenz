@@ -25,6 +25,12 @@ export interface TaskListGroupRowProps {
   projectId: string;
   canCreateTask: boolean;
   onTaskCreated: (task: Task, groupId: string, openDrawer: boolean) => void;
+  /** Draws the group as a white card (the project task list). */
+  asCard?: boolean;
+  /** Column titles shown under the group's header. */
+  columnHeaders?: React.ReactNode;
+  /** Opens the group's "add task" row from the header. */
+  onAddTask?: (groupId: string) => void;
 }
 
 export const TaskListGroupRow: React.FC<TaskListGroupRowProps> = React.memo(
@@ -46,12 +52,18 @@ export const TaskListGroupRow: React.FC<TaskListGroupRowProps> = React.memo(
     projectId,
     canCreateTask,
     onTaskCreated,
+    asCard = false,
+    columnHeaders,
+    onAddTask,
   }) => {
     const isGroupEmpty = group.actualCount === 0;
     const groupSpacingClass = isBacklogMode ? 'pt-3' : 'mt-2';
 
     return (
-      <div className={groupIndex > 0 ? groupSpacingClass : ''} data-group-header="true">
+      <div
+        className={`${groupIndex > 0 ? groupSpacingClass : ''}${asCard || columnHeaders ? ' tl-group-card-head' : ''}${isCollapsed ? ' is-collapsed' : ''}`}
+        data-group-header="true"
+      >
         <GroupDropZone groupId={group.id} isActive={isDropActive}>
           <TaskGroupHeader
             group={{
@@ -62,8 +74,10 @@ export const TaskListGroupRow: React.FC<TaskListGroupRowProps> = React.memo(
             }}
             isCollapsed={isCollapsed}
             onToggle={() => onToggleCollapse(group.id)}
+            onAddTask={onAddTask && canCreateTask ? () => onAddTask(group.id) : undefined}
             projectId={projectId}
           />
+          {columnHeaders && !isCollapsed && <div className="tl-group-card-columns">{columnHeaders}</div>}
           {isGroupEmpty &&
             !isCollapsed &&
             hasNoTasks &&

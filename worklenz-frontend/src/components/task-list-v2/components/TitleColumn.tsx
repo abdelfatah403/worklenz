@@ -1,10 +1,8 @@
+import { CornerDownRight, MessageCircle } from 'lucide-react';
 import { lineDirection, textDirection } from '@/utils/text-direction';
 import React, { memo, useCallback, useState, useRef, useEffect } from 'react';
 import {
   RightOutlined,
-  DoubleRightOutlined,
-  ArrowsAltOutlined,
-  CommentOutlined,
   EyeOutlined,
   PaperClipOutlined,
   MinusCircleOutlined,
@@ -271,7 +269,8 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
 
               {!task.is_parent_container && (
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <div className="flex items-center gap-1 flex-1 min-w-0" ref={wrapperRef}>
+                  {/* As wide as the name, so the indicators come right after it */}
+                  <div className="flex items-center gap-1 min-w-0" ref={wrapperRef}>
 
                     {/* Hierarchy icon — shown before the task name to indicate depth.
                         trueDepth 1 → single chevron (›)  — subtask
@@ -323,7 +322,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 flex-shrink-0">
+                  <div className="flex items-center gap-2 flex-shrink-0">
                     {task.is_blocked && (
                       <Tooltip
                         title={t('blockedTooltip', { defaultValue: 'This issue is flagged as blocked' })}
@@ -341,15 +340,10 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                           { count: task.sub_tasks_count }
                         )}
                       >
-                        <div className="flex items-center gap-1 px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded text-xs">
-                          <span className="text-blue-600 dark:text-blue-400 font-medium">
-                            {task.sub_tasks_count}
-                          </span>
-                          <DoubleRightOutlined
-                            className="text-blue-600 dark:text-blue-400"
-                            style={{ fontSize: 10 }}
-                          />
-                        </div>
+                        <span className="task-indicator">
+                          <CornerDownRight size={13} aria-hidden />
+                          {task.sub_tasks_count}
+                        </span>
                       </Tooltip>
                     )}
 
@@ -360,10 +354,10 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                           { count: task.comments_count }
                         )}
                       >
-                        <CommentOutlined
-                          className="text-gray-500 dark:text-gray-400"
-                          style={{ fontSize: 12 }}
-                        />
+                        <span className="task-indicator">
+                          <MessageCircle size={13} aria-hidden />
+                          {task.comments_count}
+                        </span>
                       </Tooltip>
                     )}
 
@@ -439,15 +433,15 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
 
             </div>{/* end flex items-center flex-1 */}
 
-            {/* Open button - inline so it pushes task name, not overlaps it */}
+            {/* Takes room only while the row is hovered or it has the focus (task-list-cards.css) */}
             <button
-              className="pointer-events-none group-hover/row:pointer-events-auto focus-visible:pointer-events-auto opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 border border-solid border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 cursor-pointer rounded-md shadow-sm hover:shadow-md flex items-center gap-1 flex-shrink-0 mr-2"
+              type="button"
+              className="task-open-button"
               onClick={e => {
                 e.stopPropagation();
                 handleOpenTaskInDrawer();
               }}
             >
-              <ArrowsAltOutlined />
               {t('openButton')}
             </button>
           </>

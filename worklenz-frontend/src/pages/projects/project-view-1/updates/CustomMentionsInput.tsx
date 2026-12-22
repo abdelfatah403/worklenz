@@ -746,6 +746,26 @@ const CustomMentionsInput = ({
         setTimeout(() => {
           isUpdatingRef.current = false;
         }, 0);
+        return;
+      }
+      // Text changed from outside the box (an emoji from the picker): show it, caret at the end.
+      // Typing never lands here: the box already holds that text.
+      if (extractPlainText(editableRef.current.innerHTML) !== value) {
+        isUpdatingRef.current = true;
+        editableRef.current.innerHTML = highlighted;
+        const editable = editableRef.current;
+        editable.focus();
+        const selection = window.getSelection();
+        if (selection) {
+          const range = document.createRange();
+          range.selectNodeContents(editable);
+          range.collapse(false);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        setTimeout(() => {
+          isUpdatingRef.current = false;
+        }, 0);
       }
       return;
     }

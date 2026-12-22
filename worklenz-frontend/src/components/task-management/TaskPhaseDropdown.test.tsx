@@ -65,37 +65,31 @@ import TaskPhaseDropdown from './task-phase-dropdown';
 
 describe('TaskPhaseDropdown', () => {
   it.each([
-    ['phase-light', 'Design', '#70A6F3', '#000000'],
-    ['phase-dark', 'Launch', '#154C9B', '#FFFFFF'],
-  ])(
-    'uses the higher-contrast label color for phase %s',
-    (phaseId, phaseName, backgroundColor, color) => {
-      const task = { id: 'task-1', phase: phaseId } as Task;
-      render(<TaskPhaseDropdown task={task} projectId="project-1" />);
+    ['phase-light', 'Design', '#70A6F3'],
+    ['phase-dark', 'Launch', '#154C9B'],
+  ])('shows phase %s as a soft chip in its color', (phaseId, phaseName, color) => {
+    const task = { id: 'task-1', phase: phaseId } as Task;
+    render(<TaskPhaseDropdown task={task} projectId="project-1" />);
 
-      expect(screen.getByRole('button', { name: phaseName })).toHaveStyle({
-        backgroundColor,
-        color,
-      });
-    }
-  );
+    const chip = screen.getByRole('button', { name: phaseName });
+    expect(chip).toHaveClass('soft-chip');
+    expect(chip.style.getPropertyValue('--chip').toUpperCase()).toBe(color);
+  });
 
-  it('uses adaptive contrast for the empty phase pill', () => {
+  it('shows the empty phase as a soft grey chip that follows the theme', () => {
     const task = { id: 'task-2' } as Task;
     const { rerender } = render(
       <TaskPhaseDropdown task={task} projectId="project-1" isDarkMode={false} />
     );
 
-    expect(screen.getByRole('button', { name: 'Select' })).toHaveStyle({
-      backgroundColor: '#9CA3AF',
-      color: '#000000',
-    });
+    expect(
+      screen.getByRole('button', { name: 'Select' }).style.getPropertyValue('--chip').toUpperCase()
+    ).toBe('#9CA3AF');
 
     rerender(<TaskPhaseDropdown task={task} projectId="project-1" isDarkMode />);
 
-    expect(screen.getByRole('button', { name: 'Select' })).toHaveStyle({
-      backgroundColor: '#4B5563',
-      color: '#FFFFFF',
-    });
+    expect(
+      screen.getByRole('button', { name: 'Select' }).style.getPropertyValue('--chip').toUpperCase()
+    ).toBe('#4B5563');
   });
 });

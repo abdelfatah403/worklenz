@@ -5,11 +5,11 @@ import {
   EllipsisHorizontalIcon,
   PencilIcon,
   ArrowPathIcon,
+  PlusIcon,
 } from '@heroicons/react/24/outline';
 import { Checkbox, Dropdown, Input, Badge } from '@/shared/antd-imports';
 import GroupProgressBar from './GroupProgressBar';
 import { useTranslation } from 'react-i18next';
-import { getContrastColor } from '@/utils/colorUtils';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -66,6 +66,8 @@ interface TaskGroupHeaderProps {
   };
   isCollapsed: boolean;
   onToggle: () => void;
+  /** Opens the group's "add task" row (the "+ Add task" button in the header). */
+  onAddTask?: () => void;
   projectId: string;
 }
 
@@ -73,6 +75,7 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
   group,
   isCollapsed,
   onToggle,
+  onAddTask,
   projectId,
 }) => {
   const { t } = useTranslation('task-management');
@@ -205,8 +208,9 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
       : group.name
   );
 
-  const headerBackgroundColor = group.color || '#F0F0F0';
-  const headerTextColor = getContrastColor(headerBackgroundColor);
+  // The group sits on a white card: the name is in the text color, its own color shows as a small mark.
+  const groupMarkColor = group.color || '#8a94a3';
+  const headerTextColor = 'var(--tl-group-text, #1d2129)';
 
   const currentGroup = useMemo(() => {
     return groups.find(g => g.id === group.id);
@@ -631,19 +635,32 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     );
   }
 
+  const showGroupProgress =
+    (currentGrouping === 'priority' || currentGrouping === 'phase') &&
+    !(
+      groupProgressValues.todoProgress === 0 &&
+      groupProgressValues.doingProgress === 0 &&
+      groupProgressValues.doneProgress === 0
+    );
+
   return (
-    <div className="relative flex items-center" style={{ width: '100%', minWidth: 'max-content' }}>
+    <div
+      className="tl-group-head relative flex items-center"
+      style={
+        {
+          width: '100%',
+          minWidth: 'max-content',
+          '--tl-group-tint': groupMarkColor,
+        } as React.CSSProperties
+      }
+    >
       <div
-        className="inline-flex w-max items-center px-1 cursor-pointer hover:opacity-80 transition-opacity duration-200 ease-in-out border-t border-b border-gray-200 dark:border-gray-700 rounded-t-md pr-2"
+        className="tl-group-head__main inline-flex w-max items-center px-1 cursor-pointer pr-2"
         style={{
-          backgroundColor: headerBackgroundColor,
           color: headerTextColor,
           position: 'sticky',
           left: 0,
           zIndex: 25,
-          height: '36px',
-          minHeight: '36px',
-          maxHeight: '36px',
           opacity: isCutPhase ? 0.5 : undefined,
         }}
         data-group-id={group.id}
@@ -667,7 +684,7 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
                 transformOrigin: 'center',
               }}
             >
-              <ChevronRightIcon className="h-3 w-3" style={{ color: headerTextColor }} />
+              <ChevronRightIcon className="h-3.5 w-3.5" style={{ color: 'var(--tl-group-muted, #7d8795)' }} />
             </div>
           </button>
         </div>
@@ -687,6 +704,7 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
         {/* Group name and count */}
         <div className="flex items-center flex-1 ml-1">
           <div className="flex items-center">
+            <span className="tl-group-head__mark" style={{ background: groupMarkColor }} aria-hidden />
             {isEditingName ? (
               <div onClick={e => e.stopPropagation()}>
                 <Input
@@ -748,16 +766,14 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
               </div>
             ) : (
               <span
-                className={`text-sm font-semibold pr-2 ${isUnmappedPhase || isAssigneeGrouping ? '' : 'cursor-pointer hover:underline'}`}
+                className={`tl-group-head__name pr-2 ${isUnmappedPhase || isAssigneeGrouping ? '' : 'cursor-pointer hover:underline'}`}
                 style={{ color: headerTextColor }}
                 onClick={handleNameClick}
               >
                 {groupDisplayName}
               </span>
             )}
-            <span className="text-sm font-semibold ml-1" style={{ color: headerTextColor }}>
-              ({group.count})
-            </span>
+            <span className="tl-group-head__count">{group.count}</span>
             {isSoftwareProject && currentGrouping === 'phase' && currentPhaseData?.sprint_status && (
               <span
                 className="ml-2 text-[10px] font-semibold uppercase tracking-wide opacity-80"
@@ -819,31 +835,35 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
         )}
       </div>
 
-      {/* Progress Bar */}
-      {(currentGrouping === 'priority' || currentGrouping === 'phase') &&
-        !(
-          groupProgressValues.todoProgress === 0 &&
-          groupProgressValues.doingProgress === 0 &&
-          groupProgressValues.doneProgress === 0
-        ) && (
-          <div
-            className="flex items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md shadow-sm px-3 py-1.5 ml-auto"
-            style={{
-              position: 'sticky',
-              right: '16px',
-              zIndex: 35,
-              minWidth: '160px',
-              height: '30px',
-            }}
-          >
+      {/* Progress and "Add task" at the right end of the header */}
+      {(showGroupProgress || (onAddTask && !isCollapsed)) && (
+        <div
+          className="tl-group-head__end ml-auto"
+          style={{ position: 'sticky', right: '16px', zIndex: 35 }}
+        >
+          {showGroupProgress && (
             <GroupProgressBar
               todoProgress={groupProgressValues.todoProgress}
               doingProgress={groupProgressValues.doingProgress}
               doneProgress={groupProgressValues.doneProgress}
               groupType={group.groupType || currentGrouping || ''}
             />
-          </div>
-        )}
+          )}
+          {onAddTask && !isCollapsed && (
+            <button
+              type="button"
+              className="tl-group-head__add"
+              onClick={event => {
+                event.stopPropagation();
+                onAddTask();
+              }}
+            >
+              <PlusIcon className="h-3.5 w-3.5" aria-hidden />
+              {t('addTask', { defaultValue: 'Add task' })}
+            </button>
+          )}
+        </div>
+      )}
 
       {phaseAssigneeSelector}
     </div>

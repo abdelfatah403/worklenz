@@ -21,8 +21,8 @@ const TaskListV2: React.FC<TaskListV2Props> = ({ mode = 'default', toolbarAction
 
   return (
     <TaskListModeContext.Provider value={mode}>
-      <div>
-        <div className="flex-none" style={{ minHeight: '54px', flexShrink: 0 }}>
+      <div className={mode === 'backlog' ? undefined : 'tl-joined'}>
+        <div className="flex-none" style={{ minHeight: mode === 'backlog' ? '54px' : undefined, flexShrink: 0 }}>
           <ImprovedTaskFilters
             position="list"
             mode={mode}

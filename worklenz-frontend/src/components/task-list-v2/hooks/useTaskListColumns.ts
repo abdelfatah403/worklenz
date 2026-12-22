@@ -26,6 +26,26 @@ const SOFTWARE_COLUMN_LABELS: Record<string, string> = {
 };
 
 const BACKLOG_COLUMN_IDS: readonly string[] = ['status', 'epic', 'assignees', 'priority', 'points'];
+/** The project list's default column order before assignees, status and priority moved up. */
+const PREVIOUS_DEFAULT_ORDER = [
+  'description', 'progress', 'status', 'approval', 'epic', 'assignees', 'reporter', 'labels', 'phase',
+  'priority', 'points', 'timeTracking', 'estimation', 'startDate', 'dueDate', 'dueTime',
+  'completedDate', 'createdDate', 'lastUpdated', 'attachments', 'comments',
+];
+
+/**
+ * A saved order that still follows the previous default was never arranged by hand (the list saves
+ * its order on first load), so it gives way to the new default. Orders someone changed are kept.
+ */
+const dropUntouchedOldOrder = (stored: string[], isBacklogMode: boolean): string[] => {
+  if (isBacklogMode || !Array.isArray(stored)) return Array.isArray(stored) ? stored : [];
+  const positions = stored
+    .map(id => PREVIOUS_DEFAULT_ORDER.indexOf(id))
+    .filter(position => position >= 0);
+  const followsOldDefault = positions.every((position, i) => i === 0 || position > positions[i - 1]);
+  return followsOldDefault ? [] : stored;
+};
+
 /** Card borders (3px active-sprint accent + 1px right) and row padding around backlog columns. */
 const BACKLOG_ROW_CHROME_WIDTH = 18;
 
@@ -70,7 +90,7 @@ export const useTaskListColumns = ({
     if (!columnReorderStorageKey) return [];
     try {
       const stored = localStorage.getItem(columnReorderStorageKey);
-      return stored ? (JSON.parse(stored) as string[]) : [];
+      return stored ? dropUntouchedOldOrder(JSON.parse(stored) as string[], isBacklogMode) : [];
     } catch (error) {
       console.error('Failed to load column order from localStorage:', error);
       return [];
@@ -258,7 +278,9 @@ export const useTaskListColumns = ({
     if (!columnReorderStorageKey) return;
     try {
       const stored = localStorage.getItem(columnReorderStorageKey);
-      setColumnOrder(stored ? (JSON.parse(stored) as string[]) : []);
+      setColumnOrder(
+        stored ? dropUntouchedOldOrder(JSON.parse(stored) as string[], isBacklogMode) : []
+      );
     } catch (error) {
       console.error('Failed to reload column order from localStorage:', error);
       setColumnOrder([]);

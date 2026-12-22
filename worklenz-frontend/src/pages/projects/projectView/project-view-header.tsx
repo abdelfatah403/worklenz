@@ -1,24 +1,28 @@
-import ProjectClipboardActions from '@/features/clipboard/ProjectClipboardActions';
+import CopyProjectModal from '@/features/clipboard/CopyProjectModal';
+import {
+  Bell,
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  Copy,
+  Import,
+  LayoutTemplate,
+  MessageCircle,
+  MoreHorizontal,
+  Plug,
+  Plus,
+  Radio,
+  RotateCw,
+  Settings,
+  UserPlus,
+} from 'lucide-react';
+import { Avatar } from '@/components';
+import { getProjectStatusDotColor } from '@/lib/project/project-statuses';
 import {
   Button,
   Dropdown,
-  Flex,
-  Tag,
   Tooltip,
-  Typography,
-  ArrowLeftOutlined,
-  BellFilled,
-  BellOutlined,
-  CalendarOutlined,
-  ExportOutlined,
-  GlobalOutlined,
-  DownOutlined,
-  EditOutlined,
   ImportOutlined,
-  SaveOutlined,
-  SettingOutlined,
-  SyncOutlined,
-  UsergroupAddOutlined,
   WhatsAppOutlined,
 } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +34,6 @@ import { createPortal, flushSync } from 'react-dom';
 
 
 import { colors } from '@/styles/colors';
-import { getContrastColor } from '@/utils/colorUtils';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { toSafeExternalUrl } from '@/utils/external-link';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -53,11 +56,13 @@ import {
   fetchTaskListColumns,
   IGroupBy,
 } from '@features/tasks/tasks.slice';
-import ProjectStatusIcon from '@/components/common/project-status-icon/project-status-icon';
 import { formatDate } from '@/utils/timeUtils';
-import { toggleSaveAsTemplateDrawer, openSaveAsTemplateDrawer } from '@/features/projects/projectsSlice';
+import { openSaveAsTemplateDrawer } from '@/features/projects/projectsSlice';
 import { fetchProjectData, setProjectId, setProjectData } from '@/features/project/project-drawer.slice';
-import { openProjectSettingsModal } from '@/features/project/project-settings-modal.slice';
+import {
+  openProjectSettingsModal,
+  setActiveSettingsSection,
+} from '@/features/project/project-settings-modal.slice';
 import { setSelectedTaskId, setShowTaskDrawer } from '@/features/task-drawer/task-drawer.slice';
 import { ITaskCreateRequest } from '@/types/tasks/task-create-request.types';
 import { DEFAULT_TASK_NAME, UNMAPPED } from '@/shared/constants';
@@ -75,11 +80,22 @@ import { fetchProjectReleases } from '@/features/projects/singleProject/releases
 import { fetchTasksV3, setLoading } from '@/features/task-management/task-management.slice';
 import { fetchStatuses } from '@/features/taskAttributes/taskStatusSlice';
 import { isFreeUser } from '@/utils/subscription-utils';
-import { ProjectIntegrationsButton } from '@/components/projects/integrations/ProjectIntegrationsButton';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
 import { isUserGuest } from '@/lib/project/project-view-guest';
 import { getImportProgress } from '@/api/imports';
+import { useIsPhone } from '@/hooks/useIsPhone';
+import PhoneProjectBar, { PhoneProjectAction } from './phone/PhoneProjectBar';
 import styles from './project-view-header.module.css';
+
+/** Up to two letters for the project tile: the first letters of its first two words. */
+const projectInitials = (name: string): string =>
+  name
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(word => Array.from(word)[0]?.toUpperCase() ?? '')
+    .join('');
 
 const CSV_IMPORT_SOURCE = { key: 'csv', label: 'CSV', icon: null };
 const ImportSourceModal = lazy(() => import('@/pages/settings/import-export/ImportSourceModal'));
@@ -89,6 +105,8 @@ const ProjectViewHeader = memo(() => {
   const { t } = useTranslation('project-view/project-view-header');
   const dispatch = useAppDispatch();
   const { tab } = useTabSearchParam();
+  const isPhone = useIsPhone();
+  const isTaskListTab = tab === 'tasks-list';
   const { canCreateTask } = useTaskCreationPermission();
   const authService = useAuthService();
   const currentSession = useMemo(() => authService.getCurrentSession(), [authService]);
@@ -116,7 +134,6 @@ const ProjectViewHeader = memo(() => {
   const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
   const [hasOpenedCsvImport, setHasOpenedCsvImport] = useState(false);
   const projectTasksFetching = useAppSelector(state => state.taskManagement.loading);
-  const [isBackButtonHovered, setIsBackButtonHovered] = useState(false);
 
   const subscriptionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -398,102 +415,120 @@ const ProjectViewHeader = memo(() => {
     [handleImportTaskTemplate, handleImportTasksFromCsv, t]
   );
 
-  const projectAttributes = useMemo(() => {
+  const memberCount = selectedProject?.names?.length ?? 0;
+  const totalTasks = Number(selectedProject?.all_tasks_count) || 0;
+  const doneTasks = Number(selectedProject?.completed_tasks_count) || 0;
+  const donePercent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+  /** The line under the project name: type, category, status, dates, members and progress. */
+  const projectDetails = useMemo(() => {
     if (!selectedProject) return null;
-
-    const elements = [];
-
-    if (isSoftwareProjectType(selectedProject.project_type)) {
-      elements.push(
-        <Tooltip
-          key="software-type-tooltip"
-          title={t('softwareProjectTooltip', {
-            defaultValue: 'Software project — issues, backlog, and sprints',
-          })}
-        >
-          <Tag
-            key="software-type"
-            color="blue"
-            style={{
-              margin: 0,
-              border: 'none',
-            }}
-          >
-            <span style={{ fontSize: 12 }}>
-              {t('softwareProjectTag', { defaultValue: 'Software' })}
-            </span>
-          </Tag>
-        </Tooltip>
-      );
-    }
-
-    if (selectedProject.category_id) {
-      const bgColor = selectedProject.category_color || colors.vibrantOrange;
-      const textColor = getContrastColor(bgColor);
-      elements.push(
-        <Tooltip
-          key="category-tooltip"
-          title={`${t('projectCategoryTooltip', { defaultValue: 'Project category' })}: ${decodeHtmlEntities(selectedProject.category_name)}`}
-        >
-          <Tag
-            key="category"
-            style={{
-              backgroundColor: bgColor,
-              border: 'none',
-              margin: 0,
-            }}
-          >
-            <span style={{ fontSize: 12, color: textColor }}>{decodeHtmlEntities(selectedProject.category_name)}</span>
-          </Tag>
-        </Tooltip>
-      );
-    }
-
-    if (selectedProject.status) {
-      elements.push(
-        <Tooltip
-          key="status"
-          title={`${t('projectStatusTooltip', { defaultValue: 'Project status' })}: ${selectedProject.status}`}
-        >
-          <ProjectStatusIcon
-            iconName={selectedProject.status_icon || ''}
-            color={selectedProject.status_color || ''}
-            statusName={selectedProject.status}
-            showName={true}
-          />
-        </Tooltip>
-      );
-    }
-
-    if (selectedProject.start_date || selectedProject.end_date) {
-      const tooltipContent = (
-        <Typography.Text style={{ color: colors.white }}>
-          {t('projectDatesInfo', { defaultValue: 'Project timeline information' })}
-          <br />
-          {selectedProject.start_date &&
-            `${t('startDate', { defaultValue: 'Start date' })}: ${formatDate(new Date(selectedProject.start_date))}`}
-          {selectedProject.end_date && (
-            <>
-              <br />
-              {`${t('endDate', { defaultValue: 'End date' })}: ${formatDate(new Date(selectedProject.end_date))}`}
-            </>
-          )}
-        </Typography.Text>
-      );
-
-      elements.push(
-        <Tooltip key="dates" title={tooltipContent}>
-          <CalendarOutlined style={{ fontSize: 16 }} />
-        </Tooltip>
-      );
-    }
+    const statusColor =
+      getProjectStatusDotColor(selectedProject.status, selectedProject.status_color) || '#8a94a3';
+    const shortDate = (value: string) =>
+      new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
     return (
-      <Flex gap={4} align="center">
-        {elements}
-      </Flex>
+      <div className={styles.details}>
+        {isSoftwareProjectType(selectedProject.project_type) && (
+          <Tooltip
+            title={t('softwareProjectTooltip', {
+              defaultValue: 'Software project — issues, backlog, and sprints',
+            })}
+          >
+            <span className={styles.softPill} style={{ '--pill': '#1677ff' } as React.CSSProperties}>
+              {t('softwareProjectTag', { defaultValue: 'Software' })}
+            </span>
+          </Tooltip>
+        )}
+        {selectedProject.category_id && (
+          <Tooltip
+            title={`${t('projectCategoryTooltip', { defaultValue: 'Project category' })}: ${decodeHtmlEntities(selectedProject.category_name)}`}
+          >
+            <span
+              className={styles.softPill}
+              style={{ '--pill': selectedProject.category_color || colors.vibrantOrange } as React.CSSProperties}
+            >
+              {decodeHtmlEntities(selectedProject.category_name)}
+            </span>
+          </Tooltip>
+        )}
+        {selectedProject.status && (
+          <Tooltip
+            title={`${t('projectStatusTooltip', { defaultValue: 'Project status' })}: ${selectedProject.status}`}
+          >
+            <span className={styles.statusPill} style={{ '--pill': statusColor } as React.CSSProperties}>
+              {selectedProject.status}
+            </span>
+          </Tooltip>
+        )}
+        {(selectedProject.start_date || selectedProject.end_date) && (
+          <Tooltip
+            title={
+              <span>
+                {t('projectDatesInfo', { defaultValue: 'Project timeline information' })}
+                <br />
+                {selectedProject.start_date &&
+                  `${t('startDate', { defaultValue: 'Start date' })}: ${formatDate(new Date(selectedProject.start_date))}`}
+                {selectedProject.end_date && (
+                  <>
+                    <br />
+                    {`${t('endDate', { defaultValue: 'End date' })}: ${formatDate(new Date(selectedProject.end_date))}`}
+                  </>
+                )}
+              </span>
+            }
+          >
+            <span className={`${styles.detailItem} ${styles.dates}`}>
+              <CalendarDays size={13} aria-hidden />
+              {selectedProject.start_date ? shortDate(selectedProject.start_date) : '…'}
+              {' → '}
+              {selectedProject.end_date ? shortDate(selectedProject.end_date) : '…'}
+            </span>
+          </Tooltip>
+        )}
+        {memberCount > 0 && (
+          <span className={`${styles.detailItem} ${styles.members}`}>
+            <span className={styles.avatarStack} aria-hidden>
+              {(selectedProject.names || []).slice(0, 3).map((member, index) => (
+                <Avatar
+                  key={`${member.name}-${index}`}
+                  src={member.avatar_url || undefined}
+                  name={member.name}
+                  size={20}
+                  className={styles.stackedAvatar}
+                />
+              ))}
+            </span>
+            <span className={styles.membersText}>
+              {t('membersCount', {
+                count: memberCount,
+                defaultValue_one: '{{count}} member',
+                defaultValue_other: '{{count}} members',
+                defaultValue: '{{count}} members',
+              })}
+            </span>
+          </span>
+        )}
+        {totalTasks > 0 && (
+          <Tooltip
+            title={t('tasksDoneTooltip', {
+              done: doneTasks,
+              total: totalTasks,
+              defaultValue: '{{done}} of {{total}} tasks done',
+            })}
+          >
+            <span className={`${styles.detailItem} ${styles.progress}`}>
+              <span className={styles.progressTrack} aria-hidden>
+                <i style={{ width: `${donePercent}%` }} />
+              </span>
+              {t('percentDone', { percent: donePercent, defaultValue: '{{percent}}% done' })}
+            </span>
+          </Tooltip>
+        )}
+      </div>
     );
-  }, [selectedProject, t]);
+  }, [selectedProject, t, memberCount, totalTasks, doneTasks, donePercent]);
 
   // One poll timer per import job so concurrent CSV imports don't cancel each
   // other's polling and every terminal job can trigger its own refresh.
@@ -572,63 +607,81 @@ const ProjectViewHeader = memo(() => {
     [pollImportJob]
   );
 
+  const canCopyProject = !!selectedProject?.id && !isGuest && (isOwnerOrAdmin || isProjectManager);
+  const canManageIntegrations = !!selectedProject?.id && !isGuest && (isOwnerOrAdmin || isProjectManager);
+  const [copyProjectOpen, setCopyProjectOpen] = useState(false);
+
+  const handleOpenIntegrations = useCallback(() => {
+    dispatch(setActiveSettingsSection('integrations'));
+    handleSettingsClick();
+  }, [dispatch, handleSettingsClick]);
+
+  /** Less-used actions behind the "⋯" button. */
+  const moreMenuItems = useMemo(() => {
+    const items: { key: string; icon: React.ReactNode; label: string; onClick: () => void }[] = [
+      {
+        key: 'refresh',
+        icon: <RotateCw size={14} className={projectTasksFetching ? styles.spinning : undefined} />,
+        label: t('refreshTooltip', { defaultValue: 'Refresh project data' }),
+        onClick: handleRefresh,
+      },
+    ];
+    if (permissions.saveAsTemplate && !isGuest) {
+      items.push({
+        key: 'template',
+        icon: <LayoutTemplate size={14} />,
+        label: t('saveAsTemplateTooltip', { defaultValue: 'Save this project as a template' }),
+        onClick: handleSaveAsTemplate,
+      });
+    }
+    if (canCopyProject) {
+      items.push({
+        key: 'copy',
+        icon: <Copy size={14} />,
+        label: t('copyProject', { defaultValue: 'Copy project' }),
+        onClick: () => setCopyProjectOpen(true),
+      });
+    }
+    if (canManageIntegrations) {
+      items.push({
+        key: 'integrations',
+        icon: <Plug size={14} />,
+        label: t('integrations', { defaultValue: 'Integrations' }),
+        onClick: handleOpenIntegrations,
+      });
+    }
+    return items;
+  }, [
+    t,
+    projectTasksFetching,
+    handleRefresh,
+    permissions.saveAsTemplate,
+    isGuest,
+    handleSaveAsTemplate,
+    canCopyProject,
+    canManageIntegrations,
+    handleOpenIntegrations,
+  ]);
+
   const headerActions = useMemo(() => {
     const actions = [];
 
-    if (selectedProject?.id && !isGuest) {
-      actions.push(
-        <ProjectClipboardActions
-          key="copy-project"
-          project={selectedProject}
-          shape="circle"
-          buttonClassName={styles.actionButton}
-        />
-      );
-    }
-
-    if (permissions.saveAsTemplate && !isGuest) {
+    if (permissions.members.add && !isGuest) {
       actions.push(
         <Tooltip
-          key="template"
-          title={t('saveAsTemplateTooltip', { defaultValue: 'Save this project as a template' })}
+          key="invite-tooltip"
+          title={t('inviteTooltip', { defaultValue: 'Invite team members to this project' })}
         >
           <Button
-            className={styles.actionButton}
-            shape="circle"
-            icon={<SaveOutlined />}
-            onClick={handleSaveAsTemplate}
-          />
+            key="invite"
+            className={styles.outlineButton}
+            icon={<UserPlus size={15} />}
+            onClick={handleInvite}
+            aria-label={t('invite', { defaultValue: 'Invite' })}
+          >
+            <span className={styles.buttonLabel}>{t('invite', { defaultValue: 'Invite' })}</span>
+          </Button>
         </Tooltip>
-      );
-    }
-
-    actions.push(
-      <Tooltip
-        key="settings"
-        title={
-          isGuest
-            ? t('settingsDisabledForGuest', { defaultValue: 'Project settings are not accessible for guest users' })
-            : t('settingsTooltip', { defaultValue: 'Open project settings' })
-        }
-      >
-        <Button
-          className={styles.actionButton}
-          shape="circle"
-          icon={<SettingOutlined />}
-          onClick={handleSettingsClick}
-          disabled={isGuest}
-        />
-      </Tooltip>
-    );
-
-    if ((isOwnerOrAdmin || isProjectManager) && !isGuest) {
-      actions.push(
-        <div key="integrations" className={styles.actionButton}>
-          <ProjectIntegrationsButton
-            projectId={selectedProject?.id || ''}
-            projectName={decodeHtmlEntities(selectedProject?.name)}
-          />
-        </div>
       );
     }
 
@@ -642,72 +695,83 @@ const ProjectViewHeader = memo(() => {
         }
       >
         <Button
-          className={styles.subscribeButton}
-          shape="round"
+          className={`${styles.iconButton}${selectedProject?.subscribed ? ` ${styles.iconButtonOn}` : ''}`}
           loading={subscriptionLoading}
-          icon={selectedProject?.subscribed ? <BellFilled /> : <BellOutlined />}
+          icon={<Bell size={15} fill={selectedProject?.subscribed ? 'currentColor' : 'none'} />}
           onClick={handleSubscribe}
-        >
-          <span className={styles.buttonLabel}>
-            {selectedProject?.subscribed
+          aria-pressed={!!selectedProject?.subscribed}
+          aria-label={
+            selectedProject?.subscribed
               ? t('unsubscribe', { defaultValue: 'Unsubscribe' })
-              : t('subscribe', { defaultValue: 'Subscribe' })}
-          </span>
-        </Button>
+              : t('subscribe', { defaultValue: 'Subscribe' })
+          }
+        />
       </Tooltip>
     );
 
-    if (permissions.members.add && !isGuest) {
-      actions.push(
-        <Tooltip
-          key="invite-tooltip"
-          title={t('inviteTooltip', { defaultValue: 'Invite team members to this project' })}
-        >
-          <Button
-            key="invite"
-            className={styles.inviteButton}
-            type="primary"
-            icon={<UsergroupAddOutlined />}
-            onClick={handleInvite}
-          >
-            <span className={styles.buttonLabel}>{t('invite', { defaultValue: 'Invite' })}</span>
-          </Button>
-        </Tooltip>
-      );
-    }
+    actions.push(
+      <Tooltip
+        key="settings"
+        title={
+          isGuest
+            ? t('settingsDisabledForGuest', { defaultValue: 'Project settings are not accessible for guest users' })
+            : t('settingsTooltip', { defaultValue: 'Open project settings' })
+        }
+      >
+        <Button
+          className={styles.iconButton}
+          icon={<Settings size={15} />}
+          onClick={handleSettingsClick}
+          disabled={isGuest}
+          aria-label={t('settingsTooltip', { defaultValue: 'Open project settings' })}
+        />
+      </Tooltip>
+    );
+
+    actions.push(
+      <Dropdown
+        key="more"
+        trigger={['click']}
+        placement="bottomRight"
+        menu={{
+          items: moreMenuItems.map(({ key, icon, label }) => ({ key, icon, label })),
+          onClick: ({ key }) => moreMenuItems.find(item => item.key === key)?.onClick(),
+        }}
+      >
+        <Button
+          className={styles.iconButton}
+          icon={<MoreHorizontal size={16} />}
+          aria-label={t('moreActions', { defaultValue: 'More actions' })}
+        />
+      </Dropdown>
+    );
 
     if (isOwnerOrAdmin) {
       actions.push(
-        <Tooltip
-          key="create-task-tooltip"
-          title={createTaskTooltip}
-        >
+        <Tooltip key="create-task-tooltip" title={createTaskTooltip}>
           <Dropdown.Button
             key="create-task-dropdown"
             className={styles.createTaskButton}
             loading={creatingTask}
             type="primary"
-            icon={<DownOutlined />}
+            icon={<ChevronDown size={15} />}
             menu={{ items: dropdownItems }}
             trigger={['click']}
             onClick={handleCreateTask}
           >
-            <EditOutlined /> <span className={styles.buttonLabel}>{createTaskLabel}</span>
+            <Plus size={16} aria-hidden /> <span className={styles.buttonLabel}>{createTaskLabel}</span>
           </Dropdown.Button>
         </Tooltip>
       );
     } else if (canCreateTask && !isGuest) {
       actions.push(
-        <Tooltip
-          key="create-task-tooltip"
-          title={createTaskTooltip}
-        >
+        <Tooltip key="create-task-tooltip" title={createTaskTooltip}>
           <Button
             key="create-task"
-            className={styles.createTaskButton}
+            className={styles.createTaskSingle}
             loading={creatingTask}
             type="primary"
-            icon={<EditOutlined />}
+            icon={<Plus size={16} />}
             onClick={handleCreateTask}
           >
             <span className={styles.buttonLabel}>{createTaskLabel}</span>
@@ -716,26 +780,14 @@ const ProjectViewHeader = memo(() => {
       );
     }
 
-    return (
-      <Flex gap={4} align="center" className={styles.actionsContainer}>
-        {actions}
-      </Flex>
-    );
+    return <div className={styles.actionsContainer}>{actions}</div>;
   }, [
-    // refreshLoading,
-    // handleRefresh,
     isOwnerOrAdmin,
-    handleSaveAsTemplate,
     handleSettingsClick,
     t,
     subscriptionLoading,
     selectedProject?.subscribed,
-    selectedProject?.id,
-    selectedProject?.name,
     handleSubscribe,
-    isProjectManager,
-    selectedProject,
-    permissions.saveAsTemplate,
     permissions.members.add,
     handleInvite,
     creatingTask,
@@ -745,6 +797,7 @@ const ProjectViewHeader = memo(() => {
     isGuest,
     createTaskLabel,
     createTaskTooltip,
+    moreMenuItems,
   ]);
 
   // Header buttons for the project links. The API returns the WhatsApp link only to Owner/Admin and
@@ -761,11 +814,14 @@ const ProjectViewHeader = memo(() => {
             href={interactiveTourUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${styles.linkButton} ${styles.linkButtonBlue}`}
+            className={styles.linkButton}
+            aria-label={t('interactiveTourButton', { defaultValue: 'Live project' })}
+            title={t('interactiveTourButton', { defaultValue: 'Live project' })}
           >
-            <GlobalOutlined className={styles.linkButtonIcon} aria-hidden />
-            {t('interactiveTourButton', { defaultValue: 'Live project' })}
-            <ExportOutlined className={styles.linkButtonArrow} aria-hidden />
+            <Radio size={15} aria-hidden />
+            <span className={styles.buttonLabel}>
+              {t('interactiveTourButton', { defaultValue: 'Live project' })}
+            </span>
           </a>
         ) : null}
         {whatsappGroupUrl ? (
@@ -773,10 +829,14 @@ const ProjectViewHeader = memo(() => {
             href={whatsappGroupUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${styles.linkButton} ${styles.linkButtonGreen}`}
+            className={styles.linkButton}
+            aria-label={t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
+            title={t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
           >
             <WhatsAppOutlined className={styles.linkButtonIcon} aria-hidden />
-            {t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
+            <span className={styles.buttonLabel}>
+              {t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' })}
+            </span>
           </a>
         ) : null}
       </div>
@@ -785,42 +845,33 @@ const ProjectViewHeader = memo(() => {
 
   const pageHeaderTitle = useMemo(
     () => (
-      <Flex gap={4} align="center" wrap="nowrap" className={styles.titleContainer}>
+      <div className={styles.identity}>
         <Tooltip title={t('navigateBackTooltip', { defaultValue: 'Go back to projects list' })}>
-          <ArrowLeftOutlined
+          <button
+            type="button"
             className={styles.backButton}
-            style={{
-              fontSize: 16,
-              cursor: 'pointer',
-              transition: 'all 0.2s cubic-bezier(0.645, 0.045, 0.355, 1)',
-              color: isBackButtonHovered ? '#1890ff' : 'inherit',
-            }}
-            onMouseEnter={() => setIsBackButtonHovered(true)}
-            onMouseLeave={() => setIsBackButtonHovered(false)}
             onClick={handleNavigateToProjects}
-          />
-        </Tooltip>
-        <Tooltip title={decodeHtmlEntities(selectedProject?.name)}>
-          <Typography.Title
-            level={4}
-            className={styles.projectTitle}
-            style={{ marginBlockEnd: 0, marginInlineStart: 8 }}
+            aria-label={t('navigateBackTooltip', { defaultValue: 'Go back to projects list' })}
           >
-            {decodeHtmlEntities(selectedProject?.name)}
-          </Typography.Title>
+            <ChevronLeft size={18} aria-hidden />
+          </button>
         </Tooltip>
-        {projectLinkButtons}
-        <div className={styles.projectAttributes}>{projectAttributes}</div>
-      </Flex>
+        <span
+          className={styles.projectTile}
+          style={{ background: selectedProject?.color_code || '#3b82f6' }}
+          aria-hidden
+        >
+          {projectInitials(decodeHtmlEntities(selectedProject?.name) || '')}
+        </span>
+        <div className={styles.identityText}>
+          <Tooltip title={decodeHtmlEntities(selectedProject?.name)}>
+            <h1 className={styles.projectTitle}>{decodeHtmlEntities(selectedProject?.name)}</h1>
+          </Tooltip>
+          {projectDetails}
+        </div>
+      </div>
     ),
-    [
-      handleNavigateToProjects,
-      selectedProject?.name,
-      projectAttributes,
-      projectLinkButtons,
-      t,
-      isBackButtonHovered,
-    ]
+    [handleNavigateToProjects, selectedProject?.name, selectedProject?.color_code, projectDetails, t]
   );
 
   useEffect(() => {
@@ -836,26 +887,113 @@ const ProjectViewHeader = memo(() => {
   }, []);
 
   const actionControls = (
-    <Flex gap={4} align="center" className={styles.actionsSection}>
-      <Tooltip title={t('refreshTooltip', { defaultValue: 'Refresh project data' })}>
-        <Button
-          shape="circle"
-          icon={<SyncOutlined spin={projectTasksFetching} />}
-          onClick={handleRefresh}
-        />
-      </Tooltip>
+    <div className={styles.actionsSection}>
+      {projectLinkButtons}
       {headerActions}
-    </Flex>
+    </div>
   );
+
+  const phoneBar = () => {
+    const tourUrl = toSafeExternalUrl(selectedProject?.interactive_tour_url);
+    const whatsappUrl = toSafeExternalUrl(selectedProject?.whatsapp_group_url);
+    const actions: PhoneProjectAction[] = [];
+    if (tourUrl) {
+      actions.push({
+        key: 'tour',
+        icon: <Radio />,
+        label: t('interactiveTourButton', { defaultValue: 'Live project' }),
+        href: tourUrl,
+      });
+    }
+    if (whatsappUrl) {
+      actions.push({
+        key: 'whatsapp',
+        icon: <MessageCircle />,
+        label: t('whatsappGroupButton', { defaultValue: 'Client WhatsApp group' }),
+        href: whatsappUrl,
+      });
+    }
+    if (permissions.members.add && !isGuest) {
+      actions.push({
+        key: 'invite',
+        icon: <UserPlus />,
+        label: t('invite', { defaultValue: 'Invite' }),
+        onClick: handleInvite,
+      });
+    }
+    // Other tabs have no "Add a task" bar
+    if (!isTaskListTab && (isOwnerOrAdmin || (canCreateTask && !isGuest))) {
+      actions.push({
+        key: 'create',
+        icon: <Plus />,
+        label: createTaskLabel,
+        onClick: handleCreateTask,
+        disabled: creatingTask,
+      });
+    }
+    if (isOwnerOrAdmin) {
+      actions.push(
+        {
+          key: 'import',
+          icon: <Import />,
+          label: t('importTask', { defaultValue: 'Import task' }),
+          onClick: handleImportTaskTemplate,
+        },
+        {
+          key: 'import-csv',
+          icon: <Import />,
+          label: t('importTasksFromCsv', { defaultValue: 'Import tasks from CSV' }),
+          onClick: handleImportTasksFromCsv,
+        }
+      );
+    }
+    actions.push({
+      key: 'subscribe',
+      icon: <Bell fill={selectedProject?.subscribed ? 'currentColor' : 'none'} />,
+      label: selectedProject?.subscribed
+        ? t('unsubscribeTooltip', { defaultValue: 'Unsubscribe from project notifications' })
+        : t('subscribeTooltip', { defaultValue: 'Subscribe to project notifications' }),
+      onClick: handleSubscribe,
+      disabled: subscriptionLoading,
+    });
+    if (!isGuest) {
+      actions.push({
+        key: 'settings',
+        icon: <Settings />,
+        label: t('settingsTooltip', { defaultValue: 'Open project settings' }),
+        onClick: handleSettingsClick,
+      });
+    }
+    actions.push(...moreMenuItems);
+
+    return (
+      <PhoneProjectBar
+        name={decodeHtmlEntities(selectedProject?.name) || ''}
+        status={selectedProject?.status}
+        statusColor={
+          getProjectStatusDotColor(selectedProject?.status, selectedProject?.status_color) ||
+          '#8a94a3'
+        }
+        dueDate={
+          selectedProject?.end_date
+            ? new Date(selectedProject.end_date).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+              })
+            : undefined
+        }
+        donePercent={donePercent}
+        actions={actions}
+        showSearch={isTaskListTab}
+        onBack={handleNavigateToProjects}
+      />
+    );
+  };
 
   return (
     <>
-      <div
-        className={`site-page-header ${styles.headerContainer}`}
-        style={{
-          paddingInline: 0,
-        }}
-      >
+      {isPhone ? phoneBar() : (
+      <div className={`site-page-header ${styles.headerContainer}`}>
         <div className={styles.headerContent}>
           <div className={styles.titleSection}>{isTaskListProfilingEnabled ? (
             <Profiler id="project-identity" onRender={recordTaskListRender}>{pageHeaderTitle}</Profiler>
@@ -865,6 +1003,15 @@ const ProjectViewHeader = memo(() => {
           ) : actionControls}
         </div>
       </div>
+      )}
+      {canCopyProject && selectedProject?.id && (
+        <CopyProjectModal
+          open={copyProjectOpen}
+          projectId={selectedProject.id}
+          projectName={decodeHtmlEntities(selectedProject.name) || ''}
+          onClose={() => setCopyProjectOpen(false)}
+        />
+      )}
       {hasOpenedCsvImport && createPortal(<Suspense fallback={null}><ImportSourceModal
         open={isCsvImportOpen}
         onClose={() => setIsCsvImportOpen(false)}

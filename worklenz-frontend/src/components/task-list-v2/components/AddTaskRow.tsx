@@ -3,18 +3,12 @@ import { Dropdown, Input } from '@/shared/antd-imports';
 import { PlusOutlined } from '@/shared/antd-imports';
 import { ArrowsAltOutlined, DownOutlined } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
-import { useSocket } from '@/socket/socketContext';
-import { SocketEvents } from '@/shared/socket-events';
-import { useAuthService } from '@/hooks/useAuth';
+import useCreateTaskInGroup from '@/hooks/useCreateTaskInGroup';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { IssueTypeBadge, getIssueTypeLabel } from '@/components/projects/software/issue-type-badge';
 import { IssueType } from '@/types/project/softwareIssue.types';
-import { assignTaskToMember } from '@/utils/assign-task-to-member';
-import {
-  UNMAPPED_PHASE_ID,
-  useTaskListMode,
-} from '@/features/task-management/task-list-mode-context';
+import { useTaskListMode } from '@/features/task-management/task-list-mode-context';
 
 interface AddTaskRowProps {
   groupId: string;
@@ -62,9 +56,8 @@ const AddTaskRow: React.FC<AddTaskRowProps> = memo(
     const [isAdding, setIsAdding] = useState(autoFocus || isActive);
     const [taskName, setTaskName] = useState('');
     const [issueType, setIssueType] = useState<IssueType>('task');
-    const [creatingTask, setCreatingTask] = useState(false);
+    const { createTask, creatingTask } = useCreateTaskInGroup();
     const inputRef = useRef<any>(null);
-    const { socket, connected } = useSocket();
     const { t } = useTranslation('task-list-table');
     const { t: tProjectView } = useTranslation('project-view');
     const issueTypeMenuItems = useMemo(
@@ -96,9 +89,6 @@ const AddTaskRow: React.FC<AddTaskRowProps> = memo(
           defaultValue: 'Type task name and press Enter to save',
         });
 
-    // Get session data for reporter_id and team_id
-    const currentSession = useAuthService().getCurrentSession();
-
     // Auto-focus when autoFocus prop is true
     useEffect(() => {
       if (autoFocus && inputRef.current) {
@@ -118,129 +108,37 @@ const AddTaskRow: React.FC<AddTaskRowProps> = memo(
       }
     }, [isActive]);
 
-    // The global socket handler (useTaskSocketHandlers) will handle task addition
-    // No need for local socket listener to avoid duplicate additions
-
     const handleAddTask = useCallback(
       (openDrawer: boolean = false) => {
-      if (creatingTask || !currentSession) return;
-      let normalizedTaskName =
-        taskName.trim() ||
-        (openDrawer ? t('untitledTaskName', { defaultValue: 'Untitled Task' }) : '');
-      if (!normalizedTaskName) return;
-      
-      // Truncate to 250 characters before sending
-      normalizedTaskName = normalizedTaskName.substring(0, 250);
-
-      try {
-        const body: any = {
-          name: normalizedTaskName,
-          project_id: projectId,
-          reporter_id: currentSession.id,
-          team_id: currentSession.team_id,
-        };
-
-        if (isSoftwareProject) {
-          body.issue_type = issueType;
-        }
-
-        // Map grouping type to correct field name expected by backend
-        switch (groupType) {
-          case 'status':
-            body.status_id = groupValue;
-            break;
-          case 'priority':
-            body.priority_id = groupValue;
-            break;
-          case 'phase':
-            body.phase_id = groupValue;
-            break;
-          case 'assignee':
-            // Assigned after creation (quick-create does not accept assignees)
-            break;
-          default:
-            // For any other grouping types, use the groupType as is
-            body[groupType] = groupValue;
-            break;
-        }
-
-        // Backlog tab: keep newly created issues unassigned to a sprint
-        if (listMode === 'backlog' && !body.phase_id) {
-          body.phase_id = UNMAPPED_PHASE_ID;
-        }
-
-        if (socket && connected) {
-          const targetInsertAfterTaskId = insertAfterTaskId || null;
-          setCreatingTask(true);
-          socket.emit(SocketEvents.QUICK_TASK.toString(), JSON.stringify(body));
-
-          // Set a timeout to handle socket response
-          const responseTimeout = setTimeout(() => {
-            console.warn('Task creation socket response timeout');
-            setCreatingTask(false);
-            // Keep the input focused anyway
+        const name =
+          taskName.trim() ||
+          (openDrawer ? t('untitledTaskName', { defaultValue: 'Untitled Task' }) : '');
+        createTask({
+          name,
+          projectId,
+          groupType,
+          groupValue,
+          issueType: isSoftwareProject ? issueType : undefined,
+          onCreated: task => {
+            setTaskName('');
+            onTaskCreated?.(task, { openDrawer, insertAfterTaskId: insertAfterTaskId || null });
+          },
+          // Keep the input focused and ready for the next task
+          onSettled: () => {
             setTimeout(() => {
               inputRef.current?.focus();
             }, 100);
-          }, 5000);
-
-          socket.once(SocketEvents.QUICK_TASK.toString(), (task: any) => {
-            clearTimeout(responseTimeout);
-            setCreatingTask(false);
-
-            // Check if task was created successfully
-            if (task?.id) {
-              // Task created successfully
-              setTaskName('');
-              if (groupType === 'assignee') {
-                assignTaskToMember({
-                  socket,
-                  taskId: task.id,
-                  projectId,
-                  teamMemberId: groupValue,
-                  reporterId: currentSession.id,
-                  teamId: currentSession.team_id,
-                });
-              }
-              if (onTaskCreated) {
-                onTaskCreated(task, {
-                  openDrawer,
-                  insertAfterTaskId: targetInsertAfterTaskId,
-                });
-              }
-            } else if (task?.error) {
-              // Backend returned an error
-              console.error('Error creating task:', task.message);
-            } else {
-              // Null response might indicate the task name was empty or invalid
-              console.warn('Task creation returned null or invalid response');
-            }
-            
-            // Keep the input focused and ready for the next task
-            setTimeout(() => {
-              inputRef.current?.focus();
-            }, 100);
-          });
-        } else {
-          console.warn('Socket not connected, unable to create task');
-        }
-      } catch (error) {
-        console.error('Error creating task:', error);
-        setCreatingTask(false);
-      }
+          },
+        });
       },
       [
-        creatingTask,
+        createTask,
         taskName,
         projectId,
         groupType,
         groupValue,
-        socket,
-        connected,
-        currentSession,
         onTaskCreated,
         insertAfterTaskId,
-        listMode,
         t,
         isSoftwareProject,
         issueType,

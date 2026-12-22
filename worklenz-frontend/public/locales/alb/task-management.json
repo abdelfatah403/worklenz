@@ -62,5 +62,6 @@
       "dependencies": "Detyra ka varësi",
       "recurring": "Detyrë e përsëritur"
     }
-  }
+  },
+  "addTask": "Shto detyrë"
 }

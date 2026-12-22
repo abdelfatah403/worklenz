@@ -143,5 +143,6 @@
   "groupBySelected": "{{label}}: {{value}}",
   "selectedCount": "{{label}}: {{count}} u zgjodh",
   "searchBacklog": "Kërko çështjet e prapambetura...",
-  "more": "Më shumë"
+  "more": "Më shumë",
+  "searchTasksShort": "Kërko detyra"
 }

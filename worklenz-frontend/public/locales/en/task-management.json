@@ -44,7 +44,6 @@
   "inProgress": "Doing",
   "done": "Done",
   "defaultTaskName": "Untitled Task",
-
   "editSprintName": "Click to rename",
   "editSprintDates": "Click to change dates",
   "addDates": "Add dates",
@@ -63,5 +62,6 @@
       "dependencies": "Task has dependencies",
       "recurring": "Recurring task"
     }
-  }
+  },
+  "addTask": "Add task"
 }

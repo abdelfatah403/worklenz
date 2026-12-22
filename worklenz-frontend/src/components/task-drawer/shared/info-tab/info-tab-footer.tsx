@@ -19,6 +19,7 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useAuthService } from '@/hooks/useAuth';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
+import ChatEmojiPicker from '@/components/common/chat-emoji-picker/ChatEmojiPicker';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import './info-tab-footer.css';
@@ -80,6 +81,12 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
   const [characterLength, setCharacterLength] = useState<number>(0);
   const [isCommentBoxExpand, setIsCommentBoxExpand] = useState<boolean>(false);
   const [attachmentComment, setAttachmentComment] = useState<boolean>(false);
+  // An emoji from the picker goes in at the cursor (RichCommentEditor's insertRequest).
+  const [insertRequest, setInsertRequest] = useState<{ text: string; id: number }>();
+  const insertEmoji = (emoji: string) => {
+    setIsCommentBoxExpand(true);
+    setInsertRequest(previous => ({ text: emoji, id: (previous?.id ?? 0) + 1 }));
+  };
   const [selectedFiles, setSelectedFiles] = useState<ITaskAttachment[]>([]);
 
   const { taskFormViewModel, selectedTaskId } = useAppSelector(state => state.taskDrawerReducer);
@@ -555,6 +562,7 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
             onSubmit={handleSubmit}
             submitOnEnter
             focusRequest={focusRequest}
+            insertRequest={insertRequest}
             onFocus={() => setIsCommentBoxExpand(true)}
             themeMode={themeMode}
             minHeight={22}
@@ -593,6 +601,12 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
               onChange={event => void addFiles(Array.from(event.target.files ?? []))}
               disabled={!canAttach}
               multiple
+            />
+            <ChatEmojiPicker
+              onSelect={insertEmoji}
+              disabled={uploading}
+              buttonClassName="comment-composer__icon"
+              iconSize={16}
             />
             <Tooltip title={attachLabel}>
               <button
@@ -792,6 +806,7 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
               mentionOptions={mentionMemberOptions}
               autoFocus
               focusRequest={focusRequest}
+              insertRequest={insertRequest}
               value={commentValue}
               controlled
               onChange={handleCommentChange}
@@ -821,6 +836,7 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
                 disabled={uploading || selectedFiles.length >= MAXIMUM_FILE_COUNT}
                 multiple
               />
+              <Space size={4}>
               <Tooltip
                 title={
                   selectedFiles.length >= MAXIMUM_FILE_COUNT
@@ -839,6 +855,13 @@ const InfoTabFooter = ({ compact = false }: { compact?: boolean }) => {
                   disabled={uploading || selectedFiles.length >= MAXIMUM_FILE_COUNT}
                 />
               </Tooltip>
+              <ChatEmojiPicker
+                onSelect={insertEmoji}
+                disabled={uploading}
+                buttonClassName="comment-composer__icon"
+                iconSize={16}
+              />
+              </Space>
 
               <Space>
                 <Button onClick={handleCancel}>

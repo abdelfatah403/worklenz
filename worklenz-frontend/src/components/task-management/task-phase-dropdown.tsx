@@ -1,3 +1,4 @@
+import { softChipStyle } from '@/utils/soft-chip';
 import React, { useState, useRef, useEffect, useMemo, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -7,7 +8,6 @@ import { Task } from '@/types/task-management.types';
 import { ClearOutlined, Tooltip } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
-import { getContrastColor } from '@/utils/colorUtils';
 
 interface TaskPhaseDropdownProps {
   task: Task;
@@ -273,7 +273,6 @@ const TaskPhaseDropdown: React.FC<TaskPhaseDropdownProps> = ({
       : isDarkMode
         ? '#4b5563'
         : '#9ca3af';
-  const phaseTextColor = getContrastColor(phaseBackgroundColor);
 
   const phaseButton = (
     <button
@@ -286,13 +285,12 @@ const TaskPhaseDropdown: React.FC<TaskPhaseDropdownProps> = ({
       }}
       disabled={disabled}
       className={`
-        inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium
+        soft-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold
         transition-all duration-200 hover:opacity-80 border-0 min-w-[70px] justify-center
         ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
       `}
       style={{
-        backgroundColor: phaseBackgroundColor,
-        color: phaseTextColor,
+        ...softChipStyle(phaseBackgroundColor),
         maxWidth: '100%',
       }}
     >

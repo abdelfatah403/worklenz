@@ -56,6 +56,8 @@ import { Filters } from './filters-panel';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { isListTabKey } from '@/features/projects/singleProject/saved-views/saved-view-config';
 import { SearchFilter } from './search-filter';
+import { PhoneToolbar } from './phone-toolbar';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { SoftwareQuickFilterChips } from './software-quick-filter-chips';
 import { resetSoftwareQuickFilters } from '@/features/projects/singleProject/quick-filters/software-quick-filters.slice';
 import { SortDropdown } from './sort-dropdown';
@@ -424,7 +426,9 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   const [clearingFilters, setClearingFilters] = useState(false);
   const [showManageStatusModal, setShowManageStatusModal] = useState(false);
   const [showManagePhaseModal, setShowManagePhaseModal] = useState(false);
-  const [showOverflowMenu, setShowOverflowMenu] = useState(false);
+  const [showOverflowMenu, setShowOverflowMenu] = useState(
+    () => window.innerWidth < OVERFLOW_MENU_WIDTH
+  );
   const debouncedFilterChangeRef = useRef<
     (((projectId: string) => void) & { cancel: () => void }) | null
   >(null);
@@ -460,6 +464,7 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   const projectType = useAppSelector(state => state.projectReducer.project?.project_type);
   const isSoftwareProject = isSoftwareProjectType(projectType);
   const isBacklogMode = mode === 'backlog';
+  const isPhoneList = useIsPhone() && position === 'list' && !isBacklogMode;
   /** Software Backlog and Board show only search and quick filters, like the prototype toolbar. */
   const isCompactToolbar = isSoftwareProject && (isBacklogMode || position === 'board');
   const currentGroupBySection = filterSectionsData.find(s => s.id === 'groupBy');
@@ -492,7 +497,7 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   useEffect(() => {
     const handleResize = () => {
       const width = window.innerWidth;
-      setShowOverflowMenu(width < 1024);
+      setShowOverflowMenu(width < OVERFLOW_MENU_WIDTH);
     };
 
     handleResize();
@@ -982,22 +987,91 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
     }
   };
 
+  const manageModals = (
+    <>
+      <DeferredMount isOpen={showManageStatusModal}>
+        <Suspense fallback={null}>
+          <ManageStatusModal
+            open={showManageStatusModal}
+            onClose={() => {
+              setShowManageStatusModal(false);
+              refreshFilterData();
+            }}
+            projectId={projectId || undefined}
+          />
+        </Suspense>
+      </DeferredMount>
+
+      <DeferredMount isOpen={showManagePhaseModal}>
+        <Suspense fallback={null}>
+          <ManagePhaseModal
+            open={showManagePhaseModal}
+            onClose={() => {
+              setShowManagePhaseModal(false);
+              refreshFilterData();
+            }}
+            projectId={projectId || undefined}
+          />
+        </Suspense>
+      </DeferredMount>
+    </>
+  );
+
+  if (isPhoneList) {
+    return (
+      <PhoneToolbar
+        searchValue={searchValue}
+        onSearchChange={handleSearchChange}
+        themeClasses={themeClasses}
+        groupMenu={{ items: overflowMenuItems, onClick: handleOverflowMenuClick }}
+        groupLabel={
+          currentGroupBySection?.options.find(option => option.value === currentGroupByValue)?.label
+        }
+        filters={
+          attributeFilterSections.length > 0 && (
+            <Filters
+              allSections={attributeFilterSections}
+              appliedFilterCount={appliedFilterCount}
+              openDropdown={openDropdown}
+              onDropdownToggle={handleDropdownToggle}
+              onDropdownClose={handleDropdownClose}
+              onSelectionChange={handleSelectionChange}
+              themeClasses={themeClasses}
+              isDarkMode={isDarkMode}
+              onClearAttributeFilters={clearAttributeFilters}
+              onManageStatus={() => setShowManageStatusModal(true)}
+              onManagePhase={() => setShowManagePhaseModal(true)}
+            />
+          )
+        }
+        sort={<SortDropdown themeClasses={themeClasses} isDarkMode={isDarkMode} />}
+        showArchived={showArchived}
+        onToggleArchived={toggleArchived}
+        hasActiveFilters={activeFiltersCount > 0}
+        onClearFilters={clearAllFilters}
+      >
+        <AssigneeScopeIndicator />
+        {manageModals}
+      </PhoneToolbar>
+    );
+  }
+
   return (
     <div
-      className={`${themeClasses.containerBg} border ${themeClasses.containerBorder} rounded-md p-1.5 shadow-sm ${className}`}
+      className={`task-toolbar-card ${themeClasses.containerBg} border ${themeClasses.containerBorder} rounded-md p-1.5 shadow-sm ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 min-h-[36px]">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
           <SearchFilter
             value={searchValue}
             onChange={handleSearchChange}
-            variant={isSoftwareProject ? 'inline' : 'collapsible'}
+            variant={isSoftwareProject || position === 'list' ? 'inline' : 'collapsible'}
             placeholder={
               isSoftwareProject
                 ? t('searchWork', { defaultValue: 'Search work…' })
                 : mode === 'backlog'
                   ? t('searchBacklog', { defaultValue: 'Search backlog issues...' })
-                  : t('searchTasks', { defaultValue: 'Search tasks by name or key...' })
+                  : t('searchTasksShort', { defaultValue: 'Search tasks' })
             }
             themeClasses={themeClasses}
           />
@@ -1115,7 +1189,7 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
           )}
 
           {!isCompactToolbar && (
-            <label className="flex items-center gap-1.5 cursor-pointer">
+            <label className="task-archived-toggle flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={showArchived}
@@ -1144,33 +1218,12 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
         </div>
       </div>
 
-      <DeferredMount isOpen={showManageStatusModal}>
-        <Suspense fallback={null}>
-          <ManageStatusModal
-            open={showManageStatusModal}
-            onClose={() => {
-              setShowManageStatusModal(false);
-              refreshFilterData();
-            }}
-            projectId={projectId || undefined}
-          />
-        </Suspense>
-      </DeferredMount>
-
-      <DeferredMount isOpen={showManagePhaseModal}>
-        <Suspense fallback={null}>
-          <ManagePhaseModal
-            open={showManagePhaseModal}
-            onClose={() => {
-              setShowManagePhaseModal(false);
-              refreshFilterData();
-            }}
-            projectId={projectId || undefined}
-          />
-        </Suspense>
-      </DeferredMount>
+      {manageModals}
     </div>
   );
 };
+
+/** Below this, grouping and "Manage" move into "More" so the toolbar stays on one line. */
+const OVERFLOW_MENU_WIDTH = 1200;
 
 export default React.memo(ImprovedTaskFiltersContainer);

@@ -37,5 +37,12 @@
   "softwareProjectTag": "Softuer",
   "settingsDisabledForGuest": "Cilësimet e projektit nuk janë të aksesueshme për përdoruesit e ftuar",
   "interactiveTourButton": "Projekti live",
-  "whatsappGroupButton": "Grupi WhatsApp i klientit"
+  "whatsappGroupButton": "Grupi WhatsApp i klientit",
+  "membersCount_one": "{{count}} anëtar",
+  "membersCount_other": "{{count}} anëtarë",
+  "tasksDoneTooltip": "{{done}} nga {{total}} detyra të kryera",
+  "percentDone": "{{percent}}% e kryer",
+  "copyProject": "Kopjo projektin",
+  "integrations": "Integrimet",
+  "moreActions": "Më shumë veprime"
 }

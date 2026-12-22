@@ -143,5 +143,6 @@
   "groupBySelected": "{{label}}: {{value}}",
   "selectedCount": "{{label}}: {{count}} seleccionado",
   "searchBacklog": "Problemas con trabajos pendientes de búsqueda...",
-  "more": "Más"
+  "more": "Más",
+  "searchTasksShort": "Buscar tareas"
 }

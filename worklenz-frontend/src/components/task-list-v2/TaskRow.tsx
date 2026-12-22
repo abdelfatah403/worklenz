@@ -191,7 +191,6 @@ const TaskRow: React.FC<TaskRowProps> = memo(
           height: '40px',
           position: 'relative',
           zIndex: 1,
-          ...(isKeyboardFocused ? { boxShadow: 'inset 3px 0 0 var(--ant-color-primary, #1890ff)' } : {}),
         }}
         className={`group flex items-center min-w-max px-1 border-t border-b border-gray-200 dark:border-gray-700 hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-200 ease ${
           isDragging ? 'opacity-50' : ''
@@ -201,7 +200,7 @@ const TaskRow: React.FC<TaskRowProps> = memo(
               ? 'bg-black/5 dark:bg-white/5'
               : 'bg-blue-50/70 dark:bg-blue-900/30 ring-1 ring-inset ring-blue-400/70 dark:ring-blue-500/70'
             : ''
-        } ${isDrawerActive ? 'bg-black/[0.04] dark:bg-white/[0.05]' : ''} ${isKeyboardFocused ? 'bg-blue-50/60 dark:bg-blue-900/20' : ''}`}
+        } ${isDrawerActive ? 'bg-black/[0.04] dark:bg-white/[0.05]' : ''}`}
       >
         {visibleColumns.map((column, index) => {
           // Surface colors live in CSS variables flipped by html[data-theme],

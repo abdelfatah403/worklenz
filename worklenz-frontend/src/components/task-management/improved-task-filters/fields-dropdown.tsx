@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckOutlined, EyeOutlined } from '@/shared/antd-imports';
+import { CheckOutlined } from '@/shared/antd-imports';
+import { Columns3 } from 'lucide-react';
 import { RootState } from '@/app/store';
 import { useSelector } from 'react-redux';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -205,30 +206,17 @@ export const FieldsDropdown: React.FC<FieldsDropdownProps> = ({
         title={fieldsTitle}
         aria-label={fieldsTitle}
         className={`
-          inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md
+          task-fields-button inline-flex items-center justify-center text-xs font-medium rounded-md
           border transition-all duration-200 ease-in-out
-          ${
-            visibleCount > 0
-              ? isDarkMode
-                ? 'bg-gray-600 text-white border-gray-500'
-                : 'bg-gray-200 text-gray-800 border-gray-300 font-semibold'
-              : `${themeClasses.buttonBg} ${themeClasses.buttonBorder} ${themeClasses.buttonText}`
-          }
+          ${themeClasses.buttonBg} ${themeClasses.buttonBorder} ${themeClasses.buttonText}
           hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2
           ${isDarkMode ? 'focus:ring-offset-gray-900' : 'focus:ring-offset-white'}
         `}
         aria-expanded={open}
         aria-haspopup="true"
       >
-        <EyeOutlined className="w-3.5 h-3.5" />
-        <span>{t('fieldsText', { defaultValue: 'Fields' })}</span>
-        {visibleCount > 0 && (
-          <span
-            className={`inline-flex items-center justify-center w-4 h-4 text-xs font-bold ${isDarkMode ? 'text-white bg-gray-500' : 'text-gray-800 bg-gray-300'} rounded-full`}
-          >
-            {visibleCount}
-          </span>
-        )}
+        {/* A columns icon; the title and aria-label say "Fields: N" */}
+        <Columns3 size={15} aria-hidden />
       </button>
 
       {open && (

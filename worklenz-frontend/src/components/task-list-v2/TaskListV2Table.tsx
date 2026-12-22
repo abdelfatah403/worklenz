@@ -5,10 +5,10 @@ import {
   BACKLOG_COLUMN_HEADER_HEIGHT,
   BACKLOG_VIRTUOSO_COMPONENTS,
 } from './components/BacklogVirtuosoComponents';
-import React, { useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { GroupedVirtuoso } from 'react-virtuoso';
+import { GroupedVirtuoso, Virtuoso } from 'react-virtuoso';
 import {
   DndContext,
   type DragStartEvent,
@@ -76,6 +76,10 @@ import { evt_project_task_list_visit } from '@/shared/worklenz-analytics-events'
 
 // Subcomponents and hooks
 import { TaskListColumnHeaders } from './components/TaskListColumnHeaders';
+import './task-list-cards.css';
+import { StickyColumnHeader } from './components/StickyColumnHeader';
+import PhoneTaskList from './phone/PhoneTaskList';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { TaskListGroupRow } from './components/TaskListGroupRow';
 import { TaskListRowItem } from './components/TaskListRowItem';
 import { TaskListEmptyState } from './components/TaskListEmptyState';
@@ -83,7 +87,6 @@ import { TaskListDragOverlay } from './components/TaskListDragOverlay';
 import { TaskListBulkActionBar } from './components/TaskListBulkActionBar';
 import { TaskListPortals } from './components/TaskListPortals';
 import TaskListSkeleton from './components/TaskListSkeleton';
-import { TASK_LIST_VIRTUOSO_COMPONENTS } from './components/VirtuosoGroup';
 import { TASK_LIST_VIRTUALIZATION } from './constants/virtualization';
 import { useDragAndDrop } from './hooks/useDragAndDrop';
 import { useBulkActions } from './hooks/useBulkActions';
@@ -96,7 +99,7 @@ import { useSortableTaskIds } from './hooks/useSortableTaskIds';
 import { useTaskListShortcuts } from './hooks/useTaskListShortcuts';
 import { useTaskClipboard } from '@/features/clipboard/useTaskClipboard';
 import { isViewAsActive } from '@/utils/view-as';
-import type { GroupedVirtuosoHandle } from 'react-virtuoso';
+import type { GroupedVirtuosoHandle, VirtuosoHandle } from 'react-virtuoso';
 import { isTaskListProfilingEnabled, recordTaskListRender } from './task-list-profiling';
 
 interface TaskListV2SectionProps {
@@ -154,6 +157,8 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
 
   const listMode = useTaskListMode();
   const isBacklogMode = listMode === 'backlog';
+  // Phones have a list of their own (the backlog keeps the table)
+  const isPhoneList = useIsPhone() && !isBacklogMode;
   const projectType = useAppSelector(state => state.projectReducer.project?.project_type);
   const isSoftwareProject = isSoftwareProjectType(projectType);
   const phaseList = useAppSelector(state => state.phaseReducer.phaseList);
@@ -179,6 +184,38 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
   // Refs for scroll synchronization
   const { outerScrollRef, scrollContainer, attachScrollContainer } = useTaskListScrollContainer();
   const contentScrollRef = useRef<HTMLDivElement>(null); // handles vertical scroll (customScrollParent for virtuoso)
+
+  // The project task list is a box from under the toolbar to the bottom of the screen that scrolls
+  // inside itself; the project header and tabs stay put above it.
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const [cardsHeight, setCardsHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (isBacklogMode) return;
+    const cards = cardsRef.current;
+    if (!cards) return;
+    const BOTTOM_GAP = 16;
+    const MIN_HEIGHT = 320;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const top = cards.getBoundingClientRect().top + window.scrollY;
+        setCardsHeight(Math.max(MIN_HEIGHT, Math.round(window.innerHeight - top - BOTTOM_GAP)));
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    // The header, tabs and toolbar above can change height (wrapping, banners, loading)
+    const observer = new ResizeObserver(measure);
+    const page = cards.closest('.project-view-page') ?? document.body;
+    page.querySelectorAll('.site-page-header, .project-view-tabs > .ant-tabs-nav, .task-toolbar-card')
+      .forEach(element => observer.observe(element));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', measure);
+      observer.disconnect();
+    };
+  }, [isBacklogMode, isPhoneList]);
   const scheduleListMeasurement = useTaskListMeasurement({
     projectId: urlProjectId,
     loadedProjectId,
@@ -207,6 +244,16 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
     scrollContainer,
   });
 
+  // Sum of the visible columns, the row's side padding and the column titles' 50px "add a custom
+  // column" cell at the end, so the list can scroll far enough to show that button whole
+  const tableContentWidth = useMemo(
+    () =>
+      visibleColumns.reduce((total, column) => total + (parseFloat(String(column.width)) || 0), 0) +
+      8 +
+      50,
+    [visibleColumns]
+  );
+
   // Task inline creation & drawer operations
   const {
     activeAddRowsByGroup,
@@ -217,6 +264,7 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
     handleDeactivateAddRow,
     handleTaskCreated,
     updateTaskCustomColumnValue,
+    openDrawerForTask,
   } = useTaskInlineOperations({
     projectId: urlProjectId,
     groups,
@@ -398,6 +446,8 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
     statusCategoryOrder,
     sortField,
     sortOrder,
+    hideIdleAddRows: !isBacklogMode,
+    activeAddRows: activeAddRowsByGroup,
   });
 
   const virtuosoGroupCounts = useMemo(() => {
@@ -408,10 +458,43 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
     return virtuosoGroups.flatMap(group => group.tasks);
   }, [virtuosoGroups]);
 
+  // Stable callbacks for the rows and group headers, so scrolling a new row into view does not
+  // re-render every visible row (they are memoized)
+  const handleGroupTaskCreated = useCallback(
+    (task: Parameters<typeof handleTaskCreated>[0], groupId: string, openDrawer: boolean) =>
+      handleTaskCreated(task, groupId, openDrawer, null),
+    [handleTaskCreated]
+  );
+  const handleSetInsertAnchor = useCallback(
+    (anchor: { groupId: string; afterTaskId: string | null }) => {
+      setInsertAnchor(anchor);
+      setActiveAddRowsByGroup(prev => ({ ...prev, [anchor.groupId]: true }));
+    },
+    [setInsertAnchor, setActiveAddRowsByGroup]
+  );
+
+  // The project task list as one flat list: each group's header row, then its rows. (The grouped
+  // list pins the current group's header; here headers scroll away with their tasks.)
+  const { flatListEntries, flatIndexOfItem } = useMemo(() => {
+    const entries: Array<{ key: string; groupIndex: number; index?: number }> = [];
+    const itemPositions: number[] = [];
+    let itemIndex = 0;
+    virtuosoGroups.forEach((group, groupIndex) => {
+      entries.push({ key: `group-${group.id}`, groupIndex });
+      group.tasks.forEach(task => {
+        itemPositions[itemIndex] = entries.length;
+        entries.push({ key: `item-${task.id}`, groupIndex, index: itemIndex });
+        itemIndex += 1;
+      });
+    });
+    return { flatListEntries: entries, flatIndexOfItem: itemPositions };
+  }, [virtuosoGroups]);
+
   const sortableTaskIds = useSortableTaskIds(allTasks, virtuosoItems);
 
   // Worklenz clipboard + keyboard shortcuts (registry: features/shortcuts/shortcuts-registry.ts)
   const virtuosoRef = useRef<GroupedVirtuosoHandle>(null);
+  const flatListRef = useRef<VirtuosoHandle>(null);
   const clipboard = useTaskClipboard(urlProjectId);
   const taskRolePermissions = useAppSelector(state => state.projectReducer.project?.task_role_permissions);
   const canEditTasks = !isWorkReadOnly && taskRolePermissions?.edit_tasks !== false;
@@ -431,7 +514,10 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
     selectedTaskIds,
     clipboardEntry: clipboard.entry,
     onToggleGroup: handleGroupCollapse,
-    onScrollToIndex: index => virtuosoRef.current?.scrollToIndex({ index, align: 'center' }),
+    onScrollToIndex: index =>
+      isBacklogMode
+        ? virtuosoRef.current?.scrollToIndex({ index, align: 'center' })
+        : flatListRef.current?.scrollToIndex({ index: flatIndexOfItem[index] ?? index, align: 'center' }),
     onCopy: clipboard.copyTasks,
     onPaste: target => void clipboard.paste(target),
     onDuplicate: ids => void clipboard.duplicateTasks(ids),
@@ -450,6 +536,108 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
       </div>
     );
   }
+
+  if (isPhoneList) {
+    return (
+      <>
+        <PhoneTaskList
+          groups={virtuosoGroups}
+          allTasks={allTasks}
+          collapsedGroups={collapsedGroups}
+          onToggleGroup={handleGroupCollapse}
+          currentGrouping={currentGrouping}
+          projectId={urlProjectId || ''}
+          isDarkMode={isDarkMode}
+          readOnly={isShortcutReadOnly}
+          canCreateTask={canCreateTask}
+          isFiltered={hasActiveFilters}
+          canAddToGroup={groupId =>
+            canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, groupId)
+          }
+          onOpenTask={openDrawerForTask}
+          onTaskCreated={(task, groupId) => handleTaskCreated(task, groupId, false, null)}
+        />
+        <TaskListPortals
+          isOpenConvertToSubtaskDrawer={isOpenConvertToSubtaskDrawer}
+          isOpenDuplicateTaskModal={isOpenDuplicateTaskModal}
+          onCloseDuplicateTaskModal={() => dispatch(setDuplicateTaskModalStatus(false))}
+        />
+      </>
+    );
+  }
+
+  const renderGroupHeader = (groupIndex: number) => {
+    const group = virtuosoGroups[groupIndex];
+    return (
+      <TaskListGroupRow
+        groupIndex={groupIndex}
+        group={group}
+        isCollapsed={collapsedGroups.has(group.id)}
+        onToggleCollapse={handleGroupCollapse}
+        isDropActive={activeId !== null && overGroupId === group.id}
+        isBacklogMode={isBacklogMode}
+        isActiveSprint={activeSprintGroupIds.has(group.id)}
+        visibleColumns={visibleColumns}
+        isDarkMode={isDarkMode}
+        hasNoTasks={hasNoTasks}
+        isGuest={isGuest}
+        isWorkReadOnly={isWorkReadOnly}
+        isSoftwareProject={isSoftwareProject}
+        currentGrouping={currentGrouping}
+        projectId={urlProjectId || ''}
+        canCreateTask={
+          canCreateTask &&
+          canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, group.id)
+        }
+        onTaskCreated={handleGroupTaskCreated}
+        asCard={!isBacklogMode}
+        onAddTask={isBacklogMode ? undefined : handleActivateAddRow}
+      />
+    );
+  };
+
+  const renderTaskItem = (index: number, groupIndex: number) => {
+    const item = virtuosoItems[index];
+    if (!item) return <div />;
+    const group = virtuosoGroups[groupIndex];
+
+    return (
+      <div
+        className={
+          isBacklogMode
+            ? undefined
+            : `tl-card-row${groupLastIndexes.has(index) ? ' tl-card-row--last' : ''}`
+        }
+      >
+      <TaskListRowItem
+        key={item.id ?? `virtuoso-item-${index}`}
+        item={item}
+        index={index}
+        group={group}
+        projectId={urlProjectId || ''}
+        visibleColumns={visibleColumns}
+        isDarkMode={isDarkMode}
+        isBacklogMode={isBacklogMode}
+        activeSprintGroupIds={activeSprintGroupIds}
+        activeId={activeId}
+        overId={overId}
+        dropPosition={dropPosition}
+        canCreateTask={canCreateTask}
+        canAddTaskInGroup={
+          canCreateTask &&
+          canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, group.id)
+        }
+        isWorkReadOnly={isWorkReadOnly}
+        isActiveAddRow={!!activeAddRowsByGroup[group.id]}
+        onActivateAddRow={handleActivateAddRow}
+        onDeactivateAddRow={handleDeactivateAddRow}
+        onTaskCreated={handleTaskCreated}
+        onSetInsertAnchor={handleSetInsertAnchor}
+        updateTaskCustomColumnValue={updateTaskCustomColumnValue}
+      />
+      </div>
+    );
+  };
 
   // Show message when no data - handles phase grouping unmapped state or empty groups
   if (groups.length === 0 && !loading) {
@@ -485,6 +673,37 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
         }
       />
     );
+  }
+
+  // One row of column titles for the whole project list, pinned under the app bar while the page
+  // scrolls (StickyColumnHeader). The backlog keeps its own pinned header.
+  const listColumnHeaders = isBacklogMode ? undefined : (
+    <TaskListColumnHeaders
+          visibleColumns={visibleColumns}
+          overColumnId={overColumnId}
+          activeColumnId={activeColumnId}
+          columnSensors={columnSensors}
+          handleColumnDragStart={handleColumnDragStart}
+          handleColumnDragOver={handleColumnDragOver}
+          handleColumnDragEnd={handleColumnDragEnd}
+          handleCustomColumnSettings={handleCustomColumnSettings}
+          columnWidths={columnWidths}
+          setColumnWidths={setColumnWidths}
+          outerScrollRef={outerScrollRef}
+          contentScrollRef={contentScrollRef}
+          isBacklogMode={isBacklogMode}
+          isGuest={isGuest}
+        />
+  );
+
+  // Index of the last row of each group, so the card can round its bottom corners.
+  const groupLastIndexes = new Set<number>();
+  {
+    let end = 0;
+    for (const count of virtuosoGroupCounts) {
+      end += count;
+      if (count > 0) groupLastIndexes.add(end - 1);
+    }
   }
 
   return (
@@ -562,27 +781,37 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
       >
         <div
           id="task-list-container"
-          className={`flex flex-col h-full overflow-hidden ${
-            isBacklogMode ? 'tasklist-backlog' : 'bg-[var(--tl-surface-bg)]'
+          className={`flex flex-col ${
+            isBacklogMode ? 'h-full overflow-hidden tasklist-backlog' : 'bg-[var(--tl-surface-bg)]'
           }`}
           style={containerStyle}
         >
           {/* Table Container */}
           <div
-            className={
-              isBacklogMode ? '' : 'border border-gray-200 dark:border-gray-700 rounded-lg'
+            ref={cardsRef}
+            className={isBacklogMode ? '' : 'tl-cards'}
+            style={
+              isBacklogMode
+                ? {
+                    height: 'calc(100vh - 240px)',
+                    contain: 'layout',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                  }
+                : {
+                    display: 'flex',
+                    flexDirection: 'column',
+                    height: cardsHeight ?? 'calc(100vh - 260px)',
+                  }
             }
-            style={{
-              height: 'calc(100vh - 240px)',
-              contain: 'layout',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
           >
+            {!isBacklogMode && (
+              <StickyColumnHeader scroller={scrollContainer}>{listColumnHeaders}</StickyColumnHeader>
+            )}
             <div
               ref={attachScrollContainer}
-              className={`flex-1 relative ${isBacklogMode ? '' : 'bg-[var(--tl-surface-bg)] transition-colors duration-200'}`}
+              className={`flex-1 relative ${isBacklogMode ? '' : 'tl-cards-scroller bg-[var(--tl-surface-bg)] transition-colors duration-200'}`}
               style={{
                 overflowX: 'auto',
                 overflowY: 'auto',
@@ -592,7 +821,8 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
               <div
                 ref={contentScrollRef}
                 style={{
-                  minWidth: 'max-content',
+                  // As wide as the widest row, so group headers and row backgrounds span every column
+                  minWidth: isBacklogMode ? 'max-content' : `max(100%, ${tableContentWidth}px)`,
                   overflowX: 'visible',
                   overflowY: 'visible',
                 }}
@@ -604,106 +834,34 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
                   >
                     <BacklogSectionColumnHeader visibleColumns={visibleColumns} pinned />
                   </div>
-                ) : (
-                  <div
-                    className="sticky top-0 z-30 bg-[var(--tl-header-bg)] transition-colors duration-200"
-                    style={{ minWidth: 'max-content' }}
-                  >
-                    <TaskListColumnHeaders
-                      visibleColumns={visibleColumns}
-                      overColumnId={overColumnId}
-                      activeColumnId={activeColumnId}
-                      columnSensors={columnSensors}
-                      handleColumnDragStart={handleColumnDragStart}
-                      handleColumnDragOver={handleColumnDragOver}
-                      handleColumnDragEnd={handleColumnDragEnd}
-                      handleCustomColumnSettings={handleCustomColumnSettings}
-                      columnWidths={columnWidths}
-                      setColumnWidths={setColumnWidths}
-                      outerScrollRef={outerScrollRef}
-                      contentScrollRef={contentScrollRef}
-                      isBacklogMode={isBacklogMode}
-                      isGuest={isGuest}
-                    />
-                  </div>
-                )}
+                ) : null}
                 <SortableContext items={sortableTaskIds} strategy={verticalListSortingStrategy}>
-                  {scrollContainer && (
+                  {scrollContainer && !isBacklogMode && (
+                    <Virtuoso
+                      ref={flatListRef}
+                      customScrollParent={scrollContainer}
+                      {...TASK_LIST_VIRTUALIZATION}
+                      itemsRendered={scheduleListMeasurement}
+                      data={flatListEntries}
+                      computeItemKey={(_, entry) => entry.key}
+                      itemContent={(_, entry) =>
+                        entry.index === undefined
+                          ? renderGroupHeader(entry.groupIndex)
+                          : renderTaskItem(entry.index, entry.groupIndex)
+                      }
+                      style={{ minWidth: 'max-content' }}
+                    />
+                  )}
+                  {scrollContainer && isBacklogMode && (
                     <GroupedVirtuoso
                       ref={virtuosoRef}
                       customScrollParent={scrollContainer}
                       {...TASK_LIST_VIRTUALIZATION}
-                      components={
-                        isBacklogMode ? BACKLOG_VIRTUOSO_COMPONENTS : TASK_LIST_VIRTUOSO_COMPONENTS
-                      }
+                      components={BACKLOG_VIRTUOSO_COMPONENTS}
                       itemsRendered={scheduleListMeasurement}
                       groupCounts={virtuosoGroupCounts}
-                      groupContent={groupIndex => {
-                        const group = virtuosoGroups[groupIndex];
-                        return (
-                          <TaskListGroupRow
-                            groupIndex={groupIndex}
-                            group={group}
-                            isCollapsed={collapsedGroups.has(group.id)}
-                            onToggleCollapse={handleGroupCollapse}
-                            isDropActive={activeId !== null && overGroupId === group.id}
-                            isBacklogMode={isBacklogMode}
-                            isActiveSprint={activeSprintGroupIds.has(group.id)}
-                            visibleColumns={visibleColumns}
-                            isDarkMode={isDarkMode}
-                            hasNoTasks={hasNoTasks}
-                            isGuest={isGuest}
-                            isWorkReadOnly={isWorkReadOnly}
-                            isSoftwareProject={isSoftwareProject}
-                            currentGrouping={currentGrouping}
-                            projectId={urlProjectId || ''}
-                            canCreateTask={
-                              canCreateTask &&
-                              canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, group.id)
-                            }
-                            onTaskCreated={(task, groupId, openDrawer) =>
-                              handleTaskCreated(task, groupId, openDrawer, null)
-                            }
-                          />
-                        );
-                      }}
-                      itemContent={(index, groupIndex) => {
-                        const item = virtuosoItems[index];
-                        if (!item) return <div />;
-                        const group = virtuosoGroups[groupIndex];
-
-                        return (
-                          <TaskListRowItem
-                            key={item.id ?? `virtuoso-item-${index}`}
-                            item={item}
-                            index={index}
-                            group={group}
-                            projectId={urlProjectId || ''}
-                            visibleColumns={visibleColumns}
-                            isDarkMode={isDarkMode}
-                            isBacklogMode={isBacklogMode}
-                            activeSprintGroupIds={activeSprintGroupIds}
-                            activeId={activeId}
-                            overId={overId}
-                            dropPosition={dropPosition}
-                            canCreateTask={canCreateTask}
-                            canAddTaskInGroup={
-                              canCreateTask &&
-                              canCreateTopLevelTaskInGroup(taskRolePermissions, currentGrouping, group.id)
-                            }
-                            isWorkReadOnly={isWorkReadOnly}
-                            isActiveAddRow={!!activeAddRowsByGroup[group.id]}
-                            onActivateAddRow={handleActivateAddRow}
-                            onDeactivateAddRow={handleDeactivateAddRow}
-                            onTaskCreated={handleTaskCreated}
-                            onSetInsertAnchor={anchor => {
-                              setInsertAnchor(anchor);
-                              setActiveAddRowsByGroup(prev => ({ ...prev, [group.id]: true }));
-                            }}
-                            updateTaskCustomColumnValue={updateTaskCustomColumnValue}
-                          />
-                        );
-                      }}
+                      groupContent={renderGroupHeader}
+                      itemContent={renderTaskItem}
                       style={{ minWidth: 'max-content' }}
                     />
                   )}

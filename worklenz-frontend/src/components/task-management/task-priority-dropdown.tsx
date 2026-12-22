@@ -1,3 +1,4 @@
+import { softChipStyle } from '@/utils/soft-chip';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -157,17 +158,13 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
                hover:border-gray-300 dark:hover:border-gray-600 focus-visible:outline focus-visible:outline-2
                ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`
             : `
-          inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium
+          soft-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold
           transition-all duration-200 hover:opacity-80 border-0 min-w-[70px] max-w-full justify-center
           whitespace-nowrap
           ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
         `
         }
-        style={
-          isInline
-            ? { color: priorityColor }
-            : { backgroundColor: priorityColor, color: 'white' }
-        }
+        style={isInline ? { color: priorityColor } : softChipStyle(priorityColor)}
       >
         {isInline && (
           <span
