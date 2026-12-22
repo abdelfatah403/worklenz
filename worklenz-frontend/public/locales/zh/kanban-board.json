@@ -69,5 +69,11 @@
   "high": "高",
   "critical": "紧急",
   "unarchive": "取消归档",
-  "addSubtask": "添加子任务"
+  "addSubtask": "添加子任务",
+  "addStatus": "添加状态",
+  "addPhase": "添加阶段",
+  "emptyColumn": "这里没有任务",
+  "moreActions": "更多操作",
+  "daysLate_one": "逾期 {{count}} 天",
+  "daysLate_other": "逾期 {{count}} 天"
 }

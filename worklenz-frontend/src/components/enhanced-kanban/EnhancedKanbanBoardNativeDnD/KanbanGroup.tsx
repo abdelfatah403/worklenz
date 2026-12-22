@@ -29,16 +29,13 @@ import {
   toggleGroupCollapse,
 } from '@/features/enhanced-kanban/enhanced-kanban.slice';
 import { Modal, Dropdown, Badge, Tooltip, Input } from '@/shared/antd-imports';
+import { ChevronDown, MoreHorizontal, Plus } from 'lucide-react';
 // @ts-ignore: Heroicons module types
 import {
-  EllipsisHorizontalIcon,
   PencilIcon,
   ArrowPathIcon,
   TrashIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
 } from '@heroicons/react/24/outline';
-import { getContrastColor } from '@/utils/colorUtils';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
 import { canCreateTopLevelTaskInGroup } from '@/utils/phase-only-task-creation';
 import { UNASSIGNED_GROUP_ID } from '@/utils/assign-task-to-member';
@@ -46,85 +43,23 @@ import { openCreateIssueModal } from '@/features/projects/singleProject/create-i
 
 // Simple Portal component - removed as it's no longer used
 
-const ExampleKanbanCards = ({
-  isDarkMode,
-  onClick,
-}: {
-  isDarkMode: boolean;
-  onClick: () => void;
-}) => {
+const ExampleKanbanCards = ({ onClick }: { onClick: () => void }) => {
   const { t } = useTranslation('kanban-board');
-  const [showText, setShowText] = useState(false);
-
+  const egPrefix = t('exampleTasks.prefix', { defaultValue: 'e.g.' });
   const exampleNames = [
     t('exampleTasks.task1', { defaultValue: 'Define project scope' }),
     t('exampleTasks.task2', { defaultValue: 'Review with stakeholders' }),
     t('exampleTasks.task3', { defaultValue: 'Schedule kickoff' }),
   ];
-  const egPrefix = t('exampleTasks.prefix', { defaultValue: 'e.g.' });
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowText(true), 350);
-    return () => clearTimeout(timer);
-  }, []);
 
   return (
-    <div style={{ padding: 8 }}>
-      {exampleNames.map((name, i) => (
-        <div
-          key={i}
-          className="enhanced-kanban-task-card"
-          style={{
-            display: 'block',
-            position: 'relative',
-            cursor: 'text',
-            background: isDarkMode ? '#1e1e1e' : '#fff',
-            color: isDarkMode ? '#e0e0e0' : '#181818',
-          }}
-          onClick={onClick}
-        >
-          {/* Labels row — empty, matches height of a card with no labels */}
-          <div style={{ display: 'flex', gap: 4, marginBottom: 4, minHeight: 0 }} />
-
-          {/* Title row */}
-          <div className="task-content" style={{ display: 'flex', alignItems: 'center' }}>
-            <div
-              className="task-title"
-              style={{
-                opacity: showText ? 0.45 : 0,
-                transition: 'opacity 0.25s ease-in',
-                marginBottom: 4,
-                color: isDarkMode ? '#9ca3af' : '#9ca3af',
-              }}
-            >
-              {egPrefix} {name}
-            </div>
-          </div>
-
-          {/* Bottom row: date left, assignee placeholder right */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
-              opacity: showText ? 0.25 : 0,
-              transition: 'opacity 0.25s ease-in',
-            }}
-          >
-            <div style={{ fontSize: 10, color: isDarkMode ? '#6b7280' : '#aaa' }}>—</div>
-            <div
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: '50%',
-                backgroundColor: isDarkMode ? '#374151' : '#e8e8e8',
-              }}
-            />
-          </div>
-        </div>
+    <>
+      {exampleNames.map(name => (
+        <button key={name} type="button" className="kb-example" onClick={onClick}>
+          {egPrefix} {name}
+        </button>
       ))}
-    </div>
+    </>
   );
 };
 
@@ -139,6 +74,8 @@ interface KanbanGroupProps {
   onDragEnd: (e: React.DragEvent) => void;
   hoveredTaskIdx: number | null;
   hoveredGroupId: string | null;
+  /** No column has a task yet. */
+  isBoardEmpty: boolean;
 }
 
 const KanbanGroup: React.FC<KanbanGroupProps> = memo(
@@ -153,6 +90,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
     onDragEnd,
     hoveredTaskIdx,
     hoveredGroupId,
+    isBoardEmpty,
   }) => {
     const isOwnerOrAdmin = useAuthService().isOwnerOrAdmin();
     const [isEditable, setIsEditable] = useState(false);
@@ -244,17 +182,12 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
       }
     };
 
-    const headerBackgroundColor = useMemo(() => {
-      if (themeMode === 'dark') {
-        return group.color_code_dark || group.color_code || '#1e1e1e';
-      }
-      return group.color_code || '#f5f5f5';
-    }, [themeMode, group.color_code, group.color_code_dark]);
-    const headerTextColor = useMemo(
-      () => getContrastColor(headerBackgroundColor),
-      [headerBackgroundColor]
-    );
-
+    // #RRGGBB: some colours carry a two-character alpha at the end
+    const groupColor = (
+      (themeMode === 'dark' && group.color_code_dark) ||
+      group.color_code ||
+      '#8a94a3'
+    ).slice(0, 7);
     const updateStatus = async (category = group.category_id ?? null) => {
       if (!category || !projectId || !group.id) return;
       const body: ITaskStatusUpdateModel = {
@@ -555,73 +488,50 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
 
     return (
       <div
-        className={`enhanced-kanban-group ${isCollapsed ? 'collapsed' : ''}`}
-        style={{
-          position: 'relative',
-          // When collapsed, make the group much more compact
-          minHeight: isCollapsed ? 'auto' : undefined,
-        }}
+        className={`enhanced-kanban-group${isCollapsed ? ' collapsed' : ''}`}
+        style={{ '--kb-group': groupColor } as React.CSSProperties}
       >
-        {/* Background layer - only show when expanded */}
+        {/* The whole height of the board takes drops: under a short column they land at its end */}
         {!isCollapsed && (
           <div
-            className="enhanced-kanban-group-background"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              border: `0.1px solid ${themeMode === 'dark' ? '#404040' : '#e0e0e0'}`,
-              borderRadius: '8px',
-              zIndex: 0,
-            }}
+            className="kb-group__backdrop"
             onDragOver={e => {
               e.preventDefault();
-              onTaskDragOver(e, group.id, null);
+              onTaskDragOver(e, group.id, group.tasks.length);
             }}
             onDrop={e => {
               e.preventDefault();
-              onTaskDrop(e, group.id, null);
+              onTaskDrop(e, group.id, group.tasks.length);
             }}
           />
         )}
 
-        {/* Content layer - z-index 1 */}
-        <div style={{ position: 'relative', zIndex: 1 }}>
+        <div className="kb-group__content">
           <div
             className="enhanced-kanban-group-header"
-            style={{
-              backgroundColor: headerBackgroundColor,
-            }}
             draggable={true} // Always draggable for group reordering
             onDragStart={handleHeaderDragStart}
             onDragOver={onGroupDragOver}
             onDrop={e => onGroupDrop(e, group.id)}
             onDragEnd={handleHeaderDragEnd}
           >
-            <div className="flex items-center justify-between w-full font-semibold rounded-md" style={{ minWidth: 0 }}>
               <div
-                className="flex items-center gap-2 cursor-pointer flex-1"
-                style={{ minWidth: 0 }}
+                className="kb-group__title"
                 onClick={handleHeaderClick}
                 onMouseDown={e => {
                   e.stopPropagation();
                 }}
               >
-                {/* Collapse/Expand Icon */}
                 <button
                   type="button"
-                  className="w-5 h-5 flex items-center justify-center rounded hover:bg-black/10 transition-colors flex-shrink-0"
+                  className="kb-icon-button is-small"
                   onClick={handleToggleCollapse}
+                  aria-expanded={!isCollapsed}
                   title={isCollapsed ? t('expand', { defaultValue: 'Expand' }) : t('collapse', { defaultValue: 'Collapse' })}
                 >
-                  {isCollapsed ? (
-                    <ChevronRightIcon className="w-4 h-4" style={{ color: headerTextColor }} />
-                  ) : (
-                    <ChevronDownIcon className="w-4 h-4" style={{ color: headerTextColor }} />
-                  )}
+                  <ChevronDown size={16} aria-hidden />
                 </button>
+                <i className="kb-group__mark" aria-hidden />
 
                 {isEditable && !isCollapsed ? (
                   <Input
@@ -629,11 +539,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                     value={name}
                     maxLength={50}
                     showCount
-                    className="bg-transparent border-none outline-none text-sm font-semibold min-w-[120px] flex-1"
-                    style={{
-                      marginBottom: 0,
-                      color: headerTextColor,
-                    }}
+                    className="kb-group__input"
                     onChange={handleChange}
                     onBlur={handleBlur}
                     onPressEnter={handlePressEnter}
@@ -647,15 +553,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                 ) : (
                   <Tooltip title={displayName} placement="top">
                     <div
-                      className="text-sm font-semibold"
-                      style={{
-                        color: headerTextColor,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
-                        flex: 1,
-                      }}
+                      className="kb-group__name"
                       onMouseDown={e => {
                         e.stopPropagation();
                         e.preventDefault();
@@ -667,18 +565,19 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                         e.stopPropagation();
                       }}
                     >
-                      {displayName} ({group.tasks.length})
+                      {displayName}
                     </div>
                   </Tooltip>
                 )}
+                {!isEditable && <span className="kb-group__count">{group.tasks.length}</span>}
               </div>
 
               {/* Only show action buttons when expanded */}
               {!isCollapsed && canAddTaskInGroup && (
-                <div className="flex items-center gap-1">
+                <div className="kb-group__actions">
                   <button
                     type="button"
-                    className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/10 transition-colors"
+                    className="kb-icon-button"
                     onClick={() => handleOpenCreateCard('top')}
                     aria-label={
                       isSoftwareProject
@@ -686,20 +585,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                         : t('addTask')
                     }
                   >
-                    <svg
-                      className="w-4 h-4"
-                      style={{ color: headerTextColor }}
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 4v16m8-8H4"
-                      />
-                    </svg>
+                    <Plus size={17} aria-hidden />
                   </button>
 
                   {(isOwnerOrAdmin || isProjectManager) && menuItems.length > 0 && (
@@ -713,19 +599,19 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                     >
                       <button
                         type="button"
-                        className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/10 transition-colors"
+                        className="kb-icon-button"
+                        aria-label={t('moreActions', { defaultValue: 'More actions' })}
                         onClick={e => {
                           e.stopPropagation();
                           setDropdownVisible(!dropdownVisible);
                         }}
                       >
-                        <EllipsisHorizontalIcon className="w-4 h-4" style={{ color: headerTextColor }} />
+                        <MoreHorizontal size={17} aria-hidden />
                       </button>
                     </Dropdown>
                   )}
                 </div>
               )}
-            </div>
           </div>
 
           {/* Simple Delete Confirmation */}
@@ -733,7 +619,19 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
 
           {/* Tasks section - hidden when collapsed */}
           {!isCollapsed && (
-            <div className="enhanced-kanban-group-tasks">
+            <div
+              className="enhanced-kanban-group-tasks"
+              // The gaps between the cards; the cards answer for themselves
+              onDragOver={e => {
+                if (e.target !== e.currentTarget) return;
+                e.preventDefault();
+              }}
+              onDrop={e => {
+                if (e.target !== e.currentTarget) return;
+                e.preventDefault();
+                onTaskDrop(e, group.id, hoveredTaskIdx);
+              }}
+            >
               {/* Create card at top */}
               {(showNewCardTop && canAddTaskInGroup) && (
                 <EnhancedKanbanCreateTaskCard
@@ -743,14 +641,13 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                 />
               )}
 
-            {/* If group is empty, show example task cards as drop zone */}
+            {/* An empty column is a drop zone; example tasks only show on a board without any task */}
             {group.tasks.length === 0 &&
               !showNewCardTop &&
               !showNewCardBottom &&
               hoveredGroupId !== group.id && (
                 <div
-                  className="empty-drop-zone"
-                  style={{ borderRadius: 6 }}
+                  className="kb-group__empty"
                   onDragOver={e => {
                     e.preventDefault();
                     onTaskDragOver(e, group.id, 0);
@@ -760,10 +657,11 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                     onTaskDrop(e, group.id, 0);
                   }}
                 >
-                  <ExampleKanbanCards
-                    isDarkMode={themeMode === 'dark'}
-                    onClick={() => handleOpenCreateCard('top')}
-                  />
+                  {isBoardEmpty ? (
+                    <ExampleKanbanCards onClick={() => handleOpenCreateCard('top')} />
+                  ) : (
+                    t('emptyColumn', { defaultValue: 'No tasks here' })
+                  )}
                 </div>
               )}
 
@@ -775,15 +673,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                       onDragOver={e => onTaskDragOver(e, group.id, idx)}
                       onDrop={e => onTaskDrop(e, group.id, idx)}
                     >
-                      <div
-                        className="w-full h-full bg-red-500"
-                        style={{
-                          height: 80,
-                          background: themeMode === 'dark' ? '#2a2a2a' : '#E2EAF4',
-                          borderRadius: 6,
-                          border: `5px`,
-                        }}
-                      ></div>
+                      <div className="kb-drop" />
                     </div>
                   )}
                 <TaskCard
@@ -804,15 +694,7 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
                 onDragOver={e => onTaskDragOver(e, group.id, group.tasks.length)}
                 onDrop={e => onTaskDrop(e, group.id, group.tasks.length)}
               >
-                <div
-                  className="w-full h-full bg-red-500"
-                  style={{
-                    height: 80,
-                    background: themeMode === 'dark' ? '#2a2a2a' : '#E2EAF4',
-                    borderRadius: 6,
-                    border: `5px`,
-                  }}
-                ></div>
+                <div className="kb-drop" />
               </div>
             )}
 
@@ -826,20 +708,13 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
             )}
 
             {/* Footer Add Task Button */}
-            {!showNewCardTop && !showNewCardBottom && group.tasks.length > 0 && canAddTaskInGroup && (
+            {!showNewCardTop && !showNewCardBottom && canAddTaskInGroup && (
               <button
                 type="button"
-                className="h-10 w-full rounded-md border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors flex items-center justify-center gap-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 mt-2"
+                className="kb-add"
                 onClick={() => handleOpenCreateCard('bottom')}
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
+                <Plus size={16} aria-hidden />
                 {isSoftwareProject
                   ? t('createIssue', { defaultValue: 'Create work item' })
                   : t('addTask')}

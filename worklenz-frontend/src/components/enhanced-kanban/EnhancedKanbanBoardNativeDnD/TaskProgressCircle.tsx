@@ -11,13 +11,30 @@ const TaskProgressCircle: React.FC<{ task: IProjectTask; size?: number }> = ({
       : typeof task.progress === 'number'
         ? task.progress
         : 0;
-  const strokeWidth = 1.5;
+  const strokeWidth = 2;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (progress / 100) * circumference;
   return (
-    <svg width={size} height={size} style={{ display: 'block' }}>
+    <svg
+      width={size}
+      height={size}
+      style={{ display: 'block' }}
+      role="img"
+      aria-label={`${Math.round(progress)}%`}
+    >
       <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        stroke="currentColor"
+        strokeOpacity={0.15}
+        strokeWidth={strokeWidth}
+        fill="none"
+      />
+      <circle
+        // Starts at the top
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
         cx={size / 2}
         cy={size / 2}
         r={radius}
@@ -57,7 +74,7 @@ const TaskProgressCircle: React.FC<{ task: IProjectTask; size?: number }> = ({
             y="50%"
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize={size * 0.38}
+            fontSize={size * 0.42}
             fill="#3b82f6"
             fontWeight="bold"
           >

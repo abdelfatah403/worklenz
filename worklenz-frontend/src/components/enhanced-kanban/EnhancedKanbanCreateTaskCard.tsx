@@ -1,10 +1,9 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Button, Flex, Input, InputRef } from '@/shared/antd-imports';
+import { Button, Input, InputRef } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { nanoid } from '@reduxjs/toolkit';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
-import { themeWiseColor } from '@/utils/themeWiseColor';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { useAuthService } from '@/hooks/useAuth';
@@ -39,7 +38,6 @@ const EnhancedKanbanCreateTaskCard: React.FC<EnhancedKanbanCreateTaskCardProps> 
     timeout: ReturnType<typeof setTimeout>;
   } | null>(null);
 
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
   const projectId = useAppSelector(state => state.projectReducer.projectId);
   const groupBy = useAppSelector(state => state.enhancedKanbanReducer.groupBy);
   const kanbanPhases = useAppSelector(state => state.enhancedKanbanReducer.phases);
@@ -156,25 +154,7 @@ const EnhancedKanbanCreateTaskCard: React.FC<EnhancedKanbanCreateTaskCardProps> 
   };
 
   return (
-    <Flex
-      ref={cardRef}
-      vertical
-      gap={12}
-      style={{
-        width: '100%',
-        padding: 12,
-        backgroundColor: themeWiseColor('#fafafa', '#292929', themeMode),
-        borderRadius: 6,
-        cursor: 'pointer',
-        overflow: 'hidden',
-        minHeight: 100,
-        zIndex: 1,
-        boxShadow: themeMode === 'dark' ? '0 2px 8px #1118' : '0 2px 8px #ccc8',
-        marginBottom: 8,
-        marginTop: 8,
-      }}
-      className={`outline-1 ${themeWiseColor('outline-[#edeae9]', 'outline-[#6a696a]', themeMode)} hover:outline-solid`}
-    >
+    <div ref={cardRef} className="kb-new">
       <Input
         ref={inputRef}
         autoFocus
@@ -187,24 +167,19 @@ const EnhancedKanbanCreateTaskCard: React.FC<EnhancedKanbanCreateTaskCardProps> 
             ? t('newIssueNamePlaceholder', { defaultValue: 'Write an issue title' })
             : t('newTaskNamePlaceholder')
         }
-        style={{
-          width: '100%',
-          borderRadius: 6,
-          padding: 8,
-        }}
         disabled={creatingTask}
       />
       {newTaskName.trim() && (
-        <Flex gap={8} justify="flex-end">
+        <div className="kb-new__actions">
           <Button size="small" onClick={handleCancel}>
             {t('cancel')}
           </Button>
           <Button type="primary" size="small" onClick={handleAddTask} loading={creatingTask}>
             {addTaskLabel}
           </Button>
-        </Flex>
+        </div>
       )}
-    </Flex>
+    </div>
   );
 };
 

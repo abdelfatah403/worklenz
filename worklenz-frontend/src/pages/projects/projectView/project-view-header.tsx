@@ -922,7 +922,7 @@ const ProjectViewHeader = memo(() => {
       });
     }
     // Other tabs have no "Add a task" bar
-    if (!isTaskListTab && (isOwnerOrAdmin || (canCreateTask && !isGuest))) {
+    if (!isTaskListTab && tab !== 'board' && (isOwnerOrAdmin || (canCreateTask && !isGuest))) {
       actions.push({
         key: 'create',
         icon: <Plus />,
@@ -984,7 +984,7 @@ const ProjectViewHeader = memo(() => {
         }
         donePercent={donePercent}
         actions={actions}
-        showSearch={isTaskListTab}
+        showSearch={isTaskListTab || tab === 'board'}
         onBack={handleNavigateToProjects}
       />
     );

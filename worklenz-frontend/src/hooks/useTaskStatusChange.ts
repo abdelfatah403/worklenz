@@ -40,8 +40,15 @@ export const findTaskStatus = <T extends Pick<ITaskStatus, 'id' | 'name' | 'cate
 /**
  * Changes a task's status: dependency check, done gate (subtasks first, then approval), optimistic
  * update and the socket event. `active` looks the done gate up (the status menu is open).
+ * `optimistic: false` is for tasks that aren't in the task list's store (the board): the server's
+ * answer updates those.
  */
-const useTaskStatusChange = (task: Task, projectId: string, active: boolean) => {
+const useTaskStatusChange = (
+  task: Task,
+  projectId: string,
+  active: boolean,
+  { optimistic = true }: { optimistic?: boolean } = {}
+) => {
   const { t } = useTranslation('task-list-table');
   const dispatch = useAppDispatch();
   const { socket, connected } = useSocket();
@@ -94,7 +101,7 @@ const useTaskStatusChange = (task: Task, projectId: string, active: boolean) => 
             });
             if (response.done && response.body?.approval) {
               dispatch(applyTaskApproval(task.id, response.body.approval.approval_state));
-              if (response.body.completed) {
+              if (response.body.completed && optimistic) {
                 dispatch(
                   updateTask({
                     ...task,
@@ -114,7 +121,9 @@ const useTaskStatusChange = (task: Task, projectId: string, active: boolean) => 
       }
 
       // Optimistic update: immediately update the task status in Redux for instant feedback
-      dispatch(updateTask({ ...task, status: statusId, updatedAt: new Date().toISOString() }));
+      if (optimistic) {
+        dispatch(updateTask({ ...task, status: statusId, updatedAt: new Date().toISOString() }));
+      }
 
       // Emit socket event for server-side update and real-time sync
       socket?.emit(
@@ -128,7 +137,7 @@ const useTaskStatusChange = (task: Task, projectId: string, active: boolean) => 
       );
       return true;
     },
-    [task, connected, socket, projectId, dispatch, t, statusList, doneGate, isCheckingDoneGate]
+    [task, connected, socket, projectId, dispatch, t, statusList, doneGate, isCheckingDoneGate, optimistic]
   );
 
   return { statusList, currentStatus, doneGate, isCheckingDoneGate, changeStatus };

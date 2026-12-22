@@ -69,5 +69,12 @@
   "high": "Alta",
   "critical": "Critica",
   "unarchive": "Ripristina dall’archivio",
-  "addSubtask": "Aggiungi sottoattività"
+  "addSubtask": "Aggiungi sottoattività",
+  "addStatus": "Aggiungi stato",
+  "addPhase": "Aggiungi fase",
+  "emptyColumn": "Nessuna attività qui",
+  "moreActions": "Altre azioni",
+  "daysLate_one": "{{count}} giorno di ritardo",
+  "daysLate_many": "{{count}} giorni di ritardo",
+  "daysLate_other": "{{count}} giorni di ritardo"
 }

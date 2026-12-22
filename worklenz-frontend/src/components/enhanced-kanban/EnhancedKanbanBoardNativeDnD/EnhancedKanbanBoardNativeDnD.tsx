@@ -1,11 +1,9 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Card, Empty } from '@/shared/antd-imports';
 import { useSelector, useDispatch } from 'react-redux';
-import { themeWiseColor } from '@/utils/themeWiseColor';
 import { RootState } from '@/app/store';
-import '../EnhancedKanbanBoard.css';
-import '../EnhancedKanbanGroup.css';
-import '../EnhancedKanbanTaskCard.css';
+import '../kanban-board.css';
+import { useFillScreenHeight } from '@/hooks/useFillScreenHeight';
 import ImprovedTaskFilters from '../../task-management/improved-task-filters';
 import { fetchStatusesCategories } from '@/features/taskAttributes/taskStatusSlice';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -40,6 +38,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ITaskListPriorityChangeResponse } from '@/types/tasks/task-list-priority.types';
 import { SocketEvents } from '@/shared/socket-events';
+import { useIsPhone } from '@/hooks/useIsPhone';
+import PhoneBoard from '../phone/PhoneBoard';
 import KanbanGroup from './KanbanGroup';
 import EnhancedKanbanCreateSection from '../EnhancedKanbanCreateSection';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
@@ -81,7 +81,6 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
   const categoryOrderKey = statusCategoryOrder.join(',');
   const previousCategoryOrderKey = useRef(categoryOrderKey);
   const { phaseList } = useAppSelector(state => state.phaseReducer);
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
   const { statusCategories } = useAppSelector(state => state.taskStatusReducer);
 
   // Use ref for drag state to minimize re-renders
@@ -375,42 +374,17 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     []
   );
 
-  const handleTaskDrop = useCallback(
-    async (e: React.DragEvent, targetGroupId: string, _targetTaskIdx: number | null) => {
-      if (dragStateRef.current.dragType !== 'task') return;
-      e.preventDefault();
-
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-
-      const { draggedTaskId, draggedTaskGroupId, hoveredGroupId, hoveredTaskIdx } =
-        dragStateRef.current;
-
-      if (
-        !draggedTaskId ||
-        !draggedTaskGroupId ||
-        hoveredGroupId === null ||
-        hoveredTaskIdx === null
-      ) {
-        dragStateRef.current = initialDragState;
-        setHoverState({ groupId: null, taskIdx: null });
-        return;
-      }
-
-      const sourceGroup = taskGroups.find(g => g.id === draggedTaskGroupId);
+  /** Moves a task to `position` in a column, and its status, priority or phase with it. */
+  const moveTask = useCallback(
+    async (taskId: string, sourceGroupId: string, targetGroupId: string, position: number) => {
+      const sourceGroup = taskGroups.find(g => g.id === sourceGroupId);
       const targetGroup = taskGroups.find(g => g.id === targetGroupId);
       if (!sourceGroup || !targetGroup) {
-        dragStateRef.current = initialDragState;
-        setHoverState({ groupId: null, taskIdx: null });
         return;
       }
 
-      const taskIdx = sourceGroup.tasks.findIndex(t => t.id === draggedTaskId);
+      const taskIdx = sourceGroup.tasks.findIndex(t => t.id === taskId);
       if (taskIdx === -1) {
-        dragStateRef.current = initialDragState;
-        setHoverState({ groupId: null, taskIdx: null });
         return;
       }
 
@@ -423,8 +397,6 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
           '',
           tPermissions('fieldLockedTooltip', { defaultValue: 'Only team leads and managers can change this' })
         );
-        dragStateRef.current = initialDragState;
-        setHoverState({ groupId: null, taskIdx: null });
         return;
       }
 
@@ -432,14 +404,12 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
         const canContinue = await checkTaskDependencyStatus(movedTask.id, targetGroupId);
         if (!canContinue) {
           alertService.error(t('taskNotCompleted'), t('completeTaskDependencies'));
-          dragStateRef.current = initialDragState;
-          setHoverState({ groupId: null, taskIdx: null });
           return;
         }
         didStatusChange = true;
       }
 
-      let insertIdx = hoveredTaskIdx;
+      let insertIdx = position;
       let newTaskGroups = [...taskGroups];
 
       if (sourceGroup.id === targetGroup.id) {
@@ -512,8 +482,6 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
         });
       }
 
-      dragStateRef.current = initialDragState;
-      setHoverState({ groupId: null, taskIdx: null });
 
       if (socket && projectId && teamId && movedTask) {
         const taskUpdates = getAllTaskUpdates(newTaskGroups, groupBy);
@@ -569,6 +537,37 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     [taskGroups, groupBy, projectId, teamId, socket, dispatch, t, getAllTaskUpdates, isGroupChangeLocked, tPermissions]
   );
 
+  const handleTaskDrop = useCallback(
+    async (e: React.DragEvent, targetGroupId: string, _targetTaskIdx: number | null) => {
+      if (dragStateRef.current.dragType !== 'task') return;
+      e.preventDefault();
+
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+
+      const { draggedTaskId, draggedTaskGroupId, hoveredGroupId, hoveredTaskIdx } =
+        dragStateRef.current;
+
+      if (
+        !draggedTaskId ||
+        !draggedTaskGroupId ||
+        hoveredGroupId === null ||
+        hoveredTaskIdx === null
+      ) {
+        dragStateRef.current = initialDragState;
+        setHoverState({ groupId: null, taskIdx: null });
+        return;
+      }
+
+      dragStateRef.current = initialDragState;
+      setHoverState({ groupId: null, taskIdx: null });
+      await moveTask(draggedTaskId, draggedTaskGroupId, targetGroupId, hoveredTaskIdx);
+    },
+    [moveTask]
+  );
+
   const handleDragEnd = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -577,6 +576,11 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     dragStateRef.current = initialDragState;
     setHoverState({ groupId: null, taskIdx: null });
   }, []);
+
+  const boardRef = useRef<HTMLDivElement>(null);
+  const isPhone = useIsPhone();
+  const boardHeight = useFillScreenHeight(boardRef, { minHeight: 420, key: isPhone });
+  const isBoardEmpty = taskGroups.every(group => group.tasks.length === 0);
 
   if (error) {
     return (
@@ -589,44 +593,54 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     );
   }
 
+  if (isPhone) {
+    return (
+      <>
+        <React.Suspense fallback={null}>
+          <ImprovedTaskFilters position="board" />
+        </React.Suspense>
+        <PhoneBoard
+          groups={taskGroups}
+          loading={loadingGroups}
+          projectId={projectId}
+          isGuest={isGuest}
+          canMove={!isGuest && !isAssigneeGrouping}
+          canChangeGroup={!isGroupChangeLocked}
+          isFiltered={
+            priorities.length > 0 ||
+            members.length > 0 ||
+            statuses.length > 0 ||
+            labels.some(label => label.selected) ||
+            // Software boards always show one sprint
+            (kanbanPhases.length > 0 && !isSoftwareProjectType(project?.project_type))
+          }
+          onMove={moveTask}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-      <div className="mb-4">
+      <div className="kb-toolbar">
         <React.Suspense fallback={<div>{t('loadingFilters')}</div>}>
           <ImprovedTaskFilters position="board" />
         </React.Suspense>
       </div>
-      <div className="enhanced-kanban-board">
+      <div
+        ref={boardRef}
+        className="enhanced-kanban-board"
+        style={{ height: boardHeight ?? 'calc(100vh - 260px)' }}
+      >
         {loadingGroups ? (
-          <div className="flex flex-row gap-2 h-[600px]">
-            <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '60%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
-            />
-            <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '100%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
-            />
-            <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '80%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
-            />
-            <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '40%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
-            />
+          <div className="kanban-groups-container" aria-busy>
+            {SKELETON_CARDS.map((cards, column) => (
+              <div key={column} className="enhanced-kanban-group kb-skeleton">
+                {Array.from({ length: cards }, (_, card) => (
+                  <div key={card} className="animate-pulse" />
+                ))}
+              </div>
+            ))}
           </div>
         ) : taskGroups.length === 0 ? (
           <Card>
@@ -654,6 +668,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
                 onDragEnd={handleDragEnd}
                 hoveredTaskIdx={hoverState.groupId === group.id ? hoverState.taskIdx : null}
                 hoveredGroupId={hoverState.groupId}
+                isBoardEmpty={isBoardEmpty}
               />
             ))}
             {!isGuest && <EnhancedKanbanCreateSection />}
@@ -663,5 +678,8 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     </>
   );
 };
+
+/** Cards per column while the board loads. */
+const SKELETON_CARDS = [4, 3, 2];
 
 export default EnhancedKanbanBoardNativeDnD;

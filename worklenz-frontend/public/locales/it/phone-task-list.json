@@ -22,5 +22,10 @@
   "comments": "Commenti: {{count}}",
   "noTasks": "Ancora nessuna attività",
   "searchTasks": "Cerca attività",
-  "dueOn": "scadenza {{date}}"
+  "dueOn": "scadenza {{date}}",
+  "boardOptions": "Opzioni della bacheca",
+  "moveTo": "Sposta in",
+  "moveHint": "Rilasciala su una colonna, oppure rilascia e toccane una",
+  "hereNow": "Ora qui",
+  "columns": "Colonne"
 }

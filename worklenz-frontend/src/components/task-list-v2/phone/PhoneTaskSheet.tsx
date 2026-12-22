@@ -25,6 +25,8 @@ import StatusCircle from './StatusCircle';
 
 interface PhoneTaskSheetProps {
   taskId: string | null;
+  /** A board task, which the task list's store doesn't have. */
+  boardTask?: Task;
   /** Only the statuses (tapping a status circle), or the task's main fields too. */
   statusOnly: boolean;
   open: boolean;
@@ -39,8 +41,17 @@ interface PhoneTaskSheetProps {
 }
 
 /** Phones: a task's status and main fields in a sheet from the bottom of the screen. */
-const PhoneTaskSheet: React.FC<PhoneTaskSheetProps> = ({ taskId, open, onClose, ...rest }) => {
-  const task = useAppSelector(state => (taskId ? selectTaskById(state, taskId) : undefined));
+const PhoneTaskSheet: React.FC<PhoneTaskSheetProps> = ({
+  taskId,
+  boardTask,
+  open,
+  onClose,
+  ...rest
+}) => {
+  const listTask = useAppSelector(state =>
+    taskId && !boardTask ? selectTaskById(state, taskId) : undefined
+  );
+  const task = boardTask ?? listTask;
 
   return (
     <Drawer
@@ -52,15 +63,21 @@ const PhoneTaskSheet: React.FC<PhoneTaskSheetProps> = ({ taskId, open, onClose, 
       rootClassName="pt-sheet"
       styles={{ body: { padding: 0 } }}
     >
-      {task && <SheetContent task={task} open={open} onClose={onClose} {...rest} />}
+      {task && (
+        <SheetContent task={task} isBoard={!!boardTask} open={open} onClose={onClose} {...rest} />
+      )}
     </Drawer>
   );
 };
 
-type SheetContentProps = Omit<PhoneTaskSheetProps, 'taskId'> & { task: Task };
+type SheetContentProps = Omit<PhoneTaskSheetProps, 'taskId' | 'boardTask'> & {
+  task: Task;
+  isBoard: boolean;
+};
 
 const SheetContent: React.FC<SheetContentProps> = ({
   task,
+  isBoard,
   statusOnly,
   open,
   groupName,
@@ -78,7 +95,7 @@ const SheetContent: React.FC<SheetContentProps> = ({
   const [activeDatePicker, setActiveDatePicker] = useState<string | null>(null);
   const { convertedTask, formattedDates, dateValues, labelsAdapter } = useTaskRowState(task);
   const { statusList, currentStatus, doneGate, isCheckingDoneGate, changeStatus } =
-    useTaskStatusChange(task, projectId, open && !readOnly);
+    useTaskStatusChange(task, projectId, open && !readOnly, { optimistic: !isBoard });
 
   const isLocked = readOnly || !canEditRestrictedFields;
   const datesDisabled = isLocked || !canCreateTask;
@@ -200,9 +217,12 @@ const SheetContent: React.FC<SheetContentProps> = ({
                 disabled={isLocked}
               />
             </Field>
-            <Field icon={<Clock size={18} />} label={t('estimate', { defaultValue: 'Estimate' })}>
-              <EstimationColumn width="auto" task={task} disabled={!canCreateTask || readOnly} />
-            </Field>
+            {/* The board's tasks come without their estimate */}
+            {!isBoard && (
+              <Field icon={<Clock size={18} />} label={t('estimate', { defaultValue: 'Estimate' })}>
+                <EstimationColumn width="auto" task={task} disabled={!canCreateTask || readOnly} />
+              </Field>
+            )}
           </div>
           <div className="pt-sheet__actions">
             <button type="button" onClick={() => onComment(task.id)}>

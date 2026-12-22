@@ -21,5 +21,10 @@
   "comments": "Comments: {{count}}",
   "noTasks": "No tasks yet",
   "searchTasks": "Search tasks",
-  "dueOn": "due {{date}}"
+  "dueOn": "due {{date}}",
+  "boardOptions": "Board options",
+  "moveTo": "Move to",
+  "moveHint": "Drop it on a column, or let go and tap one",
+  "hereNow": "Here now",
+  "columns": "Columns"
 }

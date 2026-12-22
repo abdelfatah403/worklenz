@@ -19,7 +19,9 @@ interface PhoneAddBarProps {
   viewedGroupId: string | null;
   groupType: string;
   projectId: string;
-  onCreated: (task: Task, groupId: string) => void;
+  /** Software boards filtered to one sprint: new tasks join it, so they stay in view. */
+  phaseId?: string;
+  onCreated?: (task: Task, groupId: string) => void;
 }
 
 /** Phones: the "Add a task" box along the bottom of the screen. */
@@ -28,6 +30,7 @@ const PhoneAddBar: React.FC<PhoneAddBarProps> = ({
   viewedGroupId,
   groupType,
   projectId,
+  phaseId,
   onCreated,
 }) => {
   const { t } = useTranslation('phone-task-list');
@@ -54,9 +57,10 @@ const PhoneAddBar: React.FC<PhoneAddBarProps> = ({
       groupType,
       groupValue: group.id,
       issueType: isSoftwareProjectType(projectType) ? 'task' : undefined,
+      phaseId,
       onCreated: task => {
         setName('');
-        onCreated(task, group.id);
+        onCreated?.(task, group.id);
       },
     });
   };

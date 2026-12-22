@@ -22,5 +22,10 @@
   "comments": "Comentarios: {{count}}",
   "noTasks": "Aún no hay tareas",
   "searchTasks": "Buscar tareas",
-  "dueOn": "vence el {{date}}"
+  "dueOn": "vence el {{date}}",
+  "boardOptions": "Opciones del tablero",
+  "moveTo": "Mover a",
+  "moveHint": "Suéltala en una columna, o suelta y toca una",
+  "hereNow": "Está aquí",
+  "columns": "Columnas"
 }

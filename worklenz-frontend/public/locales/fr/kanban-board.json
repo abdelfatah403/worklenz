@@ -69,5 +69,12 @@
   "high": "Élevé",
   "critical": "Critique",
   "unarchive": "Désarchiver",
-  "addSubtask": "Ajouter une sous-tâche"
+  "addSubtask": "Ajouter une sous-tâche",
+  "addStatus": "Ajouter un statut",
+  "addPhase": "Ajouter une phase",
+  "emptyColumn": "Aucune tâche ici",
+  "moreActions": "Plus d'actions",
+  "daysLate_one": "{{count}} jour de retard",
+  "daysLate_many": "{{count}} jours de retard",
+  "daysLate_other": "{{count}} jours de retard"
 }

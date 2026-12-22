@@ -57,6 +57,7 @@ import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { isListTabKey } from '@/features/projects/singleProject/saved-views/saved-view-config';
 import { SearchFilter } from './search-filter';
 import { PhoneToolbar } from './phone-toolbar';
+import { PhoneBoardOptions } from './phone-board-options';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { SoftwareQuickFilterChips } from './software-quick-filter-chips';
 import { resetSoftwareQuickFilters } from '@/features/projects/singleProject/quick-filters/software-quick-filters.slice';
@@ -464,7 +465,8 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   const projectType = useAppSelector(state => state.projectReducer.project?.project_type);
   const isSoftwareProject = isSoftwareProjectType(projectType);
   const isBacklogMode = mode === 'backlog';
-  const isPhoneList = useIsPhone() && position === 'list' && !isBacklogMode;
+  const isPhone = useIsPhone();
+  const isPhoneList = isPhone && position === 'list' && !isBacklogMode;
   /** Software Backlog and Board show only search and quick filters, like the prototype toolbar. */
   const isCompactToolbar = isSoftwareProject && (isBacklogMode || position === 'board');
   const currentGroupBySection = filterSectionsData.find(s => s.id === 'groupBy');
@@ -1017,6 +1019,48 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
     </>
   );
 
+  const phoneFilters = attributeFilterSections.length > 0 && (
+    <Filters
+      allSections={attributeFilterSections}
+      appliedFilterCount={appliedFilterCount}
+      openDropdown={openDropdown}
+      onDropdownToggle={handleDropdownToggle}
+      onDropdownClose={handleDropdownClose}
+      onSelectionChange={handleSelectionChange}
+      themeClasses={themeClasses}
+      isDarkMode={isDarkMode}
+      onClearAttributeFilters={clearAttributeFilters}
+      onManageStatus={() => setShowManageStatusModal(true)}
+      onManagePhase={() => setShowManagePhaseModal(true)}
+    />
+  );
+
+  if (isPhone && position === 'board') {
+    const manageKey = overflowMenuItems.find(item => item.key?.startsWith('manage-'));
+    return (
+      <PhoneBoardOptions
+        searchValue={searchValue}
+        onSearchChange={handleSearchChange}
+        themeClasses={themeClasses}
+        groupOptions={isCompactToolbar ? [] : (currentGroupBySection?.options ?? [])}
+        groupValue={currentGroupByValue}
+        onGroupChange={value => handleSelectionChange('groupBy', [value])}
+        filters={isCompactToolbar ? <SoftwareQuickFilterChips onChange={refetchCurrentView} /> : phoneFilters}
+        manage={
+          manageKey && !isCompactToolbar
+            ? { label: manageKey.label, onClick: () => handleOverflowMenuClick({ key: manageKey.key }) }
+            : null
+        }
+        showArchived={showArchived}
+        onToggleArchived={toggleArchived}
+        hasActiveFilters={activeFiltersCount > 0}
+        onClearFilters={clearAllFilters}
+      >
+        {manageModals}
+      </PhoneBoardOptions>
+    );
+  }
+
   if (isPhoneList) {
     return (
       <PhoneToolbar
@@ -1027,23 +1071,7 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
         groupLabel={
           currentGroupBySection?.options.find(option => option.value === currentGroupByValue)?.label
         }
-        filters={
-          attributeFilterSections.length > 0 && (
-            <Filters
-              allSections={attributeFilterSections}
-              appliedFilterCount={appliedFilterCount}
-              openDropdown={openDropdown}
-              onDropdownToggle={handleDropdownToggle}
-              onDropdownClose={handleDropdownClose}
-              onSelectionChange={handleSelectionChange}
-              themeClasses={themeClasses}
-              isDarkMode={isDarkMode}
-              onClearAttributeFilters={clearAttributeFilters}
-              onManageStatus={() => setShowManageStatusModal(true)}
-              onManagePhase={() => setShowManagePhaseModal(true)}
-            />
-          )
-        }
+        filters={phoneFilters}
         sort={<SortDropdown themeClasses={themeClasses} isDarkMode={isDarkMode} />}
         showArchived={showArchived}
         onToggleArchived={toggleArchived}
@@ -1065,7 +1093,6 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
           <SearchFilter
             value={searchValue}
             onChange={handleSearchChange}
-            variant={isSoftwareProject || position === 'list' ? 'inline' : 'collapsible'}
             placeholder={
               isSoftwareProject
                 ? t('searchWork', { defaultValue: 'Search work…' })

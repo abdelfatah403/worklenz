@@ -21,5 +21,10 @@
   "comments": "Komente: {{count}}",
   "noTasks": "Ende nuk ka detyra",
   "searchTasks": "Kërko detyra",
-  "dueOn": "afati {{date}}"
+  "dueOn": "afati {{date}}",
+  "boardOptions": "Opsionet e tabelës",
+  "moveTo": "Zhvendos te",
+  "moveHint": "Lëshoje mbi një kolonë, ose lëshoje dhe prek një",
+  "hereNow": "Tani këtu",
+  "columns": "Kolonat"
 }

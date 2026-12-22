@@ -1122,7 +1122,9 @@ const ProjectView = React.memo(() => {
       )}
 
       <Tabs
-        className={`project-view-tabs${isTaskListOpen ? ' is-task-list' : ''}`}
+        className={`project-view-tabs${
+          isTaskListOpen ? ' is-task-list' : activeTab === 'board' ? ' is-board' : ''
+        }`}
         activeKey={activeTab}
         onChange={handleTabChange}
         items={tabMenuItems}

@@ -69,5 +69,13 @@
   "high": "Wysoka",
   "critical": "Krytyczny",
   "unarchive": "Cofnij archiwizację",
-  "addSubtask": "Dodaj podzadanie"
+  "addSubtask": "Dodaj podzadanie",
+  "addStatus": "Dodaj status",
+  "addPhase": "Dodaj fazę",
+  "emptyColumn": "Brak zadań w tej kolumnie",
+  "moreActions": "Więcej działań",
+  "daysLate_one": "{{count}} dzień po terminie",
+  "daysLate_few": "{{count}} dni po terminie",
+  "daysLate_many": "{{count}} dni po terminie",
+  "daysLate_other": "{{count}} dnia po terminie"
 }

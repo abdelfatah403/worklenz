@@ -69,5 +69,11 @@
   "high": "I lartë",
   "critical": "Kritik",
   "unarchive": "Ç'arkivo",
-  "addSubtask": "Shto Nën-detyrë"
+  "addSubtask": "Shto Nën-detyrë",
+  "addStatus": "Shto status",
+  "addPhase": "Shto fazë",
+  "emptyColumn": "Nuk ka detyra këtu",
+  "moreActions": "Më shumë veprime",
+  "daysLate_one": "{{count}} ditë vonesë",
+  "daysLate_other": "{{count}} ditë vonesë"
 }

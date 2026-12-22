@@ -21,5 +21,10 @@
   "comments": "Kommentare: {{count}}",
   "noTasks": "Noch keine Aufgaben",
   "searchTasks": "Aufgaben suchen",
-  "dueOn": "fällig am {{date}}"
+  "dueOn": "fällig am {{date}}",
+  "boardOptions": "Board-Optionen",
+  "moveTo": "Verschieben nach",
+  "moveHint": "Auf einer Spalte ablegen oder loslassen und eine antippen",
+  "hereNow": "Aktuell hier",
+  "columns": "Spalten"
 }

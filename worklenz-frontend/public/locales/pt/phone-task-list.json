@@ -22,5 +22,10 @@
   "comments": "Comentários: {{count}}",
   "noTasks": "Ainda não há tarefas",
   "searchTasks": "Pesquisar tarefas",
-  "dueOn": "prazo {{date}}"
+  "dueOn": "prazo {{date}}",
+  "boardOptions": "Opções do quadro",
+  "moveTo": "Mover para",
+  "moveHint": "Solte numa coluna, ou largue e toque numa",
+  "hereNow": "Está aqui",
+  "columns": "Colunas"
 }

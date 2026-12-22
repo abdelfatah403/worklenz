@@ -379,7 +379,8 @@ html.dark .project-view-page .task-toolbar-card {
     border-top: 0;
   }
 
-  .project-view-tabs.is-task-list > .ant-tabs-nav {
+  .project-view-tabs.is-task-list > .ant-tabs-nav,
+  .project-view-tabs.is-board > .ant-tabs-nav {
     margin-bottom: 0 !important;
     border-radius: 0;
     box-shadow:
@@ -393,5 +394,16 @@ html.dark .project-view-page .task-toolbar-card {
     box-shadow:
       inset 1px 0 0 var(--pv-edge),
       inset -1px 0 0 var(--pv-edge) !important;
+  }
+
+  /* Board: the toolbar closes the header card, the columns stand on the page */
+  .project-view-page .project-view-tabs.is-board .kb-toolbar > .task-toolbar-card {
+    margin-bottom: 14px;
+    padding: 8px 12px !important;
+    border-radius: 0 0 16px 16px !important;
+    box-shadow:
+      inset 1px 0 0 var(--pv-edge),
+      inset -1px 0 0 var(--pv-edge),
+      inset 0 -1px 0 var(--pv-edge) !important;
   }
 }

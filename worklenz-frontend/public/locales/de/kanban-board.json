@@ -69,5 +69,11 @@
   "high": "Hoch",
   "critical": "Kritisch",
   "unarchive": "Dearchivieren",
-  "addSubtask": "Unteraufgabe hinzufügen"
+  "addSubtask": "Unteraufgabe hinzufügen",
+  "addStatus": "Status hinzufügen",
+  "addPhase": "Phase hinzufügen",
+  "emptyColumn": "Keine Aufgaben hier",
+  "moreActions": "Weitere Aktionen",
+  "daysLate_one": "{{count}} Tag überfällig",
+  "daysLate_other": "{{count}} Tage überfällig"
 }

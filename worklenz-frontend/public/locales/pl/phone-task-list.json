@@ -23,5 +23,10 @@
   "comments": "Komentarze: {{count}}",
   "noTasks": "Brak zadań",
   "searchTasks": "Szukaj zadań",
-  "dueOn": "termin {{date}}"
+  "dueOn": "termin {{date}}",
+  "boardOptions": "Opcje tablicy",
+  "moveTo": "Przenieś do",
+  "moveHint": "Upuść na kolumnie albo puść i dotknij jednej",
+  "hereNow": "Teraz tutaj",
+  "columns": "Kolumny"
 }

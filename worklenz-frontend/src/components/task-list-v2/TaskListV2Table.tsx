@@ -5,7 +5,7 @@ import {
   BACKLOG_COLUMN_HEADER_HEIGHT,
   BACKLOG_VIRTUOSO_COMPONENTS,
 } from './components/BacklogVirtuosoComponents';
-import React, { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GroupedVirtuoso, Virtuoso } from 'react-virtuoso';
@@ -80,6 +80,7 @@ import './task-list-cards.css';
 import { StickyColumnHeader } from './components/StickyColumnHeader';
 import PhoneTaskList from './phone/PhoneTaskList';
 import { useIsPhone } from '@/hooks/useIsPhone';
+import { useFillScreenHeight } from '@/hooks/useFillScreenHeight';
 import { TaskListGroupRow } from './components/TaskListGroupRow';
 import { TaskListRowItem } from './components/TaskListRowItem';
 import { TaskListEmptyState } from './components/TaskListEmptyState';
@@ -188,34 +189,7 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
   // The project task list is a box from under the toolbar to the bottom of the screen that scrolls
   // inside itself; the project header and tabs stay put above it.
   const cardsRef = useRef<HTMLDivElement>(null);
-  const [cardsHeight, setCardsHeight] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (isBacklogMode) return;
-    const cards = cardsRef.current;
-    if (!cards) return;
-    const BOTTOM_GAP = 16;
-    const MIN_HEIGHT = 320;
-    let frame = 0;
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const top = cards.getBoundingClientRect().top + window.scrollY;
-        setCardsHeight(Math.max(MIN_HEIGHT, Math.round(window.innerHeight - top - BOTTOM_GAP)));
-      });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    // The header, tabs and toolbar above can change height (wrapping, banners, loading)
-    const observer = new ResizeObserver(measure);
-    const page = cards.closest('.project-view-page') ?? document.body;
-    page.querySelectorAll('.site-page-header, .project-view-tabs > .ant-tabs-nav, .task-toolbar-card')
-      .forEach(element => observer.observe(element));
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', measure);
-      observer.disconnect();
-    };
-  }, [isBacklogMode, isPhoneList]);
+  const cardsHeight = useFillScreenHeight(cardsRef, { enabled: !isBacklogMode, key: isPhoneList });
   const scheduleListMeasurement = useTaskListMeasurement({
     projectId: urlProjectId,
     loadedProjectId,

@@ -21,5 +21,10 @@
   "comments": "评论：{{count}}",
   "noTasks": "暂无任务",
   "searchTasks": "搜索任务",
-  "dueOn": "截止 {{date}}"
+  "dueOn": "截止 {{date}}",
+  "boardOptions": "看板选项",
+  "moveTo": "移动到",
+  "moveHint": "拖到某一列，或松手后点选一列",
+  "hereNow": "当前位置",
+  "columns": "列"
 }

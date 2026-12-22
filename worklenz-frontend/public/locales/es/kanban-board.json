@@ -69,5 +69,12 @@
   "high": "Alta",
   "critical": "Crítica",
   "unarchive": "Desarchivar",
-  "addSubtask": "Agregar Subtarea"
+  "addSubtask": "Agregar Subtarea",
+  "addStatus": "Añadir estado",
+  "addPhase": "Añadir fase",
+  "emptyColumn": "No hay tareas aquí",
+  "moreActions": "Más acciones",
+  "daysLate_one": "{{count}} día tarde",
+  "daysLate_many": "{{count}} días tarde",
+  "daysLate_other": "{{count}} días tarde"
 }

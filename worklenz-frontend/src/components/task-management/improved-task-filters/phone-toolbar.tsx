@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, ListTree } from 'lucide-react';
 import { Dropdown, MenuProps } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { selectAllTasksArray } from '@/features/task-management/task-management.slice';
-import { PHONE_SEARCH_EVENT } from '@/components/task-list-v2/phone/phone-events';
-import { SearchFilter } from './search-filter';
+import { PhoneSearchBox } from './phone-search-box';
 import { ThemeClasses } from './types';
 
 interface PhoneToolbarProps {
@@ -41,40 +40,15 @@ export const PhoneToolbar: React.FC<PhoneToolbarProps> = ({
   const { t } = useTranslation('phone-task-list');
   const { t: tFilters } = useTranslation('task-list-filters');
   const taskCount = useAppSelector(state => selectAllTasksArray(state).length);
-  const [searchOpen, setSearchOpen] = useState(!!searchValue);
-  const searchRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const toggle = () => {
-      setSearchOpen(open => {
-        if (open) onSearchChange('');
-        return !open;
-      });
-      window.scrollTo({ top: 0 });
-    };
-    window.addEventListener(PHONE_SEARCH_EVENT, toggle);
-    return () => window.removeEventListener(PHONE_SEARCH_EVENT, toggle);
-  }, [onSearchChange]);
-
-  useEffect(() => {
-    if (searchOpen) searchRef.current?.querySelector('input')?.focus();
-  }, [searchOpen]);
-
   const archivedLabel = tFilters('showArchivedText', { defaultValue: 'Show archived' });
 
   return (
     <div className="pt-tools">
-      {searchOpen && (
-        <div ref={searchRef} className="pt-tools__search">
-          <SearchFilter
-            variant="inline"
-            value={searchValue}
-            onChange={onSearchChange}
-            placeholder={tFilters('searchTasksShort', { defaultValue: 'Search tasks' })}
-            themeClasses={themeClasses}
-          />
-        </div>
-      )}
+      <PhoneSearchBox
+        value={searchValue}
+        onChange={onSearchChange}
+        themeClasses={themeClasses}
+      />
       <div className="pt-tools__row">
         <Dropdown menu={groupMenu} trigger={['click']} placement="bottomLeft">
           <button

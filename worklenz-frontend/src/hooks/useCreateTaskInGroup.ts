@@ -20,6 +20,8 @@ interface CreateTaskParams {
   groupValue: string;
   /** Software projects only. */
   issueType?: IssueType;
+  /** Phase (sprint) for a task created in a group that isn't one. */
+  phaseId?: string;
   onCreated?: (task: any) => void;
   /** The server answered, or didn't within a few seconds. */
   onSettled?: () => void;
@@ -33,7 +35,7 @@ const useCreateTaskInGroup = () => {
   const [creatingTask, setCreatingTask] = useState(false);
 
   const createTask = useCallback(
-    ({ name, projectId, groupType, groupValue, issueType, onCreated, onSettled }: CreateTaskParams) => {
+    ({ name, projectId, groupType, groupValue, issueType, phaseId, onCreated, onSettled }: CreateTaskParams) => {
       if (creatingTask || !currentSession) return;
       const taskName = name.trim().substring(0, MAX_NAME_LENGTH);
       if (!taskName) return;
@@ -68,6 +70,8 @@ const useCreateTaskInGroup = () => {
           body[groupType] = groupValue;
           break;
       }
+
+      if (phaseId && !body.phase_id) body.phase_id = phaseId;
 
       // Backlog tab: keep newly created issues unassigned to a sprint
       if (listMode === 'backlog' && !body.phase_id) body.phase_id = UNMAPPED_PHASE_ID;

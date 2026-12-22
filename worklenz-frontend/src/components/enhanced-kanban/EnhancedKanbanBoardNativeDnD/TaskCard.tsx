@@ -15,55 +15,45 @@ import logger from '@/utils/errorLogger';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { createPortal } from 'react-dom';
 
-// Format date as local date to avoid timezone issues
-// Parse date as local date to avoid timezone issues (e.g., "2024-02-10" should display as Feb 10, not Feb 9)
-const formatDate = (dateString: string): string => {
-  try {
-    // Handle both ISO date strings ("YYYY-MM-DD") and ISO timestamps ("YYYY-MM-DDTHH:mm:ss.sssZ")
-    // Extract just the date part if it's a timestamp
-    const datePart = dateString.includes('T') ? dateString.split('T')[0] : dateString;
-
-    // Parse date string as local date to avoid UTC conversion issues
-    const [year, month, day] = datePart.split('-').map(Number);
-    // Create date in local timezone (month is 0-indexed)
-    const date = new Date(year, month - 1, day);
-    return format(date, 'MMM d, yyyy');
-  } catch {
-    return '';
-  }
-};
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { getUserSession } from '@/utils/session-helper';
-import { themeWiseColor } from '@/utils/themeWiseColor';
 import {
+  IGroupBy,
   toggleTaskExpansion,
   fetchBoardSubTasks,
   deleteTask as deleteKanbanTask,
   updateEnhancedKanbanSubtask,
   updateEnhancedKanbanTaskAssignees,
 } from '@/features/enhanced-kanban/enhanced-kanban.slice';
-import TaskProgressCircle from './TaskProgressCircle';
 import {
-  Button,
+  Archive,
+  CalendarDays,
+  ChevronDown,
+  CornerDownRight,
+  Flag,
+  MessageCircle,
+  MoreHorizontal,
+  Trash2,
+  UserPlus,
+} from 'lucide-react';
+import { useAppSelector } from '@/hooks/useAppSelector';
+import { findTaskStatus } from '@/hooks/useTaskStatusChange';
+import StatusCircle from '@/components/task-list-v2/phone/StatusCircle';
+import { softChipStyle } from '@/utils/soft-chip';
+import BoardCardDetails, { BoardCardDate, getCardDeadline, isCardDone } from './BoardCardDetails';
+import {
   Modal,
-  DeleteOutlined,
-  InboxOutlined,
-  UserAddOutlined,
-  DoubleLeftOutlined,
-  ExclamationOutlined,
-  MinusOutlined,
-  PauseOutlined,
   Tooltip,
+  dayjs,
   theme,
 } from '@/shared/antd-imports';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { formatStoryPoints } from '@/lib/project/story-points';
 import { IssueTypeBadge } from '@/components/projects/software/issue-type-badge';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
-import { DeadlineDate } from '@/components/task-deadline/DeadlineDate';
 import { usePastTaskDateGuard } from '@/components/task-deadline/usePastTaskDateGuard';
-import { isPastTaskDay } from '@/utils/task-date-rules';
+import { getDeadlineState, isPastTaskDay } from '@/utils/task-date-rules';
 import { taskListBulkActionsApiService } from '@/api/tasks/task-list-bulk-actions.api.service';
 import useTaskFieldPermissions from '@/hooks/useTaskFieldPermissions';
 
@@ -83,44 +73,6 @@ interface TaskCardProps {
   onDragEnd: (e: React.DragEvent) => void; // <-- add this
   canCreateTask: boolean;
 }
-
-/** Mockup-style "◆ High" priority text for software issue cards. */
-const PriorityLevelLabel = ({ priorityValue }: { priorityValue?: number }) => {
-  const { t } = useTranslation('kanban-board');
-  const { token } = theme.useToken();
-  const level = typeof priorityValue === 'number' ? PRIORITY_LEVELS[priorityValue] : undefined;
-  if (!level) return null;
-
-  const label = t(level.labelKey, { defaultValue: level.defaultLabel });
-  const colorByLevel: Record<PriorityLevelKey, string> = {
-    low: token.colorSuccess,
-    medium: token.colorWarning,
-    high: token.colorError,
-    critical: token.colorError,
-  };
-
-  return (
-    <span
-      className="mr-1.5 inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold"
-      style={{ color: colorByLevel[level.labelKey] }}
-      title={t('priorityTooltip', { defaultValue: 'Priority: {{level}}', level: label })}
-    >
-      <span aria-hidden className="text-[8px]">
-        ◆
-      </span>
-      {label}
-    </span>
-  );
-};
-
-type PriorityLevelKey = 'low' | 'medium' | 'high' | 'critical';
-
-const PRIORITY_LEVELS: Record<number, { labelKey: PriorityLevelKey; defaultLabel: string }> = {
-  0: { labelKey: 'low', defaultLabel: 'Low' },
-  1: { labelKey: 'medium', defaultLabel: 'Medium' },
-  2: { labelKey: 'high', defaultLabel: 'High' },
-  3: { labelKey: 'critical', defaultLabel: 'Critical' },
-};
 
 /** Mockup-style estimate pill; shows "–" for unestimated issues. */
 const StoryPointsBadge = ({ storyPoints }: { storyPoints?: number | null }) => {
@@ -172,10 +124,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
     const isSoftwareProject = useSelector((state: RootState) =>
       isSoftwareProjectType(state.projectReducer.project?.project_type)
     );
-    const { token } = theme.useToken();
     const archived = useSelector((state: RootState) => state.enhancedKanbanReducer.archived);
-    const background = themeWiseColor('#fff', '#1e1e1e', themeMode);
-    const color = themeWiseColor('#181818', '#fff', themeMode);
     const dispatch = useAppDispatch();
     const { t } = useTranslation('kanban-board');
     // Members cannot change dates or assignees (server-enforced): no edit affordance on the card.
@@ -189,7 +138,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
 
     const { rejectPastDate } = usePastTaskDateGuard();
     // A finished task's deadline is shown muted, never as overdue.
-    const isDeadlineDone = !!task.status_category?.is_done || !!task.completed_at;
+    const isDeadlineDone = isCardDone(task);
 
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [selectedDate, setSelectedDate] = useState<Date | null>(() => {
@@ -496,77 +445,19 @@ const TaskCard: React.FC<TaskCardProps> = memo(
       while (week.length < 7) week.push(null);
       weeks.push(week);
     }
-    const [isDown, setIsDown] = useState(false);
+    const [isDragged, setIsDragged] = useState(false);
+    const isDarkMode = themeMode === 'dark';
 
-    // Helper function to render priority icon based on priority_value
-    const renderPriorityIcon = (priorityValue: number | undefined, priorityColor: string | undefined, priorityColorDark: string | undefined) => {
-      if (priorityValue === undefined || priorityValue === null) return null;
-      
-      // Remove alpha channel from color for better visibility (last 2 characters if hex color)
-      const cleanColor = (color: string | undefined) => {
-        if (!color) return '#d9d9d9';
-        // If color has alpha channel (8 characters like #RRGGBBAA), remove it
-        if (color.length === 9 && color.startsWith('#')) {
-          return color.substring(0, 7);
-        }
-        return color;
-      };
-      
-      const color = themeMode === 'dark' 
-        ? cleanColor(priorityColorDark || priorityColor) 
-        : cleanColor(priorityColor);
-      
-      const iconStyle = { 
-        color, 
-        fontSize: 14, // Increased from 12 for better visibility
-        fontWeight: 600, // Make icon bolder
-      };
-
-      // Map priority_value to icon and tooltip text
-      // 0 = Low, 1 = Medium, 2 = High, 3 = Critical
-      let icon = null;
-      let tooltipText = '';
-
-      switch (priorityValue) {
-        case 0: // Low
-          icon = <MinusOutlined style={iconStyle} />;
-          tooltipText = t('low', { defaultValue: 'Low' });
-          break;
-        case 1: // Medium
-          icon = <PauseOutlined style={{ ...iconStyle, transform: 'rotate(90deg)' }} />;
-          tooltipText = t('medium', { defaultValue: 'Medium' });
-          break;
-        case 2: // High
-          icon = <DoubleLeftOutlined style={{ ...iconStyle, transform: 'rotate(90deg)' }} />;
-          tooltipText = t('high', { defaultValue: 'High' });
-          break;
-        case 3: // Critical
-          icon = <ExclamationOutlined style={iconStyle} />;
-          tooltipText = t('critical', { defaultValue: 'Critical' });
-          break;
-        default:
-          return null;
-      }
-
-      return (
-        <span 
-          title={tooltipText} 
-          style={{ 
-            display: 'inline-flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            cursor: 'help',
-            padding: '2px 4px',
-            borderRadius: '3px',
-            backgroundColor: themeMode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)',
-            marginRight: '6px',
-          }}
-        >
-          {icon}
-        </span>
-      );
+    const openContextMenu = (target: IProjectTask, x: number, y: number) => {
+      setSelectedTask(target);
+      setContextMenu({
+        visible: true,
+        x: Math.max(8, Math.min(x, window.innerWidth - CONTEXT_MENU_WIDTH - 8)),
+        y: Math.min(y, window.innerHeight - CONTEXT_MENU_HEIGHT - 8),
+      });
     };
 
+    const statusList = useAppSelector(state => state.taskStatusReducer.status);
     return (
       <>
         {/* Context menu for archive and delete */}
@@ -574,234 +465,84 @@ const TaskCard: React.FC<TaskCardProps> = memo(
           createPortal(
             <div
               ref={contextMenuRef}
-              style={{
-                position: 'fixed',
-                top: contextMenu.y,
-                left: contextMenu.x,
-                zIndex: 99999,
-                background: themeWiseColor('#fff', '#1e1e1e', themeMode),
-                borderRadius: 8,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-                padding: 0,
-                transition: 'translateY(0)',
-              }}
+              className="kb-menu"
+              style={{ top: contextMenu.y, left: contextMenu.x }}
             >
-              <Button
-                type="text"
-                icon={<UserAddOutlined style={{ color: '#3b82f6', fontSize: 16 }} />}
-                style={{
-                  color: '#3b82f6',
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '8px 16px',
-                  fontWeight: 500,
-                  borderBottom: `1px solid ${themeWiseColor('#f3f4f6', '#374151', themeMode)}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  whiteSpace: 'nowrap',
-                }}
-                onClick={() => handleAssignToMe(selectedTask || null)}
-              >
+              <button type="button" onClick={() => handleAssignToMe(selectedTask || null)}>
+                <UserPlus size={16} aria-hidden />
                 {t('assignToMe', 'Assign to me')}
-              </Button>
-              <Button
-                type="text"
-                icon={<InboxOutlined style={{ color: '#6b7280', fontSize: 16 }} />}
-                style={{
-                  color: !canCreateTask ? '#9ca3af' : '#6b7280',
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '8px 16px',
-                  fontWeight: 500,
-                  borderBottom: `1px solid ${themeWiseColor('#f3f4f6', '#374151', themeMode)}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  whiteSpace: 'nowrap',
-                  opacity: !canCreateTask ? 0.4 : 1,
-                  cursor: !canCreateTask ? 'not-allowed' : 'pointer',
-                }}
+              </button>
+              <button
+                type="button"
                 disabled={!canCreateTask}
-                onClick={canCreateTask ? () => handleArchiveTask(selectedTask || null) : undefined}
+                onClick={() => handleArchiveTask(selectedTask || null)}
               >
+                <Archive size={16} aria-hidden />
                 {archived
                   ? t('unarchive', { defaultValue: 'Unarchive' })
                   : t('archive', { defaultValue: 'Archive' })}
-              </Button>
-              <Button
-                type="text"
-                icon={<DeleteOutlined style={{ color: !canCreateTask ? '#fca5a5' : '#ef4444', fontSize: 16 }} />}
-                style={{
-                  color: !canCreateTask ? '#fca5a5' : '#ef4444',
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '8px 16px',
-                  fontWeight: 500,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  whiteSpace: 'nowrap',
-                  opacity: !canCreateTask ? 0.4 : 1,
-                  cursor: !canCreateTask ? 'not-allowed' : 'pointer',
-                }}
+              </button>
+              <button
+                type="button"
+                className="is-danger"
                 disabled={!canCreateTask}
-                onClick={canCreateTask ? () => handleDeleteTask(selectedTask || null) : undefined}
+                onClick={() => handleDeleteTask(selectedTask || null)}
               >
+                <Trash2 size={16} aria-hidden />
                 {t('delete')}
-              </Button>
+              </button>
             </div>,
             document.body
           )}
         <div
-          className="enhanced-kanban-task-card"
-          style={{ background, color, display: 'block', position: 'relative' }}
+          className={`enhanced-kanban-task-card${isDeadlineDone ? ' is-done' : ''}${isDragged ? ' is-dragged' : ''}`}
         >
-          {/* Progress circle at top right */}
-          <div style={{ position: 'absolute', top: 6, right: 6, zIndex: 2 }}>
-            <TaskProgressCircle task={task} size={20} />
-          </div>
           <div
+            className="kb-card__main"
             draggable
-            onDragStart={e => onTaskDragStart(e, task.id!, groupId)}
+            onDragStart={e => {
+              onTaskDragStart(e, task.id!, groupId);
+              // After the browser has taken its picture of the card
+              setTimeout(() => setIsDragged(true), 0);
+            }}
             onDragOver={e => {
               e.preventDefault();
               const rect = e.currentTarget.getBoundingClientRect();
-              const offsetY = e.clientY - rect.top;
-              const isDown = offsetY > rect.height / 2;
-              setIsDown(isDown);
-              onTaskDragOver(e, groupId, isDown ? idx + 1 : idx);
+              const isLowerHalf = e.clientY - rect.top > rect.height / 2;
+              onTaskDragOver(e, groupId, isLowerHalf ? idx + 1 : idx);
             }}
             onDrop={e => onTaskDrop(e, groupId, idx)}
-            onDragEnd={onDragEnd} // <-- add this
+            onDragEnd={e => {
+              setIsDragged(false);
+              onDragEnd(e);
+            }}
             onClick={e => handleCardClick(e, task.id!)}
             onContextMenu={e => {
               if (task.is_parent_container) return;
               e.preventDefault();
-              setContextMenu({ visible: true, x: e.clientX, y: e.clientY });
-              setSelectedTask(task);
+              openContextMenu(task, e.clientX, e.clientY);
             }}
           >
-            <div className="task-content">
-              {isSoftwareProject && !task.is_parent_container && (
-                <div className="flex items-center gap-1.5 mb-1 pr-6">
-                  <IssueTypeBadge type={task.parent_task_id ? 'subtask' : task.issue_type ?? 'task'} />
-                  {task.task_key && (
-                    <span
-                      className="text-[11px] font-bold whitespace-nowrap"
-                      style={{ color: token.colorTextSecondary }}
-                    >
-                      {task.task_key}
-                    </span>
-                  )}
-                  {task.is_blocked && (
-                    <Tooltip
-                      title={t('blockedTooltip', { defaultValue: 'This issue is flagged as blocked' })}
-                    >
-                      <span
-                        className="inline-flex items-center gap-0.5 whitespace-nowrap text-[11px] font-bold"
-                        style={{ color: token.colorError }}
-                      >
-                        <span aria-hidden>⚑</span>
-                        {t('blockedFlag', { defaultValue: 'Blocked' })}
-                      </span>
-                    </Tooltip>
-                  )}
-                </div>
-              )}
-              <div className="task_labels" style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
-                {task.labels?.map(label => {
-                  const bgColor = label.color_code || label.color || '#000000';
-                  const hex = bgColor.replace('#', '');
-                  const r = parseInt(hex.substring(0, 2), 16);
-                  const g = parseInt(hex.substring(2, 4), 16);
-                  const b = parseInt(hex.substring(4, 6), 16);
-                  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-                  const textColor = brightness > 128 ? '#000000' : '#FFFFFF';
-                  return (
-                    <div
-                      key={label.id}
-                      className="task-label"
-                      style={{
-                        backgroundColor: bgColor,
-                        display: 'inline-block',
-                        borderRadius: '2px',
-                        padding: '0px 4px',
-                        color: textColor,
-                        fontSize: 10,
-                        marginRight: 4,
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
-                      }}
-                    >
-                      {decodeHtmlEntities(label.name)}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="task-content" style={{ display: 'flex', alignItems: 'center' }}>
-                {!task.is_parent_container &&
-                  !isSoftwareProject &&
-                  renderPriorityIcon(task.priority_value, task.priority_color, task.priority_color_dark)}
-                <div className="task-title" title={decodeHtmlEntities(task.name)} style={{ marginLeft: 0 }} dir={textDirection(task.name)}>
-                  {decodeHtmlEntities(task.name)}
-                </div>
-              </div>
-              {task.parent_task_id && (
-                // A subtask shown as its own card (its parent is not visible to them).
-                <SubtaskParentBreadcrumb
-                  parentName={task.parent_task_name ? decodeHtmlEntities(task.parent_task_name) : null}
-                  variant="block"
-                />
-              )}
+            <BoardCardDetails task={task} />
 
+            <div className="kb-card__footer">
+              {isSoftwareProject && !task.is_parent_container && (
+                <StoryPointsBadge storyPoints={task.story_points} />
+              )}
               <div
-                className="task-assignees-row"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                }}
+                ref={dateButtonRef}
+                className={`kb-card__date is-${getCardDeadline(task).state}${canEditTaskFields ? ' is-editable' : ''}`}
+                onClick={canEditTaskFields ? handleDateClick : undefined}
+                title={canEditTaskFields ? t('clickToChangeDate') : fieldLockedTooltip}
+                data-field-locked={isFieldLocked ? 'true' : undefined}
               >
-                <div className="relative flex items-center">
-                  {isSoftwareProject && !task.is_parent_container && (
-                    <>
-                      <PriorityLevelLabel priorityValue={task.priority_value} />
-                      <StoryPointsBadge storyPoints={task.story_points} />
-                    </>
-                  )}
-                  <div
-                    ref={dateButtonRef}
-                    className={`task-due-date rounded px-1 py-0.5 transition-colors ${
-                      canEditTaskFields
-                        ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700'
-                        : 'cursor-default opacity-60'
-                    }`}
-                    style={{
-                      fontSize: 10,
-                      color: '#888',
-                      marginRight: 8,
-                      whiteSpace: 'nowrap',
-                      display: 'inline-block',
-                    }}
-                    onClick={canEditTaskFields ? handleDateClick : undefined}
-                    title={canEditTaskFields ? t('clickToChangeDate') : fieldLockedTooltip}
-                    data-field-locked={isFieldLocked ? 'true' : undefined}
-                  >
-                    {isUpdating ? (
-                      <div className="w-3 h-3 border border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
-                    ) : task.end_date ? (
-                      <DeadlineDate
-                        date={task.end_date}
-                        isDone={isDeadlineDone}
-                        label={formatDate(task.end_date)}
-                        fontSize={10}
-                      />
-                    ) : (
-                      t('noDueDate', { defaultValue: 'No deadline' })
-                    )}
-                  </div>
+                <CalendarDays size={14} aria-hidden />
+                {isUpdating ? (
+                  <div className="w-3 h-3 border border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
+                ) : (
+                  <BoardCardDate task={task} />
+                )}
+              </div>
                   {/* Custom Calendar Popup */}
                   {showDatePicker && dropdownPosition && (
                     <Portal>
@@ -912,106 +653,58 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                       </div>
                     </Portal>
                   )}
-                </div>
-                <div className="task-assignees" style={{ display: 'flex', alignItems: 'center' }}>
-                  <AvatarGroup
-                    members={task.names || []}
-                    maxCount={3}
-                    isDarkMode={themeMode === 'dark'}
-                    size={24}
-                  />
-                  { canEditTaskFields && <LazyAssigneeSelectorWrapper
+              {(task.sub_tasks_count ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="kb-card__count is-button"
+                  onClick={handleSubtaskButtonClick}
+                  aria-expanded={!!task.show_sub_tasks}
+                  title={task.show_sub_tasks ? t('hideSubtasks') : t('showSubtasks')}
+                >
+                  <CornerDownRight size={14} aria-hidden />
+                  {task.sub_tasks_count}
+                  <ChevronDown size={13} aria-hidden className="kb-card__caret" />
+                </button>
+              )}
+              {!!task.comments_count && (
+                <span className="kb-card__count">
+                  <MessageCircle size={14} aria-hidden />
+                  {task.comments_count}
+                </span>
+              )}
+              <div className={`kb-card__people${task.names?.length ? '' : ' is-empty'}`}>
+                {canEditTaskFields && (
+                  <LazyAssigneeSelectorWrapper
                     task={task}
                     groupId={groupId}
-                    isDarkMode={themeMode === 'dark'}
+                    isDarkMode={isDarkMode}
                     kanbanMode={true}
-                    disabled={!canEditTaskFields}
-                  />}
-                  {(task.sub_tasks_count ?? 0) > 0 && (
-                    <button
-                      type="button"
-                      className={
-                        'ml-2 px-2 py-0.5 rounded-full flex items-center gap-1 text-xs font-medium transition-colors ' +
-                        (task.show_sub_tasks
-                          ? 'bg-gray-100 dark:bg-gray-800'
-                          : 'bg-white dark:bg-[#1e1e1e] hover:bg-gray-50 dark:hover:bg-gray-700')
-                      }
-                      style={{
-                        backgroundColor: themeWiseColor('white', '#1e1e1e', themeMode),
-                        border: 'none',
-                        outline: 'none',
-                      }}
-                      onClick={handleSubtaskButtonClick}
-                      title={
-                        task.show_sub_tasks
-                          ? t('hideSubtasks') || 'Hide Subtasks'
-                          : t('showSubtasks') || 'Show Subtasks'
-                      }
-                    >
-                      {/* Fork/branch icon */}
-                      <svg
-                        style={{ color: '#888' }}
-                        className="w-2 h-2"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        viewBox="0 0 20 20"
-                      >
-                        <path d="M6 3v2a2 2 0 002 2h4a2 2 0 012 2v2" strokeLinecap="round" />
-                        <circle cx="6" cy="3" r="2" fill="currentColor" />
-                        <circle cx="16" cy="9" r="2" fill="currentColor" />
-                        <circle cx="6" cy="17" r="2" fill="currentColor" />
-                        <path d="M6 5v10" strokeLinecap="round" />
-                      </svg>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          color: '#888',
-                          whiteSpace: 'nowrap',
-                          display: 'inline-block',
-                        }}
-                      >
-                        {task.sub_tasks_count ?? 0}
-                      </span>
-                      {/* Caret icon */}
-                      {task.show_sub_tasks ? (
-                        <svg
-                          className="w-3 h-3"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                          viewBox="0 0 20 20"
-                        >
-                          <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      ) : (
-                        <svg
-                          className="w-3 h-3"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                          viewBox="0 0 20 20"
-                        >
-                          <path d="M8 6l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </button>
-                  )}
-                </div>
+                  />
+                )}
+                <AvatarGroup members={task.names || []} maxCount={3} isDarkMode={isDarkMode} size={26} />
               </div>
             </div>
           </div>
+          {!task.is_parent_container && (
+            <button
+              type="button"
+              className="kb-card__menu"
+              aria-label={t('moreActions', { defaultValue: 'More actions' })}
+              aria-haspopup="menu"
+              onClick={e => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                openContextMenu(task, rect.right - CONTEXT_MENU_WIDTH, rect.bottom + 4);
+              }}
+            >
+              <MoreHorizontal size={17} />
+            </button>
+          )}
           <div
-            className="subtasks-container"
-            style={{
-              overflow: 'hidden',
-              transition: 'all 0.3s ease-in-out',
-              maxHeight: task.show_sub_tasks ? '500px' : '0px',
-              opacity: task.show_sub_tasks ? 1 : 0,
-              transform: task.show_sub_tasks ? 'translateY(0)' : 'translateY(-10px)',
-            }}
+            className={`kb-subtasks${task.show_sub_tasks ? ' is-open' : ''}`}
+            // Closed lists stay out of the Tab order
+            inert={!task.show_sub_tasks}
           >
-            <div className="mt-2 border-t border-gray-100 dark:border-gray-700 pt-2">
+            <div className="kb-subtasks__inner">
               {/* Loading state */}
               {task.sub_tasks_loading && (
                 <div className="h-4 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" />
@@ -1020,44 +713,51 @@ const TaskCard: React.FC<TaskCardProps> = memo(
               {!task.sub_tasks_loading &&
                 Array.isArray(task.sub_tasks) &&
                 task.sub_tasks.length > 0 && (
-                  <ul className="space-y-1">
+                  <ul>
                     {task.sub_tasks.map(sub => (
                       <li
                         key={sub.id}
                         onClick={e => handleCardClick(e, sub.id!)}
-                        className="flex items-center gap-2 px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-800"
+                        className="kb-subtask"
                         onContextMenu={e => {
                           e.preventDefault();
-                          setContextMenu({ visible: true, x: e.clientX, y: e.clientY });
-                          setSelectedTask(sub);
+                          openContextMenu(sub, e.clientX, e.clientY);
                         }}
                       >
-                        {!sub.is_parent_container && renderPriorityIcon(sub.priority_value, sub.priority_color, sub.priority_color_dark)}
+                        {!sub.is_parent_container && (
+                          <StatusCircle
+                            status={findTaskStatus(statusList, sub.status_id || sub.status)}
+                            size={18}
+                          />
+                        )}
                         <span
-                          className="flex-1 truncate text-xs text-gray-800 dark:text-gray-100"
+                          className="kb-subtask__name"
                           title={decodeHtmlEntities(sub.name)}
                         >
                           {decodeHtmlEntities(sub.name)}
                         </span>
-                        <span className="task-due-date ml-2 text-[10px] text-gray-500 dark:text-gray-400">
-                          {sub.end_date ? formatDate(sub.end_date) : ''}
-                        </span>
-                        <span className="flex items-center">
+                        {sub.end_date && (
+                          <span className="kb-subtask__date">
+                            {dayjs(sub.end_date.slice(0, 10)).format('MMM D')}
+                          </span>
+                        )}
+                        <span className="kb-card__people">
                           {sub.names && sub.names.length > 0 && (
                             <AvatarGroup
                               members={sub.names}
                               maxCount={2}
-                              isDarkMode={themeMode === 'dark'}
-                              size={18}
+                              isDarkMode={isDarkMode}
+                              size={20}
                             />
                           )}
-                          <LazyAssigneeSelectorWrapper
-                            task={sub}
-                            groupId={groupId}
-                            isDarkMode={themeMode === 'dark'}
-                            kanbanMode={true}
-                            disabled={!canEditTaskFields}
-                          />
+                          {canEditTaskFields && (
+                            <LazyAssigneeSelectorWrapper
+                              task={sub}
+                              groupId={groupId}
+                              isDarkMode={isDarkMode}
+                              kanbanMode={true}
+                            />
+                          )}
                         </span>
                       </li>
                     ))}
@@ -1066,7 +766,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
               {/* Empty state */}
               {!task.sub_tasks_loading &&
                 (!Array.isArray(task.sub_tasks) || task.sub_tasks.length === 0) && (
-                  <div className="py-2 text-xs text-gray-400 dark:text-gray-500">
+                  <div className="kb-subtasks__empty">
                     {t('noSubtasks', 'No subtasks')}
                   </div>
                 )}
@@ -1079,5 +779,8 @@ const TaskCard: React.FC<TaskCardProps> = memo(
 );
 
 TaskCard.displayName = 'TaskCard';
+
+const CONTEXT_MENU_WIDTH = 184;
+const CONTEXT_MENU_HEIGHT = 132;
 
 export default TaskCard;

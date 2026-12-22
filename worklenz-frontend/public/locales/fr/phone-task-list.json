@@ -22,5 +22,10 @@
   "comments": "Commentaires : {{count}}",
   "noTasks": "Aucune tâche pour le moment",
   "searchTasks": "Rechercher des tâches",
-  "dueOn": "échéance le {{date}}"
+  "dueOn": "échéance le {{date}}",
+  "boardOptions": "Options du tableau",
+  "moveTo": "Déplacer vers",
+  "moveHint": "Déposez-la sur une colonne, ou relâchez puis touchez-en une",
+  "hereNow": "Ici actuellement",
+  "columns": "Colonnes"
 }

@@ -69,5 +69,11 @@
   "high": "High",
   "critical": "Critical",
   "unarchive": "Unarchive",
-  "addSubtask": "Add Subtask"
+  "addSubtask": "Add Subtask",
+  "addStatus": "Add status",
+  "addPhase": "Add phase",
+  "emptyColumn": "No tasks here",
+  "moreActions": "More actions",
+  "daysLate_one": "{{count}} day late",
+  "daysLate_other": "{{count}} days late"
 }
