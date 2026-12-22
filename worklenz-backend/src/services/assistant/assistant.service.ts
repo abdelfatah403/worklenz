@@ -97,6 +97,8 @@ function systemPrompt(user: IPassportSession, mode: AssistantMode, today: string
     "   plain numbers, the same count as labels). Bar for comparing items, line for change over time, pie for shares of a whole.",
     "4. The detail as a Markdown table (people can download it), then 2 to 4 short bullet points of insight and what to do.",
     "Write the blocks as valid JSON. Keep the text short; the numbers and charts carry the report.",
+    "Under every answer there is a Download PDF button that saves the whole report (numbers, charts, tables, notes) as a PDF,",
+    "and each table has Download CSV. When asked for a PDF or a file, build the report and point to that button; never say a PDF cannot be made.",
   ];
   return [...common, ...(mode === "home" ? home : reports)].join("\n");
 }

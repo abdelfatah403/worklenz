@@ -51,5 +51,7 @@
   "briefTodayNone": "Um dia livre",
   "briefTodaySome": "Para concluir hoje",
   "briefWaitingSome": "Aguardam a sua resposta",
-  "briefOpen": "Abrir"
+  "briefOpen": "Abrir",
+  "downloadPdf": "Baixar PDF",
+  "pdfFailed": "Não foi possível criar o PDF"
 }

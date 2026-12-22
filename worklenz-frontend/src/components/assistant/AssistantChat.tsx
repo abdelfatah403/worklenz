@@ -9,6 +9,7 @@ import {
   CloseOutlined,
   CopyOutlined,
   DownOutlined,
+  FilePdfOutlined,
   PlusOutlined,
   ReloadOutlined,
   RobotOutlined,
@@ -35,6 +36,7 @@ import {
 } from './assistant-conversation';
 import { BriefCard, ChartBlock, KpiRow, TableBlock } from './AssistantBlocks';
 import { looksLikeBrief, readBrief, readChart, readKpis } from './assistant-blocks';
+import { answerToPdf } from './assistant-pdf';
 import './assistant-chat.css';
 
 interface AssistantChatProps {
@@ -323,6 +325,19 @@ export const AssistantChat = ({
     setTimeout(() => inputRef.current?.focus(), 0);
   };
 
+  const [pdfBusy, setPdfBusy] = useState<number | null>(null);
+  const savePdf = async (index: number, el: HTMLElement | null) => {
+    if (!el || pdfBusy !== null) return;
+    setPdfBusy(index);
+    try {
+      await answerToPdf(el);
+    } catch {
+      message.error(t('pdfFailed', { defaultValue: 'Could not make the PDF' }));
+    } finally {
+      setPdfBusy(null);
+    }
+  };
+
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -449,6 +464,15 @@ export const AssistantChat = ({
                           onClick={() => void copy(line.text)}
                         >
                           {t('copy', { defaultValue: 'Copy' })}
+                        </Button>
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<FilePdfOutlined />}
+                          loading={pdfBusy === index}
+                          onClick={e => void savePdf(index, (e.currentTarget as HTMLElement).closest('.assistant-chat__answer'))}
+                        >
+                          {t('downloadPdf', { defaultValue: 'Download PDF' })}
                         </Button>
                       </div>
                     </div>
